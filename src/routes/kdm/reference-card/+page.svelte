@@ -9,13 +9,14 @@
   import { Effect, Fiber } from "effect";
   import { onMount } from "svelte";
   import { on } from "svelte/events";
-  import { decodeBackgroundImage, useCardAssets } from "./card-assets";
+  import { useCardAssets } from "./card-assets";
+  import BackgroundImageEditor from "./BackgroundImageEditor.svelte";
+  import { createBackgroundEditor } from "./background-editor.svelte.ts";
   import { createCardPng, downloadCardPng } from "./card-download";
   import {
     backgrounds,
     bodySizeForPreset,
     bodySizeSteps,
-    bodyTextColors,
     bodyTypefaces,
     bodyTypography,
     cardDefaults,
@@ -33,14 +34,6 @@
 
   const types = Object.keys(cardTypes) as CardType[];
   const typographyFields = ["bodySize", "letterSpacing", "lineHeight", "bodyOffset", "horizontalOffset", "paragraphGap"] as const;
-  const imageControls = [
-    { field: "x", label: "Horizontal position", min: -100, max: 100 },
-    { field: "y", label: "Vertical position", min: -100, max: 100 },
-    { field: "scale", label: "Scale", min: 10, max: 300 },
-    { field: "opacity", label: "Opacity", min: 0, max: 100 },
-  ] as const;
-  const [horizontalPosition, verticalPosition, imageScale] = imageControls;
-  const imagePositionDefaults = { x: 0, y: 0, scale: 100 };
   let card = $state({ ...initialCard });
   let watermarkMenu: HTMLDetailsElement;
   const watermarkSummary = $derived.by(() => {
@@ -57,101 +50,30 @@
   let pendingTemplate: TemplateId | undefined;
   let templateConfirmation: Modal;
   let canvas = $state<HTMLCanvasElement>();
-  let adjustingBackground = $state(false);
   const hasCustomImage = $derived(card.background === "Custom" && !!card.backgroundImage);
-  const canAdjustBackground = $derived(hasCustomImage && adjustingBackground);
-  let drag: { pointerId: number; clientX: number; clientY: number; x: number; y: number; bitmap: ImageBitmap } | undefined;
   let artwork = $state<ImageBitmap>();
   let assetError = $state("");
   let exportError = $state("");
   let exporting = $state(false);
   let exportedPreview: { png?: Blob } = {};
   let exportFiber: Fiber.Fiber<unknown, unknown> | undefined;
-  let imageInput = $state<HTMLInputElement>();
-  let imageUpload: Fiber.Fiber<unknown, unknown> | undefined;
   const actions = getActions();
+  const backgroundEditor = createBackgroundEditor(
+    () => card,
+    () => preview?.backgroundHeight,
+    actions,
+  );
 
   onMount(() => {
     const fiber = actions.run(
       useCardAssets((image) => (artwork = image)).pipe(Effect.tapError((error) => Effect.sync(() => (assetError = error.message)))),
     );
     return () => {
-      removeBackgroundImage();
+      backgroundEditor.remove();
       if (exportFiber) Effect.runFork(Fiber.interrupt(exportFiber));
       Effect.runFork(Fiber.interrupt(fiber));
     };
   });
-
-  function cancelImageUpload() {
-    if (imageUpload) Effect.runFork(Fiber.interrupt(imageUpload));
-    imageUpload = undefined;
-  }
-
-  function removeBackgroundImage() {
-    cancelImageUpload();
-    adjustingBackground = false;
-    card.backgroundImage?.bitmap.close();
-    card.backgroundImage = undefined;
-  }
-
-  function resetImagePosition() {
-    if (!card.backgroundImage) return;
-    drag = undefined;
-    card.backgroundImage = { ...card.backgroundImage, ...imagePositionDefaults };
-  }
-
-  function clampImageControl(value: number, { min, max }: { min: number; max: number }) {
-    return Math.max(min, Math.min(max, Math.round(value)));
-  }
-
-  function onpointerdown(event: PointerEvent & { currentTarget: HTMLCanvasElement }) {
-    const image = card.backgroundImage;
-    if (!canAdjustBackground || !image || !event.isPrimary || event.button !== 0) return;
-    const { pointerId, clientX, clientY } = event;
-    drag = { pointerId, clientX, clientY, x: image.x, y: image.y, bitmap: image.bitmap };
-    event.currentTarget.setPointerCapture(pointerId);
-  }
-
-  function onpointermove(event: PointerEvent & { currentTarget: HTMLCanvasElement }) {
-    const image = card.backgroundImage;
-    if (!canAdjustBackground || !drag || event.pointerId !== drag.pointerId || image?.bitmap !== drag.bitmap) return;
-    const { width, height } = event.currentTarget.getBoundingClientRect();
-    const backgroundHeight = preview?.backgroundHeight ?? cardSize;
-    const x = clampImageControl(drag.x + ((event.clientX - drag.clientX) / width) * 100, horizontalPosition);
-    const y = clampImageControl(drag.y + ((event.clientY - drag.clientY) / height) * (cardSize / backgroundHeight) * 100, verticalPosition);
-    if (x !== image.x || y !== image.y) card.backgroundImage = { ...image, x, y };
-  }
-
-  function onlostpointercapture(event: PointerEvent) {
-    if (event.pointerId === drag?.pointerId) drag = undefined;
-  }
-
-  function zoomBackground(event: WheelEvent) {
-    const image = card.backgroundImage;
-    if (!canAdjustBackground || !image || event.ctrlKey || !event.deltaY) return;
-    event.preventDefault();
-    const step = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? Math.max(1, Math.min(10, Math.abs(event.deltaY) / 20)) : 5;
-    const scale = clampImageControl(image.scale - Math.sign(event.deltaY) * step, imageScale);
-    if (scale !== image.scale) card.backgroundImage = { ...image, scale };
-  }
-
-  function uploadBackgroundImage(event: Event & { currentTarget: HTMLInputElement }) {
-    const file = event.currentTarget.files?.[0];
-    if (!file) return;
-    event.currentTarget.value = "";
-    cancelImageUpload();
-    imageUpload = actions.run(
-      decodeBackgroundImage(file).pipe(
-        Effect.tap((bitmap) =>
-          Effect.sync(() => {
-            const previous = card.backgroundImage;
-            previous?.bitmap.close();
-            card.backgroundImage = { ...imagePositionDefaults, opacity: 100, ...previous, bitmap, name: file.name };
-          }),
-        ),
-      ),
-    );
-  }
 
   function setType(type: CardType) {
     if (!card.subtitle.trim() || card.subtitle === card.type.toLowerCase()) {
@@ -202,13 +124,21 @@
     if (size === card.bodySizeStep) return;
     if (size === "Custom") {
       const { size: bodySize, lineHeight } = activeSize;
-      if (card.bodySizeStep === "Autofit" && preview) card.paragraphGap = preview.paragraphGap;
+      if (card.bodySizeStep === "Autofit" && preview && preview.paragraphGap !== (card.paragraphGap ?? cardDefaults.paragraphGap)) {
+        card.fittedParagraphGap = preview.paragraphGap;
+      }
       Object.assign(card, { bodySize, lineHeight });
     } else if (card.bodySizeStep === "Custom") {
       card.bodySize = cardDefaults.bodySize;
       card.lineHeight = cardDefaults.lineHeight;
+      delete card.fittedParagraphGap;
     }
     card.bodySizeStep = size;
+  }
+
+  function setTypographySpacing(field: Exclude<(typeof typographyFields)[number], "bodySize" | "lineHeight">, value: number | undefined) {
+    if (field === "paragraphGap") delete card.fittedParagraphGap;
+    card[field] = value;
   }
 
   function loadTemplate(event: Event) {
@@ -235,7 +165,7 @@
       baseline = merged.baseline;
       card = merged.card;
     } else {
-      removeBackgroundImage();
+      backgroundEditor.remove();
       baseline = nextCard;
       card = { ...nextCard };
     }
@@ -299,11 +229,12 @@
       <div role="img" aria-label={card.title.trim() ? `Preview of ${card.title}` : "Card preview"}>
         <canvas
           {@attach paint}
-          {@attach (element) => (canAdjustBackground ? on(element, "wheel", zoomBackground, { passive: false }) : undefined)}
-          class={[canAdjustBackground && "adjust-background"]}
-          {onpointerdown}
-          {onpointermove}
-          {onlostpointercapture}
+          {@attach (element) =>
+            backgroundEditor.canAdjust ? on(element, "wheel", backgroundEditor.zoomBackground, { passive: false }) : undefined}
+          class={[backgroundEditor.canAdjust && "adjust-background"]}
+          onpointerdown={backgroundEditor.onpointerdown}
+          onpointermove={backgroundEditor.onpointermove}
+          onlostpointercapture={backgroundEditor.onlostpointercapture}
           width={cardSize}
           height={cardSize}
           aria-hidden="true"
@@ -321,15 +252,15 @@
             <button
               class="secondary background-toggle"
               type="button"
-              aria-pressed={adjustingBackground}
-              onclick={() => (adjustingBackground = !adjustingBackground)}
+              aria-pressed={backgroundEditor.adjusting}
+              onclick={() => (backgroundEditor.adjusting = !backgroundEditor.adjusting)}
             >
               Adjust background
             </button>
           {/if}
           <span class="preview-size">{cardSize} x {cardSize} px</span>
         </div>
-        {#if canAdjustBackground}
+        {#if backgroundEditor.canAdjust}
           <p class="background-help">Drag to move the image. Scroll to zoom.</p>
         {/if}
         <p class="status" aria-live="polite">
@@ -347,6 +278,15 @@
             Increase the line height to keep the body text from overlapping.
           {:else if preview?.bodyClipped}
             Adjust the body typography to keep the body text inside the card.
+          {/if}
+          {#if artwork && !exportError}
+            {#if preview?.titleOverflow && preview.subtitleOverflow}
+              <span>Shorten the title and subtitle to fit the header at full size.</span>
+            {:else if preview?.titleOverflow}
+              <span>Shorten the title to fit the header at full size.</span>
+            {:else if preview?.subtitleOverflow}
+              <span>Shorten the subtitle to fit the header at full size.</span>
+            {/if}
           {/if}
         </p>
       </figcaption>
@@ -420,57 +360,7 @@
           </label>
         </div>
         {#if card.background === "Custom"}
-          <div class="pair">
-            <label>
-              Body color
-              <input type="color" bind:value={card.bodyColor} />
-            </label>
-            <div class="image-picker">
-              <span id="background-image-label">Background image</span>
-              <button
-                class="secondary"
-                type="button"
-                aria-labelledby="background-image-action background-image-label"
-                onclick={() => imageInput?.click()}
-              >
-                <span id="background-image-action">{card.backgroundImage ? "Change image" : "Choose image"}</span>
-              </button>
-              <input type="file" accept="image/*" bind:this={imageInput} onchange={uploadBackgroundImage} hidden />
-            </div>
-          </div>
-          {#if card.backgroundImage}
-            <div class="pair image-file">
-              <span class="image-filename" title={card.backgroundImage.name}>{card.backgroundImage.name}</span>
-              <button class="secondary" type="button" onclick={removeBackgroundImage}>Remove image</button>
-            </div>
-            <div class="pair">
-              <label>
-                Body text color
-                <Select variant="dark" bind:value={card.bodyTextColor}>
-                  {#each Object.entries(bodyTextColors) as [value, label] (value)}
-                    <option {value}>{label}</option>
-                  {/each}
-                </Select>
-              </label>
-              {#each imageControls as { field, label, min, max } (field)}
-                <label>
-                  {label} ({card.backgroundImage[field]}%)
-                  <input
-                    type="range"
-                    {min}
-                    {max}
-                    value={card.backgroundImage[field]}
-                    aria-label={label}
-                    oninput={(event) => {
-                      const image = card.backgroundImage;
-                      if (image) card.backgroundImage = { ...image, [field]: event.currentTarget.valueAsNumber };
-                    }}
-                  />
-                </label>
-              {/each}
-              <button class="secondary reset-image" type="button" onclick={resetImagePosition}>Reset image position</button>
-            </div>
-          {/if}
+          <BackgroundImageEditor bind:bodyColor={card.bodyColor} bind:bodyTextColor={card.bodyTextColor} editor={backgroundEditor} />
         {/if}
         <details class="typography">
           <summary>Body typography <span class="typography-selection">{card.typeface}, {card.bodySizeStep}</span></summary>
@@ -524,7 +414,10 @@
                     {max}
                     step={field === "paragraphGap" ? "any" : step}
                     placeholder="Auto"
-                    bind:value={card[field]}
+                    bind:value={
+                      () => (field === "paragraphGap" ? (card.fittedParagraphGap ?? card.paragraphGap) : card[field]),
+                      (value) => setTypographySpacing(field, value)
+                    }
                   />
                 {/if}
               </label>
@@ -716,6 +609,10 @@
     font-size: var(--text-md);
   }
 
+  .status span {
+    display: block;
+  }
+
   fieldset {
     display: grid;
     min-inline-size: 0;
@@ -731,12 +628,6 @@
     color: var(--foreground);
     font-weight: var(--font-bold);
     font-family: var(--font-display);
-  }
-
-  .pair {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-    gap: 0.75rem;
   }
 
   .header-style,
@@ -794,37 +685,6 @@
 
   input[type="color"] {
     cursor: pointer;
-  }
-
-  input[type="range"] {
-    inline-size: 100%;
-    min-block-size: var(--size-control);
-  }
-
-  .image-picker {
-    display: grid;
-    align-content: start;
-  }
-
-  #background-image-label {
-    font-size: var(--text-md);
-  }
-
-  .image-file {
-    align-items: center;
-  }
-
-  .reset-image {
-    align-self: end;
-  }
-
-  .image-filename {
-    display: -webkit-box;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
   }
 
   .toggle {
