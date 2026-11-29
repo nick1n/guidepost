@@ -11,6 +11,7 @@
   import { createActions, setActions } from "#lib/app/actions.ts";
   import { CollectionSession } from "#lib/kdm/collection/state/collection-session.ts";
   import { Notifications } from "#lib/app/notifications/notifications.ts";
+  import { createUpdateSession } from "#lib/app/update-session.ts";
   import { SiteMenu, setSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
   import { DatePreferences, setDatePreferences } from "#lib/app/preferences/date-preferences.svelte.ts";
   import { GlassPreferences, setGlassPreferences } from "#lib/app/preferences/glass-preferences.svelte.ts";
@@ -37,7 +38,7 @@
       reload: Effect.sync(() => location.reload()),
     }),
   );
-  setSiteMenu(new SiteMenu());
+  const menu = setSiteMenu(new SiteMenu());
   const log = setNotificationLog(new NotificationLog());
   const preferences = new AppPreferences(log.record);
   setCurrencyPreferences(new CurrencyPreferences(preferences));
@@ -48,10 +49,25 @@
   const actions = setActions(createActions(Notifications.layerWith(log.record)));
   setHashNavigation(createHashNavigation(actions.run));
   setCopyNumberEdits(new CopyNumberEdits(collection, actions));
+  const hasPendingWrites = () => collection.hasPendingChanges || hunts.hasPendingChanges || preferences.hasPendingChanges;
+  const updates = createUpdateSession({
+    available(available) {
+      menu.updateAvailable = available;
+      if (available) {
+        log.record({ kind: "info", message: "A new version of Guidepost is ready.", timestamp: Date.now() }, { markUnread: false });
+      }
+    },
+    canReload() {
+      if (deleting) return false;
+      collection.flushPendingEdits();
+      return !hasPendingWrites();
+    },
+    reload: () => location.reload(),
+  });
 
   function onbeforeunload(event: BeforeUnloadEvent) {
     if (deleting) return;
-    if (!collection.hasPendingChanges && !hunts.hasPendingChanges && !preferences.hasPendingChanges) return;
+    if (!hasPendingWrites()) return;
     collection.flushPendingEdits();
     // IndexedDB work is asynchronous; allow the user to stay until all queued writes finish.
     event.preventDefault();
@@ -94,6 +110,7 @@
     const preferenceSession = Effect.runFork(preferences.run());
     const huntSession = Effect.runFork(hunts.run());
     const active = actions.run(session.run("guest"), { success: false });
+    const updateSession = actions.run(updates.run());
     stopStorage = Effect.all([Fiber.interrupt(preferenceSession), Fiber.interrupt(active), Fiber.interrupt(huntSession)], {
       concurrency: "unbounded",
       discard: true,
@@ -103,6 +120,7 @@
       Effect.runFork(Fiber.interrupt(preferenceSession));
       Effect.runFork(Fiber.interrupt(active));
       Effect.runFork(Fiber.interrupt(huntSession));
+      Effect.runFork(Fiber.interrupt(updateSession));
     };
   });
 </script>
@@ -116,5 +134,5 @@
 
 {@render children()}
 {#if page.status < 400}
-  <SiteMenuPanel onreset={resetData} />
+  <SiteMenuPanel onreset={resetData} onupdate={updates.update} />
 {/if}

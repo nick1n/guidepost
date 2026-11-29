@@ -11,7 +11,6 @@
   import { beforeNavigate } from "$app/navigation";
   import { onDestroy, onMount, untrack } from "svelte";
   import { Effect, Fiber } from "effect";
-  import { innerHeight, scrollY } from "svelte/reactivity/window";
   import CollectionCard from "#lib/kdm/collection/ui/CollectionCard.svelte";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
   import { reviewTagLabel } from "#lib/catalog-view.ts";
@@ -21,7 +20,7 @@
   import { getCurrencyPreferences } from "#lib/app/currency/preferences.svelte.ts";
   import { getActions } from "#lib/app/actions.ts";
   import { ownershipMessage } from "#lib/kdm/collection/messages.ts";
-  import FloatingButton from "#lib/components/FloatingButton.svelte";
+  import BackToTop from "#lib/components/BackToTop.svelte";
   import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
 
   let { route }: { route: { readonly value: CollectionView; replace: (view: CollectionView) => void } } = $props();
@@ -115,11 +114,6 @@
     const view = route.value;
     untrack(() => browsing.restore(view));
   });
-  const showBackToTop = $derived((innerHeight.current ?? 0) > 0 && (scrollY.current ?? 0) >= (innerHeight.current ?? 0));
-
-  function backToTop() {
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }
   let tagsOpen = $state(false);
   let allTagsOpen = $state(false);
   const writable = $derived(collection.canWrite);
@@ -420,13 +414,7 @@
   </div>
 </div>
 
-{#if showBackToTop}
-  <div class="back-to-top">
-    <FloatingButton label="Back to top" onclick={backToTop}>
-      <span class="control-icon i-material-symbols:expand-less" aria-hidden="true"></span>
-    </FloatingButton>
-  </div>
-{/if}
+<BackToTop />
 
 {#snippet categoryButtons()}
   {#each categories as option (option.id)}
@@ -582,12 +570,6 @@
     border: var(--border-width) solid var(--color-divider);
     border-radius: var(--radius-control);
     background: var(--panel);
-  }
-  .back-to-top {
-    z-index: 2;
-    position: fixed;
-    inset-block-end: max(0.5rem, env(safe-area-inset-bottom));
-    inset-inline-start: max(0.5rem, env(safe-area-inset-left));
   }
   .swipe-tabs {
     box-shadow: 0 0.25rem 0.5rem color-mix(var(--contrast) 25%, transparent);

@@ -35,18 +35,19 @@
       id: "kdm",
       label: "Kingdom Death: Monster",
       items: [
-        {
-          title: "Quick Start",
-          note: "Core - play first story showdown",
-          icon: "i-material-symbols:play-circle-outline",
-          href: quickStartHref,
-          accent: "primary",
-          requiresCore: true,
-        },
+        // {
+        //   title: "Quick Start",
+        //   note: "Core - play first story showdown",
+        //   icon: "i-material-symbols:play-circle-outline",
+        //   href: quickStartHref,
+        //   accent: "primary",
+        //   requiresCore: true,
+        // },
         {
           title: "Collection",
           note: "Keep track of all your content",
           icon: "i-material-symbols:inventory-2-outline-sharp",
+          accent: "primary",
           href: resolve("/kdm/collection"),
         },
         {
@@ -56,8 +57,14 @@
           href: resolve("/kdm/hunt"),
         },
         {
-          title: "Reference Cards",
-          note: "Printable 2x2 gear sized cards",
+          title: "Reference Card Editor",
+          note: "Create 2x2 gear sized cards",
+          icon: "i-material-symbols:edit-square-outline",
+          href: resolve("/kdm/reference-card"),
+        },
+        {
+          title: "My Reference Cards",
+          note: "Printable gear sized cards",
           icon: "i-material-symbols:cards-stack-outline-sharp",
           href: "https://drive.google.com/drive/folders/1s0UYjqfaR6urHFEDEpu58-42G8GFrXAR?usp=sharing",
         },

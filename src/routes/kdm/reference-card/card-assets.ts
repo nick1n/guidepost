@@ -14,6 +14,17 @@ class CardAssetsError extends Schema.TaggedError<CardAssetsError>()("CardAssetsE
   cause: Schema.Defect(),
 }) {}
 
+export const decodeBackgroundImage = Effect.fn("ReferenceCards.decodeBackgroundImage")((file: File) =>
+  Effect.tryPromise({
+    try: async (signal) => {
+      const image = await createImageBitmap(file);
+      if (signal.aborted) image.close();
+      return image;
+    },
+    catch: (cause) => new CardAssetsError({ message: "Could not open that image. Choose a supported image file.", cause }),
+  }),
+);
+
 const assetError = (cause: unknown) => new CardAssetsError({ message: "Could not load the reference card templates.", cause });
 
 type CardAssetPath = (typeof fonts)[keyof typeof fonts] | "kdm/reference-cards/template-layers.png";

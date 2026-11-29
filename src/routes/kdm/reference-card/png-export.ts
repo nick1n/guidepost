@@ -1,6 +1,5 @@
 import { unzlibSync, zlibSync } from "fflate";
 
-const pngUrlPrefix = "data:image/png;base64,";
 const idat = 0x49444154;
 const chunkOverhead = 12;
 const rgb = 2;
@@ -85,19 +84,16 @@ function crc32(bytes: Uint8Array) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-export function optimizePngUrl(url: string) {
-  if (!url.startsWith(pngUrlPrefix)) return url;
-
+export function optimizePng(png: Uint8Array<ArrayBuffer>) {
   try {
-    const png = Uint8Array.from(atob(url.slice(pngUrlPrefix.length)), (character) => character.charCodeAt(0));
-    const view = new DataView(png.buffer);
+    const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
     if (
       view.getUint32(0) !== 0x89504e47 ||
       view.getUint32(4) !== 0x0d0a1a0a ||
       view.getUint32(8) !== 13 ||
       view.getUint32(12) !== 0x49484452
     ) {
-      return url;
+      return png;
     }
     const colorType = png[25];
     let canRefilter = png[24] === 8 && (colorType === rgb || colorType === rgba) && png.subarray(26, 29).every((value) => value === 0);
@@ -109,11 +105,11 @@ export function optimizePngUrl(url: string) {
     for (let offset = 8; offset + chunkOverhead <= png.length;) {
       const size = view.getUint32(offset);
       const end = offset + size + chunkOverhead;
-      if (end > png.length) return url;
+      if (end > png.length) return png;
       const type = view.getUint32(offset + 4);
       if (type === idat) {
         if (!first) first = offset;
-        if (last && last !== offset) return url;
+        if (last && last !== offset) return png;
         last = end;
         chunks.push(png.subarray(offset + 8, end - 4));
         payloadSize += size;
@@ -122,7 +118,7 @@ export function optimizePngUrl(url: string) {
       if (type === 0x6163544c || (type === 0x73424954 && colorType === rgba)) canRefilter = false;
       offset = end;
     }
-    if (!chunks.length) return url;
+    if (!chunks.length) return png;
 
     // PNG stores one zlib stream across its IDAT chunks.
     const payload = new Uint8Array(payloadSize);
@@ -150,7 +146,7 @@ export function optimizePngUrl(url: string) {
       }
     }
     const chunkSize = compressed.length + chunkOverhead;
-    if (chunkSize >= last - first) return url;
+    if (chunkSize >= last - first) return png;
 
     const result = new Uint8Array(png.length - (last - first) + chunkSize);
     const resultView = new DataView(result.buffer);
@@ -165,12 +161,8 @@ export function optimizePngUrl(url: string) {
     resultView.setUint32(first + 8 + compressed.length, crc32(result.subarray(first + 4, first + 8 + compressed.length)));
     result.set(png.subarray(last), first + chunkSize);
 
-    let binary = "";
-    for (let start = 0; start < result.length; start += 8192) {
-      binary += String.fromCharCode(...result.subarray(start, start + 8192));
-    }
-    return pngUrlPrefix + btoa(binary);
+    return result;
   } catch {
-    return url;
+    return png;
   }
 }

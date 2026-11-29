@@ -40,7 +40,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  event.waitUntil(runWorker(worker.cachePage(event.data)));
+  event.waitUntil(runWorker(worker.message(event.data)));
 });
 
 self.addEventListener("fetch", (event) => {

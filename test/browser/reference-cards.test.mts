@@ -3,13 +3,30 @@ import { runBrowser } from "./support/harness.mts";
 const template = 'document.querySelector("select[aria-describedby=template-help]")';
 const title = "document.querySelector('input[maxlength=\"90\"]')";
 const dialog = 'document.querySelector("dialog[open]")';
+const saveButton = 'document.querySelector("main header button")';
+const fits = '!document.querySelector(".status").textContent.trim()';
+const controls = `
+  window.field = (name, tag = "input") => [...document.querySelectorAll("label")]
+    .find(label => label.textContent.trim() === name
+      || [...label.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim() === name))
+    ?.querySelector(tag);
+  window.setValue = (element, value, event = "input") => {
+    element.value = value;
+    element.dispatchEvent(new Event(event, { bubbles: true }));
+  };
+  window.setSelect = (name, value) => setValue(field(name, "select"), value, "change");
+  window.applyTemplate = id => setValue(${template}, id, "change");
+  window.chooseTemplateAction = name => [...${dialog}.querySelectorAll("button")]
+    .find(button => button.textContent.trim() === name).click();
+`;
 
 await runBrowser(
   { name: "reference-card-templates", diagnostics: "document.body.innerText" },
   async ({ base, send, evaluate, waitFor, viewport, key, frames, settle, saveScreenshot, assert }) => {
     await viewport(1280);
-    await send("Page.navigate", { url: new URL("/test/reference-cards/", base).href });
-    await waitFor("document.querySelector('header button')?.disabled === false");
+    await send("Page.navigate", { url: new URL("/kdm/reference-card/", base).href });
+    await waitFor(`${saveButton}?.disabled === false`);
+    await evaluate(controls);
     assert(
       await evaluate(`${title}.value === "Analyze"
         && document.querySelector("textarea").value.includes("reveal the top [deck-ai] card")
@@ -39,29 +56,20 @@ await runBrowser(
     await viewport(1280);
 
     await key("ArrowDown", "ArrowDown", 40);
-    assert(await evaluate(`${title}.value === "Glass Mask"`), "The first down arrow applies the first template");
+    assert(await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`), "The first down arrow selects Analyze");
     await key("ArrowDown", "ArrowDown", 40);
+    assert(await evaluate(`${template}.value === "martyr" && ${title}.value === "Martyr"`), "The second down arrow advances to Martyr");
+    await key("ArrowUp", "ArrowUp", 38);
+    assert(await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`), "Up arrow returns to Analyze");
+
+    await evaluate('applyTemplate("devils-melody")');
+    const melodyContent = await evaluate<string>('field("Body", "textarea").value');
     assert(
-      await evaluate(`${template}.value === "devils-melody" && ${title}.value === "Devil's Melody"`),
-      "The second down arrow advances to the next template",
-    );
-    const melodyContent = await evaluate<string>('document.querySelector("textarea").value');
-    assert(
-      await evaluate(`(() => {
-        const footer = [...document.querySelectorAll("label")].find(label => label.textContent.trim() === "Footer text");
-        return footer.querySelector("textarea").value === "- At the start of each round -"
-          && !document.querySelector("header button").disabled;
-      })()`),
+      await evaluate(`field("Footer", "textarea").value === "- At the start of each round -" && ${fits}`),
       "Devil’s Melody includes its timing footer and fits the card",
     );
-    await key("ArrowUp", "ArrowUp", 38);
-    assert(
-      await evaluate(`${template}.value === "glass-mask" && ${title}.value === "Glass Mask"`),
-      "Up arrow returns to the previous template",
-    );
 
-    await evaluate(`${title}.value = "My title"; ${title}.dispatchEvent(new Event("input", { bubbles: true }))`);
-    await key("ArrowDown", "ArrowDown", 40);
+    await evaluate(`applyTemplate("glass-mask"); setValue(${title}, "My title"); applyTemplate("devils-melody")`);
     assert(await evaluate(`Boolean(${dialog}) && ${title}.value === "My title"`), "Selecting a template with edits opens confirmation");
     await saveScreenshot("confirmation.png");
     await key("Escape");
@@ -72,8 +80,7 @@ await runBrowser(
       "Escape cancels and returns focus and selection to the previous template",
     );
     await settle("dialog");
-    await key("ArrowDown", "ArrowDown", 40);
-    await evaluate(`[...${dialog}.querySelectorAll("button")].find(button => button.textContent === "Keep my edits").click()`);
+    await evaluate('applyTemplate("devils-melody"); chooseTemplateAction("Keep my edits")');
     assert(
       await evaluate(
         `${template}.value === "devils-melody" && ${title}.value === "My title" && document.querySelector("textarea").value === ${JSON.stringify(melodyContent)}`,
@@ -81,8 +88,7 @@ await runBrowser(
       "Keeping edits applies the newly selected template to untouched fields",
     );
     await settle("dialog");
-    await key("ArrowDown", "ArrowDown", 40);
-    await evaluate(`[...${dialog}.querySelectorAll("button")].find(button => button.textContent === "Replace all fields").click()`);
+    await evaluate('applyTemplate("analyze"); chooseTemplateAction("Replace all fields")');
     assert(
       await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`),
       "Replacing all fields applies the selected template",
@@ -103,8 +109,7 @@ await runBrowser(
       },
     ]) {
       await evaluate(`
-        ${template}.value = ${JSON.stringify(side.id)};
-        ${template}.dispatchEvent(new Event("change", { bubbles: true }));
+        applyTemplate(${JSON.stringify(side.id)});
       `);
       const fields = await evaluate<{
         title: string;
@@ -112,18 +117,15 @@ await runBrowser(
         body: string;
         footer: string;
         outline: boolean;
-        canSave: boolean;
-      }>(`(() => {
-        const field = (name, tag = "input") => [...document.querySelectorAll("label")].find(label => label.textContent.trim() === name).querySelector(tag);
-        return { title: field("Title").value, subtitle: field("Subtitle").value, body: document.querySelector("textarea").value,
-          footer: field("Footer text", "textarea").value, outline: field("Outline main text").checked, canSave: !document.querySelector("header button").disabled };
-      })()`);
+        fits: boolean;
+      }>(`({ title: field("Title").value, subtitle: field("Subtitle").value, body: field("Body", "textarea").value,
+        footer: field("Footer", "textarea").value, outline: field("Outline main text").checked, fits: ${fits} })`);
       assert(
         fields.title === "Knocked Down" &&
           fields.subtitle === side.subtitle &&
           fields.body.startsWith(side.bodyStart) &&
           fields.footer.startsWith(side.footerStart) &&
-          fields.canSave,
+          fields.fits,
         `The Knocked Down template ${side.subtitle} loads its own copy and fits the card`,
       );
       assert(fields.outline, `The Knocked Down template ${side.subtitle} enables Outline main text`);
@@ -133,16 +135,13 @@ await runBrowser(
     await frames();
     await saveScreenshot("knocked-down-mobile.png");
 
-    await evaluate(`${template}.value = "armored-fist"; ${template}.dispatchEvent(new Event("change", { bubbles: true }))`);
+    await evaluate('applyTemplate("armored-fist")');
     await frames();
     assert(
-      await evaluate(`(() => {
-        const footer = [...document.querySelectorAll("label")].find(label => label.textContent.trim() === "Footer text");
-        return ${title}.value === "Armored Fist"
-          && document.querySelector("textarea").value.startsWith("Requires Fist & Tooth Proficiency\\n---\\n")
-          && footer.querySelector("textarea").value === "- When You Attack -"
-          && !document.querySelector("header button").disabled;
-      })()`),
+      await evaluate(`${title}.value === "Armored Fist"
+        && field("Body", "textarea").value.startsWith("Requires Fist & Tooth Proficiency\\n---\\n")
+        && field("Footer", "textarea").value === "- When You Attack -"
+        && ${fits}`),
       "The Armored Fist template loads its requirement, divider, and footer",
     );
     await saveScreenshot("armored-fist-mobile.png");
@@ -174,19 +173,29 @@ await runBrowser(
       `Both Armored Fist text sections are centered between dividers (offsets in px: ${sections.join(", ")})`,
     );
 
-    await evaluate(`${template}.value = "broken-rib"; ${template}.dispatchEvent(new Event("change", { bubbles: true }))`);
+    await evaluate('applyTemplate("broken-rib")');
     await frames();
     await saveScreenshot("broken-rib-desktop.png");
     await viewport(390, 844);
     await frames();
     await saveScreenshot("broken-rib-mobile.png");
     assert(
-      await evaluate(`(() => {
-        const size = [...document.querySelectorAll("label")]
-          .find(label => label.firstChild.textContent.trim() === "Main text size").querySelector("select");
-        return ${title}.value === "Broken Rib" && size.value === "Large" && !document.querySelector("header button").disabled;
-      })()`),
+      await evaluate(`${title}.value === "Broken Rib" && field("Text size preset", "select").value === "Large" && ${fits}`),
       "The Broken Rib template loads at Large and fits the card",
+    );
+    await evaluate(`
+      applyTemplate("glass-mask");
+      setSelect("Card type", "Strain");
+      applyTemplate("analyze");
+      chooseTemplateAction("Keep my edits");
+    `);
+    assert(
+      await evaluate(`${title}.value === "Analyze"
+        && field("Card type", "select").value === "Strain"
+        && field("Header top").value === "#f76b5d"
+        && field("Header bottom").value === "#9a302d"
+        && document.getElementById("watermark-value").textContent === "2 selected"`),
+      "Keeping edits preserves the chosen Strain header preset when a new template supplies different colors",
     );
   },
 );
@@ -195,49 +204,48 @@ await runBrowser(
   { name: "reference-card-footer", diagnostics: "document.body.innerText" },
   async ({ base, send, evaluate, waitFor, viewport, frames, key, saveScreenshot, assert }) => {
     await viewport(1280);
-    await send("Page.navigate", { url: new URL("/test/reference-cards/", base).href });
-    await waitFor("document.querySelector('header button')?.disabled === false");
+    await send("Page.navigate", { url: new URL("/kdm/reference-card/", base).href });
+    await waitFor(`${saveButton}?.disabled === false`);
     await evaluate(`
+      ${controls}
       window.cardCanvas = document.querySelector("canvas");
       window.ctx = cardCanvas.getContext("2d");
       window.footerLines = [];
       window.headerLines = [];
-      window.field = (name, tag) => [...document.querySelectorAll("label")]
-        .find(label => [...label.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim() === name))
-        .querySelector(tag);
-      window.setFooter = text => {
-        const textarea = field("Footer text", "textarea");
-        textarea.value = text;
-        textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      };
-      window.setSelect = (name, value) => {
-        const select = field(name, "select");
-        select.value = value;
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-      };
-      window.saveCardPng = () => {
-        let url;
+      window.setFooter = text => setValue(field("Footer", "textarea"), text);
+      window.saveCardPng = () => new Promise((resolve, reject) => {
         const click = HTMLAnchorElement.prototype.click;
-        try {
-          HTMLAnchorElement.prototype.click = function() { url = this.href; };
-          document.querySelector("header button").click();
-        } finally {
+        const restore = () => {
+          clearTimeout(timeout);
           HTMLAnchorElement.prototype.click = click;
+        };
+        const timeout = setTimeout(() => {
+          restore();
+          reject(new Error("No PNG download started"));
+        }, 8000);
+        HTMLAnchorElement.prototype.click = function() {
+          if (!this.download) return click.call(this);
+          restore();
+          // Start reading before the editor can revoke the download URL.
+          resolve(fetch(this.href).then(async response => ({ name: this.download, blob: await response.blob() })));
+        };
+        ${saveButton}.click();
+      });
+      window.cardPixels = () => ctx.getImageData(0, 0, 672, 672).data;
+      window.pngMatchesPreview = async (download, preview = cardPixels(), filename) => {
+        const { blob, name } = await download;
+        if (blob.type !== "image/png" || (filename && name !== filename)) return false;
+        const image = await createImageBitmap(blob);
+        try {
+          const copy = document.createElement("canvas");
+          copy.width = copy.height = 672;
+          const exported = copy.getContext("2d");
+          exported.drawImage(image, 0, 0);
+          return image.width === 672 && image.height === 672
+            && exported.getImageData(0, 0, 672, 672).data.every((value, index) => value === preview[index]);
+        } finally {
+          image.close();
         }
-        return url;
-      };
-      window.pngMatchesPreview = async (url) => {
-        if (!url) return false;
-        const image = new Image();
-        image.src = url;
-        await image.decode();
-        const copy = document.createElement("canvas");
-        copy.width = copy.height = 672;
-        const exported = copy.getContext("2d");
-        exported.drawImage(image, 0, 0);
-        const preview = ctx.getImageData(0, 0, 672, 672).data;
-        return image.width === 672 && image.height === 672
-          && exported.getImageData(0, 0, 672, 672).data.every((value, index) => value === preview[index]);
       };
       const clearRect = ctx.clearRect;
       ctx.clearRect = function(...args) {
@@ -286,7 +294,15 @@ await runBrowser(
       "A short footer keeps its original height and text position",
     );
     const longFooter = "After the last survivor finishes their attack, move one space and recover a token.";
-    await evaluate(`window.shortExport = saveCardPng(); window.originalEdge = bottomEdge(); setFooter(${JSON.stringify(longFooter)})`);
+    const exportPending = await evaluate(`
+      window.shortPreview = cardPixels();
+      window.shortExport = saveCardPng();
+      window.originalEdge = bottomEdge();
+      setFooter(${JSON.stringify(longFooter)});
+      setValue(field("Title"), "Updated title");
+      Promise.resolve().then(() => ${saveButton}.disabled && ${saveButton}.getAttribute("aria-busy") === "true");
+    `);
+    assert(exportPending, "Save reports that the PNG export is pending while the card remains editable");
     await saveScreenshot("desktop.png");
     await viewport(390, 844);
     await frames();
@@ -305,21 +321,22 @@ await runBrowser(
       "The expanded footer retains the original bottom edge of the artwork",
     );
     assert(
-      await evaluate(`(() => {
-        const url = saveCardPng();
-        return url !== shortExport && pngMatchesPreview(url);
-      })()`),
-      "The 672 px PNG tracks edits and matches the preview",
+      await evaluate('pngMatchesPreview(shortExport, shortPreview, "analyze.png")'),
+      "A pending PNG export preserves the filename and preview pixels at the time Save was clicked",
+    );
+    assert(
+      await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "updated-title.png")'),
+      "The next 672 px PNG uses the updated title and matches the edited preview",
     );
     await evaluate(`
       setFooter("After your turn");
       window.bodyPixels = () => ctx.getImageData(0, 209, 672, 333).data;
     `);
     for (const background of ["Paper", "Disorder (Light)"]) {
-      await evaluate(`setSelect("Main content background", ${JSON.stringify(background)})`);
+      await evaluate(`setSelect("Body background", ${JSON.stringify(background)})`);
       await evaluate('window.shownBody = bodyPixels(); setFooter("  \\n  ")');
       assert(
-        await evaluate('footerLines.length === 0 && field("Footer text", "textarea").value.trim() === ""'),
+        await evaluate('footerLines.length === 0 && field("Footer", "textarea").value.trim() === ""'),
         `A blank footer field hides the footer on ${background}`,
       );
       assert(
@@ -354,7 +371,7 @@ await runBrowser(
     await evaluate(`setFooter("Monster's turn. Survivors' turn.")`);
     assert(
       await evaluate(`footerLines.map(line => line.text).join(" ") === "Monster’s turn. Survivors’ turn."
-        && field("Footer text", "textarea").value === "Monster's turn. Survivors' turn."`),
+        && field("Footer", "textarea").value === "Monster's turn. Survivors' turn."`),
       "Footer rendering uses the tighter apostrophe glyph and preserves the editable text",
     );
     await evaluate(`
@@ -388,9 +405,9 @@ await runBrowser(
         `The ribbonless header stays centered with ${alignment} text`,
       );
     }
-    await evaluate('setSelect("Main content background", "Paper"); setFooter("FirstSecond")');
+    await evaluate('setSelect("Body background", "Paper"); setFooter("FirstSecond")');
     await evaluate(`
-      const footerField = field("Footer text", "textarea");
+      const footerField = field("Footer", "textarea");
       footerField.focus();
       footerField.setSelectionRange(5, 5);
     `);
@@ -402,14 +419,106 @@ await runBrowser(
     assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG preserves the footer’s manual line break");
     await evaluate('setFooter(Array(12).fill("X").join("\\n"))');
     assert(
-      await evaluate(`document.querySelector("header button").disabled
+      await evaluate(`!${saveButton}.disabled
         && document.querySelector(".status").textContent.includes("Shorten the footer text")`),
-      "A footer with more lines than fit on the card shows a footer-specific error",
+      "An oversized footer shows a warning and allows PNG export",
     );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG matches the preview with an oversized footer");
     await evaluate('setFooter("")');
     assert(
-      await evaluate('footerLines.length === 0 && !document.querySelector("header button").disabled'),
-      "Clearing an oversized footer hides it and restores PNG export",
+      await evaluate('footerLines.length === 0 && !document.querySelector(".status").textContent.trim()'),
+      "Clearing an oversized footer hides it and clears its warning",
+    );
+    await evaluate(`
+      window.topColor = field("Header top", "input");
+      window.bottomColor = field("Header bottom", "input");
+      setSelect("Card type", "Ability");
+      setSelect("Body background", "Disorder (Light)");
+      topColor.value = "#abcdef";
+      topColor.dispatchEvent(new Event("input", { bubbles: true }));
+    `);
+    assert(
+      await evaluate(`topColor.value === "#abcdef" && bottomColor.value === "#2365b8"
+        && field("Card type", "select").value === "Custom"`),
+      "Editing the top color switches to Custom and preserves the bottom color",
+    );
+    await evaluate(`
+      setSelect("Card type", "Ability");
+      bottomColor.value = "#123456";
+      bottomColor.dispatchEvent(new Event("input", { bubbles: true }));
+    `);
+    assert(
+      await evaluate(`topColor.value === "#24acde" && bottomColor.value === "#123456"
+        && field("Card type", "select").value === "Custom"`),
+      "Editing the bottom color switches to Custom and preserves the top color",
+    );
+    await evaluate('setSelect("Card type", "Disorder")');
+    assert(
+      await evaluate(`topColor.value === "#272727" && bottomColor.value === "#2c2e3b"
+        && field("Body background", "select").value === "Disorder (Light)"`),
+      "Changing type applies both preset header colors and keeps the body background",
+    );
+    await evaluate('setSelect("Body background", "Paper")');
+    assert(
+      await evaluate(
+        'field("Text alignment", "select").closest("details")?.querySelector("summary").textContent.includes("Body typography")',
+      ),
+      "Text alignment is inside Body typography",
+    );
+    await evaluate(`
+      window.headerPixels = () => ctx.getImageData(0, 0, 672, 205).data;
+      const watermarkTrigger = document.querySelector('summary[aria-labelledby="watermark-label watermark-value"]');
+      const watermarks = watermarkTrigger.closest("details");
+      watermarkTrigger.click();
+      window.watermarkOption = name => [...watermarks.querySelectorAll("label")]
+        .find(label => label.textContent.trim() === name)?.querySelector("input");
+    `);
+    assert(
+      await evaluate('watermarkOption("Shadows") && !watermarkOption("Impairment") && !watermarkOption("Severe injury")'),
+      "Impairment and severe injury share one watermark choice",
+    );
+    await frames();
+    await evaluate('window.plainHeader = headerPixels(); watermarkOption("Swords").click()');
+    await frames();
+    assert(
+      await evaluate(`headerPixels().some((value, index) => value !== plainHeader[index])
+        && field("Card type", "select").value === "Custom"
+        && topColor.value === "#272727" && bottomColor.value === "#2c2e3b"`),
+      "Editing the watermark switches to Custom, updates the preview, and preserves both colors",
+    );
+    await evaluate('window.swordsHeader = headerPixels(); watermarkOption("Strain").click()');
+    await frames();
+    assert(
+      await evaluate(`watermarkOption("Swords").checked && watermarkOption("Strain").checked
+        && document.getElementById("watermark-value").textContent === "2 selected"
+        && headerPixels().some((value, index) => value !== swordsHeader[index])`),
+      "Selecting a second watermark adds it without clearing the first",
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG includes both selected header watermarks");
+    await evaluate(`
+      document.querySelector(".watermark-menu summary").click();
+      watermarkOption("Strain").focus();
+    `);
+    await key("Escape");
+    assert(
+      await evaluate(`document.activeElement.matches(".watermark-menu summary")
+        && !document.activeElement.closest("details").open`),
+      "Escape closes the watermark dropdown and returns focus to its trigger",
+    );
+    await evaluate('setSelect("Card type", "Ability")');
+    assert(
+      await evaluate(`watermarkOption("Swords").checked && !watermarkOption("Strain").checked
+        && document.getElementById("watermark-value").textContent === "Swords"`),
+      "Selecting Ability replaces the custom selection with Swords",
+    );
+    for (const type of ["Impairment", "Severe injury"]) {
+      await evaluate(`setSelect("Card type", ${JSON.stringify(type)})`);
+      assert(await evaluate('watermarkOption("Shadows").checked'), `${type} selects Shadows`);
+    }
+    assert(
+      await evaluate(`Math.abs(document.querySelector(".watermark-menu summary").getBoundingClientRect().right
+        - field("Ribbon banner", "select").getBoundingClientRect().right) < 1`),
+      "The watermark field fits in the same column as the ribbon select",
     );
     const cardTypes = await evaluate<string[]>('[...field("Card type", "select").options].map(option => option.value)');
     for (const [ribbon, alignment, titleX, subtitleX] of [
@@ -417,9 +526,10 @@ await runBrowser(
       ["None", "balanced", 336, 336],
       ["None", "left", 68, 68],
     ] as const) {
+      await evaluate(`setSelect("Ribbon banner", "${ribbon}"); setSelect("Text alignment", "${alignment}")`);
       for (const type of cardTypes) {
         await evaluate(`setSelect("Card type", ${JSON.stringify(type)})`);
-        await evaluate(`setSelect("Ribbon banner", "${ribbon}"); setSelect("Text alignment", "${alignment}")`);
+        assert(await evaluate(`field("Ribbon banner", "select").value === "${ribbon}"`), `${type} keeps the ${ribbon} ribbon choice`);
         assert(
           await evaluate(`headerLines.length === 2 && headerLines[0].x === ${titleX} && headerLines[0].y === 138
             && headerLines[1].x === ${subtitleX} && headerLines[1].y === 171`),
@@ -427,5 +537,115 @@ await runBrowser(
         );
       }
     }
+    await evaluate(`
+      const body = document.querySelector("textarea");
+      body.value = "Too much text to fit on this card. ".repeat(50);
+      body.dispatchEvent(new Event("input", { bubbles: true }));
+    `);
+    assert(
+      await evaluate(`!${saveButton}.disabled
+        && document.querySelector(".status").textContent.includes("Shorten the main content")`),
+      "Oversized main content shows a warning and allows PNG export",
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG matches the preview with oversized main content");
+
+    await evaluate(`
+      setSelect("Body typeface", "Arial");
+      setValue(field("Body", "textarea"), "Agyp\\nAgyp");
+      setValue(field("Font size (px)"), 42);
+      setValue(field("Line height (px)"), 18);
+    `);
+    assert(
+      await evaluate(`!${saveButton}.disabled
+        && document.querySelector(".status").textContent.includes("Increase the line height to keep the main text from overlapping")`),
+      "Overlapping body text shows a line-height warning and allows PNG export",
+    );
+    await evaluate('setValue(field("Line height (px)"), 48)');
+    assert(await evaluate(fits), "Increasing the line height clears the overlap warning");
+
+    await evaluate('setSelect("Body background", "Custom")');
+    await evaluate(`
+      new Promise(resolve => {
+        const image = document.createElement("canvas");
+        image.width = image.height = 100;
+        const black = image.getContext("2d");
+        black.fillRect(0, 0, image.width, image.height);
+        image.toBlob(blob => {
+          const upload = new DataTransfer();
+          upload.items.add(new File([blob], "black.png", { type: "image/png" }));
+          const picker = document.querySelector('input[type="file"]');
+          picker.files = upload.files;
+          picker.dispatchEvent(new Event("change", { bubbles: true }));
+          resolve();
+        });
+      })
+    `);
+    await waitFor('Boolean(field("Body text color", "select"))');
+    assert(
+      await evaluate(`field("Body text color", "select").value === "auto"
+        && bodyPixels().every((value, index) => index % 4 === 3 || value === 0)`),
+      "Custom image text defaults to Auto and follows the underlying body color",
+    );
+    await evaluate('setSelect("Body text color", "light")');
+    assert(
+      await evaluate(`bodyPixels().some((value, index) => index % 4 === 0 && value > 240)
+        && ctx.getImageData(2, 220, 1, 1).data[0] === 0`),
+      "Light body text is visible on a black custom image without changing the image",
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG preserves the chosen contrast on a custom image");
+    await evaluate('setSelect("Body text color", "dark")');
+    assert(
+      await evaluate("bodyPixels().every((value, index) => index % 4 === 3 || value === 0)"),
+      "Dark body text switches the ink back to black",
+    );
+
+    await evaluate(`
+      setSelect("Text size preset", "Autofit");
+      setValue(field("Body", "textarea"), "Autofit this body text with some **emphasis**. ".repeat(12));
+      window.measuredText = 0;
+      const measureText = ctx.measureText;
+      ctx.measureText = function(...args) {
+        measuredText++;
+        return measureText.call(this, ...args);
+      };
+    `);
+    assert(await evaluate("measuredText > 0"), "Autofit measures new body text");
+    await evaluate('measuredText = 0; setValue(document.querySelector("input[aria-label=Opacity]"), 70)');
+    assert(
+      await evaluate("measuredText === 0 && ctx.getImageData(2, 220, 1, 1).data[0] > 0"),
+      "Changing image opacity repaints the card without measuring text again",
+    );
+    await evaluate(`
+      setValue(document.querySelector("input[aria-label='Horizontal position']"), 25);
+      setValue(document.querySelector("input[aria-label='Vertical position']"), -15);
+      setValue(document.querySelector("input[aria-label='Scale']"), 150);
+    `);
+    await frames();
+    await evaluate('[...document.querySelectorAll("button")].find(button => button.textContent.trim() === "Reset image position").click()');
+    assert(
+      await evaluate(`["Horizontal position", "Vertical position", "Scale", "Opacity"]
+        .map(name => Number(document.querySelector('input[aria-label="' + name + '"]').value)).join() === "0,0,100,70"
+        && field("Body text color", "select").value === "dark"`),
+      "Reset centers the image at its original scale and preserves opacity and text color",
+    );
+    await evaluate(`
+      setSelect("Body background", "Paper");
+      setValue(field("Body", "textarea"), Array(16).fill("A short paragraph.").join("\\n\\n"));
+    `);
+    assert(await evaluate('field("Font size (px)").valueAsNumber === 16'), "Autofit reaches its smallest size for the transition test");
+    await evaluate('window.autofitPixels = cardPixels(); setSelect("Text size preset", "Custom")');
+    assert(
+      await evaluate(`field("Line height (px)").valueAsNumber === 17.6
+        && field("Paragraph gap (px)").valueAsNumber < 29
+        && cardPixels().every((value, index) => value === autofitPixels[index])`),
+      "Switching from Autofit to Custom preserves line height, paragraph spacing, and the rendered pixels",
+    );
+
+    await viewport(390, 844);
+    await evaluate("scrollTo({ top: innerHeight / 2 + 10, behavior: 'instant' })");
+    await waitFor("Boolean(document.querySelector('button[aria-label=\"Back to top\"]'))");
+    await evaluate("document.querySelector('button[aria-label=\"Back to top\"]').click()");
+    await waitFor("scrollY === 0 && !document.querySelector('button[aria-label=\"Back to top\"]')");
+    assert(await evaluate("scrollY === 0"), "Back to top returns mobile editors to the preview");
   },
 );

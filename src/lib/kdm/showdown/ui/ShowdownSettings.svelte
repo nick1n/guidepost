@@ -68,8 +68,10 @@
         <ToggleButton
           style={`min-block-size: ${option.size}`}
           pressed={display.settings.density === option.value}
-          onclick={() => (display.settings.density = option.value)}>{option.label}</ToggleButton
+          onclick={() => (display.settings.density = option.value)}
         >
+          {option.label}
+        </ToggleButton>
       {/each}
     </div>
   </fieldset>
@@ -95,8 +97,10 @@
         <a
           href={resolve(theme.href)}
           aria-current={page.route.id === theme.href ? "page" : undefined}
-          onclick={(event) => onnavigate(event, resolve(theme.href))}>{theme.label}</a
+          onclick={(event) => onnavigate(event, resolve(theme.href))}
         >
+          {theme.label}
+        </a>
       {/each}
     </nav>
   </fieldset>
@@ -127,7 +131,6 @@
       </div>
     </dl>
   </details>
-  <p>Design preview. Rules and setup are illustrative.</p>
 </section>
 
 <style>
@@ -154,7 +157,6 @@
     min-inline-size: 0;
   }
   legend {
-    margin-block-end: 0.5rem;
     font-weight: var(--font-bold);
     font-size: var(--text-md);
   }

@@ -1,8 +1,7 @@
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { optimizePngUrl } from "#routes/kdm/reference-card/png-export.ts";
+import { optimizePng } from "#routes/kdm/reference-card/png-export.ts";
 
-const prefix = "data:image/png;base64,";
 const signature = Buffer.from("89504e470d0a1a0a", "hex");
 
 function chunk(type: string, data: Buffer) {
@@ -49,7 +48,7 @@ describe("lossless PNG export", () => {
       chunk("IDAT", deflated.subarray(500)),
       end,
     ]);
-    const output = Buffer.from(optimizePngUrl(prefix + original.toString("base64")).slice(prefix.length), "base64");
+    const output = Buffer.from(optimizePng(original));
 
     expect(output.length).toBeLessThan(original.length);
     const imageData = signature.length + header.length + profile.length;
@@ -75,7 +74,7 @@ describe("lossless PNG export", () => {
       chunk("IDAT", deflateSync(scanlines, { level: 0 })),
       chunk("IEND", Buffer.alloc(0)),
     ]);
-    const output = Buffer.from(optimizePngUrl(prefix + original.toString("base64")).slice(prefix.length), "base64");
+    const output = Buffer.from(optimizePng(original));
 
     expect(output.length).toBeLessThan(original.length);
     expect(output[25]).toBe(2);
@@ -95,7 +94,6 @@ describe("lossless PNG export", () => {
       chunk("IDAT", Buffer.from("78da6300010000050001", "hex")),
       chunk("IEND", Buffer.alloc(0)),
     ]);
-    const url = prefix + original.toString("base64");
-    expect(optimizePngUrl(url)).toBe(url);
+    expect(optimizePng(original)).toBe(original);
   });
 });

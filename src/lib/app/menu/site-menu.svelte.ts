@@ -2,6 +2,7 @@
 
 export class SiteMenu {
   open = $state(false);
+  updateAvailable = $state(false);
   onopen: Noop = () => {};
   onclose: Noop = () => {};
   onback = $state<Noop | undefined>();

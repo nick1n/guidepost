@@ -1,6 +1,7 @@
 import { cardDefaults, cardTypes, type Card } from "./card";
 
 type CardTemplate = Partial<Card> & Pick<Card, "type" | "title" | "content"> & { label?: string };
+const presetHeaderFields = ["type", "headerTop", "headerBottom", "headerWatermarks"] as const satisfies readonly (keyof Card)[];
 
 const knockedDown = {
   type: "Custom",
@@ -12,21 +13,6 @@ const knockedDown = {
 } satisfies CardTemplate;
 
 const cardTemplates = {
-  "glass-mask": {
-    type: "Fighting art",
-    title: "Glass Mask",
-    content:
-      "When you **depart**, you lightly cut your ears, rub blood all over your face, and wait for it to dry.\n\nGain +3 insanity.\n\nIf you have **Face Painting**, you create a seal between your glass mask and armor.\nGain an additional +3 insanity.",
-    footer: "- When You Depart -",
-  },
-  "devils-melody": {
-    type: "Secret fighting art",
-    title: "Devil's Melody",
-    content:
-      "**Ballad of the Devil's Melody [4]:**\nGain +10 survival, +10 insanity, +1 movement token, and +1 speed token.\n---\nAt the start of each round, the monster suffers an automatic wound and each survivor suffers a random severe injury.",
-    footer: "- At the start of each round -",
-    ribbon: "Smog Singers",
-  },
   analyze: {
     type: "Ability",
     title: "Analyze",
@@ -37,12 +23,42 @@ const cardTemplates = {
     bodySizeStep: "Large",
     edgeRules: true,
   },
+  martyr: {
+    type: "Disorder",
+    title: "Martyr",
+    content:
+      "You are **guardless**.\nWhen you die during the showdown, nominate another survivor on the showdown board to gain this disorder.",
+    footer: "- When you die -",
+  },
+  "glass-mask": {
+    type: "Fighting art",
+    title: "Glass Mask",
+    content:
+      "When you **depart**, you lightly cut your ears, rub blood all over your face, and wait for it to dry.\n\nGain +3 insanity.\n\nIf you have **Face Painting**, you create a seal between your glass mask and armor.\nGain an additional +3 insanity.",
+    footer: "- When You Depart -",
+  },
   guardless: {
     type: "Impairment",
     title: "Guardless",
     content: "You may not dodge, block, deflect, or ignore hits.\nAttack rolls can still miss you.",
-    typeface: "Nimbus",
+    bodySizeStep: "Extra large",
     edgeRules: true,
+  },
+  "devils-melody": {
+    type: "Secret fighting art",
+    title: "Devil's Melody",
+    content:
+      "**Ballad of the Devil's Melody [4]:**\nGain +10 survival, +10 insanity, +1 movement token, and +1 speed token.\n---\nAt the start of each round, the monster suffers an automatic wound and each survivor suffers a random severe injury.",
+    footer: "- At the start of each round -",
+    ribbon: "Smog Singers",
+  },
+  "broken-rib": {
+    type: "Severe injury",
+    title: "Broken Rib",
+    subtitle: "severe body injury",
+    content: "It even hurts to breathe.\n\nSuffer -1 permanent speed.\n\nThis injury is permanent, and can be recorded multiple times.",
+    ribbon: "Injury Body",
+    bodySizeStep: "Large",
   },
   "armored-fist": {
     type: "Strain",
@@ -52,21 +68,6 @@ const cardTemplates = {
       "Requires Fist & Tooth Proficiency\n---\nYour Fist & Tooth attacks gain strength equal to the current armor value of your arms hit location.",
     footer: "- When You Attack -",
     edgeRules: true,
-  },
-  martyr: {
-    type: "Disorder",
-    title: "Martyr",
-    content:
-      "You are **guardless**.\nWhen you die during the showdown, nominate another survivor on the showdown board to gain this disorder.",
-    footer: "- When you die -",
-  },
-  "broken-rib": {
-    type: "Severe injury",
-    title: "Broken Rib",
-    subtitle: "severe body injury",
-    content: "It even hurts to breathe.\n\nSuffer -1 permanent speed.\n\nThis injury is permanent, and can be recorded multiple times.",
-    ribbon: "Injury Body",
-    bodySizeStep: "Large",
   },
   "knocked-down-survivors": {
     ...knockedDown,
@@ -106,3 +107,21 @@ export function cardFromTemplate(id: TemplateId): Card {
 }
 
 export const initialCard = cardFromTemplate("analyze");
+
+export function editedCardFields(card: Card, baseline: Card) {
+  const keys = Object.keys({ ...baseline, ...card }) as (keyof Card)[];
+  const changedType = card.type !== "Custom" && card.type !== baseline.type;
+  return keys.filter((key) => {
+    // A named preset may share values with the old template but still owns the whole header.
+    if (changedType && presetHeaderFields.some((field) => field === key)) return true;
+    if (key === "headerWatermarks") return card.headerWatermarks.join() !== baseline.headerWatermarks.join();
+    return card[key] !== baseline[key];
+  });
+}
+
+export function mergeTemplateEdits(template: Card, card: Card, baseline: Card) {
+  const edited = editedCardFields(card, baseline);
+  const carryEdits = (source: Card): Card => ({ ...template, ...Object.fromEntries(edited.map((key) => [key, source[key]])) });
+  // Retain the old baseline for carried fields so their edits survive subsequent template changes.
+  return { card: carryEdits(card), baseline: carryEdits(baseline) };
+}

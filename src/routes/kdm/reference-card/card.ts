@@ -51,6 +51,7 @@ const ribbonLabels = {
   "Smog Singers": "Smog Singers",
   "Morgan the Savior": "Morgan the Savior",
   "Snow the Savior": "Snow the Savior",
+  "The Gambler": "The Gambler",
   "Injury Arms": "Injury Arms",
   "Injury Legs": "Injury Legs",
   "Injury Waist": "Injury Waist",
@@ -86,35 +87,71 @@ export const backgrounds = [
   "Injury (Light)",
   "Custom",
 ] as const;
-export const bodyTypefaces = ["Template", "Amplitude", "Nimbus", "Arial"] as const;
+export const bodyTypefaces = ["Amplitude", "Nimbus", "Arial"] as const;
+export const bodyTextColors = { auto: "Auto", light: "Light", dark: "Dark" } as const;
+export const headerWatermarkLabels = {
+  Ability: "Swords",
+  "Fighting art": "Fists",
+  Impairment: "Shadows",
+  Strain: "Strain",
+} as const;
+type HeaderWatermark = keyof typeof headerWatermarkLabels;
+export const headerWatermarks = Object.keys(headerWatermarkLabels) as HeaderWatermark[];
 type Background = (typeof backgrounds)[number];
 type BodyTypeface = (typeof bodyTypefaces)[number];
 
-type CardTypeStyle = { headerTop: string; headerBottom: string; background: Background; ribbon: Ribbon };
-const fightingArtStyle = { headerTop: "#f76b5d", headerBottom: "#9a302d", background: "Paper", ribbon: "Watcher" } as const;
+type CardTypeStyle = {
+  headerTop: string;
+  headerBottom: string;
+  background: Background;
+  ribbon: Ribbon;
+  headerWatermarks: readonly HeaderWatermark[];
+};
+const fightingArtStyle = {
+  headerTop: "#f76b5d",
+  headerBottom: "#9a302d",
+  background: "Paper",
+  ribbon: "Watcher",
+  headerWatermarks: ["Fighting art"],
+} as const;
 export const cardTypes = {
+  Ability: { headerTop: "#24acde", headerBottom: "#2365b8", background: "Paper", ribbon: "Watcher", headerWatermarks: ["Ability"] },
+  Disorder: { headerTop: "#272727", headerBottom: "#2c2e3b", background: "Disorder (Dark)", ribbon: "Watcher", headerWatermarks: [] },
   "Fighting art": fightingArtStyle,
+  Impairment: { headerTop: "#93bc58", headerBottom: "#3b4855", background: "White", ribbon: "Watcher", headerWatermarks: ["Impairment"] },
   "Secret fighting art": fightingArtStyle,
-  Ability: { headerTop: "#24acde", headerBottom: "#2365b8", background: "Paper", ribbon: "Watcher" },
-  Impairment: { headerTop: "#93bc58", headerBottom: "#3b4855", background: "White", ribbon: "Watcher" },
-  Strain: { ...fightingArtStyle, background: "White", ribbon: "Strain" },
-  Disorder: { headerTop: "#272727", headerBottom: "#2c2e3b", background: "Disorder (Dark)", ribbon: "Watcher" },
-  "Severe injury": { headerTop: "#e74201", headerBottom: "#573845", background: "Injury (Dark)", ribbon: "Injury Head" },
-  Custom: { headerTop: "#695984", headerBottom: "#302940", background: "Paper", ribbon: "None" },
+  "Severe injury": {
+    headerTop: "#e74201",
+    headerBottom: "#573845",
+    background: "Injury (Dark)",
+    ribbon: "Injury Head",
+    headerWatermarks: ["Impairment"],
+  },
+  Strain: { ...fightingArtStyle, background: "White", ribbon: "Strain", headerWatermarks: ["Fighting art", "Strain"] },
+  Custom: { headerTop: "#695984", headerBottom: "#302940", background: "Paper", ribbon: "None", headerWatermarks: [] },
 } satisfies Record<string, CardTypeStyle>;
 
 export const bodyTypography = {
-  bodySize: { label: "Body text size", min: 16, max: 42, step: 0.125 },
-  lineHeight: { label: "Line height", min: 18, max: 64, step: 0.25 },
+  bodySize: { label: "Font size", min: 16, max: 42, step: 0.125 },
+  lineHeight: { label: "Line height", min: 17.6, max: 64, step: 0.25 },
   bodyOffset: { label: "Vertical offset", min: -120, max: 120, step: 0.25 },
   horizontalOffset: { label: "Horizontal offset", min: -24, max: 24, step: 0.25 },
   letterSpacing: { label: "Letter spacing", min: -3, max: 3, step: 0.0625 },
   paragraphGap: { label: "Paragraph gap", min: 0, max: 64, step: 0.25 },
 };
 type TypographyField = keyof typeof bodyTypography;
+const bodyTypographyDefaults = {
+  bodySize: 30,
+  lineHeight: 33,
+  bodyOffset: 0,
+  horizontalOffset: 0,
+  letterSpacing: -1,
+  paragraphGap: 29,
+} satisfies Record<TypographyField, number>;
+
 export const bodySizeSteps = [
   { label: "Small", offset: -6 },
-  { label: "Default", offset: 0 },
+  { label: "Medium", offset: 0 },
   { label: "Large", offset: 6 },
   { label: "Extra large", offset: 12 },
 ] as const;
@@ -128,8 +165,10 @@ export type Card = CardTypeStyle &
     subtitle: string;
     content: string;
     bodyColor: string;
+    bodyTextColor: keyof typeof bodyTextColors;
+    backgroundImage?: { bitmap: ImageBitmap; name: string; x: number; y: number; scale: number; opacity: number };
     typeface: BodyTypeface;
-    bodySizeStep: BodySizeStep;
+    bodySizeStep: BodySizeStep | "Autofit" | "Custom";
     alignment: "balanced" | "pretty" | "center" | "left";
     edgeRules: boolean;
     textOutline: boolean;
@@ -137,9 +176,11 @@ export type Card = CardTypeStyle &
   };
 
 export const cardDefaults = {
-  bodyColor: "#e8eded",
-  typeface: "Template",
-  bodySizeStep: "Default",
+  ...bodyTypographyDefaults,
+  bodyColor: "#ffffff",
+  bodyTextColor: "auto",
+  typeface: "Amplitude",
+  bodySizeStep: "Medium",
   alignment: "balanced",
   edgeRules: false,
   textOutline: false,
@@ -153,6 +194,8 @@ const ribbonWidth = 102;
 const ribbonHeight = 202;
 const ribbonStrip = 3405;
 const strainWatermark = ribbonStrip + 8 * ribbonHeight;
+const strainRibbonTop = strainWatermark + 206;
+const ribbonLeft = 95;
 const dividerMargin = 72;
 const dividerThickness = 2;
 const bodyPadding = 60;
@@ -169,7 +212,7 @@ const bodyFonts = {
 };
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-type Run = { text: string; font: string; spacing: string };
+type Run = { text: string; font: string; spacing: string; italic?: boolean };
 type MeasuredRun = Run & { width: number };
 type Word = { runs: Run[]; width: number; space?: MeasuredRun };
 type BodyRow =
@@ -199,8 +242,8 @@ function measureWords(ctx: CanvasRenderingContext2D, segments: InlineSegment[], 
   for (const segment of segments) {
     const icon = segment.kind === "icon";
     const weight = segment.kind === "strong" ? 700 : 400;
-    const italic = segment.kind === "em" ? "italic " : "";
-    const font = `${italic}${weight} ${size}px ${bodyFonts[typeface]}`;
+    const italic = segment.kind === "em";
+    const font = `${italic ? "italic " : ""}${weight} ${size}px ${bodyFonts[typeface]}`;
     // The source templates use wider, heavier emphasis than the browser's synthetic bold face.
     const spacing = `${letterSpacing + (segment.kind === "strong" ? size / 36 : 0)}px`;
     const parts = icon ? [KD_ICONS[segment.value]] : segment.value.split(/(\s+)/).filter(Boolean);
@@ -212,14 +255,14 @@ function measureWords(ctx: CanvasRenderingContext2D, segments: InlineSegment[], 
 
       // Only whitespace opens a new word, so markup boundaries cannot strand punctuation.
       if (!word) {
-        const gap = { text: " ", font, spacing };
+        const gap = { text: " ", font, spacing, italic };
         const space = words.length ? { ...gap, width: runWidth(ctx, gap) } : undefined;
         word = { runs: [], width: 0, space };
         words.push(word);
       }
       const run: Run = icon
         ? { text, font: `${size * inlineIconScale(segment.value)}px "KD Icons"`, spacing: "0px" }
-        : { text, font, spacing };
+        : { text, font, spacing, italic };
       word.runs.push(run);
       word.width += runWidth(ctx, run);
     }
@@ -391,7 +434,8 @@ function wrapBodyLine(ctx: CanvasRenderingContext2D, segments: InlineSegment[], 
   return rows;
 }
 
-function layoutBody(ctx: CanvasRenderingContext2D, blocks: BodyBlock[], size: number, style: BodyStyle) {
+function layoutBody(ctx: CanvasRenderingContext2D, blocks: BodyBlock[], style: BodyStyle) {
+  const { size, lineHeight, paragraphGap } = style;
   // Keep the outer dividers as layout anchors even when they are hidden.
   const rows: BodyRow[] = [{ kind: "edge" }];
   for (const [index, block] of blocks.entries()) {
@@ -405,8 +449,8 @@ function layoutBody(ctx: CanvasRenderingContext2D, blocks: BodyBlock[], size: nu
   rows.push({ kind: "edge" });
 
   const heights = {
-    line: style.lineHeight * (size / style.size),
-    gap: style.paragraphGap * (size / style.size),
+    line: lineHeight,
+    gap: paragraphGap,
     rule: size,
     edge: Math.round(size * 0.62),
   };
@@ -424,7 +468,7 @@ const headers: Record<CardType, Header> = {
   Ability: { layer: 1603, sourceHeight: 207, watermark: 2657, divider: "#232323" },
   Disorder: { layer: 1812, sourceHeight: 206, divider: "#b3b3b3" },
   Impairment: { layer: 2021, sourceHeight: 207, watermark: 2862, divider: "#232323" },
-  "Severe injury": { layer: 2230, sourceHeight: 207, watermark: 3071, divider: "#b3b3b3" },
+  "Severe injury": { layer: 2230, sourceHeight: 207, divider: "#b3b3b3" },
   Custom: { layer: 1394, sourceHeight: 209, divider: "#161419" },
 };
 
@@ -543,9 +587,12 @@ function drawInjuryRibbon(ctx: CanvasRenderingContext2D, icon: KdIconName) {
 const titleOutline = { stroke: "rgba(0, 0, 0, 0.72)", width: 1.6, shadow: "rgba(0, 0, 0, 0.85)", blur: 4.1, offset: 1 };
 const subtitleOutline = { stroke: "rgba(0, 0, 0, 0.71)", width: 1.5, shadow: "rgba(0, 0, 0, 0.6)", blur: 2, offset: 0.7 };
 
-function withTypographicApostrophes(text: string) {
-  // Silverado's straight apostrophe has wide side bearings.
-  return text.replace(/([\p{L}\p{M}\p{N}])'/gu, "$1’");
+function withTypographicQuotes(text: string) {
+  // Silverado's straight quotes have wide side bearings.
+  return text
+    .replace(/([\p{L}\p{M}\p{N}])'/gu, "$1’")
+    .replace(/(^|[\s\p{Ps}\p{Pd}])"(?=\S)/gu, "$1“")
+    .replace(/"/g, "”");
 }
 
 function drawHeaderText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, outline: typeof titleOutline) {
@@ -564,14 +611,11 @@ function drawHeaderText(ctx: CanvasRenderingContext2D, text: string, x: number, 
 }
 
 function drawHeader(ctx: CanvasRenderingContext2D, card: Card, atlas: CanvasImageSource, header: Header) {
-  const { headerTop: top, headerBottom: bottom } = cardTypes[card.type];
-  if (card.type !== "Custom" && card.headerTop === top && card.headerBottom === bottom) {
+  const { headerTop: top, headerBottom: bottom, headerWatermarks: presetWatermarks } = cardTypes[card.type];
+  const watermarks = card.headerWatermarks;
+  if (card.type !== "Custom" && card.headerTop === top && card.headerBottom === bottom && watermarks.join() === presetWatermarks.join()) {
     ctx.fillStyle = top;
     ctx.fillRect(0, 0, cardSize, headerHeight);
-    if (card.type === "Severe injury") {
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, headerHeight - 2, cardSize, 2);
-    }
     ctx.drawImage(atlas, 0, header.layer, cardSize, header.sourceHeight, 0, 0, cardSize, headerHeight);
   } else {
     const gradient = ctx.createLinearGradient(0, 25, 0, headerHeight - 4);
@@ -579,15 +623,19 @@ function drawHeader(ctx: CanvasRenderingContext2D, card: Card, atlas: CanvasImag
     gradient.addColorStop(1, card.headerBottom);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, cardSize, headerHeight);
-    if (header.watermark !== undefined) {
-      ctx.drawImage(atlas, 0, header.watermark, cardSize, header.sourceHeight - 4, 0, 0, cardSize, headerHeight - 4);
+    for (const name of watermarks) {
+      if (name === "Strain") continue;
+      const { watermark, sourceHeight } = headers[name];
+      if (watermark !== undefined) {
+        ctx.drawImage(atlas, 0, watermark, cardSize, sourceHeight - 4, 0, 0, cardSize, headerHeight - 4);
+      }
     }
     ctx.fillStyle = header.divider;
     ctx.fillRect(0, headerHeight - 4, cardSize, 4);
   }
 
   const headerArtHeight = headerHeight - 3;
-  if (card.type === "Strain" || card.ribbon === "Strain") {
+  if (watermarks.includes("Strain")) {
     ctx.save();
     ctx.globalCompositeOperation = "multiply";
     ctx.drawImage(atlas, 0, strainWatermark, cardSize, 206, 0, 0, cardSize, headerArtHeight);
@@ -600,36 +648,23 @@ function drawHeader(ctx: CanvasRenderingContext2D, card: Card, atlas: CanvasImag
     drawInjuryRibbon(ctx, injuryIcon);
   } else if (card.ribbon.startsWith("Knowledge ")) {
     drawKnowledgeRibbon(ctx, card.ribbon.slice("Knowledge ".length));
+  } else if (card.ribbon === "Strain") {
+    const ribbonOffset = 12;
+    const fadeStart = 76;
+    const artworkTop = 94;
+    const height = headerArtHeight - ribbonOffset;
+    ctx.drawImage(atlas, 0, strainRibbonTop, ribbonWidth, height, ribbonLeft, ribbonOffset, ribbonWidth, height);
+
+    const fill = ctx.createLinearGradient(0, fadeStart, 0, artworkTop);
+    fill.addColorStop(0, "#121115");
+    fill.addColorStop(1, "#12111500");
+    ctx.fillStyle = fill;
+    ctx.fillRect(ribbonLeft + 11, 0, 67, artworkTop);
   } else if (hasRibbon) {
     const slot = ribbons.indexOf(card.ribbon);
     const sourceX = (slot % 6) * ribbonWidth;
     const sourceY = ribbonStrip + Math.floor(slot / 6) * ribbonHeight;
-    const ribbonLeft = 95;
-    const strain = card.ribbon === "Strain";
-    const height = strain ? headerArtHeight : ribbonHeight;
-    const offset = strain ? 24 : 0;
-    const sourceOffset = (offset / height) * ribbonHeight;
-    if (offset) {
-      // Trim the pale extraction fringe while keeping the original fabric and emblem.
-      ctx.save();
-      ctx.clip(
-        new Path2D(
-          "M106 0H173V159Q173 162 169 165L157.5 175Q153 178.5 151 183Q149 188.5 144 192Q151 198 152 206H126Q126.5 198.5 134 192Q129.5 188.5 127.5 183Q125 177.5 121.5 174.5L109 164Q106 161.5 106 159Z",
-        ),
-      );
-      // Mirror the top fabric to keep the lowered ribbon attached to the card edge.
-      ctx.save();
-      ctx.translate(0, offset);
-      ctx.scale(1, -1);
-      ctx.drawImage(atlas, sourceX, sourceY, ribbonWidth, sourceOffset, ribbonLeft, 0, ribbonWidth, offset);
-      ctx.restore();
-    }
-    ctx.drawImage(atlas, sourceX, sourceY, ribbonWidth, ribbonHeight - sourceOffset, ribbonLeft, offset, ribbonWidth, height - offset);
-    if (offset) {
-      // The first atlas row is translucent. Cover the join with the opaque rows immediately below it.
-      ctx.drawImage(atlas, sourceX, sourceY + 1, ribbonWidth, 2, ribbonLeft, offset - 1, ribbonWidth, 2);
-      ctx.restore();
-    }
+    ctx.drawImage(atlas, sourceX, sourceY, ribbonWidth, ribbonHeight, ribbonLeft, 0, ribbonWidth, ribbonHeight);
   }
 
   const centered = !hasRibbon && card.alignment !== "left";
@@ -640,7 +675,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, card: Card, atlas: CanvasImag
   ctx.textBaseline = "alphabetic";
   ctx.letterSpacing = "0px";
   ctx.font = `52px ${headingFont}`;
-  drawHeaderText(ctx, withTypographicApostrophes(card.title), x, 138, titleOutline);
+  drawHeaderText(ctx, withTypographicQuotes(card.title), x, 138, titleOutline);
   ctx.letterSpacing = "-1px";
   ctx.font = `24px ${bodyFonts.Amplitude}`;
   drawHeaderText(ctx, card.subtitle, hasRibbon ? x + 1 : x, 171, subtitleOutline);
@@ -673,6 +708,25 @@ function drawBodyBackground(ctx: CanvasRenderingContext2D, card: Card, atlas: Ca
   if (card.background === "White") ctx.fillStyle = "#fdfdfd";
   if (card.background === "Custom") ctx.fillStyle = card.bodyColor;
   ctx.fillRect(0, headerHeight, cardSize, height);
+  if (card.background === "Custom" && card.backgroundImage) {
+    const { bitmap, x, y, scale, opacity } = card.backgroundImage;
+    const zoom = Math.max(cardSize / bitmap.width, height / bitmap.height) * (scale / 100);
+    const width = bitmap.width * zoom;
+    const imageHeight = bitmap.height * zoom;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, headerHeight, cardSize, height);
+    ctx.clip();
+    ctx.globalAlpha = opacity / 100;
+    ctx.drawImage(
+      bitmap,
+      (cardSize - width) / 2 + (x / 100) * cardSize,
+      headerHeight + (height - imageHeight) / 2 + (y / 100) * height,
+      width,
+      imageHeight,
+    );
+    ctx.restore();
+  }
   if (card.background === "Paper") {
     ctx.drawImage(atlas, 0, 0, cardSize, height, 0, headerHeight, cardSize, height);
   } else if (artwork) {
@@ -721,51 +775,92 @@ type BodyStyle = {
   left: number;
 };
 
-function fitBody(ctx: CanvasRenderingContext2D, card: Card, availableHeight: number, horizontalOffset: number) {
-  const blocks = parseMarkdown(card.content).map<BodyBlock>((block) =>
+type BodySize = Pick<Card, "bodySize" | "bodySizeStep" | "lineHeight">;
+type BodyLayoutOptions = BodySize &
+  Pick<Card, "content" | "typeface" | "alignment" | "textOutline" | "horizontalOffset" | "letterSpacing" | "paragraphGap"> & {
+    availableHeight: number;
+  };
+
+type CardLayouts = {
+  atlas: CanvasImageSource;
+  body?: { options: BodyLayoutOptions; measured: ReturnType<typeof fitBody> };
+  footer?: { text: string; alignment: Card["alignment"]; lines: string[] };
+};
+
+// Canvas text measurements depend on the context and the fonts loaded with the atlas.
+const cardLayouts = new WeakMap<CanvasRenderingContext2D, CardLayouts>();
+
+export function bodySizeForPreset(
+  card: BodySize,
+  preset = bodySizeSteps.find(({ label }) => label === card.bodySizeStep) ?? bodySizeSteps[1],
+) {
+  if (card.bodySizeStep === "Custom") {
+    return { size: typographyValue(card, "bodySize"), lineHeight: typographyValue(card, "lineHeight") };
+  }
+  const size = bodyTypographyDefaults.bodySize + preset.offset;
+  return { size, lineHeight: bodyTypographyDefaults.lineHeight * (size / bodyTypographyDefaults.bodySize) };
+}
+
+function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
+  const { availableHeight, typeface, alignment, textOutline, bodySizeStep, content } = options;
+  const blocks = parseMarkdown(content).map<BodyBlock>((block) =>
     block.kind === "rule" ? block : { kind: "paragraph", lines: block.text.split("\n").map(parseInline) },
   );
-  const disorder = card.type === "Disorder";
-  const typeface = card.typeface === "Template" ? (disorder ? "Nimbus" : "Amplitude") : card.typeface;
-  const baseSize = typographyOverride(card, "bodySize") ?? (disorder ? 33 : 30);
-  const lineHeight = typographyOverride(card, "lineHeight");
-  const paragraphGap = typographyOverride(card, "paragraphGap");
+  const paragraphGap = typographyValue(options, "paragraphGap");
+  const horizontalOffset = typographyValue(options, "horizontalOffset");
   const minimumSize = bodyTypography.bodySize.min;
   const baseStyle = {
-    alignment: card.alignment,
+    alignment,
     typeface,
-    letterSpacing: typographyOverride(card, "letterSpacing") ?? (typeface === "Amplitude" ? -1 : 0),
+    letterSpacing: typographyValue(options, "letterSpacing"),
   };
-  const styleAtStep = (index: number): BodyStyle => {
-    const size = Math.max(minimumSize, baseSize + bodySizeSteps[index].offset);
+  const styleAtSize = (size: number, lineHeight: number, gap: number): BodyStyle => {
     // Leave room for glyph overhang and for the outline beyond the measured text advance.
-    const inset = bodyPadding + Math.ceil(size / 8 + (card.textOutline ? (size * bodyOutlineScale) / 2 : 0));
+    const inset = bodyPadding + Math.ceil(size / 8 + (textOutline ? (size * bodyOutlineScale) / 2 : 0));
     const left = Math.max(inset, leftTextMargin + horizontalOffset);
-    const width = card.alignment === "left" ? cardSize - inset - left : cardSize - 2 * (inset + Math.abs(horizontalOffset));
+    const width = alignment === "left" ? cardSize - inset - left : cardSize - 2 * (inset + Math.abs(horizontalOffset));
     return {
       ...baseStyle,
       size,
-      lineHeight: lineHeight ?? Math.round(size * (disorder ? 1.15 : 1.1)),
-      paragraphGap: paragraphGap ?? Math.round(size * 0.95),
+      lineHeight,
+      paragraphGap: gap,
       width,
       left,
     };
   };
+  const styleAtStep = (preset?: (typeof bodySizeSteps)[number]) => {
+    const { size, lineHeight } = bodySizeForPreset(options, preset);
+    return styleAtSize(size, lineHeight, paragraphGap);
+  };
 
-  const requestedStep = card.bodySizeStep ?? cardDefaults.bodySizeStep;
-  let stepIndex = bodySizeSteps.findIndex(({ label }) => label === requestedStep);
-  let style = styleAtStep(stepIndex);
-  let layout = layoutBody(ctx, blocks, style.size, style);
-  while (layout.height > availableHeight && stepIndex > 0) {
+  const autofit = bodySizeStep === "Autofit";
+  let stepIndex = bodySizeSteps.length - 1;
+  let style = styleAtStep(autofit ? bodySizeSteps[stepIndex] : undefined);
+  let layout = layoutBody(ctx, blocks, style);
+  while (autofit && layout.height > availableHeight && stepIndex > 0) {
     stepIndex--;
-    style = styleAtStep(stepIndex);
-    layout = layoutBody(ctx, blocks, style.size, style);
+    style = styleAtStep(bodySizeSteps[stepIndex]);
+    layout = layoutBody(ctx, blocks, style);
   }
   // Keep the finer fitting range once the smallest preset is selected.
-  while (layout.height > availableHeight && layout.size > minimumSize) {
-    layout = layoutBody(ctx, blocks, Math.max(minimumSize, layout.size - 1), style);
+  const smallestPreset = style;
+  while (autofit && layout.height > availableHeight && style.size > minimumSize) {
+    const size = Math.max(minimumSize, style.size - 1);
+    const ratio = size / smallestPreset.size;
+    style = styleAtSize(size, Math.max(bodyTypography.lineHeight.min, smallestPreset.lineHeight * ratio), paragraphGap * ratio);
+    layout = layoutBody(ctx, blocks, style);
   }
-  return { layout, bodySizeStep: bodySizeSteps[stepIndex].label, left: style.left };
+  return { layout, left: style.left };
+}
+
+function getBodyLayout(ctx: CanvasRenderingContext2D, layouts: CardLayouts, options: BodyLayoutOptions) {
+  const previous = layouts.body;
+  const fields = Object.keys(options) as (keyof BodyLayoutOptions)[];
+  if (previous && fields.every((field) => previous.options[field] === options[field])) return previous.measured;
+
+  const measured = fitBody(ctx, options);
+  layouts.body = { options, measured };
+  return measured;
 }
 
 function positionBodyRows({ rows, heights }: ReturnType<typeof layoutBody>, top: number) {
@@ -798,29 +893,49 @@ function positionBodyRows({ rows, heights }: ReturnType<typeof layoutBody>, top:
   return centers;
 }
 
-function drawBody(ctx: CanvasRenderingContext2D, card: Card, atlas: CanvasImageSource, bottom: number, backgroundBottom: number) {
-  const dark = drawBodyBackground(ctx, card, atlas, backgroundBottom);
+function drawBody(ctx: CanvasRenderingContext2D, card: Card, layouts: CardLayouts, bottom: number, backgroundBottom: number) {
+  const darkBackground = drawBodyBackground(ctx, card, layouts.atlas, backgroundBottom);
+  const textColor = card.background === "Custom" && card.backgroundImage ? card.bodyTextColor : "auto";
+  const lightText = textColor === "light" || (textColor === "auto" && darkBackground);
   const availableHeight = bottom - headerHeight - 2 * bodyVerticalPadding;
-  const horizontalOffset = typographyOverride(card, "horizontalOffset") ?? -1;
+  const horizontalOffset = typographyValue(card, "horizontalOffset");
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  const { layout, bodySizeStep, left: textLeft } = fitBody(ctx, card, availableHeight, horizontalOffset);
+  const { layout, left: textLeft } = getBodyLayout(ctx, layouts, {
+    availableHeight,
+    content: card.content,
+    typeface: card.typeface,
+    alignment: card.alignment,
+    textOutline: card.textOutline,
+    bodySizeStep: card.bodySizeStep,
+    bodySize: card.bodySize,
+    lineHeight: card.lineHeight,
+    horizontalOffset,
+    letterSpacing: card.letterSpacing,
+    paragraphGap: card.paragraphGap,
+  });
 
   const { rows, heights, height } = layout;
   const fits = height <= availableHeight;
   const inset = Math.min(height, availableHeight);
-  const offset = typographyOverride(card, "bodyOffset") ?? (card.type === "Severe injury" ? 2 : 0);
+  const offset = typographyValue(card, "bodyOffset");
   const slack = (availableHeight - inset) / 2;
   const top = (headerHeight + bottom - inset - heights.edge) / 2 + Math.max(-slack, Math.min(slack, offset));
   const centers = positionBodyRows(layout, top);
   ctx.beginPath();
   ctx.rect(bodyPadding, headerHeight, cardSize - 2 * bodyPadding, bottom - headerHeight);
   ctx.clip();
-  ctx.strokeStyle = dark ? "#000" : "#fff";
+  ctx.strokeStyle = lightText ? "#000" : "#fff";
   ctx.lineWidth = layout.size * bodyOutlineScale;
   ctx.lineJoin = "round";
-  const inkMargin = bodyPadding + (card.textOutline ? ctx.lineWidth / 2 : 0);
+  const strokeInset = card.textOutline ? ctx.lineWidth / 2 : 0;
+  const inkMargin = bodyPadding + strokeInset;
+  let previousInkBottom = -Infinity;
+  let bodyOverlap = false;
+  let bodyClipped = false;
+  const textFill = lightText ? "#fff" : "#000";
+  const italicFill = lightText ? "#ccc" : "#333";
 
   // Draw all outlines before any fills so adjacent runs cannot cover each other with their strokes.
   const textPasses = card.textOutline ? [ctx.strokeText, ctx.fillText] : [ctx.fillText];
@@ -829,34 +944,41 @@ function drawBody(ctx: CanvasRenderingContext2D, card: Card, atlas: CanvasImageS
     if (row.kind === "line") {
       const preferredLeft = card.alignment === "left" ? textLeft : (cardSize - row.width) / 2 + horizontalOffset;
       const left = Math.max(inkMargin - row.inkLeft, Math.min(cardSize - inkMargin - row.inkRight, preferredLeft));
-      ctx.fillStyle = dark ? "#fff" : "#000";
+      const inkTop = middle + row.inkTop;
+      const inkBottom = middle + row.inkBottom;
+      bodyOverlap ||= inkTop < previousInkBottom;
+      previousInkBottom = Math.max(previousInkBottom, inkBottom);
+      bodyClipped ||=
+        inkTop - strokeInset < headerHeight || inkBottom + strokeInset > bottom || row.inkRight - row.inkLeft > cardSize - 2 * inkMargin;
       for (const drawText of textPasses) {
+        const isFill = drawText === ctx.fillText;
         let x = left;
         for (const run of row.runs) {
           setFont(ctx, run);
+          if (isFill) ctx.fillStyle = run.italic ? italicFill : textFill;
           drawText.call(ctx, run.text, x, middle);
           x += run.width;
         }
       }
     } else if (row.kind === "rule" || (row.kind === "edge" && card.edgeRules)) {
-      ctx.fillStyle = dark ? "#f5f0fa48" : "#131b2010";
+      ctx.fillStyle = lightText ? "#f5f0fa48" : "#131b2010";
       ctx.fillRect(dividerMargin, middle - dividerThickness / 2, cardSize - 2 * dividerMargin, dividerThickness);
     }
   }
 
   ctx.restore();
-  return { fits, bodySizeStep };
+  return { fits, bodyOverlap, bodyClipped, size: layout.size, lineHeight: heights.line, paragraphGap: heights.gap };
 }
 
-function typographyOverride(card: Card, field: TypographyField) {
+function typographyValue(card: Partial<Record<TypographyField, number>>, field: TypographyField) {
   const value = card[field];
-  if (value === undefined || !Number.isFinite(value)) return;
+  if (value === undefined || !Number.isFinite(value)) return bodyTypographyDefaults[field];
   const { min, max } = bodyTypography[field];
   return Math.max(min, Math.min(max, value));
 }
 
 function wrapFooterLine(ctx: CanvasRenderingContext2D, text: string, alignment: Card["alignment"]) {
-  const words = withTypographicApostrophes(text.trim()).match(/\s*\S+/g);
+  const words = withTypographicQuotes(text.trim()).match(/\s*\S+/g);
   if (!words) return [""];
 
   ctx.save();
@@ -903,18 +1025,28 @@ function drawFooter(ctx: CanvasRenderingContext2D, atlas: CanvasImageSource, lin
 }
 
 export function drawCard(ctx: CanvasRenderingContext2D, card: Card, atlas: CanvasImageSource) {
+  let layouts = cardLayouts.get(ctx);
+  if (layouts?.atlas !== atlas) {
+    layouts = { atlas };
+    cardLayouts.set(ctx, layouts);
+  }
   ctx.clearRect(0, 0, cardSize, cardSize);
   const footer = card.footer.trim();
-  const footerLines = footer ? footer.split(/\r\n?|\n/).flatMap((line) => wrapFooterLine(ctx, line, card.alignment)) : [];
+  if (layouts.footer?.text !== footer || layouts.footer.alignment !== card.alignment) {
+    const lines = footer ? footer.split(/\r\n?|\n/).flatMap((line) => wrapFooterLine(ctx, line, card.alignment)) : [];
+    layouts.footer = { text: footer, alignment: card.alignment, lines };
+  }
+  const footerLines = layouts.footer.lines;
   const footerTop = baseFooterTop - Math.max(0, footerLines.length - 1) * footerLineHeight;
   const footerFits = footerTop >= headerHeight + 2 * bodyVerticalPadding;
   const hasFooter = footerFits && footerLines.length > 0;
   drawHeader(ctx, card, atlas, headers[card.type]);
   // A blank footer extends the background while retaining the base text area.
   const bodyBottom = hasFooter ? footerTop : baseFooterTop;
-  const body = drawBody(ctx, card, atlas, bodyBottom, hasFooter ? bodyBottom : cardSize);
+  const backgroundBottom = hasFooter ? bodyBottom : cardSize;
+  const body = drawBody(ctx, card, layouts, bodyBottom, backgroundBottom);
   if (hasFooter) drawFooter(ctx, atlas, footerLines, footerTop, card.alignment);
-  return { ...body, footerOverflow: !footerFits };
+  return { ...body, footerOverflow: !footerFits, backgroundHeight: backgroundBottom - headerHeight };
 }
 
 export function cardFilename(title: string) {

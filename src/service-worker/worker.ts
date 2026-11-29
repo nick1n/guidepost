@@ -55,6 +55,7 @@ const lifecycleOperation = <A>(operation: string, run: () => Promise<A>) =>
 const optional = <A>(effect: Effect.Effect<A, CacheError>) => effect.pipe(Effect.catchTag("WorkerCacheError", () => Effect.void));
 
 const isCachePage = Schema.is(Schema.Struct({ type: Schema.Literal("cache-page"), path: Schema.String }));
+const isActivateUpdate = Schema.is(Schema.Struct({ type: Schema.Literal("activate-update") }));
 
 function unavailable() {
   return new Response("This resource is unavailable. Check your connection and try again.", {
@@ -67,7 +68,8 @@ function unavailable() {
 export function createWorker(platform: Platform, options: Options) {
   const { dev, cacheName, appAssets, deferredAssets, collectionPath, catalogPath } = options;
   const open = cacheOperation("open", () => platform.caches.open(cacheName));
-  const add = (cache: AssetCache, path: string) => cacheOperation("add", () => cache.add(path));
+  const add = (cache: AssetCache, path: string) =>
+    cacheOperation("add", () => cache.add(new Request(new URL(path, platform.origin), { cache: "no-cache" })));
   const match = (cache: AssetCache, request: RequestInfo, ignoreSearch = false) =>
     cacheOperation("match", () => cache.match(request, { ignoreSearch }));
 
@@ -76,11 +78,20 @@ export function createWorker(platform: Platform, options: Options) {
     if (!cached) yield* add(cache, path);
   });
 
+  const retainVisitedPages = Effect.fn("ServiceWorker.retainVisitedPages")(function* (cache: AssetCache) {
+    if (dev) return;
+    const clients = yield* lifecycleOperation("matchAll", () => platform.clients.matchAll({ type: "window", includeUncontrolled: true }));
+    const visitedPaths = new Set(clients.map((client) => new URL(client.url).pathname).filter((path) => deferredAssets.has(path)));
+    if (visitedPaths.has(collectionPath)) visitedPaths.add(catalogPath);
+    yield* Effect.forEach(visitedPaths, (path) => optional(retainPage(cache, path)), { concurrency: "unbounded", discard: true });
+  });
+
   const install = Effect.fn("ServiceWorker.install")(function* () {
-    yield* lifecycleOperation("skipWaiting", () => platform.skipWaiting());
     const cache = yield* open;
     // A missing asset must not prevent the remaining shell assets from being cached.
     yield* Effect.forEach(appAssets, (path) => optional(add(cache, path)), { concurrency: "unbounded", discard: true });
+    // These tabs may close or go offline before a waiting worker activates.
+    yield* retainVisitedPages(cache).pipe(Effect.ignore);
   });
 
   const activate = Effect.fn("ServiceWorker.activate")(function* () {
@@ -90,18 +101,16 @@ export function createWorker(platform: Platform, options: Options) {
       (key) => cacheOperation("delete", () => platform.caches.delete(key)),
       { concurrency: "unbounded", discard: true },
     );
-    // Direct first visits happen before this worker controls requests.
-    const clients = dev
-      ? []
-      : yield* lifecycleOperation("matchAll", () => platform.clients.matchAll({ type: "window", includeUncontrolled: true }));
-    const visitedPaths = new Set(clients.map((client) => new URL(client.url).pathname).filter((path) => deferredAssets.has(path)));
-    if (visitedPaths.has(collectionPath)) visitedPaths.add(catalogPath);
-    const cache = yield* open;
-    yield* Effect.forEach(visitedPaths, (path) => optional(add(cache, path)), { concurrency: "unbounded", discard: true });
+    // Include any pages opened while the new shell was installing or waiting.
+    yield* Effect.flatMap(open, retainVisitedPages);
     yield* lifecycleOperation("claim", () => platform.clients.claim());
   });
 
-  const cachePage = Effect.fn("ServiceWorker.cachePage")(function* (data: unknown) {
+  const message = Effect.fn("ServiceWorker.message")(function* (data: unknown) {
+    if (isActivateUpdate(data)) {
+      yield* lifecycleOperation("skipWaiting", () => platform.skipWaiting());
+      return;
+    }
     if (dev || !isCachePage(data) || !deferredAssets.has(data.path)) return;
     yield* optional(Effect.flatMap(open, (cache) => retainPage(cache, data.path)));
   });
@@ -142,7 +151,7 @@ export function createWorker(platform: Platform, options: Options) {
     return request.method === "GET" && !(dev && request.mode === "navigate") && new URL(request.url).origin === platform.origin;
   }
 
-  return { install, activate, cachePage, respond, handles };
+  return { install, activate, message, respond, handles };
 }
 
 /** The browser owns each event's lifetime through waitUntil/respondWith, so no detached fibers are started here. */

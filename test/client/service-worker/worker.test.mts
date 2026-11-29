@@ -1,4 +1,4 @@
-import { assert, expect, it } from "@effect/vitest";
+﻿import { assert, expect, it } from "@effect/vitest";
 import { Cause, Deferred, Effect, Exit, Fiber, Logger } from "effect";
 import { vi } from "vitest";
 import { CacheError, createWorker, reportWorker, runWorker, type Platform } from "../../../src/service-worker/worker.ts";
@@ -45,6 +45,9 @@ function request(path = `${collectionPath}?cat=accessories`, mode: RequestMode =
   Object.defineProperty(request, "mode", { value: mode });
   return request;
 }
+
+const cachedPaths = (add: ReturnType<typeof fixture>["cache"]["add"]) =>
+  add.mock.calls.map(([input]) => new URL(input instanceof Request ? input.url : input, origin).pathname).sort();
 
 it.effect("preserves saved exchange rates across service worker updates", () =>
   Effect.gen(function* () {
@@ -169,7 +172,7 @@ it.effect("retains the catalog and collection HTML after a catalog request", () 
     assert.isDefined(result.retain);
     yield* result.retain;
     expect(cache.put).toHaveBeenCalledOnce();
-    expect(cache.add).toHaveBeenCalledWith(collectionPath);
+    expect(cache.add).toHaveBeenCalledWith(expect.objectContaining({ url: origin + collectionPath, cache: "no-cache" }));
   }),
 );
 
@@ -206,7 +209,7 @@ it.effect("defers lifecycle and cache operations until their effects run", () =>
     const { platform, cache, worker } = fixture();
     const install = worker.install();
     const activate = worker.activate();
-    const cachePage = worker.cachePage({ type: "cache-page", path: collectionPath });
+    const cachePage = worker.message({ type: "cache-page", path: collectionPath });
     const respond = worker.respond(request());
     expect(platform.skipWaiting).not.toHaveBeenCalled();
     expect(platform.caches.open).not.toHaveBeenCalled();
@@ -216,9 +219,9 @@ it.effect("defers lifecycle and cache operations until their effects run", () =>
     yield* activate;
     yield* cachePage;
     yield* respond;
-    expect(platform.skipWaiting).toHaveBeenCalledOnce();
+    expect(platform.skipWaiting).not.toHaveBeenCalled();
     expect(platform.clients.claim).toHaveBeenCalledOnce();
-    expect(cache.add).toHaveBeenCalledWith(collectionPath);
+    expect(cache.add).toHaveBeenCalledWith(expect.objectContaining({ url: origin + collectionPath, cache: "no-cache" }));
     expect(platform.fetch).toHaveBeenCalledOnce();
   }),
 );
@@ -226,12 +229,24 @@ it.effect("defers lifecycle and cache operations until their effects run", () =>
 it.effect("precaches shell assets individually so one missing asset cannot reject installation", () =>
   Effect.gen(function* () {
     const { platform, cache, worker } = fixture();
-    cache.add.mockImplementation(async (path) => {
-      if (path === "/missing.png") throw new Error("Not found");
+    cache.add.mockImplementation(async (input) => {
+      if (input instanceof Request && input.url === origin + "/missing.png") throw new Error("Not found");
     });
     yield* worker.install();
+    expect(platform.skipWaiting).not.toHaveBeenCalled();
+    expect(cachedPaths(cache.add)).toEqual(["/", "/missing.png", "/shell.js"]);
+  }),
+);
+
+it.effect("stages visited pages before asking a waiting worker to activate", () =>
+  Effect.gen(function* () {
+    const { platform, cache, worker } = fixture();
+    platform.clients.matchAll.mockResolvedValue([{ url: origin + collectionPath }]);
+    yield* worker.install();
+    expect(cachedPaths(cache.add)).toEqual(["/", "/missing.png", "/shell.js", collectionPath, catalogPath].sort());
+    expect(platform.skipWaiting).not.toHaveBeenCalled();
+    yield* worker.message({ type: "activate-update" });
     expect(platform.skipWaiting).toHaveBeenCalledOnce();
-    expect(cache.add.mock.calls.map(([path]) => path).sort()).toEqual(["/", "/missing.png", "/shell.js"]);
   }),
 );
 
@@ -247,7 +262,7 @@ it.effect("removes old caches and retains visited deferred pages plus their cata
     yield* worker.activate();
     expect(platform.caches.delete.mock.calls).toEqual([["cache-old"]]);
     expect(platform.clients.matchAll).toHaveBeenCalledWith({ type: "window", includeUncontrolled: true });
-    expect(cache.add.mock.calls.map(([path]) => path).sort()).toEqual([catalogPath, collectionPath, "/test/font/"].sort());
+    expect(cachedPaths(cache.add)).toEqual([catalogPath, collectionPath, "/test/font/"].sort());
     expect(platform.clients.claim).toHaveBeenCalledOnce();
   }),
 );
@@ -270,7 +285,11 @@ it.effect("keeps lifecycle failures typed and does not claim clients after faile
     expect(yield* worker.activate().pipe(Effect.flip)).toMatchObject({ _tag: "WorkerCacheError", operation: "delete", cause });
     expect(platform.clients.claim).not.toHaveBeenCalled();
     platform.skipWaiting.mockRejectedValue(cause);
-    expect(yield* worker.install().pipe(Effect.flip)).toMatchObject({ _tag: "WorkerLifecycleError", operation: "skipWaiting", cause });
+    expect(yield* worker.message({ type: "activate-update" }).pipe(Effect.flip)).toMatchObject({
+      _tag: "WorkerLifecycleError",
+      operation: "skipWaiting",
+      cause,
+    });
   }),
 );
 
@@ -284,16 +303,16 @@ it.effect("validates cache-page messages, retains only deferred pages, and skips
       { type: "cache-page", path: 1 },
       { type: "cache-page", path: "/" },
     ]) {
-      yield* worker.cachePage(data);
+      yield* worker.message(data);
     }
     expect(platform.caches.open).not.toHaveBeenCalled();
-    yield* worker.cachePage({ type: "cache-page", path: collectionPath });
-    expect(cache.add.mock.calls).toEqual([[collectionPath]]);
+    yield* worker.message({ type: "cache-page", path: collectionPath });
+    expect(cache.add).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ url: origin + collectionPath, cache: "no-cache" }));
     cache.match.mockResolvedValue(new Response("Cached"));
-    yield* worker.cachePage({ type: "cache-page", path: collectionPath });
+    yield* worker.message({ type: "cache-page", path: collectionPath });
     expect(cache.add).toHaveBeenCalledOnce();
     const development = fixture(true);
-    yield* development.worker.cachePage({ type: "cache-page", path: collectionPath });
+    yield* development.worker.message({ type: "cache-page", path: collectionPath });
     expect(development.platform.caches.open).not.toHaveBeenCalled();
   }),
 );
@@ -302,7 +321,7 @@ it.effect("tolerates cache-page storage failures", () =>
   Effect.gen(function* () {
     const { worker, platform } = fixture();
     platform.caches.open.mockRejectedValue(new Error("Cache unavailable"));
-    yield* worker.cachePage({ type: "cache-page", path: collectionPath });
+    yield* worker.message({ type: "cache-page", path: collectionPath });
   }),
 );
 

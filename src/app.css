@@ -269,6 +269,23 @@ button {
   --size-icon: var(--size-icon-control);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .icon-change {
+    animation: icon-change var(--duration-fast) var(--ease-standard);
+  }
+}
+
+@keyframes icon-change {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 .external-icon {
   --size-icon: var(--size-external);
 }

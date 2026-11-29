@@ -5,12 +5,21 @@
     success: { icon: "i-material-symbols:check-circle-outline", prefix: "Success: " },
     info: { icon: "i-material-symbols:error-outline", prefix: "Info: " },
   };
+  const updateMessages = {
+    available: "",
+    current: "Guidepost is up to date",
+    offline: "Reconnect to check for updates",
+    reloading: "Reloading Guidepost…",
+    saving: "Saving changes. Try again shortly.",
+    unavailable: "Update checks unavailable",
+  };
 </script>
 
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
-  import { Effect } from "effect";
+  import { Effect, Fiber } from "effect";
   import type { ResetError } from "#lib/app/delete-data.ts";
+  import type { createUpdateSession, UpdateError } from "#lib/app/update-session.ts";
   import { getActions } from "#lib/app/actions.ts";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -40,7 +49,13 @@
   const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
   const log = getNotificationLog();
   const actions = getActions();
-  let { onreset }: { onreset: () => Effect.Effect<void, ResetError> } = $props();
+  let {
+    onreset,
+    onupdate,
+  }: {
+    onreset: () => Effect.Effect<void, ResetError>;
+    onupdate: ReturnType<typeof createUpdateSession>["update"];
+  } = $props();
   let resetting = $state(false);
   let resetError = $state("");
   let resetDialog: Modal;
@@ -56,10 +71,15 @@
     if (fullscreenPending) return "Changing display?";
     return fullscreen ? "Exit fullscreen" : "Fullscreen";
   });
-  let updateStatus = $state("");
-  let updating = $state(false);
+  let updateFeedback = $state<{ available: boolean; message: string }>();
+  let updatePending = $state("");
   let updateAttempt = $state(0);
-  let updateTimer: Timeout;
+  let updateAction: Fiber.Fiber<unknown, UpdateError> | undefined;
+  const updateLabel = $derived.by(() => {
+    if (updatePending) return updatePending;
+    if (updateFeedback?.available === menu.updateAvailable && updateFeedback.message) return updateFeedback.message;
+    return menu.updateAvailable ? "New version available" : "Check for updates";
+  });
   let online = $state(true);
   const latest = $derived(log.notices[0]);
   const notificationKind = $derived(log.unreadKind);
@@ -108,7 +128,7 @@
     online = navigator.onLine;
     return () => {
       unregister();
-      clearTimeout(updateTimer);
+      if (updateAction) Effect.runFork(Fiber.interrupt(updateAction));
     };
   });
 
@@ -170,12 +190,19 @@
     }
   }
 
-  function checkForUpdates() {
-    updateStatus = "Update checks are not available yet.";
-    updating = true;
+  function updateGuidepost() {
+    if (updatePending) return;
+    const apply = menu.updateAvailable;
+    updateFeedback = undefined;
+    updatePending = apply ? "Updating Guidepost…" : "Checking for updates…";
     updateAttempt += 1;
-    clearTimeout(updateTimer);
-    updateTimer = setTimeout(() => (updating = false), 2000);
+    updateAction = actions.run(
+      onupdate(apply).pipe(
+        Effect.tap((result) => Effect.sync(() => (updateFeedback = { available: menu.updateAvailable, message: updateMessages[result] }))),
+        Effect.tapError(({ message }) => Effect.sync(() => (updateFeedback = { available: apply, message }))),
+        Effect.ensuring(Effect.sync(() => (updatePending = ""))),
+      ),
+    );
   }
 
   function resetData() {
@@ -194,6 +221,8 @@
 
 <svelte:document {onfullscreenchange} />
 <svelte:window {onkeydown} ononline={() => (online = true)} onoffline={() => (online = false)} />
+
+<div role="status" class="visually-hidden">{menu.updateAvailable ? "A new version of Guidepost is ready." : ""}</div>
 
 {#if !hasNavbar}
   <div class="clearance" aria-hidden="true"></div>
@@ -229,17 +258,22 @@
         <div class="body" bind:this={content}>
           <div class="content">
             {#if view === "main"}
-              <button class="brand" type="button" onclick={checkForUpdates}>
+              <button
+                class={["brand", menu.updateAvailable && "update-ready"]}
+                type="button"
+                aria-disabled={Boolean(updatePending)}
+                onclick={updateGuidepost}
+              >
                 <svg class="logo" viewBox="205 300 440 440" aria-hidden="true" focusable="false">
                   <image href={asset("logo/guidepost-min.svg")} width="850" height="1100" transform="rotate(-28 425 510)" />
                 </svg>
                 <span class="copy">
                   <strong>Guidepost <span class="version">v{version}</span></strong>
-                  <span role="status">{updateStatus || "Check for updates"}</span>
+                  <span role="status">{updateLabel}</span>
                 </span>
                 {#key updateAttempt}
-                  {#if updating}<span class="update-border" aria-hidden="true"></span>{/if}
-                  <span class={["refresh", updating && "animating"]} aria-hidden="true">
+                  {#if updatePending}<span class="update-border" aria-hidden="true"></span>{/if}
+                  <span class={["refresh", updatePending && "animating"]} aria-hidden="true">
                     <span class="row-icon i-material-symbols:refresh"></span>
                   </span>
                 {/key}
@@ -629,6 +663,12 @@
     }
     & .row-icon {
       color: var(--muted-foreground);
+    }
+    &.update-ready::after {
+      border-color: var(--accent-blue);
+    }
+    &.update-ready .row-icon {
+      color: var(--accent-blue);
     }
   }
   .logo {

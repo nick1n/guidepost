@@ -89,6 +89,8 @@ The reduced-motion query in [app.css](../src/app.css) disables shared durations;
 
 ### Icons
 
+Use the shared `icon-change` class on icons that swap when a control changes state. Key the icon by its state in Svelte so the animation restarts on each swap. The class respects reduced motion.
+
 Use Material Symbols through UnoCSS, for example `class="search-icon i-material-symbols:search"`. The icon preset in [uno.config.ts](../uno.config.ts) supplies `display: inline-block` and square dimensions from `--size-icon`, falling back to `1em`. Set `--size-icon` on the icon for a custom size instead of repeating display and dimension declarations. Use the shared `control-icon` and `external-icon` classes when their sizes fit. Keep local display overrides required by layout or visibility, and give icons an explicit text color on contrasting backgrounds. Follow the accessibility rules above.
 
 Keep `--size-icon` overrides on icon elements so the value does not unintentionally reach nested icons. This convention applies to UnoCSS icons; `KdIcon` uses font sizing, and icon containers still need their own layout dimensions.

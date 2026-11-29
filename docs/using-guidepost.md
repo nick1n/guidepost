@@ -1,10 +1,16 @@
 # Using Guidepost
 
+### Updates
+
+Open the menu and choose **Check for updates** to check manually. When a new version is ready, Guidepost marks the menu and adds a notification to the log. Choose **Update Guidepost** in the menu to reload with the new version.
+
 ### Reference card editor
 
-Use **Outline main text** for a light edge around dark text or a dark edge around light text. The outline appears in the preview and the exported PNG.
+With a custom background image, use **Body text color** to choose **Light** or **Dark** based on the artwork. **Auto** chooses a color based on the body fill. Use **Outline main text** to add a contrasting edge on busy artwork. These settings appear in the preview and the exported PNG.
 
-Open `/test/reference-cards/` to create a square card. Choose a **Starter template** to load an editable example. If you’ve edited the card, choose **Keep my edits** to fill untouched fields, **Replace all fields** to apply the entire starter, or **Cancel** to keep the current card. Use **Card type** to apply a style preset while keeping your body text. Separate paragraphs with a blank line. Use `**bold**`, `*italics*`, `---` on its own line for a divider, and names such as `[activation]` for KD icons. Expand **Body typography** to adjust spacing and placement. **Save PNG** exports the current preview at 672 × 672 pixels.
+**Reset image position** centers the image at 100% scale and keeps its opacity. In **Body typography**, switch from **Autofit** to **Custom** to keep the fitted font size and spacing as a starting point for manual edits.
+
+Open `/kdm/reference-card/` to create a square card. Use **Apply template** to load an editable example. If you’ve edited the card, choose **Keep my edits** to fill untouched fields, **Replace all fields** to apply the entire starter, or **Cancel** to keep the current card. **Card type** applies the header artwork and both preset header colors. It updates the subtitle when it is blank or matches the previous type. **Body background** and **Ribbon banner** have their own controls. Changing **Card type** selects its preset watermarks. In **Header watermarks**, check any combination to layer them or clear all checkboxes for a plain header. Editing the watermark selection switches the card type to **Custom** and keeps both header colors. Changing either header color switches **Card type** to **Custom** and keeps the other color. Separate paragraphs with a blank line. Use `**bold**`, `*italics*`, `---` on its own line for a divider, and names such as `[activation]` for KD icons. Expand **Body typography** to adjust text alignment, spacing, and placement. **Save PNG** exports the current preview at 672 × 672 pixels.
 
 ### Collection
 

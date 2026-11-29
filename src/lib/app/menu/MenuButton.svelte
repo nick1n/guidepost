@@ -6,8 +6,9 @@
   const menu = getSiteMenu();
   const log = getNotificationLog();
   const id = $props.id();
-  const pulse = $derived(log.unread);
-  const hasUnreadError = $derived(log.unreadKind === "error");
+  const pulse = $derived(menu.open ? undefined : log.unread);
+  const hasUnreadError = $derived(!menu.open && log.unreadKind === "error");
+  const showUpdate = $derived(!menu.open && menu.updateAvailable);
   const action = $derived.by(() => {
     if (!menu.open) return { label: "Open menu", icon: "menu", run: () => menu.onopen() };
     if (menu.onback) return { label: "Back to menu", icon: "back", run: menu.onback };
@@ -24,13 +25,14 @@
   data-menu-trigger
   aria-haspopup="dialog"
   aria-expanded={menu.open}
-  aria-describedby={hasUnreadError ? `${id}-error` : undefined}
+  aria-describedby={hasUnreadError || showUpdate ? `${id}-notice` : undefined}
   {onclick}
 >
   {#key action.icon}
     <span
       class={[
         "control-icon",
+        "icon-change",
         action.icon === "back" && "i-material-symbols:arrow-back",
         action.icon === "close" && "i-material-symbols:close",
         action.icon === "menu" && "i-material-symbols:menu",
@@ -38,27 +40,26 @@
       aria-hidden="true"
     ></span>
   {/key}
-  {#if pulse}
-    {#key pulse.id}
+  {#if pulse || showUpdate}
+    {#key pulse?.id}
       <!-- Preserve the pulse's age when navigation remounts the menu button. -->
       <span
-        class={["notification-dot", hasUnreadError ? "persistent" : "transient"]}
-        data-kind={pulse.kind}
+        class={["notification-dot", hasUnreadError && "persistent", !hasUnreadError && !showUpdate && "transient"]}
+        data-kind={showUpdate && !hasUnreadError ? "info" : pulse?.kind}
         aria-hidden="true"
-        style:animation-delay={`${Math.min(0, pulse.recordedAt - Date.now())}ms`}
+        style:animation-delay={pulse ? `${Math.min(0, pulse.recordedAt - Date.now())}ms` : undefined}
       ></span>
     {/key}
   {/if}
-  {#if hasUnreadError}
-    <span class="visually-hidden" id={`${id}-error`}>New error in the notification log</span>
+  {#if hasUnreadError || showUpdate}
+    <span class="visually-hidden" id={`${id}-notice`}>
+      {#if hasUnreadError}New error in the notification log.{/if}
+      {#if showUpdate}Guidepost update available.{/if}
+    </span>
   {/if}
 </FloatingButton>
 
 <style>
-  .control-icon {
-    animation: icon-change var(--duration-fast) var(--ease-standard);
-  }
-
   .notification-dot {
     --dot-color: var(--accent-blue);
 
@@ -112,19 +113,7 @@
     }
   }
 
-  @keyframes icon-change {
-    from {
-      transform: scale(0.5);
-      opacity: 0;
-    }
-    to {
-      transform: none;
-      opacity: 1;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .control-icon,
     .notification-dot {
       animation: none;
     }

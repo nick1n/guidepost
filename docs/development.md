@@ -111,3 +111,5 @@ Use SvelteKit 3 APIs:
 - `self` from `$app/service-worker`
 
 Do not use the removed `$service-worker` module. Precache assets individually so one missing asset does not reject installation. The service worker caches the app shell/assets; `DexieStore` owns collection persistence.
+
+The app checks the existing service-worker registration every five minutes while visible. A replacement worker precaches the new shell and waits for the menu's **Update Guidepost** action or for all controlled tabs to close. The menu reloads its own tab after activation and checks for pending collection and preference writes before reloading.

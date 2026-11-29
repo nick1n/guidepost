@@ -27,9 +27,10 @@ export class NotificationLog {
     this.#hasUnreadError = false;
   }
 
-  record = (notice: Notice) => {
+  record = (notice: Notice, { markUnread = true } = {}) => {
     const id = this.#nextId++;
     this.#notices = [{ ...notice, id }, ...this.#notices].slice(0, historyLimit);
+    if (!markUnread) return;
     this.#unread = { id, recordedAt: Date.now(), kind: notice.kind };
     if (notice.kind === "error") this.#hasUnreadError = true;
   };
