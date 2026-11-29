@@ -1,9 +1,9 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { cardTextLimits } from "#routes/kdm/reference-card/card.ts";
-import { captureCardSnapshot, restoreCardSnapshot } from "#routes/kdm/reference-card/card-snapshot.ts";
-import { createEditableCard, readEditableCard } from "#routes/kdm/reference-card/editable-card.ts";
-import { initialCard } from "#routes/kdm/reference-card/templates.ts";
+import { cardTextLimits } from "#lib/kdm/edit/card-model.ts";
+import { captureCardSnapshot, restoreCardSnapshot } from "#lib/kdm/edit/card-snapshot.ts";
+import { createEditableCard, readEditableCard } from "#lib/kdm/edit/editable-card.ts";
+import { initialCard } from "#lib/kdm/edit/templates.ts";
 
 it.effect("round-trips an editable snapshot with the original background bytes and template baseline", () =>
   Effect.gen(function* () {

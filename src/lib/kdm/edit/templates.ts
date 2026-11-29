@@ -1,4 +1,4 @@
-import { cardDefaults, cardTypes, type Card } from "./card";
+import { cardDefaults, cardTypes, type Card } from "./card-model";
 
 type CardTemplate = Partial<Card> & Pick<Card, "type" | "title" | "content"> & { label?: string };
 const presetHeaderFields = ["type", "headerTop", "headerBottom", "headerWatermarks"] as const satisfies readonly (keyof Card)[];

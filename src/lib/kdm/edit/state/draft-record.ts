@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { CardSnapshot } from "./card-snapshot";
+import { CardSnapshot } from "../card-snapshot";
 
 export { CardSnapshot as Draft };
 

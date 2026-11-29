@@ -1,5 +1,5 @@
-import { layoutCard } from "#routes/kdm/reference-card/card.ts";
-import { cardFromTemplate } from "#routes/kdm/reference-card/templates.ts";
+import { layoutCard } from "#lib/kdm/edit/card-renderer.ts";
+import { cardFromTemplate } from "#lib/kdm/edit/templates.ts";
 import { describe, expect, it, vi } from "vitest";
 
 function measurementContext() {

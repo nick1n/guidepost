@@ -1,0 +1,160 @@
+import { saveButton, canvasSetup } from "./support/reference-card.mts";
+import { runBrowser } from "./support/harness.mts";
+
+await runBrowser(
+  { name: "reference-card-footer", diagnostics: "document.body.innerText" },
+  async ({ base, send, evaluate, waitFor, viewport, frames, key, saveScreenshot, assert }) => {
+    await viewport(1280);
+    await send("Page.navigate", { url: new URL("/kdm/edit/", base).href });
+    await waitFor(`${saveButton}?.disabled === false`);
+    await evaluate(canvasSetup);
+    await evaluate(
+      'window.edgeRules = field("Add dividers above and below the content", "input"); if (!edgeRules.checked) edgeRules.click()',
+    );
+    await frames();
+    await saveScreenshot("outer-dividers-on.png");
+    await evaluate("window.withDividers = ctx.getImageData(0, 0, 672, 672).data; edgeRules.click()");
+    await frames();
+    await saveScreenshot("outer-dividers-off.png");
+    const changedRows = await evaluate<number[]>(`(() => {
+      const pixels = ctx.getImageData(0, 0, 672, 672).data;
+      const stride = 672 * 4;
+      const rows = [];
+      for (let y = 0; y < 672; y++) {
+        const start = y * stride;
+        if (pixels.subarray(start, start + stride).some((value, index) => value !== withDividers[start + index])) rows.push(y);
+      }
+      return rows;
+    })()`);
+    assert(
+      changedRows.length === 4 && changedRows[1] === changedRows[0] + 1 && changedRows[3] === changedRows[2] + 1,
+      `Hiding the outer dividers changes only their four pixel rows (changed: ${changedRows.length})`,
+    );
+    await evaluate('setFooter("After your turn")');
+    assert(
+      await evaluate("footerTop() === 542 && footerLines.length === 1 && footerLines[0].y === 585"),
+      "A short footer keeps its panel height with the text raised by two pixels",
+    );
+    const longFooter = "After the last survivor finishes their attack, move one space and recover a token.";
+    const exportPending = await evaluate(`
+      window.shortPreview = cardPixels();
+      window.shortExport = saveCardPng();
+      window.originalEdge = bottomEdge();
+      setFooter(${JSON.stringify(longFooter)});
+      setValue(field("Title"), "Updated title");
+      Promise.resolve().then(() => ${saveButton}.disabled && ${saveButton}.getAttribute("aria-busy") === "true");
+    `);
+    assert(exportPending, "Save reports that the PNG export is pending while the card remains editable");
+    await saveScreenshot("desktop.png");
+    await viewport(390, 844);
+    await frames();
+    await saveScreenshot("mobile.png");
+    assert(
+      await evaluate(`footerLines.length > 1 && footerLines.map(line => line.text).join(" ") === ${JSON.stringify(longFooter)}
+        && footerLines.every(line => line.x === 336 && line.width <= 528)`),
+      "A long footer wraps at word boundaries within the card margins",
+    );
+    assert(
+      await evaluate("footerTop() < 542 && footerLines[0].y > footerTop() && footerLines.at(-1).y === 585"),
+      "The footer grows upward to fit all lines and keeps the last line at the same position",
+    );
+    assert(
+      await evaluate("bottomEdge().every((value, index) => value === originalEdge[index])"),
+      "The expanded footer retains the original bottom edge of the artwork",
+    );
+    assert(
+      await evaluate('pngMatchesPreview(shortExport, shortPreview, "analyze.png")'),
+      "A pending PNG export preserves the filename and preview pixels at the time Save was clicked",
+    );
+    assert(
+      await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "updated-title.png")'),
+      "The next 672 px PNG uses the updated title and matches the edited preview",
+    );
+    await evaluate(`
+      setValue(field("Title"), "Test PNG retry");
+      cardCanvas.toBlob = callback => callback(null);
+    `);
+    await evaluate(`${saveButton}.click()`);
+    await waitFor('document.querySelector(".status").textContent.includes("The PNG could not be created.")');
+    await evaluate('setValue(field("Title"), "Retried PNG"); delete cardCanvas.toBlob');
+    assert(
+      await evaluate('document.querySelector(".status").textContent.includes("The PNG could not be created.")'),
+      "Editing the preview keeps a failed PNG export visible",
+    );
+    assert(await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "retried-png.png")'), "Retrying Save PNG uses the new preview");
+    assert(
+      await evaluate('!document.querySelector(".status").textContent.includes("The PNG could not be created.")'),
+      "Retrying Save PNG clears its old error",
+    );
+    await evaluate(`
+      setFooter("After your turn");
+      window.bodyPixels = () => ctx.getImageData(0, 209, 672, 333).data;
+    `);
+    for (const background of ["Paper", "Disorder (Light)"]) {
+      await evaluate(`setSelect("Body background", ${JSON.stringify(background)})`);
+      await evaluate('window.shownBody = bodyPixels(); setFooter("  \\n  ")');
+      assert(
+        await evaluate('footerLines.length === 0 && field("Footer", "textarea").value.trim() === ""'),
+        `A blank footer field hides the footer on ${background}`,
+      );
+      assert(
+        await evaluate("bodyPixels().every((value, index) => value === shownBody[index])"),
+        `Clearing a single-line footer preserves the main text and ${background} background positions`,
+      );
+      await evaluate('setFooter("After your turn")');
+    }
+    await evaluate(`setFooter(${JSON.stringify(longFooter)})`);
+    await evaluate('window.balancedFirstWidth = footerLines[0].width; setSelect("Text alignment", "center")');
+    assert(
+      await evaluate('footerLines[0].width > balancedFirstWidth && footerLines.every(line => line.align === "center")'),
+      "Centered fits more words in the first line than Balanced for uneven wraps",
+    );
+    await evaluate('window.centeredLastWidth = footerLines.at(-1).width; setSelect("Text alignment", "pretty")');
+    assert(
+      await evaluate(
+        'footerLines.at(-1).width > centeredLastWidth && footerLines.every(line => line.align === "center" && line.width <= 528)',
+      ),
+      "Pretty gives the short final footer line more room",
+    );
+    await evaluate('setSelect("Text alignment", "left")');
+    assert(
+      await evaluate('footerLines.length > 1 && footerLines.every(line => line.align === "left" && line.x === 72)'),
+      "Left aligns both wrapped footer lines to the same inset",
+    );
+    await evaluate(`setFooter("W".repeat(90))`);
+    assert(
+      await evaluate(`footerLines.map(line => line.text).join("") === "W".repeat(90) && footerLines.every(line => line.width <= 528)`),
+      "An unbroken footer also wraps within the card margins",
+    );
+    await evaluate(`setFooter("Monster's turn. Survivors' turn.")`);
+    assert(
+      await evaluate(`footerLines.map(line => line.text).join(" ") === "Monster’s turn. Survivors’ turn."
+        && field("Footer", "textarea").value === "Monster's turn. Survivors' turn."`),
+      "Footer rendering uses the tighter apostrophe glyph and preserves the editable text",
+    );
+    await evaluate('setSelect("Body background", "Paper"); setFooter("FirstSecond")');
+    await evaluate(`
+      const footerField = field("Footer", "textarea");
+      footerField.focus();
+      footerField.setSelectionRange(5, 5);
+    `);
+    await key("Enter");
+    assert(
+      await evaluate(`footerTop() === 499 && footerLines.map(line => line.text).join("\\n") === "First\\nSecond"`),
+      "Enter inserts a line break and grows the footer",
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG preserves the footer’s manual line break");
+    await evaluate('setFooter(Array(12).fill("X").join("\\n"))');
+    assert(
+      await evaluate(`!${saveButton}.disabled
+        && document.querySelector(".status").textContent.includes("Shorten the footer text")`),
+      "An oversized footer shows a warning and allows PNG export",
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG matches the preview with an oversized footer");
+    await evaluate('setFooter("")');
+    assert(
+      await evaluate('footerLines.length === 0 && !document.querySelector(".status").textContent.trim()'),
+      "Clearing an oversized footer hides it and clears its warning",
+    );
+  },
+);

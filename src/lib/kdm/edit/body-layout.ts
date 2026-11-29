@@ -1,0 +1,405 @@
+import { KD_ICONS, type KdIconName } from "#lib/constants.ts";
+import { parseInline, type InlineSegment } from "#lib/inline-markdown.ts";
+import { parseMarkdown } from "#lib/markdown.ts";
+import { bodySizeForPreset, bodySizeSteps, bodyTypography, cardSize, typographyValue, type BodySize, type Card } from "./card-model";
+import { bodyOutlineScale, bodyPadding, bodyVerticalPadding, dividerThickness, headerHeight, leftTextMargin } from "./card-geometry";
+
+export const bodyFonts = {
+  Amplitude: '"Card Amplitude", Arial, sans-serif',
+  Nimbus: '"Card Nimbus", Arial, sans-serif',
+  Arial: "Arial, sans-serif",
+};
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+export type Run = { text: string; font: string; spacing: string; italic?: boolean };
+type MeasuredRun = Run & { width: number };
+type Word = { runs: Run[]; width: number; space?: MeasuredRun };
+type BodyRow =
+  | { kind: "line"; runs: MeasuredRun[]; width: number; inkLeft: number; inkRight: number; inkTop: number; inkBottom: number }
+  | { kind: "gap" | "rule" | "edge" };
+type BodyBlock = { kind: "paragraph"; lines: InlineSegment[][] } | { kind: "rule" };
+
+export function setFont(ctx: CanvasRenderingContext2D, { font, spacing }: Pick<Run, "font" | "spacing">) {
+  ctx.font = font;
+  ctx.letterSpacing = spacing;
+}
+
+function runWidth(ctx: CanvasRenderingContext2D, run: Run) {
+  setFont(ctx, run);
+  return ctx.measureText(run.text).width;
+}
+
+function inlineIconScale(name: KdIconName) {
+  if (name === "deck" || name.startsWith("deck-")) return 0.8;
+  return name === "story" ? 1.25 : 1;
+}
+
+function measureWords(ctx: CanvasRenderingContext2D, segments: InlineSegment[], size: number, style: BodyStyle) {
+  const { typeface, letterSpacing } = style;
+  const words: Word[] = [];
+  let word: Word | undefined;
+  for (const segment of segments) {
+    const icon = segment.kind === "icon";
+    const weight = segment.kind === "strong" ? 700 : 400;
+    const italic = segment.kind === "em";
+    const font = `${italic ? "italic " : ""}${weight} ${size}px ${bodyFonts[typeface]}`;
+    // The source templates use wider, heavier emphasis than the browser's synthetic bold face.
+    const spacing = `${letterSpacing + (segment.kind === "strong" ? size / 36 : 0)}px`;
+    const parts = icon ? [KD_ICONS[segment.value]] : segment.value.split(/(\s+)/).filter(Boolean);
+    for (const text of parts) {
+      if (!icon && /^\s+$/.test(text)) {
+        word = undefined;
+        continue;
+      }
+
+      // Only whitespace opens a new word, so markup boundaries cannot strand punctuation.
+      if (!word) {
+        const gap = { text: " ", font, spacing, italic };
+        const space = words.length ? { ...gap, width: runWidth(ctx, gap) } : undefined;
+        word = { runs: [], width: 0, space };
+        words.push(word);
+      }
+      const run: Run = icon
+        ? { text, font: `${size * inlineIconScale(segment.value)}px "KD Icons"`, spacing: "0px" }
+        : { text, font, spacing, italic };
+      word.runs.push(run);
+      word.width += runWidth(ctx, run);
+    }
+  }
+  const groups: Word[] = [];
+  for (const [index, word] of words.entries()) {
+    const next = words[index + 1];
+    const space = next?.space;
+    if (
+      space &&
+      /^[+\-−]?\d+(?:[.,]\d+)?$/.test(word.runs.map(({ text }) => text).join("")) &&
+      /^\p{L}/u.test(next.runs[0].text) &&
+      word.width + space.width + next.width <= style.width
+    ) {
+      // Treat the amount and its label as one wrap unit, even across inline formatting.
+      next.runs = [...word.runs, space, ...next.runs];
+      next.width += word.width + space.width;
+      next.space = word.space;
+    } else {
+      groups.push(word);
+    }
+  }
+  return groups.flatMap((word) => (word.width > style.width ? splitWord(ctx, word, style.width) : word));
+}
+
+export function splitWord(ctx: CanvasRenderingContext2D, word: Pick<Word, "runs" | "space">, widthLimit: number) {
+  const chunks: Word[] = [];
+  let chunk: Word = { runs: [], width: 0, space: word.space };
+  for (const run of word.runs) {
+    setFont(ctx, run);
+    let text = "";
+    for (const { segment } of graphemes.segment(run.text)) {
+      if ((text || chunk.runs.length) && chunk.width + ctx.measureText(text + segment).width > widthLimit) {
+        if (text) {
+          chunk.runs.push({ ...run, text });
+          chunk.width += ctx.measureText(text).width;
+        }
+        chunks.push(chunk);
+        chunk = { runs: [], width: 0 };
+        text = "";
+      }
+      text += segment;
+    }
+    chunk.runs.push({ ...run, text });
+    chunk.width += ctx.measureText(text).width;
+  }
+  return [...chunks, chunk];
+}
+
+export function chooseLineEnds(
+  count: number,
+  { width, alignment }: Pick<BodyStyle, "width" | "alignment">,
+  widthOf: (start: number, end: number) => number,
+) {
+  const fitLine = (start: number) => {
+    let end = start + 1;
+    while (end < count && widthOf(start, end + 1) <= width) end++;
+    return end;
+  };
+  if (fitLine(0) === count) return [count];
+
+  if (alignment === "center") {
+    const ends: number[] = [];
+    let end = 0;
+    while (end < count) {
+      end = fitLine(end);
+      ends.push(end);
+    }
+    return ends;
+  }
+
+  // Record how far a line can reach and the minimum number of lines for each suffix.
+  const limits = new Uint32Array(count);
+  const lineCounts = new Uint32Array(count + 1);
+  for (let start = count - 1; start >= 0; start--) {
+    const end = fitLine(start);
+    limits[start] = end;
+    lineCounts[start] = 1 + lineCounts[end];
+  }
+
+  const lineCount = lineCounts[0];
+  const breaks = Array.from({ length: lineCount }, () => new Uint32Array(count));
+  const pretty = alignment === "pretty";
+  const proportions = breaks.map((_, line) => {
+    if (alignment !== "balanced" || lineCount === 2) return 1;
+    // Open gently toward the middle, then taper more at the foot of the paragraph.
+    const progress = line / (lineCount - 1);
+    return 1 + 0.64 * progress * (1 - progress) - 0.13 * progress;
+  });
+  const totalWidth = widthOf(0, count);
+  const widthScale = totalWidth / proportions.reduce((sum, proportion) => sum + proportion, 0);
+  const shortLineThreshold = Math.min(width / 2, (totalWidth / lineCount) * 0.75);
+
+  // Pick the breaks with the smallest total squared deviation from the target widths.
+  let nextCosts = new Float64Array(count + 1).fill(Infinity);
+  nextCosts[count] = 0;
+  for (let line = lineCount - 1; line >= 0; line--) {
+    const remaining = lineCount - line;
+    const prettyLastLine = pretty && remaining === 1;
+    let target = widthScale * proportions[line];
+    if (pretty) target = prettyLastLine ? shortLineThreshold : width;
+    const costs = new Float64Array(count + 1).fill(Infinity);
+    for (let start = line; start <= count - remaining; start++) {
+      if (lineCounts[start] > remaining) continue;
+      for (let end = start + 1; end <= limits[start]; end++) {
+        const gap = target - widthOf(start, end);
+        // Pretty favors full lines and penalizes very short endings without requiring the last line to fill the measure.
+        const cost = (prettyLastLine ? 3 * Math.max(0, gap) : gap) ** 2 + nextCosts[end];
+        if (cost < costs[start]) {
+          costs[start] = cost;
+          breaks[line][start] = end;
+        }
+      }
+    }
+    nextCosts = costs;
+  }
+
+  const ends: number[] = [];
+  let start = 0;
+  for (const line of breaks) {
+    start = line[start];
+    ends.push(start);
+  }
+  return ends;
+}
+
+function wrapBodyLine(ctx: CanvasRenderingContext2D, segments: InlineSegment[], size: number, style: BodyStyle): BodyRow[] {
+  const words = measureWords(ctx, segments, size, style);
+  if (!words.length) return [];
+
+  const totals = [0];
+  for (const word of words) totals.push(totals[totals.length - 1] + word.width + (word.space?.width ?? 0));
+  const widthOf = (start: number, end: number) => totals[end] - totals[start] - (words[start].space?.width ?? 0);
+
+  const rows: BodyRow[] = [];
+  let start = 0;
+  for (const end of chooseLineEnds(words.length, style, widthOf)) {
+    const runs: Run[] = [];
+    for (let index = start; index < end; index++) {
+      const { runs: parts, space } = words[index];
+      for (const run of index > start && space ? [space, ...parts] : parts) {
+        const previous = runs.at(-1);
+        if (previous && previous.font === run.font && previous.spacing === run.spacing) {
+          previous.text += run.text;
+        } else {
+          runs.push({ ...run });
+        }
+      }
+    }
+    const measuredRuns: MeasuredRun[] = [];
+    let width = 0;
+    let inkLeft = 0;
+    let inkRight = 0;
+    let inkTop = Infinity;
+    let inkBottom = -Infinity;
+    for (const run of runs) {
+      setFont(ctx, run);
+      const metrics = ctx.measureText(run.text);
+      inkLeft = Math.min(inkLeft, width - metrics.actualBoundingBoxLeft);
+      inkRight = Math.max(inkRight, width + metrics.actualBoundingBoxRight);
+      inkTop = Math.min(inkTop, -metrics.actualBoundingBoxAscent);
+      inkBottom = Math.max(inkBottom, metrics.actualBoundingBoxDescent);
+      width += metrics.width;
+      measuredRuns.push({ ...run, width: metrics.width });
+    }
+    rows.push({ kind: "line", runs: measuredRuns, width, inkLeft, inkRight, inkTop, inkBottom });
+    start = end;
+  }
+  return rows;
+}
+
+function layoutBody(ctx: CanvasRenderingContext2D, blocks: BodyBlock[], style: BodyStyle) {
+  const { size, lineHeight, paragraphGap } = style;
+  // Keep the outer dividers as layout anchors even when they are hidden.
+  const rows: BodyRow[] = [{ kind: "edge" }];
+  for (const [index, block] of blocks.entries()) {
+    if (block.kind === "rule") {
+      rows.push({ kind: "rule" });
+    } else {
+      if (blocks[index - 1]?.kind === "paragraph") rows.push({ kind: "gap" });
+      for (const line of block.lines) rows.push(...wrapBodyLine(ctx, line, size, style));
+    }
+  }
+  rows.push({ kind: "edge" });
+
+  const heights = {
+    line: lineHeight,
+    gap: paragraphGap,
+    rule: size,
+    edge: Math.round(size * 0.62),
+  };
+  // Fit from the center of the top divider to the center of the bottom divider.
+  const height = rows.reduce((total, row) => total + heights[row.kind], 0) - heights.edge;
+  return { rows, heights, height, size };
+}
+
+type BodyStyle = {
+  alignment: Card["alignment"];
+  typeface: keyof typeof bodyFonts;
+  size: number;
+  lineHeight: number;
+  letterSpacing: number;
+  paragraphGap: number;
+  width: number;
+  left: number;
+};
+
+export type BodyLayoutOptions = BodySize &
+  Pick<
+    Card,
+    "content" | "typeface" | "alignment" | "textOutline" | "bodyOffset" | "horizontalOffset" | "letterSpacing" | "paragraphGap"
+  > & {
+    availableHeight: number;
+  };
+
+function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
+  const { availableHeight, typeface, alignment, textOutline, bodySizeStep, content } = options;
+  const blocks = parseMarkdown(content).map<BodyBlock>((block) =>
+    block.kind === "rule" ? block : { kind: "paragraph", lines: block.text.split("\n").map(parseInline) },
+  );
+  const paragraphGap = typographyValue(options, "paragraphGap");
+  const horizontalOffset = typographyValue(options, "horizontalOffset");
+  const minimumSize = bodyTypography.bodySize.min;
+  const baseStyle = {
+    alignment,
+    typeface,
+    letterSpacing: typographyValue(options, "letterSpacing"),
+  };
+  const styleAtSize = (size: number, lineHeight: number, gap: number): BodyStyle => {
+    // Leave room for glyph overhang and for the outline beyond the measured text advance.
+    const inset = bodyPadding + Math.ceil(size / 8 + (textOutline ? (size * bodyOutlineScale) / 2 : 0));
+    const left = Math.max(inset, leftTextMargin + horizontalOffset);
+    const width = alignment === "left" ? cardSize - inset - left : cardSize - 2 * (inset + Math.abs(horizontalOffset));
+    return {
+      ...baseStyle,
+      size,
+      lineHeight,
+      paragraphGap: gap,
+      width,
+      left,
+    };
+  };
+  const styleAtStep = (preset?: (typeof bodySizeSteps)[number]) => {
+    const { size, lineHeight } = bodySizeForPreset(options, preset);
+    return styleAtSize(size, lineHeight, paragraphGap);
+  };
+
+  const autofit = bodySizeStep === "Autofit";
+  let stepIndex = bodySizeSteps.length - 1;
+  let style = styleAtStep(autofit ? bodySizeSteps[stepIndex] : undefined);
+  let layout = layoutBody(ctx, blocks, style);
+  while (autofit && layout.height > availableHeight && stepIndex > 0) {
+    stepIndex--;
+    style = styleAtStep(bodySizeSteps[stepIndex]);
+    layout = layoutBody(ctx, blocks, style);
+  }
+  // Keep the finer fitting range once the smallest preset is selected.
+  const smallestPreset = style;
+  while (autofit && layout.height > availableHeight && style.size > minimumSize) {
+    const size = Math.max(minimumSize, style.size - 1);
+    const ratio = size / smallestPreset.size;
+    style = styleAtSize(size, Math.max(bodyTypography.lineHeight.min, smallestPreset.lineHeight * ratio), paragraphGap * ratio);
+    layout = layoutBody(ctx, blocks, style);
+  }
+  return { layout, left: style.left };
+}
+
+function positionBodyRows({ rows, heights }: ReturnType<typeof layoutBody>, top: number) {
+  const centers: number[] = [];
+  let previousDivider = -1;
+  let inkTop = Infinity;
+  let inkBottom = -Infinity;
+  for (const [index, row] of rows.entries()) {
+    const height = heights[row.kind];
+    const center = top + height / 2;
+    top += height;
+    centers.push(center);
+
+    if (row.kind === "line") {
+      inkTop = Math.min(inkTop, center + row.inkTop);
+      inkBottom = Math.max(inkBottom, center + row.inkBottom);
+    } else if (row.kind === "rule" || row.kind === "edge") {
+      const divider = Math.round(center) + dividerThickness / 2;
+      centers[index] = divider;
+      // Center the visible text between dividers, whose reserved heights can differ.
+      if (previousDivider >= 0 && inkTop !== Infinity) {
+        const offset = (centers[previousDivider] + divider - inkTop - inkBottom) / 2;
+        for (let line = previousDivider + 1; line < index; line++) centers[line] += offset;
+      }
+      previousDivider = index;
+      inkTop = Infinity;
+      inkBottom = -Infinity;
+    }
+  }
+  return centers;
+}
+
+export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
+  const { availableHeight, alignment, textOutline } = options;
+  const horizontalOffset = typographyValue(options, "horizontalOffset");
+  const bottom = headerHeight + 2 * bodyVerticalPadding + availableHeight;
+  const { layout, left: textLeft } = fitBody(ctx, options);
+  const { rows, heights, height } = layout;
+  const fits = height <= availableHeight;
+  const inset = Math.min(height, availableHeight);
+  const offset = typographyValue(options, "bodyOffset");
+  const slack = (availableHeight - inset) / 2;
+  const top = (headerHeight + bottom - inset - heights.edge) / 2 + Math.max(-slack, Math.min(slack, offset));
+  const centers = positionBodyRows(layout, top);
+  const strokeInset = textOutline ? (layout.size * bodyOutlineScale) / 2 : 0;
+  const inkMargin = bodyPadding + strokeInset;
+  let previousInkBottom = -Infinity;
+  let bodyOverlap = false;
+  let bodyClipped = false;
+  const positioned = rows.map((row, index) => {
+    const middle = centers[index];
+    if (row.kind === "line") {
+      const preferredLeft = alignment === "left" ? textLeft : (cardSize - row.width) / 2 + horizontalOffset;
+      const left = Math.max(inkMargin - row.inkLeft, Math.min(cardSize - inkMargin - row.inkRight, preferredLeft));
+      const inkTop = middle + row.inkTop;
+      const inkBottom = middle + row.inkBottom;
+      bodyOverlap ||= inkTop < previousInkBottom;
+      previousInkBottom = Math.max(previousInkBottom, inkBottom);
+      bodyClipped ||=
+        inkTop - strokeInset < headerHeight || inkBottom + strokeInset > bottom || row.inkRight - row.inkLeft > cardSize - 2 * inkMargin;
+      let x = left;
+      const runs = row.runs.map((run) => {
+        const positionedRun = { ...run, x };
+        x += run.width;
+        return positionedRun;
+      });
+      return { kind: "line" as const, y: middle, runs };
+    }
+    return { kind: row.kind, y: middle };
+  });
+  return {
+    rows: positioned,
+    bottom,
+    diagnostics: { fits, bodyOverlap, bodyClipped, size: layout.size, lineHeight: heights.line, paragraphGap: heights.gap },
+  };
+}

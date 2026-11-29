@@ -60,7 +60,7 @@
           title: "Reference Card Editor",
           note: "Create 2x2 gear sized cards",
           icon: "i-material-symbols:edit-square-outline",
-          href: resolve("/kdm/reference-card"),
+          href: resolve("/kdm/edit"),
         },
         {
           title: "My Reference Cards",

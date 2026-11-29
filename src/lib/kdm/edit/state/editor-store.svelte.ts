@@ -1,12 +1,12 @@
 import { Deferred, Effect, Fiber } from "effect";
 import { untrack } from "svelte";
 import type { Actions } from "#lib/app/actions.ts";
-import { decodeBackgroundImage } from "./card-assets";
-import type { Card } from "./card";
-import { captureCardSnapshot, restoreCardSnapshot, restoreSnapshotImage, type CardSnapshot } from "./card-snapshot";
+import { decodeBackgroundImage } from "../card-assets";
+import type { Card } from "../card-model";
+import { captureCardSnapshot, restoreCardSnapshot, restoreSnapshotImage, type CardSnapshot } from "../card-snapshot";
 import type { createDraftStore } from "./dexie-draft";
 import { DraftError, type Draft } from "./draft-record";
-import { cardFromTemplate, editedCardFields, initialCard, mergeTemplateEdits, type TemplateId } from "./templates";
+import { cardFromTemplate, editedCardFields, initialCard, mergeTemplateEdits, type TemplateId } from "../templates";
 
 export function createEditorStore(actions: Actions, releaseBackground: () => void) {
   let card = $state<Card>({ ...initialCard });

@@ -1,7 +1,7 @@
 import { Effect, Fiber } from "effect";
 import type { Actions } from "#lib/app/actions.ts";
-import { decodeBackgroundImage } from "./card-assets";
-import { cardSize, type Card } from "./card";
+import { decodeBackgroundImage } from "../card-assets";
+import { cardSize, type Card } from "../card-model";
 
 const imageControls = [
   { field: "x", label: "Horizontal position", min: -100, max: 100 },

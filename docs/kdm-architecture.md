@@ -141,13 +141,18 @@ No scheduled background refresh is used.
 
 ## Reference card draft
 
-The [editor store](../src/routes/kdm/reference-card/editor-store.svelte.ts) owns the current card, its template baseline, and autosave status.
+The reference card route composes the editor fields, preview, and file actions. The [card model](../src/lib/kdm/edit/card-model.ts)
+defines the editable fields and defaults. The [renderer](../src/lib/kdm/edit/card-renderer.ts) uses a separate
+[body layout module](../src/lib/kdm/edit/body-layout.ts) for wrapping and autofit. The
+[preview controller](../src/lib/kdm/edit/ui/card-preview.svelte.ts) owns the canvas and its PNG cache, which is invalidated on repaint.
+
+The [editor store](../src/lib/kdm/edit/state/editor-store.svelte.ts) owns the current card, its template baseline, and autosave status.
 It loads its Dexie adapter on browser mount and restores the draft before enabling edits. The
-[draft adapter](../src/routes/kdm/reference-card/dexie-draft.ts) reads and writes the single `current` key without secondary indexes.
-The versioned record stores a [card snapshot](../src/routes/kdm/reference-card/card-snapshot.ts) with editable fields, template metadata,
+[draft adapter](../src/lib/kdm/edit/state/dexie-draft.ts) reads and writes the single `current` key without secondary indexes.
+The versioned record stores a [card snapshot](../src/lib/kdm/edit/card-snapshot.ts) with editable fields, template metadata,
 and the source image and placement. The editor restores fields immediately and decodes the live canvas bitmap separately. A decode
 failure leaves the source in the snapshot for retry and keeps the other fields editable and autosaving.
-The [editable card file](../src/routes/kdm/reference-card/editable-card.ts) uses the same snapshot in versioned JSON with base64 image
+The [editable card file](../src/lib/kdm/edit/editable-card.ts) uses the same snapshot in versioned JSON with base64 image
 bytes. Import validates the file before the user confirms replacing the open card.
 
 Autosave coalesces edits and serializes writes. Each write checks the expected revision and replaces the snapshot in one transaction.

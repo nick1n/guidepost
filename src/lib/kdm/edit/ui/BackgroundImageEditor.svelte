@@ -1,6 +1,6 @@
 <script lang="ts">
   import Select from "#lib/components/Select.svelte";
-  import { bodyTextColors, type Card } from "./card";
+  import { bodyTextColors, type Card } from "../card-model";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
   let {
     bodyColor = $bindable(),

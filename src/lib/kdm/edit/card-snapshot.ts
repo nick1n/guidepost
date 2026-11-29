@@ -1,5 +1,14 @@
 import { Schema } from "effect";
-import { backgrounds, bodySizeSteps, bodyTextColors, bodyTypefaces, cardTypes, headerWatermarks, ribbonOptions, type Card } from "./card";
+import {
+  backgrounds,
+  bodySizeSteps,
+  bodyTextColors,
+  bodyTypefaces,
+  cardTypes,
+  headerWatermarks,
+  ribbonOptions,
+  type Card,
+} from "./card-model";
 import { templateOptions, type TemplateId } from "./templates";
 
 const optionalNumber = Schema.optional(Schema.Finite);

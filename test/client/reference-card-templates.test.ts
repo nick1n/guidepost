@@ -1,5 +1,5 @@
-import { cardTypes } from "#routes/kdm/reference-card/card.ts";
-import { cardFromTemplate, mergeTemplateEdits } from "#routes/kdm/reference-card/templates.ts";
+import { cardTypes } from "#lib/kdm/edit/card-model.ts";
+import { cardFromTemplate, mergeTemplateEdits } from "#lib/kdm/edit/templates.ts";
 import { describe, expect, it } from "vitest";
 
 describe("keeping edits when applying a reference card template", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "@effect/vitest";
 import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
-import { createCardPng } from "#routes/kdm/reference-card/card-download.ts";
+import { createCardPng } from "#lib/kdm/edit/card-download.ts";
 
 const png = new Blob(["canvas PNG"], { type: "image/png" });
 

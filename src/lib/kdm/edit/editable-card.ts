@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { cardFilename, cardTextLimits } from "./card";
+import { cardFilename, cardTextLimits } from "./card-model";
 import { downloadCardFile } from "./card-download";
 import { CardSnapshot, SnapshotImage } from "./card-snapshot";
 

@@ -1,6 +1,6 @@
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { optimizePng } from "#routes/kdm/reference-card/png-export.ts";
+import { optimizePng } from "#lib/kdm/edit/png-export.ts";
 
 const signature = Buffer.from("89504e470d0a1a0a", "hex");
 
