@@ -57,7 +57,7 @@ await runBrowser(
     const keyboardRoutes = new Set(["/", "/kdm/hunt/", "/kdm/start/", "/kdm/showdown1/"]);
     for (const path of ["/", "/credits/", "/kdm/hunt/", "/kdm/start/", "/kdm/showdown1/", "/kdm/showdown2/", "/kdm/showdown3/"]) {
       await send("Page.navigate", { url: new URL(path, base).href });
-      await waitFor("document.querySelector('[data-menu-trigger]') && document.querySelector('dialog[data-swipe-ignore]')");
+      await waitFor("Boolean(document.querySelector('[data-menu-trigger]') && document.querySelector('dialog[data-swipe-ignore]'))");
       await waitFor("document.documentElement.hasAttribute('data-glass')");
       if (!keyboardRoutes.has(path)) {
         await activate("Open menu");
@@ -106,7 +106,7 @@ await runBrowser(
       "Escape in a search field and modified shortcuts leave the menu closed",
     );
     await evaluate("document.querySelector('[data-menu-trigger]').focus()");
-    await evaluate("window.menuButtonIdentity = document.querySelector('[data-menu-trigger]')");
+    await evaluate("void (window.menuButtonIdentity = document.querySelector('[data-menu-trigger]'))");
     await open();
     assert(
       await evaluate(
@@ -182,7 +182,7 @@ await runBrowser(
       "Date preference survives reload",
     );
     await evaluate("[...document.querySelectorAll('dialog[data-swipe-ignore] a')].find(e=>e.textContent.trim()==='Obsidian').click()");
-    await waitFor("location.pathname.includes('showdown1') && document.querySelector('main.showdown')");
+    await waitFor("location.pathname.includes('showdown1') && Boolean(document.querySelector('main.showdown'))");
     await closed();
     await open();
     await settings();

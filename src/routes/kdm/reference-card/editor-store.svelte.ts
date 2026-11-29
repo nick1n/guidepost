@@ -3,11 +3,12 @@ import { untrack } from "svelte";
 import type { Actions } from "#lib/app/actions.ts";
 import { decodeBackgroundImage } from "./card-assets";
 import type { Card } from "./card";
+import { captureCardSnapshot, restoreCardSnapshot, restoreSnapshotImage, type CardSnapshot } from "./card-snapshot";
 import type { createDraftStore } from "./dexie-draft";
 import { DraftError, type Draft } from "./draft-record";
 import { cardFromTemplate, editedCardFields, initialCard, mergeTemplateEdits, type TemplateId } from "./templates";
 
-export function createEditorStore(actions: Actions) {
+export function createEditorStore(actions: Actions, releaseBackground: () => void) {
   let card = $state<Card>({ ...initialCard });
   let baseline = $state.raw<Card>(initialCard);
   let template = $state<TemplateId | "">("");
@@ -15,28 +16,82 @@ export function createEditorStore(actions: Actions) {
   let saving = $state(false);
   let error = $state("");
   let canRetry = $state(false);
+  let loadRecovery = $state<"retry" | "reset">();
+  let imageError = $state(false);
+  let restoringImage = $state(false);
+  let retainedImage = $state.raw<CardSnapshot["image"]>();
 
   let store: ReturnType<typeof createDraftStore> | undefined;
   let revision: string | undefined;
   let loadFiber: Fiber.Fiber<unknown, unknown> | undefined;
+  let imageFiber: Fiber.Fiber<unknown, unknown> | undefined;
+  let recoveryRequest: symbol | undefined;
   let flushDelay: Deferred.Deferred<void> | undefined;
   let pending: Draft | undefined;
   let lastKey: string;
   let lastSource: Blob | undefined;
   let writable = false;
   let disposed = false;
+  const initialSnapshot = captureCardSnapshot(initialCard, initialCard, "");
 
   function snapshot(): Draft {
-    const { backgroundImage, ...fields } = card;
-    const { backgroundImage: _, ...baselineFields } = baseline;
-    const draft = {
-      card: $state.snapshot(fields),
-      baseline: $state.snapshot(baselineFields),
-      template,
-    };
-    if (!backgroundImage) return draft;
-    const { bitmap: _bitmap, ...image } = backgroundImage;
-    return { ...draft, image };
+    return captureCardSnapshot(card, baseline, template, retainedImage);
+  }
+
+  function replaceCard(snapshot: CardSnapshot) {
+    releaseBackground();
+    clearRetainedImage();
+    const restored = restoreCardSnapshot(snapshot);
+    card = restored.card;
+    baseline = restored.baseline;
+    template = restored.template;
+    retainedImage = restored.image;
+    retryImage();
+  }
+
+  function recoverImage(image: NonNullable<CardSnapshot["image"]>) {
+    return decodeBackgroundImage(image.source).pipe(
+      Effect.match({
+        onFailure: () => {
+          if (retainedImage === image) imageError = true;
+        },
+        onSuccess: (bitmap) => {
+          if (disposed || retainedImage !== image) {
+            bitmap.close();
+            return;
+          }
+          card.backgroundImage = restoreSnapshotImage(image, bitmap);
+          retainedImage = undefined;
+          imageError = false;
+        },
+      }),
+    );
+  }
+
+  function retryImage() {
+    const image = retainedImage;
+    if (!image || restoringImage) return;
+    const request = Symbol();
+    recoveryRequest = request;
+    restoringImage = true;
+    imageFiber = actions.run(
+      recoverImage(image).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (recoveryRequest === request) restoringImage = false;
+          }),
+        ),
+      ),
+    );
+  }
+
+  function clearRetainedImage() {
+    retainedImage = undefined;
+    imageError = false;
+    recoveryRequest = undefined;
+    restoringImage = false;
+    if (imageFiber) Effect.runFork(Fiber.interrupt(imageFiber));
+    imageFiber = undefined;
   }
 
   function snapshotKey({ image, ...draft }: Draft) {
@@ -103,34 +158,26 @@ export function createEditorStore(actions: Actions) {
     untrack(() => enqueue(draft));
   });
 
-  function start() {
+  function enableAutosave(saved?: Draft) {
+    const confirmed = saved ? snapshot() : initialSnapshot;
+    lastKey = snapshotKey(confirmed);
+    lastSource = confirmed.image?.source;
+    writable = true;
+  }
+
+  function recoverDraft(operation: Effect.Effect<void, DraftError>) {
+    ready = false;
+    loadRecovery = undefined;
+    error = "";
     loadFiber = actions.run(
-      Effect.gen(function* () {
-        const module = yield* Effect.tryPromise({
-          try: () => import("./dexie-draft"),
-          catch: (cause) => new DraftError({ message: "Could not start card draft storage.", cause }),
-        });
-        const adapter = module.createDraftStore();
-        store = adapter;
-        const saved = yield* adapter.load();
-        if (saved) {
-          const draft = saved.draft;
-          const image = draft.image;
-          const bitmap = image ? yield* decodeBackgroundImage(image.source) : undefined;
-          card = { ...draft.card, ...(image && bitmap ? { backgroundImage: { ...image, bitmap } } : {}) };
-          baseline = draft.baseline;
-          template = draft.template;
-          revision = saved.revision;
-        }
-        const initial = snapshot();
-        lastKey = snapshotKey(initial);
-        lastSource = initial.image?.source;
-        writable = true;
-      }).pipe(
+      operation.pipe(
         Effect.tapError((failure) =>
           Effect.sync(() => {
-            store?.close();
-            store = undefined;
+            loadRecovery = failure.unreadable ? "reset" : "retry";
+            if (!failure.unreadable) {
+              store?.close();
+              store = undefined;
+            }
             error = failure.message;
           }),
         ),
@@ -143,10 +190,42 @@ export function createEditorStore(actions: Actions) {
     );
   }
 
+  function start() {
+    recoverDraft(
+      Effect.gen(function* () {
+        const module = yield* Effect.tryPromise({
+          try: () => import("./dexie-draft"),
+          catch: (cause) => new DraftError({ message: "Could not start card draft storage.", cause }),
+        });
+        const adapter = module.createDraftStore();
+        store = adapter;
+        const saved = yield* adapter.load();
+        if (saved) replaceCard(saved.draft);
+        revision = saved?.revision;
+        enableAutosave(saved?.draft);
+      }),
+    );
+  }
+
+  function resetUnreadable() {
+    if (loadRecovery !== "reset" || !store) return;
+    recoverDraft(
+      store.resetUnreadable().pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            revision = undefined;
+            enableAutosave();
+          }),
+        ),
+      ),
+    );
+  }
+
   function dispose() {
     disposed = true;
     if (loadFiber) Effect.runFork(Fiber.interrupt(loadFiber));
     if (ready) enqueue(snapshot());
+    clearRetainedImage();
     if (flushDelay) Effect.runFork(Deferred.succeed(flushDelay, undefined));
     if (!saving) store?.close();
   }
@@ -157,11 +236,10 @@ export function createEditorStore(actions: Actions) {
       const merged = mergeTemplateEdits(next, card, baseline);
       baseline = merged.baseline;
       card = merged.card;
+      template = id;
     } else {
-      baseline = next;
-      card = { ...next };
+      replaceCard(captureCardSnapshot(next, next, id));
     }
-    template = id;
   }
 
   return {
@@ -183,11 +261,26 @@ export function createEditorStore(actions: Actions) {
     get canRetry() {
       return canRetry;
     },
+    get loadRecovery() {
+      return loadRecovery;
+    },
+    get imageError() {
+      return imageError;
+    },
+    get restoringImage() {
+      return restoringImage;
+    },
     start,
+    resetUnreadable,
     dispose,
-    hasEdits: () => editedCardFields(card, baseline).length > 0,
+    hasEdits: () => !!retainedImage || editedCardFields(card, baseline).length > 0,
+    hasUnsavedStartupEdits: () => snapshotKey(snapshot()) !== snapshotKey(initialSnapshot),
     clearTemplateSelection: () => (template = ""),
     applyTemplate,
+    snapshot,
+    importSnapshot: replaceCard,
+    retryImage,
+    clearRetainedImage,
     retry: () => savePending(false),
   };
 }

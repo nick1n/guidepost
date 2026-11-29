@@ -45,10 +45,10 @@ export const createCardPng = Effect.fn("ReferenceCards.createPng")((canvas: Pick
   snapshotPng(canvas).pipe(Effect.flatMap(optimizeInWorker)),
 );
 
-export const downloadCardPng = Effect.fn("ReferenceCards.downloadPng")((png: Blob, filename: string) =>
+export const downloadCardFile = Effect.fn("ReferenceCards.downloadFile")((file: Blob, filename: string, failureMessage: string) =>
   Effect.try({
     try: () => {
-      const url = URL.createObjectURL(png);
+      const url = URL.createObjectURL(file);
       const link = document.createElement("a");
       try {
         link.href = url;
@@ -61,6 +61,10 @@ export const downloadCardPng = Effect.fn("ReferenceCards.downloadPng")((png: Blo
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
     },
-    catch: (cause) => new CardDownloadError({ message: "The PNG download could not be started.", cause }),
+    catch: (cause) => new CardDownloadError({ message: failureMessage, cause }),
   }),
 );
+
+export function downloadCardPng(png: Blob, filename: string) {
+  return downloadCardFile(png, filename, "The PNG download could not be started.");
+}

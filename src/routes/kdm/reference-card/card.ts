@@ -3,6 +3,7 @@ import { parseInline, type InlineSegment } from "#lib/inline-markdown.ts";
 import { parseMarkdown } from "#lib/markdown.ts";
 
 export const cardSize = 672;
+export const cardTextLimits = { title: 90, subtitle: 90, content: 2500, footer: 90 } as const;
 
 const ribbonLabels = {
   Watcher: "The Watcher",
@@ -1193,11 +1194,11 @@ export function drawCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Canva
   return layout.diagnostics;
 }
 
-export function cardFilename(title: string) {
+export function cardFilename(title: string, extension: "png" | "json" = "png") {
   const name = title
     .trim()
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "");
-  return `${name || "reference-card"}.png`;
+  return `${name || "reference-card"}.${extension}`;
 }

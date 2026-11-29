@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { getActions } from "#lib/app/actions.ts";
+  import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
   import BackToTop from "#lib/components/BackToTop.svelte";
   import KdCheckbox from "#lib/components/KdCheckbox.svelte";
   import Markdown from "#lib/components/Markdown.svelte";
@@ -13,6 +14,8 @@
   import BackgroundImageEditor from "./BackgroundImageEditor.svelte";
   import { createBackgroundEditor } from "./background-editor.svelte.ts";
   import { createCardPng, downloadCardPng } from "./card-download";
+  import type { CardSnapshot } from "./card-snapshot";
+  import { downloadEditableCard, readEditableCard } from "./editable-card";
   import { createEditorStore } from "./editor-store.svelte.ts";
   import {
     backgrounds,
@@ -23,6 +26,7 @@
     cardDefaults,
     cardFilename,
     cardSize,
+    cardTextLimits,
     cardTypes,
     drawCard,
     headerWatermarkLabels,
@@ -36,7 +40,10 @@
   const types = Object.keys(cardTypes) as CardType[];
   const typographyFields = ["bodySize", "letterSpacing", "lineHeight", "bodyOffset", "horizontalOffset", "paragraphGap"] as const;
   const actions = getActions();
-  const draft = createEditorStore(actions);
+  const menu = getSiteMenu();
+  const draft = createEditorStore(actions, (): void => {
+    backgroundEditor.remove();
+  });
   let card = $derived(draft.card);
   let watermarkMenu: HTMLDetailsElement;
   const watermarkSummary = $derived.by(() => {
@@ -50,12 +57,30 @@
   let templateSelection = $derived(draft.template);
   let pendingTemplate: TemplateId | undefined;
   let templateConfirmation: Modal;
+  let fileConfirmation: Modal;
+  let recoveryConfirmation: Modal;
+  let pendingRecovery = $state<"retry" | "reset">("retry");
+  let cardFileInput: HTMLInputElement;
+  let pendingCardFile: CardSnapshot | undefined;
+  let readingCard = $state(false);
+  let downloadingCard = $state(false);
+  let fileError = $state("");
+  let fileFiber: Fiber.Fiber<unknown, unknown> | undefined;
+  let downloadFiber: Fiber.Fiber<unknown, unknown> | undefined;
   let canvas = $state<HTMLCanvasElement>();
   const hasCustomImage = $derived(card.background === "Custom" && !!card.backgroundImage);
   let artwork = $state<ImageBitmap>();
   let assetError = $state("");
   let exportError = $state("");
-  const previewError = $derived(draft.error || assetError || exportError);
+  const imageError = $derived(card.background === "Custom" && draft.imageError && !draft.restoringImage);
+  const previewError = $derived(
+    (draft.loadRecovery && draft.error) ||
+      fileError ||
+      draft.error ||
+      assetError ||
+      exportError ||
+      (imageError ? "Could not restore the background image." : ""),
+  );
   const previewWarning = $derived.by(() => {
     if (!draft.ready || !artwork || !preview) return "";
     if (preview.titleOverflow && preview.subtitleOverflow) return "Shorten the title and subtitle to fit the header at full size.";
@@ -74,16 +99,33 @@
     () => card,
     () => preview?.backgroundHeight,
     actions,
+    draft.clearRetainedImage,
   );
 
   onMount(() => {
+    const unregisterCardFiles = menu.registerCardFiles({
+      get ready() {
+        return draft.ready;
+      },
+      get importing() {
+        return readingCard;
+      },
+      get exporting() {
+        return downloadingCard;
+      },
+      import: () => cardFileInput.click(),
+      export: downloadCardFile,
+    });
     draft.start();
     const fiber = actions.run(
       useCardAssets((image) => (artwork = image)).pipe(Effect.tapError((error) => Effect.sync(() => (assetError = error.message)))),
     );
     return () => {
+      unregisterCardFiles();
       draft.dispose();
       backgroundEditor.remove();
+      if (fileFiber) Effect.runFork(Fiber.interrupt(fileFiber));
+      if (downloadFiber) Effect.runFork(Fiber.interrupt(downloadFiber));
       if (exportFiber) Effect.runFork(Fiber.interrupt(exportFiber));
       Effect.runFork(Fiber.interrupt(fiber));
     };
@@ -183,7 +225,6 @@
 
   function applyTemplate(keepEdits = false) {
     if (!pendingTemplate) return;
-    if (!keepEdits) backgroundEditor.remove();
     draft.applyTemplate(pendingTemplate, keepEdits);
     closeTemplatePrompt();
   }
@@ -194,12 +235,70 @@
     templateConfirmation.close();
   }
 
+  function openCardFile(event: Event & { currentTarget: HTMLInputElement }) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file || readingCard) return;
+    fileError = "";
+    readingCard = true;
+    fileFiber = actions.run(
+      readEditableCard(file).pipe(
+        Effect.tap((snapshot) =>
+          Effect.sync(() => {
+            menu.onclose();
+            if (fileConfirmation.show()) pendingCardFile = snapshot;
+          }),
+        ),
+        Effect.tapError((error) => Effect.sync(() => (fileError = error.message))),
+        Effect.ensuring(Effect.sync(() => (readingCard = false))),
+      ),
+    );
+  }
+
+  function closeCardFilePrompt() {
+    pendingCardFile = undefined;
+    fileConfirmation.close();
+  }
+
+  function applyCardFile() {
+    if (!pendingCardFile) return;
+    draft.importSnapshot(pendingCardFile);
+    closeCardFilePrompt();
+  }
+
+  function requestDraftRecovery() {
+    const recovery = draft.loadRecovery;
+    if (!recovery) return;
+    if (recovery === "retry" && !draft.hasUnsavedStartupEdits()) {
+      draft.start();
+      return;
+    }
+    pendingRecovery = recovery;
+    recoveryConfirmation.show();
+  }
+
+  function confirmDraftRecovery() {
+    if (pendingRecovery === "reset") draft.resetUnreadable();
+    else draft.start();
+  }
+
+  function downloadCardFile() {
+    if (downloadingCard) return;
+    fileError = "";
+    downloadingCard = true;
+    downloadFiber = actions.run(
+      downloadEditableCard(draft.snapshot()).pipe(
+        Effect.tapError((error) => Effect.sync(() => (fileError = error.message))),
+        Effect.ensuring(Effect.sync(() => (downloadingCard = false))),
+      ),
+    );
+  }
+
   function paint(element: HTMLCanvasElement) {
     canvas = element;
     const ctx = element.getContext("2d");
     preview = ctx && artwork ? drawCard(ctx, card, artwork) : undefined;
     exportedPreview = {};
-    exportError = "";
   }
 
   function download() {
@@ -244,6 +343,7 @@
       Save PNG
     </button>
   </header>
+  <input type="file" accept=".json,application/json" bind:this={cardFileInput} onchange={openCardFile} hidden />
 
   <div class="workspace">
     <figure>
@@ -268,7 +368,6 @@
       </div>
       <figcaption>
         <div class="preview-info">
-          <span>Live preview</span>
           {#if hasCustomImage}
             <button
               class="secondary background-toggle"
@@ -287,13 +386,30 @@
               {previewError || previewWarning}
             {:else if !draft.ready || !artwork}
               Loading card editor…
+            {:else if card.background === "Custom" && draft.restoringImage}
+              Restoring background image…
             {:else if backgroundEditor.canAdjust}
               Drag to move the image. Scroll to zoom.
             {/if}
           </span>
-          {#if draft.canRetry}<button type="button" class="secondary" aria-label="Retry draft save" onclick={draft.retry}>
+          {#if draft.loadRecovery}
+            <button type="button" class="secondary" onclick={requestDraftRecovery}>
+              {draft.loadRecovery === "reset" ? "Reset card draft" : "Retry loading"}
+            </button>
+          {:else if draft.canRetry}<button type="button" class="secondary" aria-label="Retry draft save" onclick={draft.retry}>
               Retry
-            </button>{/if}
+            </button>
+          {:else if card.background === "Custom" && draft.imageError}
+            <button
+              type="button"
+              class="secondary"
+              disabled={draft.restoringImage}
+              aria-label="Retry background image"
+              onclick={draft.retryImage}
+            >
+              Retry
+            </button>
+          {/if}
         </div>
       </figcaption>
     </figure>
@@ -303,14 +419,13 @@
         <legend>Style</legend>
         <label>
           Apply template
-          <Select variant="dark" bind:value={templateSelection} onchange={loadTemplate} aria-describedby="template-help">
+          <Select variant="dark" bind:value={templateSelection} onchange={loadTemplate}>
             <option value="">Choose a template</option>
             {#each templateOptions as { id, label } (id)}
               <option value={id}>{label}</option>
             {/each}
           </Select>
         </label>
-        <p id="template-help">You can keep your edits when applying a template.</p>
         <div class="header-style">
           <label>
             Card type
@@ -436,15 +551,20 @@
         <legend>Text</legend>
         <label>
           Title
-          <input type="text" bind:value={card.title} maxlength="90" />
+          <input type="text" bind:value={card.title} maxlength={cardTextLimits.title} />
         </label>
         <label>
           Subtitle
-          <input type="text" bind:value={card.subtitle} maxlength="90" />
+          <input type="text" bind:value={card.subtitle} maxlength={cardTextLimits.subtitle} />
         </label>
         <label>
           Body
-          <textarea class="main-content" bind:value={card.content} rows="6" maxlength="2500" aria-describedby="content-format"></textarea>
+          <textarea
+            class="main-content"
+            bind:value={card.content}
+            rows="6"
+            maxlength={cardTextLimits.content}
+            aria-describedby="content-format"></textarea>
         </label>
         <p id="content-format">
           Separate paragraphs with a blank line. Put <code>---</code> on its own line for a divider. Use <code>**bold**</code>,
@@ -460,7 +580,7 @@
         </label>
         <label>
           Footer
-          <textarea bind:value={card.footer} rows="2" maxlength="90"></textarea>
+          <textarea bind:value={card.footer} rows="2" maxlength={cardTextLimits.footer}></textarea>
         </label>
       </fieldset>
     </div>
@@ -480,6 +600,31 @@
       <button class="secondary" type="button" onclick={closeTemplatePrompt}>Cancel</button>
       <button class="secondary" type="button" onclick={() => applyTemplate()}>Replace all fields</button>
       <button type="button" onclick={() => applyTemplate(true)}>Keep my edits</button>
+    </div>
+  {/snippet}
+</Modal>
+
+<Modal
+  bind:this={recoveryConfirmation}
+  title={pendingRecovery === "reset" ? "Reset card draft?" : "Load saved draft?"}
+  description={pendingRecovery === "reset"
+    ? "This deletes the unreadable saved draft. Autosave resumes with the card currently in the editor."
+    : "If the saved draft loads, it will replace your current unsaved edits. Export the current card first to keep them."}
+  confirmLabel={pendingRecovery === "reset" ? "Reset card draft" : "Load saved draft"}
+  variant={pendingRecovery === "reset" ? "destructive" : "primary"}
+  onconfirm={confirmDraftRecovery}
+/>
+
+<Modal
+  bind:this={fileConfirmation}
+  title="Open card file?"
+  description="This replaces the card in the editor."
+  ondismiss={closeCardFilePrompt}
+>
+  {#snippet footer()}
+    <div class="template-actions">
+      <button class="secondary" type="button" onclick={closeCardFilePrompt}>Cancel</button>
+      <button type="button" onclick={applyCardFile}>Open card</button>
     </div>
   {/snippet}
 </Modal>
@@ -579,6 +724,7 @@
   }
 
   .background-toggle {
+    grid-column: 2;
     font-size: 1rem;
 
     &[aria-pressed="true"] {
@@ -611,6 +757,10 @@
 
     &.status-warning {
       color: var(--red-2);
+    }
+
+    button {
+      flex-shrink: 0;
     }
   }
 
@@ -703,8 +853,8 @@
     margin-block: 0;
   }
 
-  #content-format,
-  #template-help {
+  #content-format {
+    margin-block-start: -0.5rem;
     color: var(--muted-foreground);
     font-size: var(--text-sm);
   }

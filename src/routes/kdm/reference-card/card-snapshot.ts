@@ -1,0 +1,80 @@
+import { Schema } from "effect";
+import { backgrounds, bodySizeSteps, bodyTextColors, bodyTypefaces, cardTypes, headerWatermarks, ribbonOptions, type Card } from "./card";
+import { templateOptions, type TemplateId } from "./templates";
+
+const optionalNumber = Schema.optional(Schema.Finite);
+const color = Schema.String.check(Schema.isPattern(/^#[\da-f]{6}$/i));
+const CardFields = Schema.Struct({
+  title: Schema.String,
+  subtitle: Schema.String,
+  content: Schema.String,
+  footer: Schema.String,
+  type: Schema.Literals(Object.keys(cardTypes) as Card["type"][]),
+  headerTop: color,
+  headerBottom: color,
+  headerWatermarks: Schema.Array(Schema.Literals(headerWatermarks)),
+  ribbon: Schema.Literals(ribbonOptions.map(({ value }) => value)),
+  background: Schema.Literals(backgrounds),
+  bodyColor: color,
+  bodyTextColor: Schema.Literals(Object.keys(bodyTextColors) as Card["bodyTextColor"][]),
+  typeface: Schema.Literals(bodyTypefaces),
+  bodySizeStep: Schema.Literals([...bodySizeSteps.map(({ label }) => label), "Autofit", "Custom"]),
+  alignment: Schema.Literals(["balanced", "pretty", "center", "left"]),
+  edgeRules: Schema.Boolean,
+  textOutline: Schema.Boolean,
+  bodySize: optionalNumber,
+  lineHeight: optionalNumber,
+  bodyOffset: optionalNumber,
+  horizontalOffset: optionalNumber,
+  letterSpacing: optionalNumber,
+  paragraphGap: optionalNumber,
+  fittedParagraphGap: optionalNumber,
+});
+
+export const SnapshotImage = Schema.Struct({
+  source: Schema.instanceOf(Blob),
+  name: Schema.String,
+  x: Schema.Finite,
+  y: Schema.Finite,
+  scale: Schema.Finite,
+  opacity: Schema.Finite,
+});
+export interface SnapshotImage extends Schema.Schema.Type<typeof SnapshotImage> {}
+
+export const CardSnapshot = Schema.Struct({
+  card: CardFields,
+  baseline: CardFields,
+  template: Schema.Literals([...templateOptions.map(({ id }) => id), ""]),
+  image: Schema.optionalKey(SnapshotImage),
+});
+export interface CardSnapshot extends Schema.Schema.Type<typeof CardSnapshot> {}
+
+function captureCardFields({ backgroundImage: _image, headerWatermarks, ...fields }: Card) {
+  return { ...fields, headerWatermarks: [...headerWatermarks] };
+}
+
+export function captureCardSnapshot(
+  card: Card,
+  baseline: Card,
+  template: TemplateId | "",
+  retainedImage?: CardSnapshot["image"],
+): CardSnapshot {
+  const { backgroundImage } = card;
+  const fields = { card: captureCardFields(card), baseline: captureCardFields(baseline), template };
+  if (backgroundImage) {
+    const { bitmap: _bitmap, ...image } = backgroundImage;
+    return { ...fields, image };
+  }
+  return retainedImage ? { ...fields, image: { ...retainedImage } } : fields;
+}
+
+export function restoreSnapshotImage(image: SnapshotImage, bitmap: ImageBitmap) {
+  return { ...image, bitmap };
+}
+
+export function restoreCardSnapshot(snapshot: CardSnapshot, bitmap?: ImageBitmap) {
+  const { image, template } = snapshot;
+  const card: Card = captureCardFields(snapshot.card);
+  if (image && bitmap) card.backgroundImage = restoreSnapshotImage(image, bitmap);
+  return { card, baseline: captureCardFields(snapshot.baseline), template, image };
+}

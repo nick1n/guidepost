@@ -16,6 +16,7 @@ export function createBackgroundEditor(
   getCard: () => Pick<Card, "background" | "backgroundImage">,
   getBackgroundHeight: () => number | undefined,
   actions: Actions,
+  onReplace: () => void,
 ) {
   let adjusting = $state(false);
   let uploadRequest = $state<symbol>();
@@ -100,6 +101,7 @@ export function createBackgroundEditor(
             drag = undefined;
             previous?.bitmap.close();
             card.backgroundImage = { ...imagePositionDefaults, opacity: 100, ...previous, bitmap, source: file, name: file.name };
+            onReplace();
           }),
         ),
         Effect.ensuring(

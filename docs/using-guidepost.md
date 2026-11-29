@@ -6,7 +6,11 @@ Open the menu and choose **Check for updates** to check manually. When a new ver
 
 ### Reference card editor
 
-The editor saves one draft on this device, including its custom background image. Reopen the editor to resume it. If another tab has saved a newer draft, this tab keeps its current edits open but stops autosaving to protect the newer copy.
+The editor saves one draft on this device, including its custom background image. Reopen the editor to resume it. If the image can’t be restored, use **Retry** or choose a replacement. You can keep editing the card over its solid body color while the original image is unavailable.
+
+If the draft fails to load, use **Retry loading**. The editor asks before replacing any unsaved edits. If the saved draft is unreadable, **Reset card draft** removes it after confirmation and resumes autosave for the card currently open.
+
+Use **Export card** in the editor’s menu to download an editable file, or **Import card** to open one and confirm replacing the card in the editor. If another tab saves a newer draft, this tab keeps your edits open and pauses autosave. The preview and notification log explain how to export those edits before reloading.
 
 With a custom background image, use **Body text color** to choose **Light** or **Dark** based on the artwork. **Auto** chooses a color based on the body fill. Use **Outline body text** to add a contrasting edge on busy artwork. These settings appear in the preview and the exported PNG.
 

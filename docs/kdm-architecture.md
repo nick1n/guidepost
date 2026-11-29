@@ -144,12 +144,17 @@ No scheduled background refresh is used.
 The [editor store](../src/routes/kdm/reference-card/editor-store.svelte.ts) owns the current card, its template baseline, and autosave status.
 It loads its Dexie adapter on browser mount and restores the draft before enabling edits. The
 [draft adapter](../src/routes/kdm/reference-card/dexie-draft.ts) reads and writes the single `current` key without secondary indexes.
-The versioned record stores editable fields, template metadata, and the source image and placement. The live canvas bitmap is decoded
-on restore and belongs to the editor's image lifecycle.
+The versioned record stores a [card snapshot](../src/routes/kdm/reference-card/card-snapshot.ts) with editable fields, template metadata,
+and the source image and placement. The editor restores fields immediately and decodes the live canvas bitmap separately. A decode
+failure leaves the source in the snapshot for retry and keeps the other fields editable and autosaving.
+The [editable card file](../src/routes/kdm/reference-card/editable-card.ts) uses the same snapshot in versioned JSON with base64 image
+bytes. Import validates the file before the user confirms replacing the open card.
 
 Autosave coalesces edits and serializes writes. Each write checks the expected revision and replaces the snapshot in one transaction.
 Closing the route releases the save delay and drains queued writes before closing the connection. A load failure leaves the saved
-record untouched. A failed save preserves the editor state, and a competing revision blocks further autosaves in that tab.
+record untouched and pauses autosave. The editor offers a retry for storage failures. For a rejected record, a confirmed reset checks
+that the rejected data still matches the saved record and deletes it in the same transaction. The editor then resumes autosave for
+the current card. A failed save preserves the editor state, and a competing revision blocks further autosaves in that tab.
 
 ## Product ownership and content coverage
 

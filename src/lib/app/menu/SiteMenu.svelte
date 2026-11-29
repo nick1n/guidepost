@@ -328,6 +328,30 @@
                 onreview={() => showView("workbook")}
                 onclose={closeImport}
               />
+            {:else if view === "main" && menu.cardFiles}
+              {@const files = menu.cardFiles}
+              <div class="group" role="group" aria-label="Card files">
+                <button
+                  class="row"
+                  type="button"
+                  disabled={!files.ready || files.importing || files.exporting}
+                  aria-busy={files.importing}
+                  onclick={files.import}
+                >
+                  <span class="row-icon i-material-symbols:upload-file-outline" aria-hidden="true"></span>
+                  <span class="copy"><strong>Import card</strong><span>Restore a card from a .json file</span></span>
+                </button>
+                <button
+                  class="row"
+                  type="button"
+                  disabled={!files.ready || files.importing || files.exporting}
+                  aria-busy={files.exporting}
+                  onclick={files.export}
+                >
+                  <span class="row-icon i-material-symbols:download" aria-hidden="true"></span>
+                  <span class="copy"><strong>Export card</strong><span>Back up this card as .json</span></span>
+                </button>
+              </div>
             {/if}
             {#if view === "main"}
               <nav class="navigation" aria-label="Site">

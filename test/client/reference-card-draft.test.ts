@@ -2,6 +2,8 @@ import "fake-indexeddb/auto";
 import { expect, it } from "@effect/vitest";
 import Dexie from "dexie";
 import { Effect } from "effect";
+import { vi } from "vitest";
+import { Database } from "#lib/app/database.ts";
 import { createDraftStore } from "#routes/kdm/reference-card/dexie-draft.ts";
 import { cardFromTemplate } from "#routes/kdm/reference-card/templates.ts";
 import { databaseFixture } from "./fixtures/database.ts";
@@ -50,5 +52,77 @@ it.effect("rejects a stale write from another connection without replacing the s
     const competing = { ...original, card: { ...baseline, title: "Other tab" } };
     expect((yield* Effect.flip(second.save(competing, undefined))).conflict).toBe(true);
     expect(yield* second.load()).toMatchObject({ revision, draft: original });
+  }),
+);
+
+it.effect("can retry a storage read failure without authorizing a reset", () =>
+  Effect.gen(function* () {
+    const f = database();
+    const drafts = f.track(createDraftStore(f.name));
+    const open = vi.spyOn(Database.prototype, "open").mockRejectedValueOnce(new Error("Storage unavailable"));
+    try {
+      expect((yield* Effect.flip(drafts.load())).unreadable).toBeUndefined();
+    } finally {
+      open.mockRestore();
+    }
+
+    expect(yield* Effect.flip(drafts.resetUnreadable())).toMatchObject({ message: "There is no unreadable card draft to discard." });
+    expect(yield* drafts.load()).toBeUndefined();
+  }),
+);
+
+it.effect("preserves an unreadable draft until an explicit reset and accepts a new save afterward", () =>
+  Effect.gen(function* () {
+    const f = database();
+    yield* Effect.promise(() => f.db.open());
+    const rejected = { version: 1, draft: { image: { source: new Blob(["art"], { type: "image/png" }) } } };
+    yield* Effect.promise(() => f.db.referenceCardDrafts.put(rejected, "current"));
+    const drafts = f.track(createDraftStore(f.name));
+
+    expect((yield* Effect.flip(drafts.load())).unreadable).toBe(true);
+    expect(yield* Effect.promise(() => f.db.referenceCardDrafts.get("current"))).toEqual(rejected);
+    yield* drafts.resetUnreadable();
+    expect(yield* drafts.load()).toBeUndefined();
+
+    const baseline = cardFromTemplate("analyze");
+    const draft = { card: baseline, baseline, template: "analyze" as const };
+    const revision = yield* drafts.save(draft, undefined);
+    expect(yield* drafts.load()).toMatchObject({ revision, draft });
+  }),
+);
+
+it.effect("does not reset a draft another tab replaced after the failed read", () =>
+  Effect.gen(function* () {
+    const f = database();
+    yield* Effect.promise(() => f.db.open());
+    yield* Effect.promise(() => f.db.referenceCardDrafts.put({ version: 1, revision: "old" }, "current"));
+    const drafts = f.track(createDraftStore(f.name));
+    expect((yield* Effect.flip(drafts.load())).unreadable).toBe(true);
+
+    const baseline = cardFromTemplate("analyze");
+    const draft = { card: baseline, baseline, template: "analyze" as const };
+    const otherTab = f.track(createDraftStore(f.name));
+    expect((yield* Effect.flip(otherTab.load())).unreadable).toBe(true);
+    yield* otherTab.resetUnreadable();
+    const revision = yield* otherTab.save(draft, undefined);
+
+    expect((yield* Effect.flip(drafts.resetUnreadable())).conflict).toBe(true);
+    expect(yield* drafts.load()).toMatchObject({ revision, draft });
+  }),
+);
+
+it.effect("does not reset a replacement unreadable draft without a revision", () =>
+  Effect.gen(function* () {
+    const f = database();
+    yield* Effect.promise(() => f.db.open());
+    const record = (image: string) => ({ draft: { image: { source: new Blob([image], { type: "image/png" }) } } });
+    yield* Effect.promise(() => f.db.referenceCardDrafts.put(record("art"), "current"));
+    const drafts = f.track(createDraftStore(f.name));
+    expect((yield* Effect.flip(drafts.load())).unreadable).toBe(true);
+
+    yield* Effect.promise(() => f.db.referenceCardDrafts.put(record("new"), "current"));
+    expect((yield* Effect.flip(drafts.resetUnreadable())).conflict).toBe(true);
+    const current = (yield* Effect.promise(() => f.db.referenceCardDrafts.get("current"))) as ReturnType<typeof record>;
+    expect(yield* Effect.promise(() => current.draft.image.source.text())).toBe("new");
   }),
 );
