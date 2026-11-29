@@ -155,6 +155,7 @@
   import { Effect } from "effect";
   import { onDestroy, onMount } from "svelte";
   import type { PointerEventHandler } from "svelte/elements";
+  import { prefersReducedMotion } from "svelte/motion";
   import Modal from "#lib/components/Modal.svelte";
   import TrailBackground from "#lib/components/TrailBackground.svelte";
   import VersionPicker from "#lib/kdm/catalog/ui/VersionPicker.svelte";
@@ -167,7 +168,8 @@
   const actions = getActions();
   const logoSrc = asset("logo/guidepost-min.svg");
 
-  let landing: HTMLElement;
+  let heading: HTMLElement;
+  let glow: HTMLDivElement;
   let ownershipDialog: Modal;
   let quickStartTrigger: HTMLAnchorElement | undefined;
   let selectedCoreVersion = $state<string | undefined>(latestCoreVersion);
@@ -214,19 +216,24 @@
   });
 
   function moveLighting(x: number, y: number) {
+    if (prefersReducedMotion.current || (x === lightingX && y === lightingY)) return;
     lightingX = x;
     lightingY = y;
 
     if (lightingFrame !== undefined) return;
 
     lightingFrame = requestAnimationFrame(() => {
-      landing.style.setProperty("--shift-x", `${lightingX}px`);
-      landing.style.setProperty("--shift-y", `${lightingY}px`);
+      // Keep sensor and pointer updates out of the navigation's inherited styles.
+      for (const element of [heading, glow]) {
+        element.style.setProperty("--lighting-x", `${lightingX}px`);
+        element.style.setProperty("--lighting-y", `${lightingY}px`);
+      }
       lightingFrame = undefined;
     });
   }
 
   function moveLightingFromPointer(event: PointerEvent) {
+    if (event.pointerType === "touch") return;
     const x = (event.clientX / window.innerWidth - 0.5) * 4;
     const y = (event.clientY / window.innerHeight - 0.5) * 3;
     moveLighting(x, y);
@@ -296,13 +303,12 @@
 {/snippet}
 
 <main
-  bind:this={landing}
   class={["landing", ready && "is-ready", relighting && "is-relighting", brighter && "is-brighter"]}
   style:--duration-relight={`${relightDuration}ms`}
 >
   <span id="new-tab-description" hidden>Opens in a new tab</span>
 
-  <header>
+  <header bind:this={heading}>
     <h1><button type="button" tabindex="-1" aria-disabled={relighting} {onpointerdown} {onclick}>Guidepost</button></h1>
     <p class="tagline">
       <button type="button" tabindex="-1" aria-disabled={relighting} {onpointerdown} {onclick}>
@@ -378,7 +384,7 @@
     />
   </Modal>
 
-  <div class="glow">
+  <div class="glow" bind:this={glow}>
     <div class="lantern">
       <div class="light-field light-output" aria-hidden="true">
         <span class="glow-source ambient"></span>
@@ -399,18 +405,26 @@
         <svg viewBox="0 0 850 1100" aria-hidden="true" focusable="false">
           <defs>
             <radialGradient id="lantern-glass" gradientUnits="userSpaceOnUse" cx="425" cy="504" r="78">
-              <stop class="lantern-core" offset="0%" />
+              <stop offset="0%" stop-color="var(--color-lantern-core)" />
               <stop class="lantern-honey" offset="42%" />
               <stop class="lantern-ember" offset="100%" />
             </radialGradient>
+            <radialGradient id="lantern-glass-hot" href="#lantern-glass">
+              <stop offset="0%" stop-color="var(--foreground)" />
+              <stop class="lantern-honey" offset="42%" />
+              <stop class="lantern-ember" offset="100%" />
+            </radialGradient>
+            <path
+              id="lantern-glass-shape"
+              d="M360 469q0 22 8 36c5 9 3 8 11 11q24 9 40 27c8 9 12-3 25-13q41-46 22-69c-23 10-24-8-41-21l-35 20c-18 1-19 2-30 9 9-2 20-3 24-8l3 8c14 0 23-13 38-29 11 11 19 26 35 30l6-9c11 28-7 49-22 69l10-6c17-10 19-5 27-17 10-16 9-31 6-48q-15-1-24-9-3 10-7 7c-11-2-23-18-31-30-8 12-20 28-36 30l-2-7c-11 7-11 6-25 9z"
+            />
           </defs>
           <image href={logoSrc} width="850" height="1100" />
           <g class="light-output">
-            <path
-              class="lantern-glass"
-              fill="url(#lantern-glass)"
-              d="M360 469q0 22 8 36c5 9 3 8 11 11q24 9 40 27c8 9 12-3 25-13q41-46 22-69c-23 10-24-8-41-21l-35 20c-18 1-19 2-30 9 9-2 20-3 24-8l3 8c14 0 23-13 38-29 11 11 19 26 35 30l6-9c11 28-7 49-22 69l10-6c17-10 19-5 27-17 10-16 9-31 6-48q-15-1-24-9-3 10-7 7c-11-2-23-18-31-30-8 12-20 28-36 30l-2-7c-11 7-11 6-25 9z"
-            />
+            <g class="lantern-glass">
+              <use href="#lantern-glass-shape" fill="url(#lantern-glass)" />
+              <use class="lantern-core" href="#lantern-glass-shape" fill="url(#lantern-glass-hot)" />
+            </g>
           </g>
         </svg>
       </button>
@@ -435,8 +449,6 @@
     --position-glow-x: min(35%, 10rem);
     --position-glow-y: 12rem;
     --shift-hover: -0.5rem;
-    --shift-x: 0px;
-    --shift-y: 0px;
     --size-icon-tool: 1.875rem;
     --space-page: round(clamp(1rem, 4vw, 3rem), 1px);
 
@@ -484,6 +496,11 @@
       background: var(--gradient-page-sheen-vignette);
       content: "";
     }
+  }
+
+  :is(header, .glow) {
+    --shift-x: var(--lighting-x, 0px);
+    --shift-y: var(--lighting-y, 0px);
   }
 
   header {
@@ -885,8 +902,9 @@
   }
 
   .lantern-core {
-    stop-color: var(--color-lantern-core);
+    /* Crossfade two gradients so the flicker does not animate their color stops. */
     animation: lantern-heat var(--duration-candle) ease-in-out infinite -1.3s;
+    opacity: 0;
   }
 
   .lantern-honey {
@@ -1002,17 +1020,17 @@
     0%,
     34%,
     100% {
-      stop-color: var(--color-lantern-core);
+      opacity: 0;
     }
 
     17%,
     51%,
     84% {
-      stop-color: var(--foreground);
+      opacity: 1;
     }
 
     68% {
-      stop-color: var(--color-lantern-honey);
+      opacity: 0.5;
     }
   }
 

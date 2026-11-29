@@ -36,6 +36,7 @@ const cardTemplates = {
     content:
       "When you **depart**, you lightly cut your ears, rub blood all over your face, and wait for it to dry.\n\nGain +3 insanity.\n\nIf you have **Face Painting**, you create a seal between your glass mask and armor.\nGain an additional +3 insanity.",
     footer: "- When You Depart -",
+    ribbon: "Crimson Crocodile",
   },
   guardless: {
     type: "Impairment",
@@ -56,7 +57,7 @@ const cardTemplates = {
     type: "Severe injury",
     title: "Broken Rib",
     subtitle: "severe body injury",
-    content: "It even hurts to breathe.\n\nSuffer -1 permanent speed.\n\nThis injury is permanent, and can be recorded multiple times.",
+    content: "*It even hurts to breathe.*\n\nSuffer -1 permanent speed.\n\nThis injury is permanent, and can be recorded multiple times.",
     ribbon: "Injury Body",
     bodySizeStep: "Large",
   },

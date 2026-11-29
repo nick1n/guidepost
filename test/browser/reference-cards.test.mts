@@ -256,7 +256,7 @@ await runBrowser(
       const fillText = ctx.fillText;
       ctx.fillText = function(text, x, y, ...args) {
         if (y < 209) headerLines.push({ text, x, y, align: this.textAlign });
-        if (this.font.startsWith("37px") && this.font.includes("Card Silverado Medium")) {
+        if (this.font.startsWith("39px") && this.font.includes("Card Silverado Medium")) {
           footerLines.push({ text, x, y, width: this.measureText(text).width, align: this.textAlign });
         }
         fillText.call(this, text, x, y, ...args);
@@ -290,8 +290,8 @@ await runBrowser(
     );
     await evaluate('setFooter("After your turn")');
     assert(
-      await evaluate("footerTop() === 542 && footerLines.length === 1 && footerLines[0].y === 587"),
-      "A short footer keeps its original height and text position",
+      await evaluate("footerTop() === 542 && footerLines.length === 1 && footerLines[0].y === 585"),
+      "A short footer keeps its panel height with the text raised by two pixels",
     );
     const longFooter = "After the last survivor finishes their attack, move one space and recover a token.";
     const exportPending = await evaluate(`
@@ -310,11 +310,11 @@ await runBrowser(
     assert(
       await evaluate(`footerLines.length > 1 && footerLines.map(line => line.text).join(" ") === ${JSON.stringify(longFooter)}
         && footerLines.every(line => line.x === 336 && line.width <= 528)`),
-      "A long footer wraps at word boundaries at the original font size",
+      "A long footer wraps at word boundaries within the card margins",
     );
     assert(
-      await evaluate("footerTop() < 542 && footerLines[0].y > footerTop() && footerLines.at(-1).y === 587"),
-      "The footer grows upward to fit all lines and keeps the bottom padding",
+      await evaluate("footerTop() < 542 && footerLines[0].y > footerTop() && footerLines.at(-1).y === 585"),
+      "The footer grows upward to fit all lines and keeps the last line at the same position",
     );
     assert(
       await evaluate("bottomEdge().every((value, index) => value === originalEdge[index])"),
@@ -714,6 +714,10 @@ await runBrowser(
     `);
     await evaluate('uploadImage("kept.png")');
     await waitFor('pendingImages.has("kept.png")');
+    assert(
+      await evaluate('document.querySelector(".upload-status").textContent.includes("Loading background image")'),
+      "The image picker reports a pending decode",
+    );
     await evaluate('applyTemplate("glass-mask"); chooseTemplateAction("Keep my edits")');
     await evaluate('pendingImages.get("kept.png")()');
     await waitFor('document.querySelector(".image-filename")?.textContent === "kept.png"');
@@ -759,5 +763,48 @@ await runBrowser(
     await evaluate('pendingImages.get("leaving.png")()');
     await waitFor('decoded.get("leaving.png")?.width === 0');
     assert(await evaluate('decoded.get("leaving.png").width === 0'), "Leaving the editor disposes of an upload that finishes afterward");
+  },
+);
+
+await runBrowser(
+  { name: "reference-card-draft", diagnostics: "document.body.innerText" },
+  async ({ base, send, evaluate, waitFor, viewport, assert }) => {
+    await viewport(1280);
+    await send("Page.navigate", { url: new URL("/kdm/reference-card/", base).href });
+    await waitFor(`${saveButton}?.disabled === false`);
+    await evaluate(`
+      ${controls}
+      applyTemplate("glass-mask");
+      setValue(field("Title"), "My saved Glass Mask");
+      setSelect("Body background", "Custom");
+    `);
+    await evaluate(`
+      (async () => {
+        const source = document.createElement("canvas");
+        source.width = source.height = 10;
+        source.getContext("2d").fillRect(0, 0, 10, 10);
+        const blob = await new Promise(resolve => source.toBlob(resolve));
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([blob], "local.png", { type: blob.type }));
+        const picker = document.querySelector('input[type="file"]');
+        picker.files = transfer.files;
+        picker.dispatchEvent(new Event("change", { bubbles: true }));
+      })()
+    `);
+    await waitFor('document.querySelector(".image-filename")?.textContent === "local.png"');
+    await evaluate("setValue(document.querySelector('input[aria-label=\"Opacity\"]'), 68)");
+    await waitFor('window.dispatchEvent(new Event("beforeunload", { cancelable: true }))');
+    await evaluate("window.beforeDraftReload = true");
+    await send("Page.reload");
+    await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
+    await evaluate(controls);
+    assert(
+      await evaluate(`field("Title").value === "My saved Glass Mask" && ${template}.value === "glass-mask"
+        && document.querySelector(".image-filename")?.textContent === "local.png"
+        && document.querySelector('input[aria-label="Opacity"]').value === "68"`),
+      "Autosave restores edited text, the selected template, and the local image placement after reload",
+    );
+    await evaluate('applyTemplate("analyze")');
+    assert(await evaluate(`Boolean(${dialog})`), "Restored drafts still prompt before replacing edits");
   },
 );

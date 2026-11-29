@@ -22,8 +22,8 @@ The optimistic store keeps confirmed state plus pending field patches. Failed pa
 
 Warm loads are read-only; the `ownerId` index serves reads and entry primary keys serve writes.
 
-[Database](../src/lib/app/database.ts) defines the version-one `guidepost` database with `entries`, `metadata`, and `preferences`
-tables. Collection and preference adapters share this schema and database name, with independently owned connections so closing
+[Database](../src/lib/app/database.ts) defines the `guidepost` database. Version one introduced `entries`, `metadata`, and `preferences`;
+version two adds `referenceCardDrafts` without rewriting those tables. The adapters share this schema and database name, with independently owned connections so closing
 one session does not interrupt another. The old collection and preference databases are not migrated or read.
 
 Dexie loads after the browser mounts the app. A metadata `liveQuery` subscription reports stale snapshots through the store interface.
@@ -138,6 +138,18 @@ The exchange-rate adapter validates network and cached responses and stores the 
 `guidepost-exchange-rates-v1` Cache Storage. Freshness lasts 24 hours regardless of the rates' published date. Cache failures leave
 rates usable in memory. The service worker preserves this cache across app updates, and the adapter works before worker activation.
 No scheduled background refresh is used.
+
+## Reference card draft
+
+The [editor store](../src/routes/kdm/reference-card/editor-store.svelte.ts) owns the current card, its template baseline, and autosave status.
+It loads its Dexie adapter on browser mount and restores the draft before enabling edits. The
+[draft adapter](../src/routes/kdm/reference-card/dexie-draft.ts) reads and writes the single `current` key without secondary indexes.
+The versioned record stores editable fields, template metadata, and the source image and placement. The live canvas bitmap is decoded
+on restore and belongs to the editor's image lifecycle.
+
+Autosave coalesces edits and serializes writes. Each write checks the expected revision and replaces the snapshot in one transaction.
+Closing the route releases the save delay and drains queued writes before closing the connection. A load failure leaves the saved
+record untouched. A failed save preserves the editor state, and a competing revision blocks further autosaves in that tab.
 
 ## Product ownership and content coverage
 

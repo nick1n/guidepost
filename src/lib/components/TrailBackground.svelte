@@ -1,11 +1,12 @@
 <script module lang="ts">
   import { clamp } from "#lib/helpers.ts";
-  import { draw } from "svelte/transition";
 
   type Point = { x: number; y: number };
   type Trail = { id: number; d: string; marker: string };
 
   const maxTrails = 7;
+  const drawDuration = 22000;
+  const drawSteps = 330;
 
   function coordinates(x: number, y: number) {
     return `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`;
@@ -110,22 +111,14 @@
     return { contours, openingTrail };
   }
 
-  function drawTrail(node: SVGGElement, { duration, marker }: { duration: number; marker: string }) {
+  function measureMarker(node: SVGGElement, marker: string) {
     const path = node.querySelector("mask path") as SVGPathElement;
     const prefix = path.cloneNode() as SVGPathElement;
     const d = path.getAttribute("d")!;
     const markerIndex = d.indexOf(`${marker} C`);
     prefix.setAttribute("d", markerIndex < 0 ? d : d.slice(0, markerIndex + marker.length));
     const markerAt = prefix.getTotalLength() / path.getTotalLength();
-    const transition = draw(path, { duration });
-
-    // The mask inherits draw's dashes; the marker shares its clock without being clipped by the narrow mask.
-    return {
-      ...transition,
-      css(t: number, u: number) {
-        return `${transition.css!(t, u)} --opacity-marker: ${t >= markerAt ? 1 : 0};`;
-      },
-    };
+    node.style.setProperty("--marker-delay", `${(Math.ceil(markerAt * drawSteps) / drawSteps) * drawDuration}ms`);
   }
 
   function createTrail(id: number): Trail {
@@ -192,7 +185,7 @@
         timer = setTimeout(function addTrail() {
           if (!document.hidden) trails = [...trails.slice(1 - maxTrails), createTrail(++nextId)];
           timer = setTimeout(addTrail, 14000);
-        }, 22000);
+        }, drawDuration);
       }
       return () => clearTimeout(timer);
     });
@@ -200,19 +193,28 @@
 </script>
 
 {#if contours.length}
-  <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  <svg
+    viewBox="0 0 1600 1000"
+    preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true"
+    focusable="false"
+    style:--duration-trail={`${drawDuration}ms`}
+    style:--steps-trail={drawSteps}
+  >
     {#each contours as contour (contour.d)}
       <path d={contour.d} class={["contour", contour.index && "index-contour"]} />
     {/each}
     {#each trails as trail (trail.id)}
       {@const trailMask = `${maskId}-${trail.id}`}
       <g
-        in:drawTrail={{ duration: prefersReducedMotion.current ? 0 : 22000, marker: trail.marker }}
+        {@attach (node: SVGGElement) => {
+          if (!prefersReducedMotion.current) measureMarker(node, trail.marker);
+        }}
         out:fade={{ duration: prefersReducedMotion.current ? 0 : 4000 }}
       >
         <defs>
           <mask id={trailMask} maskUnits="userSpaceOnUse" x="-100" y="-100" width="1800" height="1200">
-            <path class="reveal" d={trail.d} />
+            <path class="reveal" d={trail.d} pathLength="1" />
           </mask>
         </defs>
         <path d={trail.d} stroke-dasharray="5 12" stroke-dashoffset="0" mask={`url(#${trailMask})`} />
@@ -249,7 +251,6 @@
   .marker {
     fill: var(--background);
     stroke-width: 1;
-    opacity: var(--opacity-marker, 1);
   }
 
   .index-contour {
@@ -269,6 +270,31 @@
       svg {
         opacity: 0;
       }
+    }
+
+    .reveal {
+      /* Advance the mask at 15 Hz without animating styles on the surrounding SVG group. */
+      stroke-dasharray: 1 2;
+      animation: draw-trail var(--duration-trail) steps(var(--steps-trail));
+    }
+
+    .marker {
+      animation: reveal-marker 0s var(--marker-delay, var(--duration-trail)) both;
+    }
+  }
+
+  @keyframes draw-trail {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes reveal-marker {
+    from {
+      opacity: 0;
     }
   }
 </style>

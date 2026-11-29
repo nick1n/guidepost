@@ -13,6 +13,7 @@
   import BackgroundImageEditor from "./BackgroundImageEditor.svelte";
   import { createBackgroundEditor } from "./background-editor.svelte.ts";
   import { createCardPng, downloadCardPng } from "./card-download";
+  import { createEditorStore } from "./editor-store.svelte.ts";
   import {
     backgrounds,
     bodySizeForPreset,
@@ -30,11 +31,13 @@
     type Card,
     type CardType,
   } from "./card";
-  import { cardFromTemplate, editedCardFields, initialCard, mergeTemplateEdits, templateOptions, type TemplateId } from "./templates";
+  import { templateOptions, type TemplateId } from "./templates";
 
   const types = Object.keys(cardTypes) as CardType[];
   const typographyFields = ["bodySize", "letterSpacing", "lineHeight", "bodyOffset", "horizontalOffset", "paragraphGap"] as const;
-  let card = $state({ ...initialCard });
+  const actions = getActions();
+  const draft = createEditorStore(actions);
+  let card = $derived(draft.card);
   let watermarkMenu: HTMLDetailsElement;
   const watermarkSummary = $derived.by(() => {
     const selected = card.headerWatermarks;
@@ -44,9 +47,7 @@
   const presetSize = $derived(bodySizeForPreset(card));
   let preview = $state.raw<ReturnType<typeof drawCard>>();
   const activeSize = $derived(card.bodySizeStep === "Autofit" ? (preview ?? presetSize) : presetSize);
-  let templateSelection = $state("");
-  let confirmedTemplate: TemplateId | "" = "";
-  let baseline = initialCard;
+  let templateSelection = $derived(draft.template);
   let pendingTemplate: TemplateId | undefined;
   let templateConfirmation: Modal;
   let canvas = $state<HTMLCanvasElement>();
@@ -54,10 +55,21 @@
   let artwork = $state<ImageBitmap>();
   let assetError = $state("");
   let exportError = $state("");
+  const previewError = $derived(draft.error || assetError || exportError);
+  const previewWarning = $derived.by(() => {
+    if (!draft.ready || !artwork || !preview) return "";
+    if (preview.titleOverflow && preview.subtitleOverflow) return "Shorten the title and subtitle to fit the header at full size.";
+    if (preview.titleOverflow) return "Shorten the title to fit the header at full size.";
+    if (preview.subtitleOverflow) return "Shorten the subtitle to fit the header at full size.";
+    if (preview.footerOverflow) return "Shorten the footer text to fit it on the card.";
+    if (!preview.fits) return "Shorten the body content to fit it on the card.";
+    if (preview.bodyOverlap) return "Increase the line height to keep the body text from overlapping.";
+    if (preview.bodyClipped) return "Adjust the body typography to keep the body text inside the card.";
+    return "";
+  });
   let exporting = $state(false);
   let exportedPreview: { png?: Blob } = {};
   let exportFiber: Fiber.Fiber<unknown, unknown> | undefined;
-  const actions = getActions();
   const backgroundEditor = createBackgroundEditor(
     () => card,
     () => preview?.backgroundHeight,
@@ -65,14 +77,26 @@
   );
 
   onMount(() => {
+    draft.start();
     const fiber = actions.run(
       useCardAssets((image) => (artwork = image)).pipe(Effect.tapError((error) => Effect.sync(() => (assetError = error.message)))),
     );
     return () => {
+      draft.dispose();
       backgroundEditor.remove();
       if (exportFiber) Effect.runFork(Fiber.interrupt(exportFiber));
       Effect.runFork(Fiber.interrupt(fiber));
     };
+  });
+
+  function onbeforeunload(event: BeforeUnloadEvent) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+
+  // Keep the browser's unload prompt active only while edits are waiting to save.
+  $effect(() => {
+    if (draft.saving) return on(window, "beforeunload", onbeforeunload);
   });
 
   function setType(type: CardType) {
@@ -145,12 +169,12 @@
     const select = event.currentTarget as HTMLSelectElement;
     const option = templateOptions.find(({ id }) => id === select.value);
     if (!option) {
-      confirmedTemplate = "";
+      draft.clearTemplateSelection();
       return;
     }
 
     pendingTemplate = option.id;
-    if (!editedCardFields(card, baseline).length) {
+    if (!draft.hasEdits()) {
       applyTemplate();
     } else if (!templateConfirmation.show()) {
       closeTemplatePrompt();
@@ -159,23 +183,14 @@
 
   function applyTemplate(keepEdits = false) {
     if (!pendingTemplate) return;
-    const nextCard = cardFromTemplate(pendingTemplate);
-    if (keepEdits) {
-      const merged = mergeTemplateEdits(nextCard, card, baseline);
-      baseline = merged.baseline;
-      card = merged.card;
-    } else {
-      backgroundEditor.remove();
-      baseline = nextCard;
-      card = { ...nextCard };
-    }
-    confirmedTemplate = pendingTemplate;
+    if (!keepEdits) backgroundEditor.remove();
+    draft.applyTemplate(pendingTemplate, keepEdits);
     closeTemplatePrompt();
   }
 
   function closeTemplatePrompt() {
     pendingTemplate = undefined;
-    templateSelection = confirmedTemplate;
+    templateSelection = draft.template;
     templateConfirmation.close();
   }
 
@@ -218,7 +233,13 @@
 <main class="scrollbar-stable">
   <header>
     <h1>Reference Card Editor</h1>
-    <button class="save-button" type="button" onclick={download} disabled={!canvas || !artwork || exporting} aria-busy={exporting}>
+    <button
+      class="save-button"
+      type="button"
+      onclick={download}
+      disabled={!draft.ready || !canvas || !artwork || exporting}
+      aria-busy={exporting}
+    >
       <span class="control-icon i-material-symbols:download" aria-hidden="true"></span>
       Save PNG
     </button>
@@ -260,39 +281,24 @@
           {/if}
           <span class="preview-size">{cardSize} x {cardSize} px</span>
         </div>
-        {#if backgroundEditor.canAdjust}
-          <p class="background-help">Drag to move the image. Scroll to zoom.</p>
-        {/if}
-        <p class="status" aria-live="polite">
-          {#if assetError}
-            {assetError}
-          {:else if !artwork}
-            Loading card templates…
-          {:else if exportError}
-            {exportError}
-          {:else if preview?.footerOverflow}
-            Shorten the footer text to fit it on the card.
-          {:else if preview && !preview.fits}
-            Shorten the body content to fit it on the card.
-          {:else if preview?.bodyOverlap}
-            Increase the line height to keep the body text from overlapping.
-          {:else if preview?.bodyClipped}
-            Adjust the body typography to keep the body text inside the card.
-          {/if}
-          {#if artwork && !exportError}
-            {#if preview?.titleOverflow && preview.subtitleOverflow}
-              <span>Shorten the title and subtitle to fit the header at full size.</span>
-            {:else if preview?.titleOverflow}
-              <span>Shorten the title to fit the header at full size.</span>
-            {:else if preview?.subtitleOverflow}
-              <span>Shorten the subtitle to fit the header at full size.</span>
+        <div class={["status", (previewError || previewWarning) && "status-warning"]}>
+          <span role="status">
+            {#if previewError || previewWarning}
+              {previewError || previewWarning}
+            {:else if !draft.ready || !artwork}
+              Loading card editor…
+            {:else if backgroundEditor.canAdjust}
+              Drag to move the image. Scroll to zoom.
             {/if}
-          {/if}
-        </p>
+          </span>
+          {#if draft.canRetry}<button type="button" class="secondary" aria-label="Retry draft save" onclick={draft.retry}>
+              Retry
+            </button>{/if}
+        </div>
       </figcaption>
     </figure>
 
-    <div class="controls">
+    <div class="controls" inert={!draft.ready}>
       <fieldset>
         <legend>Style</legend>
         <label>
@@ -464,7 +470,6 @@
 <BackToTop viewportThreshold={0.5} />
 
 <Modal
-  --modal-border-color="var(--grey-4)"
   bind:this={templateConfirmation}
   title="Apply template?"
   description="This card has edits. You can keep those edits and fill only untouched fields, or replace the entire card."
@@ -581,13 +586,6 @@
     }
   }
 
-  .background-help {
-    margin-block-start: 0.25rem;
-    color: var(--muted-foreground);
-    font-size: var(--text-md);
-    text-align: center;
-  }
-
   .preview-info {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -603,14 +601,17 @@
   }
 
   .status {
-    min-block-size: 1lh;
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    min-block-size: max(2lh, var(--size-control));
     margin-block-start: 0.25rem;
-    color: var(--red-2);
-    font-size: var(--text-md);
-  }
+    gap: 0.5rem;
+    color: var(--muted-foreground);
 
-  .status span {
-    display: block;
+    &.status-warning {
+      color: var(--red-2);
+    }
   }
 
   fieldset {

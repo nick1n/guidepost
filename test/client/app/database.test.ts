@@ -28,7 +28,7 @@ it.effect.each(["app", "hunt", "collection"] as const)("shares one database when
     });
     yield* Effect.promise(() => db.open());
     expect(yield* Effect.promise(() => Dexie.getDatabaseNames())).toEqual(["guidepost"]);
-    expect(db.tables.map((table) => table.name).sort()).toEqual(["entries", "metadata", "preferences"]);
+    expect(db.tables.map((table) => table.name).sort()).toEqual(["entries", "metadata", "preferences", "referenceCardDrafts"]);
     expect(yield* Effect.promise(() => db.entries.count())).toBe(1);
     expect(yield* Effect.promise(() => db.preferences.get("app"))).toMatchObject({ glass: false });
     expect(yield* Effect.promise(() => db.preferences.get("hunt"))).toMatchObject({ option: "ccg" });

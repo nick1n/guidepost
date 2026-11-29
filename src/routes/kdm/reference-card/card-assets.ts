@@ -14,7 +14,7 @@ class CardAssetsError extends Schema.TaggedError<CardAssetsError>()("CardAssetsE
   cause: Schema.Defect(),
 }) {}
 
-export const decodeBackgroundImage = Effect.fn("ReferenceCards.decodeBackgroundImage")((file: File) =>
+export const decodeBackgroundImage = Effect.fn("ReferenceCards.decodeBackgroundImage")((file: Blob) =>
   Effect.tryPromise({
     try: async (signal) => {
       const image = await createImageBitmap(file);

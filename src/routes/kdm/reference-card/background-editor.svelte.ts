@@ -99,7 +99,7 @@ export function createBackgroundEditor(
             const previous = card.backgroundImage;
             drag = undefined;
             previous?.bitmap.close();
-            card.backgroundImage = { ...imagePositionDefaults, opacity: 100, ...previous, bitmap, name: file.name };
+            card.backgroundImage = { ...imagePositionDefaults, opacity: 100, ...previous, bitmap, source: file, name: file.name };
           }),
         ),
         Effect.ensuring(

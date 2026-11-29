@@ -10,6 +10,7 @@ const ribbonLabels = {
   "Injury Body": "Injury Body",
   Strain: "Strain",
   BL: "Black Lion",
+  "Crimson Crocodile": "Crimson Crocodile",
   DBK: "Dung Beetle Knight",
   DK: "Dragon King",
   FK: "Flower Knight",
@@ -117,6 +118,7 @@ const rasterRibbonSlots: Partial<Record<Ribbon, number>> = {
   "Morgan the Savior": 43,
   "Snow the Savior": 44,
   "The Gambler": 45,
+  "Crimson Crocodile": 46,
 };
 const ribbons = Object.keys(ribbonLabels) as Ribbon[];
 export const ribbonOptions = ribbons
@@ -211,7 +213,7 @@ export type Card = CardTypeStyle &
     content: string;
     bodyColor: string;
     bodyTextColor: keyof typeof bodyTextColors;
-    backgroundImage?: { bitmap: ImageBitmap; name: string; x: number; y: number; scale: number; opacity: number };
+    backgroundImage?: { bitmap: ImageBitmap; source: Blob; name: string; x: number; y: number; scale: number; opacity: number };
     typeface: BodyTypeface;
     bodySizeStep: BodySizeStep | "Autofit" | "Custom";
     fittedParagraphGap?: number;
@@ -249,7 +251,7 @@ const bodyVerticalPadding = 12;
 const leftTextMargin = 68;
 const bodyOutlineScale = 0.16;
 const headingFont = '"Card Silverado Medium", "Times New Roman", serif';
-const footerFont = { font: `37px ${headingFont}`, spacing: "0px" };
+const footerFont = { font: `39px ${headingFont}`, spacing: "0px" };
 const footerTextWidth = cardSize - 2 * dividerMargin;
 const bodyFonts = {
   Amplitude: '"Card Amplitude", Arial, sans-serif',
@@ -1169,7 +1171,7 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
       visible: hasFooter,
       top: footerTop,
       align,
-      lines: footerLines.map((text, index) => ({ text, x, y: footerTop + 45 + index * footerLineHeight })),
+      lines: footerLines.map((text, index) => ({ text, x, y: footerTop + 43 + index * footerLineHeight })),
     },
     backgroundBottom,
     diagnostics: {

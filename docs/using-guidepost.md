@@ -6,6 +6,8 @@ Open the menu and choose **Check for updates** to check manually. When a new ver
 
 ### Reference card editor
 
+The editor saves one draft on this device, including its custom background image. Reopen the editor to resume it. If another tab has saved a newer draft, this tab keeps its current edits open but stops autosaving to protect the newer copy.
+
 With a custom background image, use **Body text color** to choose **Light** or **Dark** based on the artwork. **Auto** chooses a color based on the body fill. Use **Outline body text** to add a contrasting edge on busy artwork. These settings appear in the preview and the exported PNG.
 
 **Reset image position** centers the image at 100% scale and keeps its opacity. In **Body typography**, switch from **Autofit** to **Custom** to keep the fitted font size and spacing as a starting point for manual edits. Switching back restores the previous paragraph gap unless you edited it in Custom. If the preview warns about the title or subtitle, shorten the indicated field to keep the header text at full size.
