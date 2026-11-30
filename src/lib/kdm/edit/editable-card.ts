@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
-import { cardFilename, cardTextLimits } from "./card-model";
+import { cardFilename } from "./card-model";
 import { downloadCardFile } from "./card-download";
-import { CardSnapshot, SnapshotImage } from "./card-snapshot";
+import { CardSnapshot, ImportableCardFields, SnapshotImage } from "./card-snapshot";
 
 const EditableCard = Schema.Struct({
   ...CardSnapshot.fields,
@@ -14,14 +14,6 @@ const EditableCard = Schema.Struct({
       mediaType: Schema.String,
     }),
   ),
-});
-
-const ImportableCardFields = Schema.Struct({
-  ...CardSnapshot.fields.card.fields,
-  title: Schema.String.check(Schema.isMaxLength(cardTextLimits.title)),
-  subtitle: Schema.String.check(Schema.isMaxLength(cardTextLimits.subtitle)),
-  content: Schema.String.check(Schema.isMaxLength(cardTextLimits.content)),
-  footer: Schema.String.check(Schema.isMaxLength(cardTextLimits.footer)),
 });
 
 class EditableCardError extends Schema.TaggedError<EditableCardError>()("EditableCardError", {

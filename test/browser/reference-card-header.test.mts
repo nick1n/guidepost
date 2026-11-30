@@ -9,6 +9,17 @@ await runBrowser(
     await waitFor(`${saveButton}?.disabled === false`);
     await evaluate(canvasSetup);
     await evaluate(
+      'window.headerSection = field("Card type", "select").closest("details"); headerSection.querySelector("summary").focus()',
+    );
+    assert(
+      await evaluate(
+        '!headerSection.open && headerSection.querySelector(".section-selection").textContent.trim() === "Ability, The Watcher"',
+      ),
+      "Card header starts collapsed and summarizes the preset and ribbon",
+    );
+    await key("Enter");
+    assert(await evaluate("headerSection.open"), "The keyboard opens Card header");
+    await evaluate(
       'window.edgeRules = field("Add dividers above and below the content", "input"); if (!edgeRules.checked) edgeRules.click()',
     );
     await evaluate(`
@@ -25,6 +36,10 @@ await runBrowser(
       "A ribbon keeps the title and subtitle beside it",
     );
     await evaluate('setSelect("Text alignment", "left"); setSelect("Ribbon banner", "None")');
+    assert(
+      await evaluate('headerSection.querySelector(".section-selection").textContent.trim() === "Ability"'),
+      "Removing the ribbon updates the Card header summary",
+    );
     await viewport(390, 844);
     await frames();
     await saveScreenshot("ribbonless-left-mobile.png");
@@ -47,7 +62,7 @@ await runBrowser(
       window.topColor = field("Header top", "input");
       window.bottomColor = field("Header bottom", "input");
       setSelect("Card type", "Ability");
-      setSelect("Body background", "Disorder (Light)");
+      setSelect("Body background", "Disorder");
       topColor.value = "#abcdef";
       topColor.dispatchEvent(new Event("input", { bubbles: true }));
     `);
@@ -69,7 +84,7 @@ await runBrowser(
     await evaluate('setSelect("Card type", "Disorder")');
     assert(
       await evaluate(`topColor.value === "#272727" && bottomColor.value === "#2c2e3b"
-        && field("Body background", "select").value === "Disorder (Light)"`),
+        && field("Body background", "select").value === "Disorder"`),
       "Changing type applies both preset header colors and keeps the body background",
     );
     await evaluate('setSelect("Body background", "Paper")');
@@ -125,16 +140,18 @@ await runBrowser(
         && document.getElementById("watermark-value").textContent === "Swords"`),
       "Selecting Ability replaces the custom selection with Swords",
     );
-    for (const type of ["Impairment", "Severe injury"]) {
+    for (const type of ["Impairment", "Severe Injury"]) {
       await evaluate(`setSelect("Card type", ${JSON.stringify(type)})`);
       assert(await evaluate('watermarkOption("Shadows").checked'), `${type} selects Shadows`);
     }
     assert(
       await evaluate(`Math.abs(document.querySelector(".watermark-menu summary").getBoundingClientRect().right
         - field("Ribbon banner", "select").getBoundingClientRect().right) < 1`),
-      "The watermark field fits in the same column as the ribbon select",
+      "The watermark field and ribbon select align at the right edge",
     );
-    const cardTypes = await evaluate<string[]>('[...field("Card type", "select").options].map(option => option.value)');
+    const cardTypes = await evaluate<string[]>(
+      `[...field("Card type", "select").querySelectorAll('optgroup[label="Standard cards"] > option')].map(option => option.value)`,
+    );
     for (const [ribbon, alignment, titleX, subtitleX] of [
       ["Watcher", "balanced", 181, 182],
       ["None", "balanced", 336, 336],
@@ -151,5 +168,27 @@ await runBrowser(
         );
       }
     }
+    for (const type of ["Fighting Art", "Secret Fighting Art", "Ability", "Impairment", "Severe Injury", "Strain", "Disorder"]) {
+      await evaluate(`setSelect("Card type", ${JSON.stringify(type)})`);
+      await evaluate(`window.originalHeader = ctx.getImageData(0, 0, 672, 205).data;
+        setValue(field("Header border"), "#123456")`);
+      assert(
+        await evaluate(`ctx.getImageData(0, 0, 672, 205).data.every((value, index) => value === originalHeader[index])
+          && ctx.getImageData(10, 207, 1, 1).data.slice(0, 3).join() === "18,52,86"`),
+        `A border edit preserves the ${type} header above the border pixel for pixel`,
+      );
+    }
+    await evaluate('setSelect("Card type", "Require"); setValue(field("Header border"), "#123456")');
+    assert(
+      await evaluate(`field("Card type", "select").value === "Custom recipe"
+        && ctx.getImageData(10, 175, 1, 1).data.slice(0, 3).join() === "18,52,86"`),
+      "Editing a recipe border keeps the recipe layout and uses the selected color",
+    );
+    await evaluate('setSelect("Card type", "Custom")');
+    assert(
+      await evaluate(`field("Card type", "select").selectedOptions[0].text === "Custom"
+        && ctx.getImageData(10, 207, 1, 1).data.slice(0, 3).join() === "18,52,86"`),
+      "Custom moves the same border to the standard layout",
+    );
   },
 );

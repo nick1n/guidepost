@@ -57,6 +57,13 @@
       };
     }
     if (preview.assetError) return { message: preview.assetError, warning: true };
+    if (preview.recipeError) {
+      return {
+        message: preview.recipeError,
+        warning: true,
+        action: { label: "Retry", ariaLabel: "Retry recipe backgrounds", onclick: preview.retryRecipeArtwork },
+      };
+    }
     if (preview.exportError) return { message: preview.exportError, warning: true };
     if (card.background === "Custom" && draft.imageError && !draft.restoringImage) {
       return {
@@ -66,6 +73,7 @@
       };
     }
     if (previewWarning) return { message: previewWarning, warning: true };
+    if (draft.ready && preview.loadingRecipeArtwork) return { message: "Loading recipe background…" };
     if (!draft.ready || !preview.artworkReady) return { message: "Loading card editor…" };
     if (card.background === "Custom" && draft.restoringImage) return { message: "Restoring background image…" };
     if (backgroundEditor.canAdjust) return { message: "Drag to move the image. Scroll to zoom." };

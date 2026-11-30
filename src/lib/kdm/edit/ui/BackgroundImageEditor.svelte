@@ -15,6 +15,16 @@
     Body color
     <input type="color" bind:value={bodyColor} />
   </label>
+  <label>
+    Body text color
+    <Select variant="dark" bind:value={bodyTextColor}>
+      {#each Object.entries(bodyTextColors) as [value, label] (value)}
+        <option {value}>{label}</option>
+      {/each}
+    </Select>
+  </label>
+</div>
+<div class="pair image-file">
   <div class="image-picker">
     <span id="background-image-label">Background image</span>
     <button
@@ -28,35 +38,33 @@
     <input type="file" accept="image/*" bind:this={imageInput} onchange={editor.upload} hidden />
     <span class="upload-status" role="status">{editor.uploading ? "Loading background image…" : ""}</span>
   </div>
+  {#if editor.image}
+    <span class="image-filename" title={editor.image.name}>{editor.image.name}</span>
+  {/if}
 </div>
 {#if editor.image}
-  <div class="pair image-file">
-    <span class="image-filename" title={editor.image.name}>{editor.image.name}</span>
-    <button type="button" onclick={editor.remove}>Remove image</button>
-  </div>
-  <div class="pair">
+  {@const image = editor.image}
+  {@const [horizontal, vertical, scale, opacity] = editor.controls}
+  {#snippet slider({ field, label, min, max }: (typeof editor.controls)[number])}
     <label>
-      Body text color
-      <Select variant="dark" bind:value={bodyTextColor}>
-        {#each Object.entries(bodyTextColors) as [value, label] (value)}
-          <option {value}>{label}</option>
-        {/each}
-      </Select>
+      {label} ({image[field]}%)
+      <input
+        type="range"
+        {min}
+        {max}
+        value={image[field]}
+        aria-label={label}
+        oninput={(event) => editor.setImageControl(field, event.currentTarget.valueAsNumber)}
+      />
     </label>
-    {#each editor.controls as { field, label, min, max } (field)}
-      <label>
-        {label} ({editor.image[field]}%)
-        <input
-          type="range"
-          {min}
-          {max}
-          value={editor.image[field]}
-          aria-label={label}
-          oninput={(event) => editor.setImageControl(field, event.currentTarget.valueAsNumber)}
-        />
-      </label>
-    {/each}
-    <button class="reset-image" type="button" onclick={editor.reset}>Reset image position</button>
+  {/snippet}
+  <div class="pair">
+    {@render slider(horizontal)}
+    {@render slider(vertical)}
+    {@render slider(scale)}
+    {@render slider(opacity)}
+    <button class="reset-image" type="button" onclick={editor.reset}>Reset image</button>
+    <button class="remove-image" type="button" onclick={editor.remove}>Remove image</button>
   </div>
 {/if}
 
@@ -74,6 +82,15 @@
 
     &:hover {
       background: var(--card);
+    }
+  }
+
+  .remove-image {
+    border-color: var(--destructive);
+    background: var(--red-8);
+
+    &:is(:hover, :focus-visible) {
+      background: var(--red-7);
     }
   }
 

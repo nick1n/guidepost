@@ -196,8 +196,13 @@
     updateFeedback = undefined;
     updatePending = apply ? "Updating Guidepost…" : "Checking for updates…";
     updateAttempt += 1;
+    const update = onupdate(apply);
+    // Let the check run immediately and hold its outcome until the pending label has had time to show.
+    const operation = apply
+      ? update
+      : Effect.all([Effect.exit(update), Effect.sleep("1 second")], { concurrency: 2 }).pipe(Effect.flatMap(([outcome]) => outcome));
     updateAction = actions.run(
-      onupdate(apply).pipe(
+      operation.pipe(
         Effect.tap((result) => Effect.sync(() => (updateFeedback = { available: menu.updateAvailable, message: updateMessages[result] }))),
         Effect.tapError(({ message }) => Effect.sync(() => (updateFeedback = { available: apply, message }))),
         Effect.ensuring(Effect.sync(() => (updatePending = ""))),
@@ -272,7 +277,6 @@
                   <span role="status">{updateLabel}</span>
                 </span>
                 {#key updateAttempt}
-                  {#if updatePending}<span class="update-border" aria-hidden="true"></span>{/if}
                   <span class={["refresh", updatePending && "animating"]} aria-hidden="true">
                     <span class="row-icon i-material-symbols:refresh"></span>
                   </span>
@@ -668,28 +672,35 @@
     }
   }
   .brand {
-    position: relative;
+    --brand-border: var(--grey-7);
+
     margin-block-end: var(--space-menu);
-    overflow: clip;
-    overflow-clip-margin: border-box;
+    overflow: hidden;
     border: var(--border-width) solid transparent;
     border-radius: var(--radius-control);
     background:
-      radial-gradient(ellipse 85% 180% at 8% 50% in oklch, #ffb25140 0%, #fb823b33 24%, #d440301a 58%, transparent 100%), var(--background);
+      radial-gradient(ellipse 85% 180% at 8% 50% in oklch, #ffb25140 0%, #fb823b33 24%, #d440301a 58%, transparent 100%) padding-box,
+      linear-gradient(var(--background), var(--background)) padding-box,
+      repeating-conic-gradient(
+          from var(--menu-update-angle),
+          color-mix(in oklch, var(--green-7) var(--menu-update-strength), var(--brand-border)) 0deg,
+          color-mix(in oklch, var(--green-8) var(--menu-update-strength), var(--brand-border)) 45deg,
+          color-mix(in oklch, var(--green-9) var(--menu-update-strength), var(--brand-border)) 90deg,
+          color-mix(in oklch, var(--green-8) var(--menu-update-strength), var(--brand-border)) 135deg,
+          color-mix(in oklch, var(--green-7) var(--menu-update-strength), var(--brand-border)) 180deg
+        )
+        border-box;
 
-    &::after {
-      position: absolute;
-      inset: calc(-1 * var(--border-width));
-      border: var(--border-width) solid var(--grey-7);
-      border-radius: inherit;
-      content: "";
-      pointer-events: none;
+    &[aria-disabled="true"] {
+      --menu-update-strength: 100%;
+
+      animation: update-border-turn 2s linear both;
     }
     & .row-icon {
       color: var(--muted-foreground);
     }
-    &.update-ready::after {
-      border-color: var(--accent-blue);
+    &.update-ready {
+      --brand-border: var(--accent-blue);
     }
     &.update-ready .row-icon {
       color: var(--accent-blue);
@@ -716,39 +727,23 @@
     inherits: false;
     initial-value: 0deg;
   }
-  .update-border {
-    z-index: 1;
-    position: absolute;
-    inset: calc(-1 * var(--border-width));
-    padding: var(--border-width);
-    border-radius: inherit;
-    background: repeating-conic-gradient(
-      from var(--menu-update-angle),
-      var(--green-7) 0deg,
-      var(--green-8) 45deg,
-      var(--green-9) 90deg,
-      var(--green-8) 135deg,
-      var(--green-7) 180deg
-    );
-    animation: update-border-turn 2s linear both;
-    mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    pointer-events: none;
+  @property --menu-update-strength {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 0%;
   }
   @keyframes update-border-turn {
     from {
       --menu-update-angle: 0deg;
-      opacity: 0;
+      --menu-update-strength: 0%;
     }
     20%,
     80% {
-      opacity: 1;
+      --menu-update-strength: 100%;
     }
     to {
       --menu-update-angle: 360deg;
-      opacity: 0;
+      --menu-update-strength: 0%;
     }
   }
   @keyframes refresh-spin {
@@ -996,7 +991,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .refresh.animating .row-icon,
-    .update-border {
+    .brand[aria-disabled="true"] {
       animation: none;
     }
     .sheet,

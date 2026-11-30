@@ -1,14 +1,22 @@
-import { cardDefaults, cardTypes, type Card } from "./card-model";
+import { cardDefaults, cardTypes, isCustomCardType, type Card } from "./card-model";
 
 type CardTemplate = Partial<Card> & Pick<Card, "type" | "title" | "content"> & { label?: string };
-const presetHeaderFields = ["type", "headerTop", "headerBottom", "headerWatermarks"] as const satisfies readonly (keyof Card)[];
+const presetHeaderFields = [
+  "type",
+  "layout",
+  "headerTop",
+  "headerBottom",
+  "headerBorder",
+  "headerWatermarks",
+] as const satisfies readonly (keyof Card)[];
 
 const knockedDown = {
   type: "Custom",
   title: "Knocked Down",
   content:
     "Turn your miniature on its side.\nYou may only spend survival to dodge (remaining knocked down), and cannot spend [activation] activation or [movement] movement.",
-  background: "Injury (Light)",
+  background: "Injury",
+  invertBody: true,
   textOutline: true,
 } satisfies CardTemplate;
 
@@ -23,6 +31,17 @@ const cardTemplates = {
     bodySizeStep: "Large",
     edgeRules: true,
   },
+  "crafting-recipe": {
+    label: "Crafting recipe (Dragon Slayer)",
+    type: "Require",
+    layout: "crafting-recipe",
+    title: "Dragon Slayer",
+    subtitle: "[require] Paint required",
+    content: "3x organ\n5x iron",
+    bodyColor: "#000000",
+    alignment: "left",
+    letterSpacing: 0,
+  },
   martyr: {
     type: "Disorder",
     title: "Martyr",
@@ -31,7 +50,7 @@ const cardTemplates = {
     footer: "- When you die -",
   },
   "glass-mask": {
-    type: "Fighting art",
+    type: "Fighting Art",
     title: "Glass Mask",
     content:
       "When you **depart**, you lightly cut your ears, rub blood all over your face, and wait for it to dry.\n\nGain +3 insanity.\n\nIf you have **Face Painting**, you create a seal between your glass mask and armor.\nGain an additional +3 insanity.",
@@ -46,7 +65,7 @@ const cardTemplates = {
     edgeRules: true,
   },
   "devils-melody": {
-    type: "Secret fighting art",
+    type: "Secret Fighting Art",
     title: "Devil's Melody",
     content:
       "**Ballad of the Devil's Melody [4]:**\nGain +10 survival, +10 insanity, +1 movement token, and +1 speed token.\n---\nAt the start of each round, the monster suffers an automatic wound and each survivor suffers a random severe injury.",
@@ -54,7 +73,7 @@ const cardTemplates = {
     ribbon: "Smog Singers",
   },
   "broken-rib": {
-    type: "Severe injury",
+    type: "Severe Injury",
     title: "Broken Rib",
     subtitle: "severe body injury",
     content: "*It even hurts to breathe.*\n\nSuffer -1 permanent speed.\n\nThis injury is permanent, and can be recorded multiple times.",
@@ -97,9 +116,14 @@ export const templateOptions = (Object.keys(cardTemplates) as TemplateId[]).map(
 
 export function cardFromTemplate(id: TemplateId): Card {
   const { type, label: _label, footer = "", ...fields }: CardTemplate = cardTemplates[id];
+  const { headerTop, headerBottom, headerWatermarks, background, ribbon } = cardTypes[type];
   return {
     ...cardDefaults,
-    ...cardTypes[type],
+    headerTop,
+    headerBottom,
+    headerWatermarks,
+    background,
+    ribbon,
     type,
     subtitle: type.toLowerCase(),
     footer,
@@ -111,7 +135,7 @@ export const initialCard = cardFromTemplate("analyze");
 
 export function editedCardFields(card: Card, baseline: Card) {
   const keys = Object.keys({ ...baseline, ...card }) as (keyof Card)[];
-  const changedType = card.type !== "Custom" && card.type !== baseline.type;
+  const changedType = !isCustomCardType(card.type) && card.type !== baseline.type;
   return keys.filter((key) => {
     // A named preset may share values with the old template but still owns the whole header.
     if (changedType && presetHeaderFields.some((field) => field === key)) return true;

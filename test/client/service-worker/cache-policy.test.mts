@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
+import { recipeArtworkPath } from "#lib/kdm/edit/recipe-backgrounds.ts";
 import { isDeferredAsset } from "../../../src/service-worker/cache-policy.ts";
+
+it("caches the recipe background atlas on use and keeps the standard card layers in the shell", () => {
+  expect(isDeferredAsset(recipeArtworkPath)).toBe(true);
+  expect(isDeferredAsset("kdm/edit/template-layers.png")).toBe(false);
+});
 
 it("defers collection HTML and catalog assets while keeping Quick Start and shell assets precached", () => {
   for (const path of ["kdm/collection/", "kdm/collection/__data.json", "kdm/catalog/data.json", "kdm/catalog/workbook-map.json"])

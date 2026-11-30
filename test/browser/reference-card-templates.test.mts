@@ -1,10 +1,13 @@
-import { template, title, dialog, saveButton, fits, controls } from "./support/reference-card.mts";
+import { KD_ICONS } from "#lib/constants.ts";
+import { recipeArtworkPath } from "#lib/kdm/edit/recipe-backgrounds.ts";
+import { template, title, dialog, saveButton, fits, controls, canvasSetup } from "./support/reference-card.mts";
 import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
   { name: "reference-card-templates", diagnostics: "document.body.innerText" },
   async ({ base, send, evaluate, waitFor, viewport, key, frames, settle, saveScreenshot, assert }) => {
     await viewport(1280);
+    const recipeRequests = `performance.getEntriesByType("resource").filter(entry => new URL(entry.name).pathname.endsWith('/${recipeArtworkPath}')).length`;
     await send("Page.navigate", { url: new URL("/kdm/edit/", base).href });
     await waitFor(`${saveButton}?.disabled === false`);
     await evaluate(controls);
@@ -21,7 +24,7 @@ await runBrowser(
         root.dataset.density = "comfortable";
         const minimum = parseFloat(getComputedStyle(root).getPropertyValue("--size-control"));
         const controls = document.querySelectorAll("main summary, main .toggle, main select, main button");
-        const visibleControls = [...controls].filter(control => !control.closest("dialog:not([open])"));
+        const visibleControls = [...controls].filter(control => control.checkVisibility());
         const fits = visibleControls.every(control => control.getBoundingClientRect().height >= minimum);
         root.dataset.density = density;
         return fits;
@@ -31,6 +34,7 @@ await runBrowser(
     await evaluate(`${template}.focus()`);
     await evaluate("document.fonts.ready.then(() => null)");
     await settle("main");
+    assert((await evaluate(recipeRequests)) === 0, "Opening a standard card skips the recipe background atlas");
     await saveScreenshot("desktop.png");
     await viewport(390, 844);
     await frames();
@@ -40,7 +44,12 @@ await runBrowser(
     await key("ArrowDown", "ArrowDown", 40);
     assert(await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`), "The first down arrow selects Analyze");
     await key("ArrowDown", "ArrowDown", 40);
-    assert(await evaluate(`${template}.value === "martyr" && ${title}.value === "Martyr"`), "The second down arrow advances to Martyr");
+    assert(
+      await evaluate(`${template}.value === "crafting-recipe" && ${title}.value === "Dragon Slayer"`),
+      "The second down arrow advances to Dragon Slayer",
+    );
+    await waitFor(`${saveButton}?.disabled === false`);
+    assert((await evaluate(recipeRequests)) === 1, "The first recipe background loads the recipe atlas");
     await key("ArrowUp", "ArrowUp", 38);
     assert(await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`), "Up arrow returns to Analyze");
 
@@ -51,21 +60,32 @@ await runBrowser(
       "Devil’s Melody includes its timing footer and fits the card",
     );
 
-    await evaluate(`applyTemplate("glass-mask"); setValue(${title}, "My title"); applyTemplate("devils-melody")`);
+    await evaluate('applyTemplate("glass-mask")');
+    const templateBackground = await evaluate<string>('field("Body background", "select").value');
+    await evaluate('setSelect("Body background", "Black")');
+    assert(await evaluate(`${template}.selectedIndex === 0`), "Changing the body background resets the template picker");
+    await evaluate(`setSelect("Body background", ${JSON.stringify(templateBackground)})`);
+    assert(await evaluate(`${template}.value === "glass-mask"`), "Restoring the template background selects the matching template");
+    await evaluate(`setValue(${title}, "My title")`);
+    assert(
+      await evaluate(`${template}.selectedIndex === 0 && ${title}.value === "My title"`),
+      "Editing the title resets the template picker",
+    );
+    await evaluate('applyTemplate("devils-melody")');
     assert(await evaluate(`Boolean(${dialog}) && ${title}.value === "My title"`), "Selecting a template with edits opens confirmation");
     await saveScreenshot("confirmation.png");
     await key("Escape");
     assert(
       await evaluate(
-        `!${dialog} && ${template}.value === "glass-mask" && ${title}.value === "My title" && document.activeElement === ${template}`,
+        `!${dialog} && ${template}.selectedIndex === 0 && ${title}.value === "My title" && document.activeElement === ${template}`,
       ),
-      "Escape cancels and returns focus and selection to the previous template",
+      "Escape cancels and returns focus to the picker with its first option selected",
     );
     await settle(".workspace dialog");
     await evaluate('applyTemplate("devils-melody"); chooseTemplateAction("Keep my edits")');
     assert(
       await evaluate(
-        `${template}.value === "devils-melody" && ${title}.value === "My title" && document.querySelector("textarea").value === ${JSON.stringify(melodyContent)}`,
+        `${template}.selectedIndex === 0 && ${title}.value === "My title" && document.querySelector("textarea").value === ${JSON.stringify(melodyContent)}`,
       ),
       "Keeping edits applies the newly selected template to untouched fields",
     );
@@ -179,5 +199,138 @@ await runBrowser(
         && document.getElementById("watermark-value").textContent === "2 selected"`),
       "Keeping edits preserves the chosen Strain header preset when a new template supplies different colors",
     );
+    await settle(".workspace dialog");
+    await evaluate('applyTemplate("crafting-recipe"); chooseTemplateAction("Replace all fields")');
+    await frames();
+    assert(
+      await evaluate(`${template}.value === "crafting-recipe" && ${title}.value === "Dragon Slayer"
+        && ${template}.selectedOptions[0].text === "Crafting recipe (Dragon Slayer)"
+        && field("Body typeface", "select").value === "Amplitude"
+        && field("Subtitle").value === "[require] Paint required"
+        && field("Body", "textarea").value === "3x organ\\n5x iron"
+        && field("Body background", "select").value === "Settlement"
+        && ${fits}`),
+      "The crafting recipe template loads editable text and fits the card",
+    );
+    const artwork = `Array.from(document.querySelector("canvas").getContext("2d").getImageData(490, 510, 16, 16).data)`;
+    const settlement = await evaluate<number[]>(artwork);
+    assert(
+      settlement.some((value, index) => index % 4 === 0 && value > 10),
+      "The default recipe paints the Settlement artwork",
+    );
+    assert(
+      await evaluate(
+        `!field("Body background", "select").querySelector('option[value="Forge"], option[value="Blacksmith"], option[value="Giga-Catarium"]')`,
+      ),
+      "Superseded artwork is absent from the background picker",
+    );
+    await evaluate('setSelect("Body background", "Dark Catarium")');
+    await frames();
+    assert((await evaluate(recipeRequests)) === 1, "Changing recipe backgrounds reuses the loaded atlas");
+    const catarium = await evaluate<number[]>(artwork);
+    assert(
+      catarium.some((value, index) => value !== settlement[index]),
+      "Selecting a recipe background paints its own artwork",
+    );
+    await evaluate('setSelect("Body background", "Black")');
+    await frames();
+    assert(
+      (await evaluate<number[]>(artwork)).every((value, index) => index % 4 === 3 || value === 0),
+      "Black is a solid background",
+    );
+    await evaluate('setSelect("Body background", "Settlement")');
+    await viewport(1280);
+    await frames();
+    await saveScreenshot("crafting-recipe-desktop.png");
+    await viewport(390, 844);
+    await frames();
+    await saveScreenshot("crafting-recipe-mobile.png");
+    await evaluate(canvasSetup);
+    await evaluate(`
+      window.subtitleBadges = [];
+      const arc = ctx.arc;
+      ctx.arc = function (...args) {
+        subtitleBadges.push(this.fillStyle);
+        return arc.apply(this, args);
+      };
+      setValue(field("Subtitle"), "[require] [activation] Blacksmith");
+    `);
+    await frames();
+    assert(
+      await evaluate(`headerLines.some(line => line.text === ${JSON.stringify(KD_ICONS.require)})
+        && headerLines.some(line => line.text === " Blacksmith")
+        && headerLines.some(line => line.text === ${JSON.stringify(KD_ICONS.activation)})
+        && field("Subtitle").value === "[require] [activation] Blacksmith"
+        && subtitleBadges.length >= 2
+        && subtitleBadges.every(color => color === "#000000")`),
+      "The recipe subtitle paints black circles behind both icons and keeps the editable Markdown",
+    );
+    assert(
+      await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "dragon-slayer.png")'),
+      "The recipe PNG matches the preview including the subtitle badges and Settlement artwork",
+    );
+    await viewport(1280);
+    for (const example of [
+      {
+        title: "Bone Blade",
+        subtitle: "[lantern] Bone Smith",
+        body: "1x bone",
+        type: "Generic",
+        background: "Settlement",
+        band: [61, 61, 61],
+        border: [43, 43, 43],
+      },
+      {
+        title: "Cat Eye Circlet",
+        subtitle: "[lantern] Catarium",
+        body: "1x eye of cat",
+        type: "Generic",
+        background: "Catarium",
+        band: [61, 61, 61],
+        border: [43, 43, 43],
+      },
+      {
+        title: "Oxidized Beacon Shield",
+        subtitle: "[require] Oxidation required",
+        body: "1x beacon shield\n2x iron\n1x hide",
+        type: "Other",
+        background: "Settlement",
+        band: [43, 71, 163],
+        border: [34, 57, 136],
+      },
+    ]) {
+      await evaluate(`(() => {
+        const example = ${JSON.stringify(example)};
+        setSelect("Card type", example.type);
+        setSelect("Body background", example.background);
+        setValue(field("Title"), example.title);
+        setValue(field("Subtitle"), example.subtitle);
+        setValue(field("Body", "textarea"), example.body);
+      })()`);
+      await frames();
+      assert(
+        await evaluate(`${fits}
+          && Array.from(ctx.getImageData(10, 145, 1, 1).data).slice(0, 3).join() === "${example.band.join()}"
+          && Array.from(ctx.getImageData(10, 175, 1, 1).data).slice(0, 3).join() === "${example.border.join()}"`),
+        `${example.title} fits with the original subtitle band and border colors`,
+      );
+      assert(
+        await evaluate(`(() => {
+          function inkCenter(x, width) {
+            const { data } = ctx.getImageData(x, 127, width, 46);
+            const rows = Array.from({ length: 46 }, (_, row) => row).filter(row => {
+              for (let offset = row * width * 4; offset < (row + 1) * width * 4; offset += 4) {
+                if (data[offset] > 200 && data[offset + 1] > 200 && data[offset + 2] > 200) return true;
+              }
+              return false;
+            });
+            return (rows[0] + rows.at(-1)) / 2 + 127;
+          }
+          return Math.abs(inkCenter(90, 35) - 149.5) <= 1.5 && Math.abs(inkCenter(135, 400) - 151.5) <= 1.5;
+        })()`),
+        `${example.title} centers the icon and places the subtitle ink two pixels lower`,
+      );
+      await saveScreenshot(`${example.title.toLowerCase().replaceAll(" ", "-")}.png`);
+    }
   },
 );

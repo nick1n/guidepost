@@ -1,3 +1,4 @@
+import { KD_ICONS } from "#lib/constants.ts";
 import { layoutCard } from "#lib/kdm/edit/card-renderer.ts";
 import { cardFromTemplate } from "#lib/kdm/edit/templates.ts";
 import { describe, expect, it, vi } from "vitest";
@@ -26,6 +27,44 @@ function measurementContext() {
 }
 
 describe("reference card layout", () => {
+  it("measures subtitle icons and emphasis at their rendered widths", () => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const card = cardFromTemplate("crafting-recipe");
+    const icons = layoutCard(context, { ...card, subtitle: "[require]".repeat(9) }, atlas);
+    expect(icons.header.subtitle.runs.map(({ text }) => text)).toEqual(Array(9).fill(KD_ICONS.require));
+    expect(icons.diagnostics.subtitleOverflow).toBe(false);
+
+    const styled = layoutCard(context, { ...card, subtitle: "[require] **Blacksmith** *required* [unknown]" }, atlas);
+    expect(styled.header.subtitle.runs).toEqual([
+      expect.objectContaining({ text: KD_ICONS.require, font: expect.stringContaining("KD Icons") }),
+      expect.objectContaining({ text: " " }),
+      expect.objectContaining({ text: "Blacksmith", font: expect.stringContaining("700") }),
+      expect.objectContaining({ text: " " }),
+      expect.objectContaining({ text: "required", italic: true }),
+      expect.objectContaining({ text: " " }),
+      expect.objectContaining({ text: "[unknown]" }),
+    ]);
+  });
+
+  it("lays out recipe ingredients below the subtitle band with room to use the full card", () => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const card = cardFromTemplate("crafting-recipe");
+    const recipe = layoutCard(context, card, atlas);
+    const ingredients = recipe.body.rows.filter((row) => row.kind === "line");
+
+    expect(recipe.diagnostics).toMatchObject({ fits: true, bodyClipped: false, titleOverflow: false, subtitleOverflow: false });
+    expect(ingredients).toHaveLength(2);
+    expect(ingredients[0].y - recipe.header.subtitle.y).toBeLessThan(60);
+    expect(ingredients[0].runs[0].x).toBe(recipe.header.title.x);
+    expect(recipe.body.bottom).toBe(672);
+
+    const reference = layoutCard(context, { ...card, layout: undefined }, atlas);
+    expect(reference.header.title.y).toBeGreaterThan(recipe.header.title.y);
+    expect(reference.body.rows.find((row) => row.kind === "line")?.y).toBeGreaterThan(ingredients[0].y);
+  });
+
   it("reports squeezed headers and overlapping body ink before painting", () => {
     const { context } = measurementContext();
     const card = {

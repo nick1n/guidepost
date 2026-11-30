@@ -4,6 +4,7 @@ import {
   bodySizeSteps,
   bodyTextColors,
   bodyTypefaces,
+  cardTextLimits,
   cardTypes,
   headerWatermarks,
   ribbonOptions,
@@ -18,14 +19,17 @@ const CardFields = Schema.Struct({
   subtitle: Schema.String,
   content: Schema.String,
   footer: Schema.String,
+  background: Schema.Literals(backgrounds),
+  layout: Schema.optional(Schema.Literal("crafting-recipe")),
   type: Schema.Literals(Object.keys(cardTypes) as Card["type"][]),
   headerTop: color,
   headerBottom: color,
+  headerBorder: Schema.optional(color),
   headerWatermarks: Schema.Array(Schema.Literals(headerWatermarks)),
   ribbon: Schema.Literals(ribbonOptions.map(({ value }) => value)),
-  background: Schema.Literals(backgrounds),
   bodyColor: color,
   bodyTextColor: Schema.Literals(Object.keys(bodyTextColors) as Card["bodyTextColor"][]),
+  invertBody: Schema.optional(Schema.Boolean),
   typeface: Schema.Literals(bodyTypefaces),
   bodySizeStep: Schema.Literals([...bodySizeSteps.map(({ label }) => label), "Autofit", "Custom"]),
   alignment: Schema.Literals(["balanced", "pretty", "center", "left"]),
@@ -38,6 +42,14 @@ const CardFields = Schema.Struct({
   letterSpacing: optionalNumber,
   paragraphGap: optionalNumber,
   fittedParagraphGap: optionalNumber,
+});
+
+export const ImportableCardFields = Schema.Struct({
+  ...CardFields.fields,
+  title: Schema.String.check(Schema.isMaxLength(cardTextLimits.title)),
+  subtitle: Schema.String.check(Schema.isMaxLength(cardTextLimits.subtitle)),
+  content: Schema.String.check(Schema.isMaxLength(cardTextLimits.content)),
+  footer: Schema.String.check(Schema.isMaxLength(cardTextLimits.footer)),
 });
 
 export const SnapshotImage = Schema.Struct({
@@ -81,9 +93,8 @@ export function restoreSnapshotImage(image: SnapshotImage, bitmap: ImageBitmap) 
   return { ...image, bitmap };
 }
 
-export function restoreCardSnapshot(snapshot: CardSnapshot, bitmap?: ImageBitmap) {
+export function restoreCardSnapshot(snapshot: CardSnapshot) {
   const { image, template } = snapshot;
   const card: Card = captureCardFields(snapshot.card);
-  if (image && bitmap) card.backgroundImage = restoreSnapshotImage(image, bitmap);
   return { card, baseline: captureCardFields(snapshot.baseline), template, image };
 }

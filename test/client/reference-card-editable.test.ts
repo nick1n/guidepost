@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { cardTextLimits } from "#lib/kdm/edit/card-model.ts";
 import { captureCardSnapshot, restoreCardSnapshot } from "#lib/kdm/edit/card-snapshot.ts";
 import { createEditableCard, readEditableCard } from "#lib/kdm/edit/editable-card.ts";
-import { initialCard } from "#lib/kdm/edit/templates.ts";
+import { cardFromTemplate, initialCard } from "#lib/kdm/edit/templates.ts";
 
 it.effect("round-trips an editable snapshot with the original background bytes and template baseline", () =>
   Effect.gen(function* () {
@@ -52,6 +52,19 @@ it.effect("round-trips cards without an image and rejects unknown format version
   }),
 );
 
+it.effect("preserves the recipe layout and built-in artwork through editable export", () =>
+  Effect.gen(function* () {
+    const recipe = cardFromTemplate("crafting-recipe");
+    const snapshot = captureCardSnapshot({ ...recipe, title: "My recipe" }, recipe, "crafting-recipe");
+    const file = yield* createEditableCard(snapshot);
+    const restored = restoreCardSnapshot(yield* readEditableCard(file));
+
+    expect(restored.template).toBe("crafting-recipe");
+    expect(restored.card).toMatchObject({ title: "My recipe", layout: "crafting-recipe", background: "Settlement" });
+    expect(restored.baseline).toEqual(recipe);
+  }),
+);
+
 it.effect("rejects editable files with overlong text in either the card or baseline", () =>
   Effect.gen(function* () {
     const snapshot = captureCardSnapshot(initialCard, initialCard, "");
@@ -64,5 +77,24 @@ it.effect("rejects editable files with overlong text in either the card or basel
       const file = yield* createEditableCard(input);
       expect(yield* Effect.flip(readEditableCard(file))).toMatchObject({ _tag: "EditableCardError" });
     }
+  }),
+);
+
+it.effect("round-trips body inversion with the selected background", () =>
+  Effect.gen(function* () {
+    const card = { ...initialCard, background: "Injury" as const, invertBody: true };
+    const snapshot = captureCardSnapshot(card, initialCard, "");
+    const file = yield* createEditableCard(snapshot);
+    expect(yield* readEditableCard(file)).toEqual(snapshot);
+  }),
+);
+
+it.effect("round-trips a custom recipe border", () =>
+  Effect.gen(function* () {
+    const recipe = cardFromTemplate("crafting-recipe");
+    const card = { ...recipe, type: "Custom recipe" as const, headerBorder: "#123456" };
+    const snapshot = captureCardSnapshot(card, recipe, "crafting-recipe");
+    const file = yield* createEditableCard(snapshot);
+    expect(yield* readEditableCard(file)).toEqual(snapshot);
   }),
 );

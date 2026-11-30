@@ -2,13 +2,22 @@ import { KD_ICONS, type KdIconName } from "#lib/constants.ts";
 import { parseInline, type InlineSegment } from "#lib/inline-markdown.ts";
 import { parseMarkdown } from "#lib/markdown.ts";
 import { bodySizeForPreset, bodySizeSteps, bodyTypography, cardSize, typographyValue, type BodySize, type Card } from "./card-model";
-import { bodyOutlineScale, bodyPadding, bodyVerticalPadding, dividerThickness, headerHeight, leftTextMargin } from "./card-geometry";
+import { bodyOutlineScale, bodyPadding, cardGeometry, dividerThickness } from "./card-geometry";
 
-export const bodyFonts = {
+const bodyFonts = {
   Amplitude: '"Card Amplitude", Arial, sans-serif',
   Nimbus: '"Card Nimbus", Arial, sans-serif',
   Arial: "Arial, sans-serif",
 };
+export const headingFont = '"Card Silverado Medium", "Times New Roman", serif';
+export function withTypographicQuotes(text: string) {
+  // Silverado's straight quotes have wide side bearings.
+  return text
+    .replace(/([\p{L}\p{M}\p{N}])'/gu, "$1’")
+    .replace(/(^|[\s\p{Ps}\p{Pd}])"(?=\S)/gu, "$1“")
+    .replace(/"/g, "”");
+}
+
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 export type Run = { text: string; font: string; spacing: string; italic?: boolean };
@@ -34,18 +43,26 @@ function inlineIconScale(name: KdIconName) {
   return name === "story" ? 1.25 : 1;
 }
 
+export function formatInlineRun(segment: InlineSegment, size: number, typeface: Card["typeface"], letterSpacing: number): Run {
+  if (segment.kind === "icon") {
+    return { text: KD_ICONS[segment.value], font: `${size * inlineIconScale(segment.value)}px "KD Icons"`, spacing: "0px" };
+  }
+  const strong = segment.kind === "strong";
+  const italic = segment.kind === "em";
+  const font = `${italic ? "italic " : ""}${strong ? 700 : 400} ${size}px ${bodyFonts[typeface]}`;
+  // The source templates use wider, heavier emphasis than the browser's synthetic bold face.
+  const spacing = `${letterSpacing + (strong ? size / 36 : 0)}px`;
+  return { text: segment.value, font, spacing, italic };
+}
+
 function measureWords(ctx: CanvasRenderingContext2D, segments: InlineSegment[], size: number, style: BodyStyle) {
   const { typeface, letterSpacing } = style;
   const words: Word[] = [];
   let word: Word | undefined;
   for (const segment of segments) {
     const icon = segment.kind === "icon";
-    const weight = segment.kind === "strong" ? 700 : 400;
-    const italic = segment.kind === "em";
-    const font = `${italic ? "italic " : ""}${weight} ${size}px ${bodyFonts[typeface]}`;
-    // The source templates use wider, heavier emphasis than the browser's synthetic bold face.
-    const spacing = `${letterSpacing + (segment.kind === "strong" ? size / 36 : 0)}px`;
-    const parts = icon ? [KD_ICONS[segment.value]] : segment.value.split(/(\s+)/).filter(Boolean);
+    const run = formatInlineRun(segment, size, typeface, letterSpacing);
+    const parts = icon ? [run.text] : run.text.split(/(\s+)/).filter(Boolean);
     for (const text of parts) {
       if (!icon && /^\s+$/.test(text)) {
         word = undefined;
@@ -54,16 +71,14 @@ function measureWords(ctx: CanvasRenderingContext2D, segments: InlineSegment[], 
 
       // Only whitespace opens a new word, so markup boundaries cannot strand punctuation.
       if (!word) {
-        const gap = { text: " ", font, spacing, italic };
+        const gap = icon ? formatInlineRun({ kind: "text", value: " " }, size, typeface, letterSpacing) : { ...run, text: " " };
         const space = words.length ? { ...gap, width: runWidth(ctx, gap) } : undefined;
         word = { runs: [], width: 0, space };
         words.push(word);
       }
-      const run: Run = icon
-        ? { text, font: `${size * inlineIconScale(segment.value)}px "KD Icons"`, spacing: "0px" }
-        : { text, font, spacing, italic };
-      word.runs.push(run);
-      word.width += runWidth(ctx, run);
+      const part = { ...run, text };
+      word.runs.push(part);
+      word.width += runWidth(ctx, part);
     }
   }
   const groups: Word[] = [];
@@ -272,13 +287,14 @@ type BodyStyle = {
 export type BodyLayoutOptions = BodySize &
   Pick<
     Card,
-    "content" | "typeface" | "alignment" | "textOutline" | "bodyOffset" | "horizontalOffset" | "letterSpacing" | "paragraphGap"
+    "content" | "typeface" | "alignment" | "textOutline" | "bodyOffset" | "horizontalOffset" | "letterSpacing" | "paragraphGap" | "layout"
   > & {
     availableHeight: number;
   };
 
 function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
   const { availableHeight, typeface, alignment, textOutline, bodySizeStep, content } = options;
+  const { leftTextMargin } = cardGeometry(options.layout);
   const blocks = parseMarkdown(content).map<BodyBlock>((block) =>
     block.kind === "rule" ? block : { kind: "paragraph", lines: block.text.split("\n").map(parseInline) },
   );
@@ -361,6 +377,7 @@ function positionBodyRows({ rows, heights }: ReturnType<typeof layoutBody>, top:
 
 export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
   const { availableHeight, alignment, textOutline } = options;
+  const { headerHeight, bodyVerticalPadding } = cardGeometry(options.layout);
   const horizontalOffset = typographyValue(options, "horizontalOffset");
   const bottom = headerHeight + 2 * bodyVerticalPadding + availableHeight;
   const { layout, left: textLeft } = fitBody(ctx, options);
@@ -369,7 +386,8 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
   const inset = Math.min(height, availableHeight);
   const offset = typographyValue(options, "bodyOffset");
   const slack = (availableHeight - inset) / 2;
-  const top = (headerHeight + bottom - inset - heights.edge) / 2 + Math.max(-slack, Math.min(slack, offset));
+  const preferredOffset = options.layout === "crafting-recipe" ? offset - slack : offset;
+  const top = (headerHeight + bottom - inset - heights.edge) / 2 + Math.max(-slack, Math.min(slack, preferredOffset));
   const centers = positionBodyRows(layout, top);
   const strokeInset = textOutline ? (layout.size * bodyOutlineScale) / 2 : 0;
   const inkMargin = bodyPadding + strokeInset;

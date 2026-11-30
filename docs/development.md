@@ -69,7 +69,7 @@ pnpm test:browser --list
 ```
 
 Suites run sequentially and stop at the first failure. Most use a running app server, defaulting to `http://127.0.0.1:5173`;
-`--url` overrides that address. Production preview avoids development-server reloads during a test. Startup and error-page suites require a production build and start their own servers.
+`--url` overrides that address. Production preview avoids development-server reloads during a test. Startup, error-page, and recipe-artwork suites require a production build and start their own servers.
 Screenshots and reports go to `temp/browser-verification/<suite>/`. Each run writes `report.json`; failures also capture page diagnostics
 and a screenshot when the browser is available.
 
@@ -111,5 +111,7 @@ Use SvelteKit 3 APIs:
 - `self` from `$app/service-worker`
 
 Do not use the removed `$service-worker` module. Precache assets individually so one missing asset does not reject installation. The service worker caches the app shell/assets; `DexieStore` owns collection persistence.
+
+The reference card editor loads the recipe background atlas on first use. The service worker caches the atlas on demand.
 
 The app checks the existing service-worker registration every five minutes while visible. A replacement worker precaches the new shell and waits for the menu's **Update Guidepost** action or for all controlled tabs to close. The menu reloads its own tab after activation and checks for pending collection and preference writes before reloading.

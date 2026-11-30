@@ -7,16 +7,20 @@
   import CardConfirmationActions from "./CardConfirmationActions.svelte";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
   import {
-    backgrounds,
+    backgroundGroups,
     bodySizeForPreset,
     bodySizeSteps,
     bodyTypefaces,
     bodyTypography,
     cardDefaults,
+    cardHeaderBorder,
     cardTextLimits,
     cardTypes,
     headerWatermarkLabels,
     headerWatermarks,
+    isRecipeCardType,
+    isCustomCardType,
+    ribbonOptionGroups,
     ribbonOptions,
     type Card,
     type CardType,
@@ -37,8 +41,10 @@
     preview: { size: number; lineHeight: number; paragraphGap: number } | undefined;
   } = $props();
 
-  const types = Object.keys(cardTypes) as CardType[];
-  const typographyFields = ["bodySize", "letterSpacing", "lineHeight", "bodyOffset", "horizontalOffset", "paragraphGap"] as const;
+  const cardTypeGroups = Object.entries(
+    Object.groupBy(Object.keys(cardTypes) as CardType[], (type) => (isRecipeCardType(type) ? "Crafting recipes" : "Standard cards")),
+  );
+  const typographyFields = ["bodySize", "letterSpacing", "lineHeight", "horizontalOffset", "bodyOffset", "paragraphGap"] as const;
   const card = $derived(draft.card);
   let watermarkMenu: HTMLDetailsElement;
   const watermarkSummary = $derived.by(() => {
@@ -46,29 +52,49 @@
     if (selected.length === 0) return "None";
     return selected.length === 1 ? headerWatermarkLabels[selected[0]] : `${selected.length} selected`;
   });
+  const ribbonLabel = $derived(ribbonOptions.find(({ value }) => value === card.ribbon)?.label);
   const presetSize = $derived(bodySizeForPreset(card));
   const activeSize = $derived(card.bodySizeStep === "Autofit" ? (preview ?? presetSize) : presetSize);
-  let templateSelection = $derived(draft.template);
+  const matchingTemplate = $derived(draft.hasEdits() ? "" : draft.template);
+  let templateSelection = $derived(matchingTemplate);
   let pendingTemplate: TemplateId | undefined;
   let templateConfirmation: Modal;
 
   function setType(type: CardType) {
-    if (!card.subtitle.trim() || card.subtitle === card.type.toLowerCase()) {
-      card.subtitle = type === "Custom" ? "" : type.toLowerCase();
+    if (isCustomCardType(type)) {
+      card.headerBorder = cardHeaderBorder(card);
+      card.type = type;
+      if (type === "Custom recipe") card.layout = "crafting-recipe";
+      else delete card.layout;
+      return;
+    }
+    if (isRecipeCardType(type)) {
+      card.layout = "crafting-recipe";
+    } else {
+      delete card.layout;
+    }
+    if (!isRecipeCardType(type) && (!card.subtitle.trim() || card.subtitle === card.type.toLowerCase())) {
+      card.subtitle = type.toLowerCase();
     }
     const { headerTop, headerBottom, headerWatermarks } = cardTypes[type];
     Object.assign(card, { type, headerTop, headerBottom, headerWatermarks });
+    delete card.headerBorder;
   }
 
-  function setHeaderColor(field: "headerTop" | "headerBottom", value: string) {
-    if (card[field] === value) return;
+  function customizeHeader() {
+    card.headerBorder = cardHeaderBorder(card);
+    card.type = card.layout === "crafting-recipe" ? "Custom recipe" : "Custom";
+  }
+
+  function setHeaderColor(field: "headerTop" | "headerBottom" | "headerBorder", value: string) {
+    if ((field === "headerBorder" ? cardHeaderBorder(card) : card[field]) === value) return;
+    customizeHeader();
     card[field] = value;
-    card.type = "Custom";
   }
 
   function setHeaderWatermark(watermark: (typeof headerWatermarks)[number], checked: boolean) {
     card.headerWatermarks = headerWatermarks.filter((option) => (option === watermark ? checked : card.headerWatermarks.includes(option)));
-    card.type = "Custom";
+    customizeHeader();
   }
 
   function closeWatermarkMenuOutside(event: Event) {
@@ -142,7 +168,7 @@
 
   function closeTemplatePrompt() {
     pendingTemplate = undefined;
-    templateSelection = draft.template;
+    templateSelection = matchingTemplate;
     templateConfirmation.close();
   }
 </script>
@@ -161,65 +187,122 @@
         {/each}
       </Select>
     </label>
-    <div class="header-style">
-      <label>
-        Card type
-        <Select variant="dark" bind:value={() => card.type, setType}>
-          {#each types as type (type)}
-            <option value={type}>{type}</option>
-          {/each}
-        </Select>
-      </label>
-      <div class="watermark-field">
-        <span id="watermark-label">Header watermarks</span>
-        <details class="watermark-menu" bind:this={watermarkMenu}>
-          <summary aria-labelledby="watermark-label watermark-value">
-            <span id="watermark-value">{watermarkSummary}</span>
-            <span class="watermark-chevron i-material-symbols:keyboard-arrow-down" aria-hidden="true"></span>
-          </summary>
-          <div class="watermark-options">
-            {#each headerWatermarks as watermark (watermark)}
-              <label class="toggle">
-                <KdCheckbox
-                  class="toggle-input"
-                  bind:checked={() => card.headerWatermarks.includes(watermark), (checked) => setHeaderWatermark(watermark, checked)}
-                />
-                <span>{headerWatermarkLabels[watermark]}</span>
-              </label>
-            {/each}
+    <details>
+      <summary>
+        Card header
+        <span class="section-selection">
+          {card.type}{#if card.ribbon !== "None" && ribbonLabel}, {ribbonLabel}{/if}
+        </span>
+      </summary>
+      <div class="section-fields">
+        <div class="header-presets">
+          <label>
+            Card type
+            <Select variant="dark" bind:value={() => card.type, setType}>
+              {#each cardTypeGroups as [label, types] (label)}
+                <optgroup {label}>
+                  {#each types as type (type)}
+                    <option value={type}>{type}</option>
+                  {/each}
+                </optgroup>
+              {/each}
+            </Select>
+          </label>
+          <div class="watermark-field">
+            <span id="watermark-label">Header watermarks</span>
+            <details class="watermark-menu" bind:this={watermarkMenu}>
+              <summary aria-labelledby="watermark-label watermark-value">
+                <span id="watermark-value">{watermarkSummary}</span>
+                <span class="watermark-chevron i-material-symbols:keyboard-arrow-down" aria-hidden="true"></span>
+              </summary>
+              <div class="watermark-options">
+                {#each headerWatermarks as watermark (watermark)}
+                  <label class="toggle">
+                    <KdCheckbox
+                      class="toggle-input"
+                      bind:checked={() => card.headerWatermarks.includes(watermark), (checked) => setHeaderWatermark(watermark, checked)}
+                    />
+                    <span>{headerWatermarkLabels[watermark]}</span>
+                  </label>
+                {/each}
+              </div>
+            </details>
           </div>
-        </details>
+        </div>
+        <div class="header-colors">
+          <label>
+            Header top
+            <input type="color" bind:value={() => card.headerTop, (value) => setHeaderColor("headerTop", value)} />
+          </label>
+          <label>
+            Header bottom
+            <input type="color" bind:value={() => card.headerBottom, (value) => setHeaderColor("headerBottom", value)} />
+          </label>
+          <label>
+            Header border
+            <input type="color" bind:value={() => cardHeaderBorder(card), (value) => setHeaderColor("headerBorder", value)} />
+          </label>
+        </div>
+        <label>
+          Ribbon banner
+          <Select variant="dark" bind:value={card.ribbon}>
+            <option value="None">None</option>
+            {#each ribbonOptionGroups as group (group.label)}
+              <optgroup label={group.label}>
+                {#each group.options as { value, label } (value)}
+                  <option {value}>{label}</option>
+                {/each}
+              </optgroup>
+            {/each}
+          </Select>
+        </label>
       </div>
-      <label class="preset-field">
-        Header top
-        <input type="color" bind:value={() => card.headerTop, (value) => setHeaderColor("headerTop", value)} />
-      </label>
-      <label>
-        Ribbon banner
-        <Select variant="dark" bind:value={card.ribbon}>
-          {#each ribbonOptions as { value, label } (value)}
-            <option {value}>{label}</option>
-          {/each}
-        </Select>
-      </label>
-      <label class="preset-field last-field">
-        Header bottom
-        <input type="color" bind:value={() => card.headerBottom, (value) => setHeaderColor("headerBottom", value)} />
-      </label>
-      <label>
-        Body background
-        <Select variant="dark" bind:value={card.background}>
-          {#each backgrounds as background (background)}
-            <option value={background}>{background}</option>
-          {/each}
-        </Select>
-      </label>
-    </div>
-    {#if card.background === "Custom"}
-      <BackgroundImageEditor bind:bodyColor={card.bodyColor} bind:bodyTextColor={card.bodyTextColor} editor={backgroundEditor} />
-    {/if}
-    <details class="typography">
-      <summary>Body typography <span class="typography-selection">{card.typeface}, {card.bodySizeStep}</span></summary>
+    </details>
+    <details>
+      <summary>
+        Body appearance
+        <span class="section-selection">
+          {card.background === "Custom" && backgroundEditor.image ? "Custom image" : card.background}{#if card.invertBody}, Inverted{/if}
+        </span>
+      </summary>
+      <div class="section-fields">
+        <label>
+          Body background
+          <Select variant="dark" bind:value={card.background}>
+            <option value="Custom">Custom</option>
+            {#each Object.entries(backgroundGroups) as [label, backgrounds] (label)}
+              <optgroup {label}>
+                {#each backgrounds as background (background)}
+                  <option value={background}>{background}</option>
+                {/each}
+              </optgroup>
+            {/each}
+          </Select>
+        </label>
+        {#if card.background === "Custom"}
+          <BackgroundImageEditor bind:bodyColor={card.bodyColor} bind:bodyTextColor={card.bodyTextColor} editor={backgroundEditor} />
+        {/if}
+        <div class="body-toggles">
+          <label class="toggle">
+            <KdCheckbox
+              class="toggle-input"
+              bind:checked={() => !!card.invertBody, (checked) => (card.invertBody = checked || undefined)}
+            />
+            <span>Invert body</span>
+          </label>
+          <label class="toggle">
+            <KdCheckbox class="toggle-input" bind:checked={card.edgeRules} />
+            <span>Add dividers above and below the content</span>
+          </label>
+          <label class="toggle">
+            <KdCheckbox class="toggle-input" bind:checked={card.textOutline} />
+            <span>Outline body text</span>
+          </label>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>Body typography <span class="section-selection">{card.typeface}, {card.bodySizeStep}</span></summary>
       <div class="typography-fields">
         <label>
           Body typeface
@@ -301,14 +384,6 @@
       Separate paragraphs with a blank line. Put <code>---</code> on its own line for a divider. Use <code>**bold**</code>,
       <code>*italics*</code>, and names like <code>[activation]</code> for <a href={resolve("/test/font")}>KD icons</a>.
     </p>
-    <label class="toggle">
-      <KdCheckbox class="toggle-input" bind:checked={card.edgeRules} />
-      <span>Add dividers above and below the content</span>
-    </label>
-    <label class="toggle">
-      <KdCheckbox class="toggle-input" bind:checked={card.textOutline} />
-      <span>Outline body text</span>
-    </label>
     <label>
       Footer
       <textarea bind:value={card.footer} rows="2" maxlength={cardTextLimits.footer}></textarea>
@@ -325,7 +400,7 @@
   {#snippet footer()}
     <CardConfirmationActions
       cancel={closeTemplatePrompt}
-      secondary={{ label: "Replace all fields", onclick: () => applyTemplate() }}
+      destructive={{ label: "Replace all fields", onclick: () => applyTemplate() }}
       confirm={{ label: "Keep my edits", onclick: () => applyTemplate(true) }}
     />
   {/snippet}
@@ -355,12 +430,32 @@
     font-family: var(--font-display);
   }
 
-  .header-style,
+  .section-fields,
   .typography-fields {
     --style-gap: 0.75rem;
+    margin-block-start: var(--style-gap);
+  }
+
+  .section-fields,
+  .header-presets,
+  .header-colors,
+  .typography-fields {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--style-gap);
+  }
+
+  .header-presets,
+  .typography-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .header-presets,
+  .header-colors {
+    align-items: end;
+  }
+
+  .header-colors {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
   }
 
   .preset-field {
@@ -526,15 +621,13 @@
     background: var(--background);
   }
 
-  .typography-selection {
+  .section-selection {
+    max-inline-size: 55%;
     margin-inline-start: 0.5rem;
     float: inline-end;
     text-align: end;
   }
 
-  .typography-fields {
-    margin-block-start: 0.75rem;
-  }
   @media (min-width: 58rem) {
     .controls {
       grid-row: 1;

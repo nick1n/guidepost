@@ -90,8 +90,9 @@ await runBrowser(
       setFooter("After your turn");
       window.bodyPixels = () => ctx.getImageData(0, 209, 672, 333).data;
     `);
-    for (const background of ["Paper", "Disorder (Light)"]) {
+    for (const background of ["Paper", "Disorder"]) {
       await evaluate(`setSelect("Body background", ${JSON.stringify(background)})`);
+      if (background === "Disorder") await evaluate('field("Invert body").click()');
       await evaluate('window.shownBody = bodyPixels(); setFooter("  \\n  ")');
       assert(
         await evaluate('footerLines.length === 0 && field("Footer", "textarea").value.trim() === ""'),
@@ -103,6 +104,7 @@ await runBrowser(
       );
       await evaluate('setFooter("After your turn")');
     }
+    await evaluate('field("Invert body").click()');
     await evaluate(`setFooter(${JSON.stringify(longFooter)})`);
     await evaluate('window.balancedFirstWidth = footerLines[0].width; setSelect("Text alignment", "center")');
     assert(

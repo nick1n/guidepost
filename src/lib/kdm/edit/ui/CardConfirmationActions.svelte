@@ -1,12 +1,12 @@
 <script lang="ts">
   type Action = { label: string; onclick: () => void };
-  let { cancel, secondary, confirm }: { cancel: () => void; secondary?: Action; confirm: Action } = $props();
+  let { cancel, destructive, confirm }: { cancel: () => void; destructive?: Action; confirm: Action } = $props();
 </script>
 
 <div class="actions">
   <button class="secondary" type="button" onclick={cancel}>Cancel</button>
-  {#if secondary}
-    <button class="secondary" type="button" onclick={secondary.onclick}>{secondary.label}</button>
+  {#if destructive}
+    <button class="destructive" type="button" onclick={destructive.onclick}>{destructive.label}</button>
   {/if}
   <button type="button" onclick={confirm.onclick}>{confirm.label}</button>
 </div>
@@ -41,6 +41,16 @@
 
     &:not(:disabled):hover {
       background: var(--card);
+    }
+  }
+
+  .destructive {
+    border: var(--border-width) solid var(--destructive);
+    background: var(--red-8);
+    color: var(--foreground);
+
+    &:is(:hover, :focus-visible):not(:disabled) {
+      background: var(--red-7);
     }
   }
 </style>

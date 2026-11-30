@@ -142,7 +142,8 @@ No scheduled background refresh is used.
 ## Reference card draft
 
 The reference card route composes the editor fields, preview, and file actions. The [card model](../src/lib/kdm/edit/card-model.ts)
-defines the editable fields and defaults. The [renderer](../src/lib/kdm/edit/card-renderer.ts) uses a separate
+defines the editable fields and defaults. The [renderer](../src/lib/kdm/edit/card-renderer.ts) uses the
+[header module](../src/lib/kdm/edit/card-header.ts) for header artwork and text placement and the
 [body layout module](../src/lib/kdm/edit/body-layout.ts) for wrapping and autofit. The
 [preview controller](../src/lib/kdm/edit/ui/card-preview.svelte.ts) owns the canvas and its PNG cache, which is invalidated on repaint.
 

@@ -8,6 +8,17 @@ await runBrowser(
     await send("Page.navigate", { url: new URL("/kdm/edit/", base).href });
     await waitFor(`${saveButton}?.disabled === false`);
     await evaluate(canvasSetup);
+    assert(
+      await evaluate(`(() => {
+        const section = field("Body background", "select").closest("details");
+        return !section.open && ["Invert body", "Add dividers above and below the content", "Outline body text"]
+          .every(name => field(name).closest("details") === section);
+      })()`),
+      "Body appearance starts collapsed and contains all three body toggles",
+    );
+    await evaluate(
+      'window.appearance = field("Body background", "select").closest("details"); appearance.querySelector("summary").click()',
+    );
     await evaluate(`
       const edgeRules = field("Add dividers above and below the content", "input");
       if (edgeRules.checked) edgeRules.click();
@@ -39,6 +50,11 @@ await runBrowser(
     assert(await evaluate(fits), "Increasing the line height clears the overlap warning");
 
     await evaluate('setSelect("Body background", "Custom")');
+    assert(
+      await evaluate(`appearance.open && field("Body color").closest("details") === appearance
+        && document.getElementById("background-image-action")?.textContent === "Choose image"`),
+      "Choosing Custom exposes the image picker in Body appearance",
+    );
     await evaluate(`
       new Promise(resolve => {
         const image = document.createElement("canvas");
@@ -56,6 +72,10 @@ await runBrowser(
       })
     `);
     await waitFor('document.querySelector(".image-filename")?.textContent === "black.png"');
+    assert(
+      await evaluate('appearance.querySelector(".section-selection").textContent.trim() === "Custom image"'),
+      "Uploading an image updates the Body appearance summary",
+    );
     assert(
       await evaluate(`field("Body text color", "select").value === "auto"
         && bodyPixels().every((value, index) => index % 4 === 3 || value === 0)`),
@@ -96,12 +116,24 @@ await runBrowser(
       setValue(document.querySelector("input[aria-label='Scale']"), 150);
     `);
     await frames();
-    await evaluate('[...document.querySelectorAll("button")].find(button => button.textContent.trim() === "Reset image position").click()');
+    await evaluate('[...document.querySelectorAll("button")].find(button => button.textContent.trim() === "Reset image").click()');
     assert(
       await evaluate(`["Horizontal position", "Vertical position", "Scale", "Opacity"]
         .map(name => Number(document.querySelector('input[aria-label="' + name + '"]').value)).join() === "0,0,100,70"
         && field("Body text color", "select").value === "dark"`),
       "Reset centers the image at its original scale and preserves opacity and text color",
+    );
+    await evaluate('[...document.querySelectorAll("button")].find(button => button.textContent.trim() === "Remove image").click()');
+    assert(
+      await evaluate(`document.getElementById("background-image-action")?.textContent === "Choose image"
+        && document.querySelector('input[accept="image/*"]')
+        && !document.querySelector('input[aria-label="Horizontal position"]')`),
+      "Removing an image keeps the picker and hides the image sliders",
+    );
+    await evaluate('setValue(field("Body color"), "#000000")');
+    assert(
+      await evaluate("bodyPixels().every((value, index) => index % 4 === 3 || value === 0)"),
+      "Dark text stays dark on a solid black custom background after image removal",
     );
     await evaluate(`
       setSelect("Body background", "Paper");

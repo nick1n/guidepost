@@ -1,82 +1,105 @@
+import { recipeBackgrounds } from "./recipe-backgrounds";
+
 export const cardSize = 672;
 export const cardTextLimits = { title: 90, subtitle: 90, content: 2500, footer: 90 } as const;
 
-const ribbonLabels = {
-  Watcher: "The Watcher",
-  "Injury Head": "Injury Head",
-  "Injury Body": "Injury Body",
-  Strain: "Strain",
-  BL: "Black Lion",
-  "Crimson Crocodile": "Crimson Crocodile",
-  DBK: "Dung Beetle Knight",
-  DK: "Dragon King",
-  FK: "Flower Knight",
-  GRM: "Gorm",
-  Homebrew: "Homebrew",
-  LG: "Lion God",
-  LK: "Lion Knight",
-  LT: "Lonely Tree",
-  MH: "Manhunter",
-  PNIX: "Phoenix",
-  RK: "Rose Knight",
-  SA: "Screaming Antelope",
-  SK: "Storm Knight",
-  SM: "Slenderman",
-  SPID: "Spidicules (green)",
-  SPURK: "Spidicules (orange)",
-  SS: "Sunstalker",
-  Tyrant: "The Tyrant",
-  WL: "White Lion",
-  "SM plum": "Slenderman (plum)",
-  "GRM bronze": "Gorm (bronze)",
-  "Tyrant amber": "The Tyrant (amber)",
-  "Black Knight": "Black Knight",
-  "The King": "The King",
-  "Luck wanderer": "Wanderer Luck",
-  "Parasite Queen": "Parasite Queen",
-  Pariah: "Pariah",
-  "Red Witches": "Red Witches",
-  "Hollow Heart": "Red Witches (Hollow Heart)",
-  "Screaming God": "Screaming God",
-  "Screaming Nukealope": "Screaming Nukealope",
-  Aeneas: "Wanderer Aeneas",
-  "Aeneas antelope": "Wanderer Aeneas (Screaming Antelope)",
-  "Candy and Cola": "Wanderer Candy & Cola",
-  "Death Drifter": "Wanderer Death Drifter",
-  Goth: "Wanderer Goth",
-  Preacher: "Wanderer Preacher",
-  "Smog Singers": "Smog Singers",
-  "Morgan the Savior": "Morgan the Savior",
-  "Snow the Savior": "Snow the Savior",
-  "The Gambler": "The Gambler",
-  "Injury Arms": "Injury Arms",
-  "Injury Legs": "Injury Legs",
-  "Injury Waist": "Injury Waist",
-  "Knowledge 0": "Knowledge (0)",
-  "Knowledge 1": "Knowledge (1)",
-  "Knowledge 2": "Knowledge (2)",
-  "Knowledge 3": "Knowledge (3)",
-  "Knowledge 4": "Knowledge (4)",
-  "Knowledge 5": "Knowledge (5)",
-  "Knowledge 6": "Knowledge (6)",
-  "Knowledge unranked": "Knowledge (-)",
-  None: "None",
+const ribbonLabelsByGroup = {
+  Core: {
+    Watcher: "The Watcher",
+    PNIX: "Phoenix",
+    SA: "Screaming Antelope",
+    WL: "White Lion",
+  },
+  EOD1: {
+    DBK: "Dung Beetle Knight",
+    DK: "Dragon King",
+    FK: "Flower Knight",
+    GRM: "Gorm",
+    LG: "Lion God",
+    LK: "Lion Knight",
+    LT: "Lonely Tree",
+    MH: "Manhunter",
+    SM: "Slenderman",
+    SPID: "Spidicules (green)",
+    SPURK: "Spidicules (orange)",
+    SS: "Sunstalker",
+    Tyrant: "The Tyrant",
+    "SM plum": "Slenderman (plum)",
+    "GRM bronze": "Gorm (bronze)",
+    "Tyrant amber": "The Tyrant (amber)",
+  },
+  EOD2: {
+    "Black Knight": "Black Knight",
+    "Parasite Queen": "Parasite Queen",
+    Pariah: "Pariah",
+    "Red Witches": "Red Witches",
+    "Hollow Heart": "Red Witches (Hollow Heart)",
+    "Screaming God": "Screaming God",
+  },
+  GCE: {
+    "Crimson Crocodile": "Crimson Crocodile",
+    "Smog Singers": "Smog Singers",
+    "The Gambler": "The Gambler",
+    "The King": "The King",
+  },
+  Other: {
+    BL: "Black Lion",
+    Homebrew: "Homebrew",
+    RK: "Rose Knight",
+    "Screaming Nukealope": "Screaming Nukealope",
+    SK: "Storm Knight",
+    Strain: "Strain",
+  },
+  Wanderers: {
+    Luck: "Luck",
+    Aeneas: "Aeneas",
+    "Aeneas (Screaming Antelope)": "Aeneas (Screaming Antelope)",
+    "Candy & Cola": "Candy & Cola",
+    "Death Drifter": "Death Drifter",
+    Goth: "Goth",
+    Preacher: "Preacher",
+  },
+  Saviors: {
+    "Morgan the Savior": "Morgan the Savior",
+    "Snow the Savior": "Snow the Savior",
+  },
+  Injuries: {
+    "Injury Arms": "Injury Arms",
+    "Injury Body": "Injury Body",
+    "Injury Head": "Injury Head",
+    "Injury Legs": "Injury Legs",
+    "Injury Waist": "Injury Waist",
+  },
+  Knowledge: {
+    "Knowledge 0": "Knowledge (0)",
+    "Knowledge 1": "Knowledge (1)",
+    "Knowledge 2": "Knowledge (2)",
+    "Knowledge 3": "Knowledge (3)",
+    "Knowledge 4": "Knowledge (4)",
+    "Knowledge 5": "Knowledge (5)",
+    "Knowledge 6": "Knowledge (6)",
+    "Knowledge unranked": "Knowledge (-)",
+  },
 };
-export type Ribbon = keyof typeof ribbonLabels;
-const ribbons = Object.keys(ribbonLabels) as Ribbon[];
-export const ribbonOptions = ribbons
-  .map((value) => ({ value, label: ribbonLabels[value] }))
-  .sort((a, b) => a.label.localeCompare(b.label, "en"));
-export const backgrounds = [
-  "Paper",
-  "White",
-  "Black",
-  "Disorder (Dark)",
-  "Disorder (Light)",
-  "Injury (Dark)",
-  "Injury (Light)",
-  "Custom",
-] as const;
+type RibbonLabels = typeof ribbonLabelsByGroup;
+type RibbonGroup = keyof RibbonLabels;
+type GroupedRibbon = { [Group in RibbonGroup]: keyof RibbonLabels[Group] }[RibbonGroup];
+export type Ribbon = GroupedRibbon | "None";
+
+export const ribbonOptionGroups = Object.entries(ribbonLabelsByGroup).map(([label, labels]) => ({
+  label,
+  options: (Object.entries(labels) as [GroupedRibbon, string][])
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, "en")),
+}));
+export const ribbonOptions = [{ value: "None", label: "None" } as const, ...ribbonOptionGroups.flatMap(({ options }) => options)];
+
+export const backgroundGroups = {
+  Basic: ["Paper", "White", "Black"],
+  "Card textures": ["Disorder", "Injury"],
+  "Crafting recipes": recipeBackgrounds,
+} as const;
+export const backgrounds = [...Object.values(backgroundGroups).flat(), "Custom"] as const;
 export const bodyTypefaces = ["Amplitude", "Nimbus", "Arial"] as const;
 export const bodyTextColors = { auto: "Auto", light: "Light", dark: "Dark" } as const;
 export const headerWatermarkLabels = {
@@ -93,6 +116,7 @@ type BodyTypeface = (typeof bodyTypefaces)[number];
 type CardTypeStyle = {
   headerTop: string;
   headerBottom: string;
+  headerBorder: string;
   background: Background;
   ribbon: Ribbon;
   headerWatermarks: readonly HeaderWatermark[];
@@ -100,25 +124,72 @@ type CardTypeStyle = {
 const fightingArtStyle = {
   headerTop: "#f76b5d",
   headerBottom: "#9a302d",
+  headerBorder: "#000000",
   background: "Paper",
   ribbon: "Watcher",
   headerWatermarks: ["Fighting art"],
 } as const;
+const recipeStyle = { headerTop: "#2b2b2b", background: "Settlement", ribbon: "None", headerWatermarks: [] } as const;
+const recipeCardTypes = {
+  Generic: { ...recipeStyle, headerBottom: "#3d3d3d", headerBorder: "#2b2b2b" },
+  Require: { ...recipeStyle, headerBottom: "#85662d", headerBorder: "#6b5224" },
+  Other: { ...recipeStyle, headerBottom: "#2b47a3", headerBorder: "#223988" },
+} satisfies Record<string, CardTypeStyle>;
+
+export function isRecipeCardType(type: CardType): type is keyof typeof recipeCardTypes | "Custom recipe" {
+  return type === "Custom recipe" || Object.hasOwn(recipeCardTypes, type);
+}
+
+export function isCustomCardType(type: CardType) {
+  return type === "Custom" || type === "Custom recipe";
+}
+
 export const cardTypes = {
-  Ability: { headerTop: "#24acde", headerBottom: "#2365b8", background: "Paper", ribbon: "Watcher", headerWatermarks: ["Ability"] },
-  Disorder: { headerTop: "#272727", headerBottom: "#2c2e3b", background: "Disorder (Dark)", ribbon: "Watcher", headerWatermarks: [] },
-  "Fighting art": fightingArtStyle,
-  Impairment: { headerTop: "#93bc58", headerBottom: "#3b4855", background: "White", ribbon: "Watcher", headerWatermarks: ["Impairment"] },
-  "Secret fighting art": fightingArtStyle,
-  "Severe injury": {
+  Ability: {
+    headerTop: "#24acde",
+    headerBottom: "#2365b8",
+    headerBorder: "#232323",
+    background: "Paper",
+    ribbon: "Watcher",
+    headerWatermarks: ["Ability"],
+  },
+  Disorder: {
+    headerTop: "#272727",
+    headerBottom: "#2c2e3b",
+    headerBorder: "#b3b3b3",
+    background: "Disorder",
+    ribbon: "Watcher",
+    headerWatermarks: [],
+  },
+  "Fighting Art": fightingArtStyle,
+  Impairment: {
+    headerTop: "#93bc58",
+    headerBottom: "#3b4855",
+    headerBorder: "#232323",
+    background: "White",
+    ribbon: "Watcher",
+    headerWatermarks: ["Impairment"],
+  },
+  "Secret Fighting Art": fightingArtStyle,
+  "Severe Injury": {
     headerTop: "#e74201",
     headerBottom: "#573845",
-    background: "Injury (Dark)",
+    headerBorder: "#b3b3b3",
+    background: "Injury",
     ribbon: "Injury Head",
     headerWatermarks: ["Impairment"],
   },
   Strain: { ...fightingArtStyle, background: "White", ribbon: "Strain", headerWatermarks: ["Fighting art", "Strain"] },
-  Custom: { headerTop: "#695984", headerBottom: "#302940", background: "Paper", ribbon: "None", headerWatermarks: [] },
+  ...recipeCardTypes,
+  Custom: {
+    headerTop: "#695984",
+    headerBottom: "#302940",
+    headerBorder: "#161419",
+    background: "Paper",
+    ribbon: "None",
+    headerWatermarks: [],
+  },
+  "Custom recipe": recipeCardTypes.Generic,
 } satisfies Record<string, CardTypeStyle>;
 
 export const bodyTypography = {
@@ -148,14 +219,17 @@ export const bodySizeSteps = [
 type BodySizeStep = (typeof bodySizeSteps)[number]["label"];
 
 export type CardType = keyof typeof cardTypes;
-export type Card = CardTypeStyle &
+export type Card = Omit<CardTypeStyle, "headerBorder"> &
   Partial<Record<TypographyField, number>> & {
     type: CardType;
     title: string;
     subtitle: string;
     content: string;
+    layout?: "crafting-recipe";
+    headerBorder?: string;
     bodyColor: string;
     bodyTextColor: keyof typeof bodyTextColors;
+    invertBody?: boolean;
     backgroundImage?: { bitmap: ImageBitmap; source: Blob; name: string; x: number; y: number; scale: number; opacity: number };
     typeface: BodyTypeface;
     bodySizeStep: BodySizeStep | "Autofit" | "Custom";
@@ -165,6 +239,25 @@ export type Card = CardTypeStyle &
     textOutline: boolean;
     footer: string;
   };
+
+export function cardHeaderBorder(card: Pick<Card, "type" | "layout" | "headerBottom" | "headerBorder">) {
+  if (card.headerBorder) return card.headerBorder;
+  // Older custom recipes derive the border from their subtitle band.
+  if ((card.layout === "crafting-recipe" && !isRecipeCardType(card.type)) || card.type === "Custom recipe") {
+    const channels = card.headerBottom.slice(1).match(/../g) ?? [];
+    return (
+      "#" +
+      channels
+        .map((channel) =>
+          Math.round(parseInt(channel, 16) * 0.8)
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("")
+    );
+  }
+  return cardTypes[card.type].headerBorder;
+}
 
 export const cardDefaults = {
   ...bodyTypographyDefaults,

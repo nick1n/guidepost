@@ -1,13 +1,21 @@
 import type { Actions } from "#lib/app/actions.ts";
 import { Effect, Fiber } from "effect";
-import { useCardAssets } from "../card-assets";
+import { untrack } from "svelte";
+import { useCardAssets, useRecipeArtwork } from "../card-assets";
 import { createCardPng, downloadCardPng } from "../card-download";
 import { cardFilename, type Card } from "../card-model";
 import { drawCard } from "../card-renderer";
+import { recipeBackgroundSlot } from "../recipe-backgrounds";
 
 export function createCardPreview(actions: Actions, getCard: () => Card) {
   let canvas = $state<HTMLCanvasElement>();
-  let artwork = $state<ImageBitmap>();
+  let atlas = $state<ImageBitmap>();
+  let recipes = $state<ImageBitmap>();
+  let recipeError = $state("");
+  let recipeFiber: Fiber.Fiber<unknown, unknown> | undefined;
+  const needsRecipes = $derived(recipeBackgroundSlot(getCard().background) !== undefined);
+  const artworkReady = $derived(!!atlas && (!needsRecipes || !!recipes));
+  const loadingRecipeArtwork = $derived(!!atlas && needsRecipes && !recipes && !recipeError);
   let assetError = $state("");
   let exportError = $state("");
   let metrics = $state.raw<ReturnType<typeof drawCard>>();
@@ -17,23 +25,32 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
 
   function start() {
     const fiber = actions.run(
-      useCardAssets((image) => (artwork = image)).pipe(Effect.tapError((error) => Effect.sync(() => (assetError = error.message)))),
+      useCardAssets((image) => (atlas = image)).pipe(Effect.tapError((error) => Effect.sync(() => (assetError = error.message)))),
     );
     return () => {
       if (exportFiber) Effect.runFork(Fiber.interrupt(exportFiber));
+      if (recipeFiber) Effect.runFork(Fiber.interrupt(recipeFiber));
       Effect.runFork(Fiber.interrupt(fiber));
     };
   }
 
+  function loadRecipes() {
+    if (recipeFiber) return;
+    recipeFiber = actions.run(
+      useRecipeArtwork((image) => (recipes = image)).pipe(Effect.tapError((error) => Effect.sync(() => (recipeError = error.message)))),
+    );
+  }
+
   function paint(element: HTMLCanvasElement) {
     canvas = element;
+    if (loadingRecipeArtwork) untrack(loadRecipes);
     const ctx = element.getContext("2d");
-    metrics = ctx && artwork ? drawCard(ctx, getCard(), artwork) : undefined;
+    metrics = ctx && atlas && artworkReady ? drawCard(ctx, getCard(), { atlas, recipes }) : undefined;
     exportedPreview = {};
   }
 
   function savePng() {
-    if (!canvas || !artwork || exporting) return;
+    if (!canvas || !artworkReady || exporting) return;
     const filename = cardFilename(getCard().title);
     // Each paint replaces the cache entry, so a save in flight only updates its own snapshot.
     const preview = exportedPreview;
@@ -54,10 +71,10 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
 
   return {
     get artworkReady() {
-      return artwork !== undefined;
+      return artworkReady;
     },
     get canSave() {
-      return !!canvas && !!artwork && !exporting;
+      return !!canvas && artworkReady && !exporting;
     },
     get exporting() {
       return exporting;
@@ -67,6 +84,17 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
     },
     get assetError() {
       return assetError;
+    },
+    get recipeError() {
+      return needsRecipes ? recipeError : "";
+    },
+    get loadingRecipeArtwork() {
+      return loadingRecipeArtwork;
+    },
+    retryRecipeArtwork() {
+      if (!recipeError) return;
+      recipeFiber = undefined;
+      recipeError = "";
     },
     get exportError() {
       return exportError;

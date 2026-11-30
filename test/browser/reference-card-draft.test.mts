@@ -35,10 +35,10 @@ await runBrowser(
     await evaluate(controls);
     await waitFor('document.querySelector(".image-filename")?.textContent === "local.png"');
     assert(
-      await evaluate(`field("Title").value === "My saved Glass Mask" && ${template}.value === "glass-mask"
+      await evaluate(`field("Title").value === "My saved Glass Mask" && ${template}.selectedIndex === 0
         && document.querySelector(".image-filename")?.textContent === "local.png"
         && document.querySelector('input[aria-label="Opacity"]').value === "68"`),
-      "Autosave restores edited text, the selected template, and the local image placement after reload",
+      "Autosave restores the edited card and image placement with the first template option selected",
     );
     await evaluate('applyTemplate("analyze")');
     assert(await evaluate(`Boolean(${dialog})`), "Restored drafts still prompt before replacing edits");
