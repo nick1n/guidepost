@@ -1,4 +1,5 @@
-import { recipeBackgrounds } from "./recipe-backgrounds";
+import { clamp } from "#lib/helpers.ts";
+import { recipeBackgroundOptionGroups } from "./recipe-backgrounds";
 
 export const cardSize = 672;
 export const cardTextLimits = { title: 90, subtitle: 90, content: 2500, footer: 90 } as const;
@@ -94,12 +95,23 @@ export const ribbonOptionGroups = Object.entries(ribbonLabelsByGroup).map(([labe
 }));
 export const ribbonOptions = [{ value: "None", label: "None" } as const, ...ribbonOptionGroups.flatMap(({ options }) => options)];
 
-export const backgroundGroups = {
+const standardBackgroundGroups = {
   Basic: ["Paper", "White", "Black"],
   "Card textures": ["Disorder", "Injury"],
-  "Crafting recipes": recipeBackgrounds,
 } as const;
-export const backgrounds = [...Object.values(backgroundGroups).flat(), "Custom"] as const;
+export const backgroundOptionGroups = [
+  ...Object.entries(standardBackgroundGroups).map(([label, backgrounds]) => ({
+    label,
+    options: backgrounds.map((value) => ({ value, label: value })),
+  })),
+  ...recipeBackgroundOptionGroups,
+];
+const backgroundOptions = backgroundOptionGroups.flatMap(({ options }) => [...options]);
+export const backgrounds = [...backgroundOptions.map(({ value }) => value), "Custom"] as const;
+
+export function backgroundLabel(background: Background) {
+  return backgroundOptions.find(({ value }) => value === background)?.label ?? background;
+}
 export const bodyTypefaces = ["Amplitude", "Nimbus", "Arial"] as const;
 export const bodyTextColors = { auto: "Auto", light: "Light", dark: "Dark" } as const;
 export const headerWatermarkLabels = {
@@ -129,7 +141,7 @@ const fightingArtStyle = {
   ribbon: "Watcher",
   headerWatermarks: ["Fighting art"],
 } as const;
-const recipeStyle = { headerTop: "#2b2b2b", background: "Settlement", ribbon: "None", headerWatermarks: [] } as const;
+const recipeStyle = { headerTop: "#2b2b2b", background: "beacon-shield", ribbon: "None", headerWatermarks: [] } as const;
 const recipeCardTypes = {
   Generic: { ...recipeStyle, headerBottom: "#3d3d3d", headerBorder: "#2b2b2b" },
   Require: { ...recipeStyle, headerBottom: "#85662d", headerBorder: "#6b5224" },
@@ -267,7 +279,7 @@ export const cardDefaults = {
   bodySizeStep: "Medium",
   alignment: "balanced",
   edgeRules: false,
-  textOutline: false,
+  textOutline: true,
 } satisfies Partial<Card>;
 
 export type BodySize = Pick<Card, "bodySize" | "bodySizeStep" | "lineHeight">;
@@ -286,7 +298,7 @@ export function typographyValue(card: Partial<Record<TypographyField, number>>, 
   const value = card[field];
   if (value === undefined || !Number.isFinite(value)) return bodyTypographyDefaults[field];
   const { min, max } = bodyTypography[field];
-  return Math.max(min, Math.min(max, value));
+  return clamp(min, value, max);
 }
 
 export function cardFilename(title: string, extension: "png" | "json" = "png") {

@@ -14,10 +14,9 @@ const knockedDown = {
   type: "Custom",
   title: "Knocked Down",
   content:
-    "Turn your miniature on its side.\nYou may only spend survival to dodge (remaining knocked down), and cannot spend [activation] activation or [movement] movement.",
+    "Turn your miniature on its side.\n---\nYou may only spend survival to dodge (remaining knocked down), and cannot spend [activation] activation or [movement] movement.",
   background: "Injury",
   invertBody: true,
-  textOutline: true,
 } satisfies CardTemplate;
 
 const cardTemplates = {
@@ -95,8 +94,8 @@ const cardTemplates = {
     subtitle: "(During Survivors' Turn)",
     headerTop: "#ffb200",
     headerBottom: "#ffb200",
-    content: `If you were in the middle of your attack, the remainder of that attack is canceled.\n${knockedDown.content}`,
-    footer: "Discard and stand your miniature up at the end of the monster's turn.",
+    content: `If you were in the middle of your attack, the remainder of that attack is canceled.\n---\n${knockedDown.content}`,
+    footer: "Discard and stand your mini up at the end of the monster's turn.",
   },
   "knocked-down-monster": {
     ...knockedDown,

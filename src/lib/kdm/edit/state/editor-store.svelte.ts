@@ -8,6 +8,18 @@ import type { createDraftStore } from "./dexie-draft";
 import { DraftError, type Draft } from "./draft-record";
 import { cardFromTemplate, editedCardFields, initialCard, mergeTemplateEdits, type TemplateId } from "../templates";
 
+function draftIdentity({ image, ...draft }: Draft) {
+  if (!image) return { key: JSON.stringify(draft), source: undefined };
+  const { source, ...placement } = image;
+  return { key: JSON.stringify({ ...draft, placement }), source };
+}
+
+type DraftIdentity = ReturnType<typeof draftIdentity>;
+
+function sameDraft(left: DraftIdentity, right: DraftIdentity) {
+  return left.key === right.key && left.source === right.source;
+}
+
 export function createEditorStore(actions: Actions, releaseBackground: () => void) {
   let card = $state<Card>({ ...initialCard });
   let baseline = $state.raw<Card>(initialCard);
@@ -28,11 +40,15 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
   let recoveryRequest: symbol | undefined;
   let flushDelay: Deferred.Deferred<void> | undefined;
   let pending: Draft | undefined;
-  let lastKey: string;
-  let lastSource: Blob | undefined;
   let writable = false;
   let disposed = false;
   const initialSnapshot = captureCardSnapshot(initialCard, initialCard, "");
+  const initialIdentity = draftIdentity(initialSnapshot);
+  let confirmed = $state.raw(initialIdentity);
+  let queued = initialIdentity;
+  const currentDraft = $derived.by(snapshot);
+  const currentIdentity = $derived(draftIdentity(currentDraft));
+  const hasUnsavedChanges = $derived(!sameDraft(currentIdentity, confirmed));
 
   function snapshot(): Draft {
     return captureCardSnapshot(card, baseline, template, retainedImage);
@@ -94,12 +110,6 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
     imageFiber = undefined;
   }
 
-  function snapshotKey({ image, ...draft }: Draft) {
-    if (!image) return JSON.stringify(draft);
-    const { source: _source, ...placement } = image;
-    return JSON.stringify({ ...draft, placement });
-  }
-
   function savePending(debounce = true) {
     const adapter = store;
     if (!writable || !adapter || saving || !pending) return;
@@ -127,6 +137,7 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
               }),
             ),
           );
+          confirmed = draftIdentity(next);
           error = "";
         }
       }).pipe(
@@ -140,13 +151,9 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
     );
   }
 
-  function enqueue(draft: Draft) {
-    if (!writable) return;
-    const key = snapshotKey(draft);
-    const source = draft.image?.source;
-    if (key === lastKey && source === lastSource) return;
-    lastKey = key;
-    lastSource = source;
+  function enqueue(draft: Draft, identity: DraftIdentity) {
+    if (!writable || sameDraft(identity, queued)) return;
+    queued = identity;
     pending = draft;
     savePending(!disposed);
   }
@@ -154,14 +161,14 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
   // Synchronize the editable card with IndexedDB when a persisted field changes.
   $effect(() => {
     if (!ready) return;
-    const draft = snapshot();
-    untrack(() => enqueue(draft));
+    const draft = currentDraft;
+    const identity = currentIdentity;
+    untrack(() => enqueue(draft, identity));
   });
 
   function enableAutosave(saved?: Draft) {
-    const confirmed = saved ? snapshot() : initialSnapshot;
-    lastKey = snapshotKey(confirmed);
-    lastSource = confirmed.image?.source;
+    confirmed = saved ? currentIdentity : initialIdentity;
+    queued = confirmed;
     writable = true;
   }
 
@@ -214,6 +221,7 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
         Effect.tap(() =>
           Effect.sync(() => {
             revision = undefined;
+            replaceCard(initialSnapshot);
             enableAutosave();
           }),
         ),
@@ -224,7 +232,7 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
   function dispose() {
     disposed = true;
     if (loadFiber) Effect.runFork(Fiber.interrupt(loadFiber));
-    if (ready) enqueue(snapshot());
+    if (ready) enqueue(currentDraft, currentIdentity);
     clearRetainedImage();
     if (flushDelay) Effect.runFork(Deferred.succeed(flushDelay, undefined));
     if (!saving) store?.close();
@@ -252,8 +260,11 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
     get ready() {
       return ready;
     },
-    get saving() {
-      return saving;
+    get shouldWarnBeforeUnload() {
+      return saving || hasUnsavedChanges;
+    },
+    get hasBlockedEdits() {
+      return hasUnsavedChanges && (!writable || (!saving && !!error));
     },
     get error() {
       return error;
@@ -274,7 +285,7 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
     resetUnreadable,
     dispose,
     hasEdits: () => !!retainedImage || editedCardFields(card, baseline).length > 0,
-    hasUnsavedStartupEdits: () => snapshotKey(snapshot()) !== snapshotKey(initialSnapshot),
+    hasUnsavedStartupEdits: () => !sameDraft(currentIdentity, initialIdentity),
     clearTemplateSelection: () => (template = ""),
     applyTemplate,
     snapshot,

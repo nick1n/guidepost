@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { beforeNavigate } from "$app/navigation";
   import { getActions } from "#lib/app/actions.ts";
   import BackToTop from "#lib/components/BackToTop.svelte";
   import Modal from "#lib/components/Modal.svelte";
@@ -27,6 +28,14 @@
   let pendingRecovery = $state<"retry" | "reset">("retry");
   let fileError = $state("");
 
+  const loadingMessage = $derived.by(() => {
+    if (draft.loadRecovery || preview.assetError || preview.recipeError) return "";
+    if (draft.ready && preview.loadingRecipeArtwork) return "Loading recipe background…";
+    if (!draft.ready || !preview.artworkReady) return "Loading card editor…";
+    if (card.background === "Custom" && draft.restoringImage) return "Restoring background image…";
+    return "";
+  });
+
   const previewWarning = $derived.by(() => {
     const metrics = preview.metrics;
     if (!draft.ready || !preview.artworkReady || !metrics) return "";
@@ -48,7 +57,6 @@
         action: { label: draft.loadRecovery === "reset" ? "Reset card draft" : "Retry loading", onclick: requestDraftRecovery },
       };
     }
-    if (fileError) return { message: fileError, warning: true };
     if (draft.error) {
       return {
         message: draft.error,
@@ -56,7 +64,13 @@
         action: draft.canRetry ? { label: "Retry", ariaLabel: "Retry draft save", onclick: draft.retry } : undefined,
       };
     }
-    if (preview.assetError) return { message: preview.assetError, warning: true };
+    if (preview.assetError) {
+      return {
+        message: preview.assetError,
+        warning: true,
+        action: { label: "Retry", ariaLabel: "Retry preview assets", onclick: preview.retryAssets },
+      };
+    }
     if (preview.recipeError) {
       return {
         message: preview.recipeError,
@@ -73,9 +87,7 @@
       };
     }
     if (previewWarning) return { message: previewWarning, warning: true };
-    if (draft.ready && preview.loadingRecipeArtwork) return { message: "Loading recipe background…" };
-    if (!draft.ready || !preview.artworkReady) return { message: "Loading card editor…" };
-    if (card.background === "Custom" && draft.restoringImage) return { message: "Restoring background image…" };
+    if (loadingMessage) return { message: loadingMessage };
     if (backgroundEditor.canAdjust) return { message: "Drag to move the image. Scroll to zoom." };
   });
 
@@ -94,9 +106,14 @@
     event.returnValue = "";
   }
 
-  // Keep the browser's unload prompt active only while edits are waiting to save.
+  // Register the unload prompt while a write is active or the current card has unsaved edits.
   $effect(() => {
-    if (draft.saving) return on(window, "beforeunload", onbeforeunload);
+    if (draft.shouldWarnBeforeUnload) return on(window, "beforeunload", onbeforeunload);
+  });
+
+  beforeNavigate(({ from, to, willUnload, cancel }) => {
+    if (willUnload || from?.url.pathname === to?.url.pathname || !draft.hasBlockedEdits) return;
+    if (!window.confirm("Leave the card editor? Your unsaved edits will be lost.")) cancel();
   });
 
   function requestDraftRecovery() {
@@ -138,7 +155,7 @@
   <CardFileActions {draft} onerror={(message) => (fileError = message)} />
 
   <div class="workspace">
-    <CardPreview {card} {preview} {status} {backgroundEditor} />
+    <CardPreview {card} {preview} {status} {fileError} {backgroundEditor} loading={!!loadingMessage} />
     <CardFields {draft} {backgroundEditor} preview={preview.metrics} />
   </div>
 </main>
@@ -149,7 +166,7 @@
   bind:this={recoveryConfirmation}
   title={pendingRecovery === "reset" ? "Reset card draft?" : "Load saved draft?"}
   description={pendingRecovery === "reset"
-    ? "This deletes the unreadable saved draft. Autosave resumes with the card currently in the editor."
+    ? "This deletes the unreadable saved draft and replaces your current card with the starter card. Export it first to keep your edits."
     : "If the saved draft loads, it will replace your current unsaved edits. Export the current card first to keep them."}
   confirmLabel={pendingRecovery === "reset" ? "Reset card draft" : "Load saved draft"}
   variant={pendingRecovery === "reset" ? "destructive" : "primary"}

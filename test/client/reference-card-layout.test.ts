@@ -1,9 +1,10 @@
 import { KD_ICONS } from "#lib/constants.ts";
+import { cardGeometry } from "#lib/kdm/edit/card-geometry.ts";
 import { layoutCard } from "#lib/kdm/edit/card-renderer.ts";
 import { cardFromTemplate } from "#lib/kdm/edit/templates.ts";
 import { describe, expect, it, vi } from "vitest";
 
-function measurementContext() {
+function measurementContext(widthRatio = 0.5) {
   const state = {
     font: "",
     letterSpacing: "",
@@ -13,7 +14,7 @@ function measurementContext() {
     restore() {},
     measureText: vi.fn((text: string) => {
       const size = Number(state.font.match(/([\d.]+)px/)?.[1] ?? 30);
-      const width = text.length * size * 0.5;
+      const width = text.length * size * widthRatio;
       return {
         width,
         actualBoundingBoxLeft: 0,
@@ -63,6 +64,37 @@ describe("reference card layout", () => {
     const reference = layoutCard(context, { ...card, layout: undefined }, atlas);
     expect(reference.header.title.y).toBeGreaterThan(recipe.header.title.y);
     expect(reference.body.rows.find((row) => row.kind === "line")?.y).toBeGreaterThan(ingredients[0].y);
+  });
+
+  it("centers the visible text of the Knocked Down survivors card between the header and footer", () => {
+    const { context } = measurementContext(0.34);
+    const card = cardFromTemplate("knocked-down-survivors");
+    const { body, diagnostics } = layoutCard(context, card, {} as CanvasImageSource);
+    const lines = body.rows.filter((row) => row.kind === "line");
+    const inkTop = lines[0].y - diagnostics.size * 0.7;
+    const inkBottom = lines.at(-1)!.y + diagnostics.size * 0.3;
+
+    expect(diagnostics).toMatchObject({ fits: true, bodyClipped: false });
+    expect(inkTop - cardGeometry(card.layout).headerHeight).toBeCloseTo(body.bottom - inkBottom);
+
+    const longer = layoutCard(
+      context,
+      { ...card, content: card.content + "\nAn extra line.\nAnother extra line." },
+      {} as CanvasImageSource,
+    );
+    expect(longer.diagnostics).toMatchObject({ fits: false, bodyClipped: true });
+  });
+
+  it("applies vertical offsets to the tightly fitted Knocked Down survivors card", () => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const card = cardFromTemplate("knocked-down-survivors");
+    const original = layoutCard(context, card, atlas);
+
+    for (const bodyOffset of [-16, 16]) {
+      const shifted = layoutCard(context, { ...card, bodyOffset }, atlas);
+      expect(shifted.body.rows.map(({ y }) => y)).toEqual(original.body.rows.map(({ y }) => y + bodyOffset));
+    }
   });
 
   it("reports squeezed headers and overlapping body ink before painting", () => {

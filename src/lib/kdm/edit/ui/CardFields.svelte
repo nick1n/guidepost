@@ -7,7 +7,8 @@
   import CardConfirmationActions from "./CardConfirmationActions.svelte";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
   import {
-    backgroundGroups,
+    backgroundLabel,
+    backgroundOptionGroups,
     bodySizeForPreset,
     bodySizeSteps,
     bodyTypefaces,
@@ -191,10 +192,23 @@
       <summary>
         Card header
         <span class="section-selection">
-          {card.type}{#if card.ribbon !== "None" && ribbonLabel}, {ribbonLabel}{/if}
+          {ribbonLabel}, {card.type}
         </span>
       </summary>
       <div class="section-fields">
+        <label>
+          Ribbon banner
+          <Select variant="dark" bind:value={card.ribbon}>
+            <option value="None">None</option>
+            {#each ribbonOptionGroups as group (group.label)}
+              <optgroup label={group.label}>
+                {#each group.options as { value, label } (value)}
+                  <option {value}>{label}</option>
+                {/each}
+              </optgroup>
+            {/each}
+          </Select>
+        </label>
         <div class="header-presets">
           <label>
             Card type
@@ -243,26 +257,14 @@
             <input type="color" bind:value={() => cardHeaderBorder(card), (value) => setHeaderColor("headerBorder", value)} />
           </label>
         </div>
-        <label>
-          Ribbon banner
-          <Select variant="dark" bind:value={card.ribbon}>
-            <option value="None">None</option>
-            {#each ribbonOptionGroups as group (group.label)}
-              <optgroup label={group.label}>
-                {#each group.options as { value, label } (value)}
-                  <option {value}>{label}</option>
-                {/each}
-              </optgroup>
-            {/each}
-          </Select>
-        </label>
       </div>
     </details>
     <details>
       <summary>
         Body appearance
         <span class="section-selection">
-          {card.background === "Custom" && backgroundEditor.image ? "Custom image" : card.background}{#if card.invertBody}, Inverted{/if}
+          {card.background === "Custom" && backgroundEditor.image ? "Custom image" : backgroundLabel(card.background)}{#if card.invertBody},
+            Inverted{/if}
         </span>
       </summary>
       <div class="section-fields">
@@ -270,10 +272,10 @@
           Body background
           <Select variant="dark" bind:value={card.background}>
             <option value="Custom">Custom</option>
-            {#each Object.entries(backgroundGroups) as [label, backgrounds] (label)}
+            {#each backgroundOptionGroups as { label, options } (label)}
               <optgroup {label}>
-                {#each backgrounds as background (background)}
-                  <option value={background}>{background}</option>
+                {#each options as { value, label } (value)}
+                  <option {value}>{label}</option>
                 {/each}
               </optgroup>
             {/each}
@@ -410,13 +412,14 @@
   .controls {
     display: grid;
     align-items: start;
-    gap: 1.25rem;
+    gap: 1rem;
   }
 
   fieldset {
     display: grid;
     min-inline-size: 0;
     padding: 0.75rem;
+    padding-block-start: 0;
     gap: 0.75rem;
     border: var(--border-width) solid var(--grey-7);
     border-radius: var(--radius-card);
@@ -424,10 +427,9 @@
   }
 
   legend {
-    padding-inline: 0.5rem;
     color: var(--foreground);
     font-weight: var(--font-bold);
-    font-family: var(--font-display);
+    text-align: right;
   }
 
   .section-fields,

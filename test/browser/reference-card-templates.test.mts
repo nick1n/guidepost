@@ -208,28 +208,33 @@ await runBrowser(
         && field("Body typeface", "select").value === "Amplitude"
         && field("Subtitle").value === "[require] Paint required"
         && field("Body", "textarea").value === "3x organ\\n5x iron"
-        && field("Body background", "select").value === "Settlement"
+        && field("Body background", "select").value === "beacon-shield"
         && ${fits}`),
       "The crafting recipe template loads editable text and fits the card",
     );
     const artwork = `Array.from(document.querySelector("canvas").getContext("2d").getImageData(490, 510, 16, 16).data)`;
-    const settlement = await evaluate<number[]>(artwork);
+    const coreCrest = await evaluate<number[]>(artwork);
     assert(
-      settlement.some((value, index) => index % 4 === 0 && value > 10),
-      "The default recipe paints the Settlement artwork",
+      coreCrest.some((value, index) => index % 4 === 0 && value > 10),
+      "The default recipe paints the Core 1.5 crest",
     );
     assert(
       await evaluate(
-        `!field("Body background", "select").querySelector('option[value="Forge"], option[value="Blacksmith"], option[value="Giga-Catarium"]')`,
+        `(() => {
+          const select = field("Body background", "select");
+          const counts = { Core: 9, EOD1: 12, EOD2: 6, GCE: 6, COD: 4, Vignettes: 3 };
+          return Object.entries(counts).every(([label, count]) => select.querySelector('optgroup[label="' + label + '"]').children.length === count)
+            && !select.querySelector('option[value="Settlement"], option[value="Catarium"]');
+        })()`,
       ),
-      "Superseded artwork is absent from the background picker",
+      "The background picker groups all 40 crests by release and uses the new keys",
     );
-    await evaluate('setSelect("Body background", "Dark Catarium")');
+    await evaluate('setSelect("Body background", "screaming-nukealope")');
     await frames();
     assert((await evaluate(recipeRequests)) === 1, "Changing recipe backgrounds reuses the loaded atlas");
-    const catarium = await evaluate<number[]>(artwork);
+    const vignetteCrest = await evaluate<number[]>(artwork);
     assert(
-      catarium.some((value, index) => value !== settlement[index]),
+      vignetteCrest.some((value, index) => value !== coreCrest[index]),
       "Selecting a recipe background paints its own artwork",
     );
     await evaluate('setSelect("Body background", "Black")');
@@ -238,7 +243,7 @@ await runBrowser(
       (await evaluate<number[]>(artwork)).every((value, index) => index % 4 === 3 || value === 0),
       "Black is a solid background",
     );
-    await evaluate('setSelect("Body background", "Settlement")');
+    await evaluate('setSelect("Body background", "beacon-shield")');
     await viewport(1280);
     await frames();
     await saveScreenshot("crafting-recipe-desktop.png");
@@ -267,7 +272,7 @@ await runBrowser(
     );
     assert(
       await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "dragon-slayer.png")'),
-      "The recipe PNG matches the preview including the subtitle badges and Settlement artwork",
+      "The recipe PNG matches the preview including the subtitle badges and the Core 1.5 crest",
     );
     await viewport(1280);
     for (const example of [
@@ -276,7 +281,7 @@ await runBrowser(
         subtitle: "[lantern] Bone Smith",
         body: "1x bone",
         type: "Generic",
-        background: "Settlement",
+        background: "beacon-shield",
         band: [61, 61, 61],
         border: [43, 43, 43],
       },
@@ -285,7 +290,7 @@ await runBrowser(
         subtitle: "[lantern] Catarium",
         body: "1x eye of cat",
         type: "Generic",
-        background: "Catarium",
+        background: "white-lion",
         band: [61, 61, 61],
         border: [43, 43, 43],
       },
@@ -294,7 +299,7 @@ await runBrowser(
         subtitle: "[require] Oxidation required",
         body: "1x beacon shield\n2x iron\n1x hide",
         type: "Other",
-        background: "Settlement",
+        background: "beacon-shield",
         band: [43, 71, 163],
         border: [34, 57, 136],
       },

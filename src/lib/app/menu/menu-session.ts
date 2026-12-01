@@ -14,7 +14,6 @@ export class MenuSession {
   #options: Options;
   #dialog: HTMLDialogElement | undefined;
   #placement: HTMLElement | undefined;
-  #wanted = false;
   #open = false;
   #opening = false;
   #closing = false;
@@ -58,7 +57,8 @@ export class MenuSession {
     window.addEventListener("resize", this.#dock);
     window.addEventListener("keydown", onkeydown);
     window.addEventListener("click", onclick);
-    this.synchronize(this.#wanted);
+    // An open history entry can survive an app update and reload.
+    this.synchronize(this.#options.history.isOpen(), false);
     return () => {
       this.#generation++;
       window.removeEventListener("resize", this.#dock);
@@ -106,8 +106,7 @@ export class MenuSession {
     this.close();
   };
 
-  synchronize(open: boolean) {
-    this.#wanted = open;
+  synchronize(open: boolean, focusTrigger = true) {
     const dialog = this.#dialog;
     if (!dialog) return;
     const wasOpen = this.#open;
@@ -117,7 +116,7 @@ export class MenuSession {
         this.#lock();
         this.#options.onchange(true);
         dialog.show();
-        this.#trigger()?.focus({ preventScroll: true });
+        if (focusTrigger) this.#trigger()?.focus({ preventScroll: true });
       }
       this.#dock();
       return;

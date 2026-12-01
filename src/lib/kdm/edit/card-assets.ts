@@ -26,7 +26,7 @@ export const decodeBackgroundImage = Effect.fn("ReferenceCards.decodeBackgroundI
   }),
 );
 
-const assetError = (cause: unknown) => new CardAssetsError({ message: "Could not load the reference card templates.", cause });
+const assetError = (cause: unknown) => new CardAssetsError({ message: "Could not load the card preview.", cause });
 
 const imagePaths = {
   atlas: "kdm/edit/template-layers.png",

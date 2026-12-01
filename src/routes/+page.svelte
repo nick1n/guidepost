@@ -59,7 +59,7 @@
         {
           title: "Reference Card Editor",
           note: "Create 2x2 gear sized cards",
-          icon: "i-material-symbols:edit-square-outline",
+          icon: "i-material-symbols:drive-file-rename-outline-sharp",
           href: resolve("/kdm/edit"),
         },
         {
@@ -153,7 +153,7 @@
 <script lang="ts">
   import { asset, resolve } from "$app/paths";
   import { Effect } from "effect";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import type { PointerEventHandler } from "svelte/elements";
   import { prefersReducedMotion } from "svelte/motion";
   import Modal from "#lib/components/Modal.svelte";
@@ -168,6 +168,7 @@
   const actions = getActions();
   const logoSrc = asset("logo/guidepost-min.svg");
 
+  let landing: HTMLElement;
   let heading: HTMLElement;
   let glow: HTMLDivElement;
   let ownershipDialog: Modal;
@@ -179,6 +180,7 @@
   let relighting = $state(false);
   let brighter = $state(false);
   let ready = $state(false);
+  let showTrail = $state(false);
   const relightDuration = 3600;
   let relightTimer: Timeout;
   let onpointermove = $state<PointerEventHandler<Window> | null>(moveLightingFromPointer);
@@ -188,8 +190,17 @@
     // Decode the rendered SVG's source through the browser image cache before revealing it.
     const logo = new Image();
     logo.src = logoSrc;
-    void Promise.allSettled([document.fonts.ready, logo.decode()]).then(() => {
-      if (active) ready = true;
+    void Promise.allSettled([document.fonts.ready, logo.decode()]).then(async () => {
+      if (!active) return;
+      ready = true;
+      await tick();
+      if (!active) return;
+
+      const slides = Array.from(landing.querySelectorAll("header, nav, .lantern"))
+        .flatMap((element) => element.getAnimations())
+        .filter((animation) => "transitionProperty" in animation && animation.transitionProperty === "transform");
+      await Promise.allSettled(slides.map((animation) => animation.finished));
+      if (active) showTrail = true;
     });
     return () => {
       active = false;
@@ -303,6 +314,7 @@
 {/snippet}
 
 <main
+  bind:this={landing}
   class={["landing", ready && "is-ready", relighting && "is-relighting", brighter && "is-brighter"]}
   style:--duration-relight={`${relightDuration}ms`}
 >
@@ -391,7 +403,9 @@
         <span class="glow-source pulse"></span>
       </div>
     </div>
-    <TrailBackground />
+    {#if showTrail}
+      <TrailBackground />
+    {/if}
     <div class="lantern">
       <button
         class="guidepost"

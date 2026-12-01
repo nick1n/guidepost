@@ -22,7 +22,9 @@ import {
 import { recipeBackgroundColumns, recipeBackgroundHeight, recipeBackgroundSlot } from "./recipe-backgrounds";
 import { drawHeader, layoutHeader } from "./card-header";
 
-const footerFont = { font: `39px ${headingFont}`, spacing: "0px" };
+const footerFont = { font: `42px ${headingFont}`, spacing: "0px" };
+// Preserve the existing line breaks because the line count determines footer height.
+const footerWrapFont = { ...footerFont, font: `40px ${headingFont}` };
 const footerTextWidth = cardSize - 2 * dividerMargin;
 
 function isDark(hex: string) {
@@ -181,7 +183,7 @@ function drawBody(
         }
       }
     } else if (row.kind === "rule" || (row.kind === "edge" && card.edgeRules)) {
-      ctx.fillStyle = lightText ? "#f5f0fa48" : "#131b2010";
+      ctx.fillStyle = lightText ? "#f5f0fa50" : "#131b2018";
       ctx.fillRect(dividerMargin, row.y - dividerThickness / 2, cardSize - 2 * dividerMargin, dividerThickness);
     }
   }
@@ -194,12 +196,12 @@ function wrapFooterLine(ctx: CanvasRenderingContext2D, text: string, alignment: 
   if (!words) return [""];
 
   ctx.save();
-  setFont(ctx, footerFont);
+  setFont(ctx, footerWrapFont);
   const parts = words.flatMap((word) => {
     const text = word.trimStart();
     if (ctx.measureText(text).width <= footerTextWidth) return [word];
     const space = word.slice(0, word.length - text.length);
-    const chunks = splitWord(ctx, { runs: [{ ...footerFont, text }] }, footerTextWidth);
+    const chunks = splitWord(ctx, { runs: [{ ...footerWrapFont, text }] }, footerTextWidth);
     return chunks.map(({ runs }, index) => (index === 0 ? space : "") + runs.map(({ text }) => text).join(""));
   });
   const lineOf = (start: number, end: number) => parts.slice(start, end).join("").trimStart();
@@ -288,7 +290,7 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
       visible: hasFooter,
       top: footerTop,
       align,
-      lines: footerLines.map((text, index) => ({ text, x, y: footerTop + 43 + index * footerLineHeight })),
+      lines: footerLines.map((text, index) => ({ text, x, y: footerTop + 41 + index * footerLineHeight })),
     },
     backgroundBottom,
     diagnostics: {

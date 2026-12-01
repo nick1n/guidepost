@@ -17,20 +17,26 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
   const artworkReady = $derived(!!atlas && (!needsRecipes || !!recipes));
   const loadingRecipeArtwork = $derived(!!atlas && needsRecipes && !recipes && !recipeError);
   let assetError = $state("");
+  let assetFiber: Fiber.Fiber<unknown, unknown> | undefined;
   let exportError = $state("");
   let metrics = $state.raw<ReturnType<typeof drawCard>>();
   let exporting = $state(false);
   let exportedPreview: { png?: Blob } = {};
   let exportFiber: Fiber.Fiber<unknown, unknown> | undefined;
 
-  function start() {
-    const fiber = actions.run(
+  function loadAssets() {
+    assetError = "";
+    assetFiber = actions.run(
       useCardAssets((image) => (atlas = image)).pipe(Effect.tapError((error) => Effect.sync(() => (assetError = error.message)))),
     );
+  }
+
+  function start() {
+    loadAssets();
     return () => {
       if (exportFiber) Effect.runFork(Fiber.interrupt(exportFiber));
       if (recipeFiber) Effect.runFork(Fiber.interrupt(recipeFiber));
-      Effect.runFork(Fiber.interrupt(fiber));
+      if (assetFiber) Effect.runFork(Fiber.interrupt(assetFiber));
     };
   }
 
@@ -46,6 +52,7 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
     if (loadingRecipeArtwork) untrack(loadRecipes);
     const ctx = element.getContext("2d");
     metrics = ctx && atlas && artworkReady ? drawCard(ctx, getCard(), { atlas, recipes }) : undefined;
+    if (!artworkReady) ctx?.clearRect(0, 0, element.width, element.height);
     exportedPreview = {};
   }
 
@@ -84,6 +91,9 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
     },
     get assetError() {
       return assetError;
+    },
+    retryAssets() {
+      if (assetError) loadAssets();
     },
     get recipeError() {
       return needsRecipes ? recipeError : "";

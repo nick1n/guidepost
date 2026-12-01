@@ -1,4 +1,5 @@
 import { KD_ICONS, type KdIconName } from "#lib/constants.ts";
+import { clamp } from "#lib/helpers.ts";
 import { parseInline, type InlineSegment } from "#lib/inline-markdown.ts";
 import { parseMarkdown } from "#lib/markdown.ts";
 import { bodySizeForPreset, bodySizeSteps, bodyTypography, cardSize, typographyValue, type BodySize, type Card } from "./card-model";
@@ -375,6 +376,17 @@ function positionBodyRows({ rows, heights }: ReturnType<typeof layoutBody>, top:
   return centers;
 }
 
+function bodyInkBounds(rows: BodyRow[], centers: number[]) {
+  let inkTop = Infinity;
+  let inkBottom = -Infinity;
+  for (const [index, row] of rows.entries()) {
+    if (row.kind !== "line") continue;
+    inkTop = Math.min(inkTop, centers[index] + row.inkTop);
+    inkBottom = Math.max(inkBottom, centers[index] + row.inkBottom);
+  }
+  return inkTop === Infinity ? undefined : { top: inkTop, bottom: inkBottom };
+}
+
 export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
   const { availableHeight, alignment, textOutline } = options;
   const { headerHeight, bodyVerticalPadding } = cardGeometry(options.layout);
@@ -382,23 +394,28 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
   const bottom = headerHeight + 2 * bodyVerticalPadding + availableHeight;
   const { layout, left: textLeft } = fitBody(ctx, options);
   const { rows, heights, height } = layout;
-  const fits = height <= availableHeight;
   const inset = Math.min(height, availableHeight);
   const offset = typographyValue(options, "bodyOffset");
   const slack = (availableHeight - inset) / 2;
-  const preferredOffset = options.layout === "crafting-recipe" ? offset - slack : offset;
-  const top = (headerHeight + bottom - inset - heights.edge) / 2 + Math.max(-slack, Math.min(slack, preferredOffset));
-  const centers = positionBodyRows(layout, top);
+  const recipe = options.layout === "crafting-recipe";
+  const recipeShift = recipe ? clamp(-slack, offset - slack, slack) : 0;
+  const top = (headerHeight + bottom - inset - heights.edge) / 2;
+  const centers = positionBodyRows(layout, top + recipeShift);
   const strokeInset = textOutline ? (layout.size * bodyOutlineScale) / 2 : 0;
+  // Autofit reserves padding and divider space. The warning measures the painted text.
+  const ink = bodyInkBounds(rows, centers);
+  const fits = !ink || ink.bottom - ink.top + 2 * strokeInset <= bottom - headerHeight;
+  const centerShift = ink && fits ? (headerHeight + bottom - ink.top - ink.bottom) / 2 : 0;
+  const shift = recipe ? 0 : centerShift + offset;
   const inkMargin = bodyPadding + strokeInset;
   let previousInkBottom = -Infinity;
   let bodyOverlap = false;
   let bodyClipped = false;
   const positioned = rows.map((row, index) => {
-    const middle = centers[index];
+    const middle = centers[index] + shift;
     if (row.kind === "line") {
       const preferredLeft = alignment === "left" ? textLeft : (cardSize - row.width) / 2 + horizontalOffset;
-      const left = Math.max(inkMargin - row.inkLeft, Math.min(cardSize - inkMargin - row.inkRight, preferredLeft));
+      const left = clamp(inkMargin - row.inkLeft, preferredLeft, cardSize - inkMargin - row.inkRight);
       const inkTop = middle + row.inkTop;
       const inkBottom = middle + row.inkBottom;
       bodyOverlap ||= inkTop < previousInkBottom;

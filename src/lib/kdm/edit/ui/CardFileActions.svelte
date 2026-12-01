@@ -101,6 +101,6 @@
   ondismiss={closeCardFilePrompt}
 >
   {#snippet footer()}
-    <CardConfirmationActions cancel={closeCardFilePrompt} confirm={{ label: "Open card", onclick: applyCardFile }} />
+    <CardConfirmationActions cancel={closeCardFilePrompt} confirm={{ label: "Load card", onclick: applyCardFile }} />
   {/snippet}
 </Modal>

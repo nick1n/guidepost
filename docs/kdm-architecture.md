@@ -159,8 +159,9 @@ bytes. Import validates the file before the user confirms replacing the open car
 Autosave coalesces edits and serializes writes. Each write checks the expected revision and replaces the snapshot in one transaction.
 Closing the route releases the save delay and drains queued writes before closing the connection. A load failure leaves the saved
 record untouched and pauses autosave. The editor offers a retry for storage failures. For a rejected record, a confirmed reset checks
-that the rejected data still matches the saved record and deletes it in the same transaction. The editor then resumes autosave for
-the current card. A failed save preserves the editor state, and a competing revision blocks further autosaves in that tab.
+that the rejected data still matches the saved record and deletes it in the same transaction. The editor then restores the starter
+card and resumes autosave. A failed save preserves the editor state, and a competing revision blocks further autosaves in that tab.
+The browser's unload guard stays active during writes and while the current snapshot differs from the last confirmed draft or starter card.
 
 ## Product ownership and content coverage
 

@@ -1,6 +1,8 @@
 import { template, title, dialog, saveButton, controls } from "./support/reference-card.mts";
 import { runBrowser } from "./support/harness.mts";
 
+const canUnload = 'window.dispatchEvent(new Event("beforeunload", { cancelable: true }))';
+
 await runBrowser(
   { name: "reference-card-draft", diagnostics: "document.body.innerText" },
   async ({ base, send, evaluate, waitFor, viewport, frames, settle, saveScreenshot, assert, activate, activateMenuButton, menuButton }) => {
@@ -72,11 +74,20 @@ await runBrowser(
       };
     `);
     await activateMenuButton("Import card");
-    await waitFor('document.querySelector(".status").textContent.includes("Could not open that file as an editable reference card.")');
-    assert(
-      await evaluate('!document.querySelector(".status button")'),
-      "An editable-card import error replaces the background-image retry action",
+    await waitFor(
+      'document.querySelector(".status [role=alert]").textContent.includes("Could not open that file as an editable reference card.")',
     );
+    assert(
+      await evaluate("Boolean(document.querySelector('button[aria-label=\"Retry background image\"]'))"),
+      "An editable-card import error leaves the background-image retry action available",
+    );
+    await activate("Close menu");
+    await settle("dialog[data-swipe-ignore]");
+    await saveScreenshot("draft-file-error-desktop.png");
+    await viewport(320, 844);
+    await frames();
+    await saveScreenshot("draft-file-error-mobile.png");
+    await viewport(1280);
     await evaluate("window.beforeDraftReload = true");
     await send("Page.reload");
     await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
@@ -100,7 +111,28 @@ await runBrowser(
       "Retry restores the original image and placement after edits and reload",
     );
     await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: failDecode.identifier });
-    await waitFor('window.dispatchEvent(new Event("beforeunload", { cancelable: true }))');
+    await waitFor(canUnload);
+
+    await evaluate(`
+      const putDraft = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function(...args) {
+        if (this.name === "referenceCardDrafts") {
+          IDBObjectStore.prototype.put = putDraft;
+          throw new Error("Test draft write failure");
+        }
+        return putDraft.apply(this, args);
+      };
+      setValue(field("Title"), "Retry this draft");
+    `);
+    const retrySave = `document.querySelector('button[aria-label="Retry draft save"]')`;
+    await waitFor(`Boolean(${retrySave})`);
+    assert(!(await evaluate(canUnload)), "A failed save keeps the unload warning active after the write finishes");
+    await evaluate(`${retrySave}.click()`);
+    await waitFor(`!${retrySave} && ${canUnload}`);
+    assert(
+      await evaluate('field("Title").value === "Retry this draft"'),
+      "A successful retry preserves the edits and clears the unload warning",
+    );
 
     await evaluate(`new Promise((resolve, reject) => {
       const request = indexedDB.open("guidepost");
@@ -123,6 +155,7 @@ await runBrowser(
     await evaluate('setValue(field("Title"), "Stale tab edits")');
     const conflictMessage = "Another tab saved a newer draft. Export your edits from the menu before reloading.";
     await waitFor(`document.querySelector(".status").textContent.includes(${JSON.stringify(conflictMessage)})`);
+    assert(!(await evaluate(canUnload)), "A conflicting write keeps the unload warning active");
     assert(
       await evaluate('!document.querySelector(".status button")'),
       "A stale draft shows a message in the preview without a transfer button",
@@ -148,10 +181,30 @@ await runBrowser(
     })`);
     assert(Boolean(file), "The stale tab can download its editable card");
 
-    await activate("Close menu");
-    await evaluate("window.beforeDraftReload = true");
-    await send("Page.reload");
-    await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
+    const homeLink = "document.querySelector('nav[aria-label=\"Site\"] a')";
+    const homePath = new URL("/", base).pathname;
+    const editorPath = new URL("/kdm/edit/", base).pathname;
+    await evaluate(`
+      window.leavePrompts = [];
+      window.allowLeaving = false;
+      window.originalConfirm = window.confirm;
+      window.confirm = message => {
+        window.leavePrompts.push(message);
+        return window.allowLeaving;
+      };
+      ${homeLink}.click();
+    `);
+    await waitFor("window.leavePrompts.length === 1");
+    assert(
+      await evaluate(`location.pathname === ${JSON.stringify(editorPath)} && field("Title").value === "Stale tab edits"`),
+      "Canceling in-app navigation keeps the user's unsaved edits",
+    );
+    await activate("Open menu");
+    await evaluate(`window.allowLeaving = true; ${homeLink}.click();`);
+    await waitFor(`location.pathname === ${JSON.stringify(homePath)} && !${title}`);
+    assert(await evaluate("window.leavePrompts.length === 2"), "Confirming allows in-app navigation");
+    await evaluate("window.confirm = window.originalConfirm; history.back()");
+    await waitFor(`${title}?.value === "Newer tab draft" && ${saveButton}?.disabled === false`);
     await evaluate(controls);
     assert(await evaluate('field("Title").value === "Newer tab draft"'), "The stale tab does not replace the newer saved draft");
     await activate("Open menu");
@@ -194,10 +247,12 @@ await runBrowser(
     await waitFor('document.querySelector(".status button")?.textContent.trim() === "Retry loading"');
     await evaluate(controls);
     await evaluate('setValue(field("Title"), "Unsaved while storage unavailable")');
+    assert(!(await evaluate(canUnload)), "Edits made while draft storage is unavailable trigger the unload warning");
     await evaluate('document.querySelector(".status button").click()');
     await waitFor(`${dialog}?.textContent.includes("Load saved draft?")`);
     await evaluate('chooseTemplateAction("Load saved draft")');
     await waitFor('field("Title").value === "Stale tab edits"');
+    assert(await evaluate(canUnload), "Reloading the saved draft clears the unload warning");
     assert(
       await evaluate('!document.querySelector(".status button")'),
       "A transient draft load failure can be retried after confirming replacement of unsaved edits",
@@ -221,29 +276,34 @@ await runBrowser(
     await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
     await waitFor('document.querySelector(".status button")?.textContent.trim() === "Reset card draft"');
     await frames();
-    const formPosition = 'document.querySelector(".controls").getBoundingClientRect().top + scrollY';
-    const formTop = await evaluate<number>(formPosition);
     await saveScreenshot("draft-reset-mobile.png");
     await evaluate(controls);
-    await evaluate('setValue(field("Title"), "Keep the fallback card")');
+    await evaluate('setValue(field("Title"), "Edited fallback card")');
     await evaluate('document.querySelector(".status button").click()');
     await waitFor(`${dialog}?.textContent.includes("Reset card draft?")`);
     await settle("dialog[open]");
     await saveScreenshot("draft-reset-confirmation-mobile.png");
+    await evaluate(`window.resetDialog = ${dialog}; chooseTemplateAction("Cancel");`);
+    await waitFor("!window.resetDialog.open && window.resetDialog.getAnimations({ subtree: true }).length === 0");
+    assert(await evaluate('field("Title").value === "Edited fallback card"'), "Canceling reset preserves the current edits");
+    await evaluate('document.querySelector(".status button").click()');
+    await waitFor(`${dialog}?.textContent.includes("Reset card draft?")`);
     await evaluate('chooseTemplateAction("Reset card draft")');
     await waitFor(`${saveButton}?.disabled === false && !document.querySelector(".status button")`);
     assert(
-      (await evaluate<number>(formPosition)) === formTop,
-      "Clearing the draft reset message keeps the form in place on a narrow screen",
+      await evaluate('field("Title").value === "Analyze" && Boolean(document.querySelector(\'[aria-label="Preview of Analyze"]\'))'),
+      "Resetting the unreadable draft restores the starter card in the form and preview",
     );
+    await saveScreenshot("draft-reset-complete-mobile.png");
+    await evaluate('setValue(field("Title"), "Edited after reset")');
     await waitFor('window.dispatchEvent(new Event("beforeunload", { cancelable: true }))');
     await evaluate("window.beforeDraftReload = true");
     await send("Page.reload");
     await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
     await evaluate(controls);
     assert(
-      await evaluate('field("Title").value === "Keep the fallback card"'),
-      "Resetting the unreadable draft resumes autosave for the current card",
+      await evaluate('field("Title").value === "Edited after reset"'),
+      "Autosave persists new edits after resetting the unreadable draft",
     );
   },
 );

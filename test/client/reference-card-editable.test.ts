@@ -60,7 +60,7 @@ it.effect("preserves the recipe layout and built-in artwork through editable exp
     const restored = restoreCardSnapshot(yield* readEditableCard(file));
 
     expect(restored.template).toBe("crafting-recipe");
-    expect(restored.card).toMatchObject({ title: "My recipe", layout: "crafting-recipe", background: "Settlement" });
+    expect(restored.card).toMatchObject({ title: "My recipe", layout: "crafting-recipe", background: "beacon-shield" });
     expect(restored.baseline).toEqual(recipe);
   }),
 );

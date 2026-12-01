@@ -129,6 +129,15 @@ await runBrowser(
     await closed();
     assert(true, "Back dismisses the menu and releases scrolling");
     await open();
+    await evaluate("void (window.beforeMenuReload = true)");
+    await send("Page.reload");
+    await waitFor("!window.beforeMenuReload && document.querySelector('dialog[data-swipe-ignore]')?.open");
+    assert(
+      !(await evaluate("document.activeElement?.matches('[data-menu-trigger]')")),
+      "Reloading an open menu leaves the launcher unfocused",
+    );
+    await escape();
+    await open();
     await gesture("dialog[data-swipe-ignore] [data-drag-handle]", 110);
     await closed();
     assert(true, "Desktop mouse drag still dismisses the menu");

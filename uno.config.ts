@@ -27,7 +27,7 @@ export default defineConfig({
       .filter((className) => className !== undefined),
     "i-material-symbols:play-circle-outline",
     "i-material-symbols:inventory-2-outline-sharp",
-    "i-material-symbols:edit-square-outline",
+    "i-material-symbols:drive-file-rename-outline-sharp",
     "i-material-symbols:route-outline-sharp",
     "i-material-symbols:cards-stack-outline-sharp",
     "i-material-symbols:sheets-outline",

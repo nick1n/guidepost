@@ -6,11 +6,11 @@ Open the menu and choose **Check for updates** to check manually. When a new ver
 
 ### Reference card editor
 
-The editor saves one draft on this device, including its custom background image. Reopen the editor to resume it. If the image can’t be restored, use **Retry** or choose a replacement. You can keep editing the card over its solid body color while the original image is unavailable.
+The editor saves one draft on this device, including its custom background image. Reopen the editor to resume it. If the preview fails to load, use **Retry** to load it again while keeping your edits. If a custom image can’t be restored, use **Retry** or choose a replacement. You can keep editing the card over its solid body color while the original image is unavailable.
 
-If the draft fails to load, use **Retry loading**. The editor asks before replacing any unsaved edits. If the saved draft is unreadable, **Reset card draft** removes it after confirmation and resumes autosave for the card currently open.
+If the draft fails to load, use **Retry loading**. The editor asks before replacing any unsaved edits. If the saved draft is unreadable, **Reset card draft** removes it after confirmation, restores the starter card, and resumes autosave. Export the current card first to keep any unsaved edits.
 
-Use **Export card** in the editor’s menu to download an editable file, or **Import card** to open one and confirm replacing the card in the editor. If another tab saves a newer draft, this tab keeps your edits open and pauses autosave. The preview and notification log explain how to export those edits before reloading.
+Use **Export card** in the editor’s menu to download an editable file, or **Import card** to open one and confirm replacing the card in the editor. If another tab saves a newer draft, this tab keeps your edits open and pauses autosave. The editor asks before you leave with unsaved edits while autosave is blocked.
 
 In **Body appearance**, set **Body background** to **Custom** to edit the solid fill, add an image, or change the text color. Use **Body text color** to choose **Light** or **Dark** for a solid fill or background image. **Auto** chooses a text color based on the body fill. Use **Outline body text** to add a contrasting edge on busy artwork. These settings appear in the preview and exported PNG.
 
@@ -20,7 +20,7 @@ Open `/kdm/edit/` to create a square card. Use **Apply template** to load an edi
 
 Use the same inline formatting in **Subtitle** as in **Body**. Subtitle icons appear on black circles. For example, `[require] Paint required` puts the requirement icon before the text.
 
-Choose **Crafting recipe (Dragon Slayer)** under **Apply template**. The crafting recipe options under **Card type** provide gray, gold requirement, and blue oxidized headers. Choose the artwork under **Body background**, then edit the title, subtitle, and ingredients in **Text**.
+Choose **Crafting recipe (Dragon Slayer)** under **Apply template**. The crafting recipe options under **Card type** provide gray, gold requirement, and blue oxidized headers. Choose a crest by release under **Body background**, then edit the title, subtitle, and ingredients in **Text**.
 
 Turn on **Invert body** to reverse the background and body text colors while keeping the header and footer colors. For light artwork, choose **Disorder** or **Injury**, then turn on **Invert body**.
 
