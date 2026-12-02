@@ -56,8 +56,8 @@ export function formatInlineRun(segment: InlineSegment, size: number, typeface: 
   return { text: segment.value, font, spacing, italic };
 }
 
-function measureWords(ctx: CanvasRenderingContext2D, segments: InlineSegment[], size: number, style: BodyStyle) {
-  const { typeface, letterSpacing } = style;
+function measureWords(ctx: CanvasRenderingContext2D, segments: InlineSegment[], style: BodyStyle, spaceWidths: Map<string, number>) {
+  const { size, typeface, letterSpacing } = style;
   const words: Word[] = [];
   let word: Word | undefined;
   for (const segment of segments) {
@@ -73,7 +73,16 @@ function measureWords(ctx: CanvasRenderingContext2D, segments: InlineSegment[], 
       // Only whitespace opens a new word, so markup boundaries cannot strand punctuation.
       if (!word) {
         const gap = icon ? formatInlineRun({ kind: "text", value: " " }, size, typeface, letterSpacing) : { ...run, text: " " };
-        const space = words.length ? { ...gap, width: runWidth(ctx, gap) } : undefined;
+        let space: MeasuredRun | undefined;
+        if (words.length) {
+          const key = `${gap.font}|${gap.spacing}`;
+          let width = spaceWidths.get(key);
+          if (width === undefined) {
+            width = runWidth(ctx, gap);
+            spaceWidths.set(key, width);
+          }
+          space = { ...gap, width };
+        }
         word = { runs: [], width: 0, space };
         words.push(word);
       }
@@ -204,8 +213,13 @@ export function chooseLineEnds(
   return ends;
 }
 
-function wrapBodyLine(ctx: CanvasRenderingContext2D, segments: InlineSegment[], size: number, style: BodyStyle): BodyRow[] {
-  const words = measureWords(ctx, segments, size, style);
+function wrapBodyLine(
+  ctx: CanvasRenderingContext2D,
+  segments: InlineSegment[],
+  style: BodyStyle,
+  spaceWidths: Map<string, number>,
+): BodyRow[] {
+  const words = measureWords(ctx, segments, style, spaceWidths);
   if (!words.length) return [];
 
   const totals = [0];
@@ -253,12 +267,13 @@ function layoutBody(ctx: CanvasRenderingContext2D, blocks: BodyBlock[], style: B
   const { size, lineHeight, paragraphGap } = style;
   // Keep the outer dividers as layout anchors even when they are hidden.
   const rows: BodyRow[] = [{ kind: "edge" }];
+  const spaceWidths = new Map<string, number>();
   for (const [index, block] of blocks.entries()) {
     if (block.kind === "rule") {
       rows.push({ kind: "rule" });
     } else {
       if (blocks[index - 1]?.kind === "paragraph") rows.push({ kind: "gap" });
-      for (const line of block.lines) rows.push(...wrapBodyLine(ctx, line, size, style));
+      for (const line of block.lines) rows.push(...wrapBodyLine(ctx, line, style, spaceWidths));
     }
   }
   rows.push({ kind: "edge" });

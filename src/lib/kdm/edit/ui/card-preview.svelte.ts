@@ -13,6 +13,7 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
   let recipes = $state<ImageBitmap>();
   let recipeError = $state("");
   let recipeFiber: Fiber.Fiber<unknown, unknown> | undefined;
+  let recipePreloadAttempted = false;
   const needsRecipes = $derived(recipeBackgroundSlot(getCard().background) !== undefined);
   const artworkReady = $derived(!!atlas && (!needsRecipes || !!recipes));
   const loadingRecipeArtwork = $derived(!!atlas && needsRecipes && !recipes && !recipeError);
@@ -43,15 +44,31 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
   function loadRecipes() {
     if (recipeFiber) return;
     recipeFiber = actions.run(
-      useRecipeArtwork((image) => (recipes = image)).pipe(Effect.tapError((error) => Effect.sync(() => (recipeError = error.message)))),
+      useRecipeArtwork((image) => (recipes = image)).pipe(
+        Effect.catch((error) => {
+          if (!needsRecipes) {
+            // An optional preload failure leaves the next recipe selection free to try again.
+            recipeFiber = undefined;
+            return Effect.void;
+          }
+          recipeError = error.message;
+          return Effect.fail(error);
+        }),
+      ),
     );
+  }
+
+  function preloadRecipeArtwork() {
+    if (recipePreloadAttempted) return;
+    recipePreloadAttempted = true;
+    loadRecipes();
   }
 
   function paint(element: HTMLCanvasElement) {
     canvas = element;
     if (loadingRecipeArtwork) untrack(loadRecipes);
     const ctx = element.getContext("2d");
-    metrics = ctx && atlas && artworkReady ? drawCard(ctx, getCard(), { atlas, recipes }) : undefined;
+    metrics = ctx && atlas && artworkReady ? drawCard(ctx, getCard(), { atlas, recipes: needsRecipes ? recipes : undefined }) : undefined;
     if (!artworkReady) ctx?.clearRect(0, 0, element.width, element.height);
     exportedPreview = {};
   }
@@ -101,6 +118,7 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
     get loadingRecipeArtwork() {
       return loadingRecipeArtwork;
     },
+    preloadRecipeArtwork,
     retryRecipeArtwork() {
       if (!recipeError) return;
       recipeFiber = undefined;

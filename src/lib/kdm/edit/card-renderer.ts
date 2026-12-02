@@ -165,7 +165,7 @@ function drawBody(
   ctx.beginPath();
   ctx.rect(bodyPadding, headerHeight, cardSize - 2 * bodyPadding, body.bottom - headerHeight);
   ctx.clip();
-  ctx.strokeStyle = lightText ? "#000" : "#fff";
+  ctx.strokeStyle = lightText ? "#000e" : "#fffe";
   ctx.lineWidth = body.diagnostics.size * bodyOutlineScale;
   ctx.lineJoin = "round";
   const textFill = lightText ? "#fff" : "#000";

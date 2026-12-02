@@ -2,6 +2,7 @@
   import { clamp } from "#lib/helpers.ts";
 
   type Point = { x: number; y: number };
+  type TerrainSample = Point & { height: number };
   type Trail = { id: number; d: string; marker: string };
 
   const maxTrails = 7;
@@ -44,27 +45,31 @@
         const [a, b, c, d] = [samples[i], samples[i + 1], samples[i + stride + 1], samples[i + stride]];
         // Triangles give each elevation an unambiguous crossing, including at saddles.
         // Separate segments share endpoints, so no sorting or curve stitching is needed.
-        for (const triangle of [
-          [a, b, c],
-          [a, c, d],
-        ]) {
-          const heights = triangle.map((point) => point.height);
-          const first = Math.max(1, Math.floor(Math.min(...heights) / interval) + 1);
-          const last = Math.min(contours.length, Math.floor(Math.max(...heights) / interval));
-          for (let level = first; level <= last; level++) {
-            const height = level * interval;
-            const crossings = triangle.flatMap((start, edge) => {
-              const end = triangle[(edge + 1) % 3];
-              if (start.height > height === end.height > height) return [];
-              const t = (height - start.height) / (end.height - start.height);
-              return [coordinates(start.x + (end.x - start.x) * t, start.y + (end.y - start.y) * t)];
-            });
-            contours[level - 1].d += "M" + crossings.join("L");
-          }
-        }
+        addSegments(a, b, c);
+        addSegments(a, c, d);
       }
     }
     return contours.filter((contour) => contour.d);
+
+    function addSegments(a: TerrainSample, b: TerrainSample, c: TerrainSample) {
+      const first = Math.max(1, Math.floor(Math.min(a.height, b.height, c.height) / interval) + 1);
+      const last = Math.min(contours.length, Math.floor(Math.max(a.height, b.height, c.height) / interval));
+      for (let level = first; level <= last; level++) {
+        const height = level * interval;
+        const ab = crossing(a, b, height);
+        const bc = crossing(b, c, height);
+        if (ab === undefined && bc === undefined) continue;
+        const ca = crossing(c, a, height);
+        // A crossing uses two edges, in the same order as the triangle's vertices.
+        contours[level - 1].d += ab === undefined ? `M${bc}L${ca}` : `M${ab}L${bc ?? ca}`;
+      }
+    }
+  }
+
+  function crossing(start: TerrainSample, end: TerrainSample, height: number) {
+    if (start.height > height === end.height > height) return;
+    const t = (height - start.height) / (end.height - start.height);
+    return coordinates(start.x + (end.x - start.x) * t, start.y + (end.y - start.y) * t);
   }
 
   function createTerrain(random = Math.random) {

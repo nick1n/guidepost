@@ -156,7 +156,7 @@
 
   <div class="workspace">
     <CardPreview {card} {preview} {status} {fileError} {backgroundEditor} loading={!!loadingMessage} />
-    <CardFields {draft} {backgroundEditor} preview={preview.metrics} />
+    <CardFields {draft} {backgroundEditor} preview={preview.metrics} oninteract={preview.preloadRecipeArtwork} />
   </div>
 </main>
 

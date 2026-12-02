@@ -3,7 +3,7 @@ import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
   { name: "reference-card-image-lifecycle", diagnostics: "document.body.innerText" },
-  async ({ base, send, evaluate, waitFor, viewport, settle, assert }) => {
+  async ({ base, send, evaluate, waitFor, viewport, settle, frames, assert }) => {
     await viewport(1280);
     await send("Page.navigate", { url: new URL("/kdm/edit/", base).href });
     await waitFor(`${saveButton}?.disabled === false`);
@@ -59,6 +59,39 @@ await runBrowser(
         .every(name => Number(document.querySelector('input[aria-label="' + name + '"]').value) > (name === "Scale" ? 100 : 0))`),
       "Dragging and wheel zoom update the image controls",
     );
+
+    const dragWasQueued = await evaluate(`(() => {
+      const canvas = document.querySelector("canvas");
+      const bounds = canvas.getBoundingClientRect.bind(canvas);
+      const capture = canvas.setPointerCapture;
+      const { left, top, width } = bounds();
+      const horizontal = document.querySelector('input[aria-label="Horizontal position"]');
+      const startX = Number(horizontal.value);
+      let boundsReads = 0;
+      canvas.getBoundingClientRect = () => {
+        boundsReads++;
+        return bounds();
+      };
+      canvas.setPointerCapture = () => {};
+      const dispatchDrag = (type, fraction = 0) => canvas.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, pointerId: 42, isPrimary: true, clientX: left + width * fraction, clientY: top,
+      }));
+      dispatchDrag("pointerdown");
+      for (const fraction of [0.1, 0.2, 0.3]) dispatchDrag("pointermove", fraction);
+      canvas.setPointerCapture = capture;
+      window.dragProbe = {
+        appliedLatest: () => boundsReads === 1 && Number(horizontal.value) === startX + 30,
+        cleanup: () => {
+          dispatchDrag("lostpointercapture");
+          delete canvas.getBoundingClientRect;
+        },
+      };
+      return boundsReads === 0;
+    })()`);
+    assert(dragWasQueued, "A burst of drag moves waits for the next frame");
+    await frames();
+    assert(await evaluate("dragProbe.appliedLatest()"), "One frame applies the latest drag position");
+    await evaluate("dragProbe.cleanup()");
 
     await evaluate('uploadImage("replaced.png")');
     await waitFor('pendingImages.has("replaced.png")');

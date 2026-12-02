@@ -112,6 +112,7 @@ Use SvelteKit 3 APIs:
 
 Do not use the removed `$service-worker` module. Precache assets individually so one missing asset does not reject installation. The service worker caches the app shell/assets; `DexieStore` owns collection persistence.
 
-The reference card editor loads the recipe background atlas on first use. The service worker caches the atlas on demand.
+The reference card editor loads the recipe background atlas in the background on the first interaction with the editor fields,
+or immediately if the current card needs it. The service worker caches the atlas on demand.
 
 The app checks the existing service-worker registration every five minutes while visible. A replacement worker precaches the new shell and waits for the menu's **Update Guidepost** action or for all controlled tabs to close. The menu reloads its own tab after activation and checks for pending collection and preference writes before reloading.

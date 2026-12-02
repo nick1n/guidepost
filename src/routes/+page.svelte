@@ -157,7 +157,7 @@
   import type { PointerEventHandler } from "svelte/elements";
   import { prefersReducedMotion } from "svelte/motion";
   import Modal from "#lib/components/Modal.svelte";
-  import TrailBackground from "#lib/components/TrailBackground.svelte";
+  import type TrailBackground from "#lib/components/TrailBackground.svelte";
   import VersionPicker from "#lib/kdm/catalog/ui/VersionPicker.svelte";
   import { navigate } from "#lib/app/navigation/navigate.ts";
   import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
@@ -180,7 +180,7 @@
   let relighting = $state(false);
   let brighter = $state(false);
   let ready = $state(false);
-  let showTrail = $state(false);
+  let Trail = $state<typeof TrailBackground>();
   const relightDuration = 3600;
   let relightTimer: Timeout;
   let onpointermove = $state<PointerEventHandler<Window> | null>(moveLightingFromPointer);
@@ -191,6 +191,10 @@
     const logo = new Image();
     logo.src = logoSrc;
     void Promise.allSettled([document.fonts.ready, logo.decode()]).then(async () => {
+      // Give hydration and font layout a frame before starting the slide transitions.
+      if (!prefersReducedMotion.current) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      }
       if (!active) return;
       ready = true;
       await tick();
@@ -200,7 +204,10 @@
         .flatMap((element) => element.getAnimations())
         .filter((animation) => "transitionProperty" in animation && animation.transitionProperty === "transform");
       await Promise.allSettled(slides.map((animation) => animation.finished));
-      if (active) showTrail = true;
+      if (!active) return;
+
+      const background = await import("#lib/components/TrailBackground.svelte").catch(() => undefined);
+      if (active && background) Trail = background.default;
     });
     return () => {
       active = false;
@@ -403,8 +410,8 @@
         <span class="glow-source pulse"></span>
       </div>
     </div>
-    {#if showTrail}
-      <TrailBackground />
+    {#if Trail}
+      <Trail />
     {/if}
     <div class="lantern">
       <button

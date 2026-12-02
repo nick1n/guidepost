@@ -3,6 +3,7 @@
   import KdCheckbox from "#lib/components/KdCheckbox.svelte";
   import Modal from "#lib/components/Modal.svelte";
   import Select from "#lib/components/Select.svelte";
+  import { on } from "svelte/events";
   import BackgroundImageEditor from "./BackgroundImageEditor.svelte";
   import CardConfirmationActions from "./CardConfirmationActions.svelte";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
@@ -33,6 +34,7 @@
     draft,
     backgroundEditor,
     preview,
+    oninteract,
   }: {
     draft: Pick<
       ReturnType<typeof createEditorStore>,
@@ -40,6 +42,7 @@
     >;
     backgroundEditor: ReturnType<typeof createBackgroundEditor>;
     preview: { size: number; lineHeight: number; paragraphGap: number } | undefined;
+    oninteract: () => void;
   } = $props();
 
   const cardTypeGroups = Object.entries(
@@ -60,6 +63,10 @@
   let templateSelection = $derived(matchingTemplate);
   let pendingTemplate: TemplateId | undefined;
   let templateConfirmation: Modal;
+
+  function notifyFieldInteraction({ target }: Event) {
+    if (target instanceof Element && target.closest("input, select, textarea, button, label, summary")) oninteract();
+  }
 
   function setType(type: CardType) {
     if (isCustomCardType(type)) {
@@ -176,7 +183,14 @@
 
 <svelte:window onclick={closeWatermarkMenuOutside} onfocusin={closeWatermarkMenuOutside} {onkeydown} />
 
-<div class="controls" inert={!draft.ready}>
+<div
+  class="controls"
+  inert={!draft.ready}
+  onfocusin={notifyFieldInteraction}
+  {@attach (element) => on(element, "click", notifyFieldInteraction)}
+  oninput={notifyFieldInteraction}
+  onchange={notifyFieldInteraction}
+>
   <fieldset>
     <legend>Style</legend>
     <label>

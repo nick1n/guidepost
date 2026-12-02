@@ -540,7 +540,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             let r = n.length,
               c;
             if (r > 1) {
-              outer0: for (; r--;)
+              e: for (; r--;)
                 for (c = r; c--;)
                   if (m(n[r], n[c])) {
                     let e = {
@@ -554,7 +554,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
                       message: "must NOT have duplicate items (items ## " + c + " and " + r + " are identical)",
                     };
                     (o === null ? (o = [e]) : o.push(e), s++);
-                    break outer0;
+                    break e;
                   }
             }
           } else {
@@ -1588,7 +1588,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             let r = n.length,
               i;
             if (r > 1) {
-              outer0: for (; r--;)
+              e: for (; r--;)
                 for (i = r; i--;)
                   if (m(n[r], n[i])) {
                     let e = {
@@ -1602,7 +1602,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
                       message: "must NOT have duplicate items (items ## " + i + " and " + r + " are identical)",
                     };
                     (s === null ? (s = [e]) : s.push(e), c++);
-                    break outer0;
+                    break e;
                   }
             }
           } else {
@@ -1838,7 +1838,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             let r = n.length,
               i;
             if (r > 1) {
-              outer0: for (; r--;)
+              e: for (; r--;)
                 for (i = r; i--;)
                   if (m(n[r], n[i])) {
                     let e = {
@@ -1852,7 +1852,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
                       message: "must NOT have duplicate items (items ## " + i + " and " + r + " are identical)",
                     };
                     (c === null ? (c = [e]) : c.push(e), l++);
-                    break outer0;
+                    break e;
                   }
             }
           } else {
@@ -1977,7 +1977,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             let r = n.length,
               i;
             if (r > 1) {
-              outer1: for (; r--;)
+              e: for (; r--;)
                 for (i = r; i--;)
                   if (m(n[r], n[i])) {
                     let e = {
@@ -1991,7 +1991,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
                       message: "must NOT have duplicate items (items ## " + i + " and " + r + " are identical)",
                     };
                     (c === null ? (c = [e]) : c.push(e), l++);
-                    break outer1;
+                    break e;
                   }
             }
           } else {
@@ -2088,7 +2088,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             let r = n.length,
               i;
             if (r > 1) {
-              outer2: for (; r--;)
+              e: for (; r--;)
                 for (i = r; i--;)
                   if (m(n[r], n[i])) {
                     let e = {
@@ -2102,7 +2102,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
                       message: "must NOT have duplicate items (items ## " + i + " and " + r + " are identical)",
                     };
                     (c === null ? (c = [e]) : c.push(e), l++);
-                    break outer2;
+                    break e;
                   }
             }
           } else {

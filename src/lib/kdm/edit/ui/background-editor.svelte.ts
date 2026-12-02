@@ -21,8 +21,27 @@ export function createBackgroundEditor(
   let adjusting = $state(false);
   let uploadRequest = $state<symbol>();
   let imageUpload: Fiber.Fiber<unknown, unknown> | undefined;
-  let drag: { pointerId: number; clientX: number; clientY: number; x: number; y: number; bitmap: ImageBitmap } | undefined;
+  let drag:
+    | {
+        pointerId: number;
+        clientX: number;
+        clientY: number;
+        x: number;
+        y: number;
+        bitmap: ImageBitmap;
+        canvas: HTMLCanvasElement;
+        pending?: { clientX: number; clientY: number };
+      }
+    | undefined;
+  let dragFrame: number | undefined;
   const canAdjustBackground = () => getCard().background === "Custom" && !!getCard().backgroundImage && adjusting;
+
+  function cancelDrag() {
+    if (dragFrame !== undefined) cancelAnimationFrame(dragFrame);
+    dragFrame = undefined;
+    drag = undefined;
+  }
+
   function cancelImageUpload() {
     uploadRequest = undefined;
     if (imageUpload) Effect.runFork(Fiber.interrupt(imageUpload));
@@ -32,7 +51,7 @@ export function createBackgroundEditor(
   function remove() {
     cancelImageUpload();
     adjusting = false;
-    drag = undefined;
+    cancelDrag();
     const card = getCard();
     card.backgroundImage?.bitmap.close();
     card.backgroundImage = undefined;
@@ -41,7 +60,7 @@ export function createBackgroundEditor(
   function reset() {
     const image = getCard().backgroundImage;
     if (!image) return;
-    drag = undefined;
+    cancelDrag();
     getCard().backgroundImage = { ...image, ...imagePositionDefaults };
   }
 
@@ -57,23 +76,41 @@ export function createBackgroundEditor(
   function onpointerdown(event: PointerEvent & { currentTarget: HTMLCanvasElement }) {
     const image = getCard().backgroundImage;
     if (!canAdjustBackground() || !image || !event.isPrimary || event.button !== 0) return;
-    const { pointerId, clientX, clientY } = event;
-    drag = { pointerId, clientX, clientY, x: image.x, y: image.y, bitmap: image.bitmap };
-    event.currentTarget.setPointerCapture(pointerId);
+    const { pointerId, clientX, clientY, currentTarget: canvas } = event;
+    cancelDrag();
+    drag = { pointerId, clientX, clientY, x: image.x, y: image.y, bitmap: image.bitmap, canvas };
+    canvas.setPointerCapture(pointerId);
   }
 
-  function onpointermove(event: PointerEvent & { currentTarget: HTMLCanvasElement }) {
-    const image = getCard().backgroundImage;
-    if (!canAdjustBackground() || !drag || event.pointerId !== drag.pointerId || image?.bitmap !== drag.bitmap) return;
-    const { width, height } = event.currentTarget.getBoundingClientRect();
+  function applyDragPosition() {
+    if (!drag?.pending) return;
+    const { clientX, clientY } = drag.pending;
+    drag.pending = undefined;
+    const card = getCard();
+    const image = card.backgroundImage;
+    if (!canAdjustBackground() || image?.bitmap !== drag.bitmap) return;
+    const { width, height } = drag.canvas.getBoundingClientRect();
+    if (!width || !height) return;
     const backgroundHeight = getBackgroundHeight() ?? cardSize;
-    const x = clampImageControl(drag.x + ((event.clientX - drag.clientX) / width) * 100, horizontalPosition);
-    const y = clampImageControl(drag.y + ((event.clientY - drag.clientY) / height) * (cardSize / backgroundHeight) * 100, verticalPosition);
-    if (x !== image.x || y !== image.y) getCard().backgroundImage = { ...image, x, y };
+    const x = clampImageControl(drag.x + ((clientX - drag.clientX) / width) * 100, horizontalPosition);
+    const y = clampImageControl(drag.y + ((clientY - drag.clientY) / height) * (cardSize / backgroundHeight) * 100, verticalPosition);
+    if (x !== image.x || y !== image.y) card.backgroundImage = { ...image, x, y };
+  }
+
+  function onpointermove({ pointerId, clientX, clientY }: PointerEvent) {
+    if (!drag || pointerId !== drag.pointerId) return;
+    drag.pending = { clientX, clientY };
+    dragFrame ??= requestAnimationFrame(() => {
+      dragFrame = undefined;
+      applyDragPosition();
+    });
   }
 
   function onlostpointercapture(event: PointerEvent) {
-    if (event.pointerId === drag?.pointerId) drag = undefined;
+    if (event.pointerId !== drag?.pointerId) return;
+    // Preserve the last move when capture ends before the next frame.
+    applyDragPosition();
+    cancelDrag();
   }
 
   function zoomBackground(event: WheelEvent) {
@@ -98,7 +135,7 @@ export function createBackgroundEditor(
           Effect.sync(() => {
             const card = getCard();
             const previous = card.backgroundImage;
-            drag = undefined;
+            cancelDrag();
             previous?.bitmap.close();
             card.backgroundImage = { ...imagePositionDefaults, opacity: 100, ...previous, bitmap, source: file, name: file.name };
             onReplace();
@@ -126,6 +163,7 @@ export function createBackgroundEditor(
     },
     set adjusting(value: boolean) {
       adjusting = value;
+      if (!value) cancelDrag();
     },
     get canAdjust() {
       return canAdjustBackground();

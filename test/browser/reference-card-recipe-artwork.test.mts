@@ -1,7 +1,7 @@
 import { preview } from "vite";
 import { recipeArtworkPath } from "#lib/kdm/edit/recipe-backgrounds.ts";
 import { runBrowser } from "./support/harness.mts";
-import { controls, saveButton } from "./support/reference-card.mts";
+import { canvasSetup, controls, saveButton } from "./support/reference-card.mts";
 
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 try {
@@ -19,7 +19,7 @@ try {
     async ({ base, send, waitFor, evaluate, assert }) => {
       await send("Network.enable");
       await send("Network.setBypassServiceWorker", { bypass: true });
-      await send("Network.setBlockedURLs", { urls: [new URL("kdm/edit/template-layers.png", base).href] });
+      await send("Network.setBlockedURLs", { urls: [new URL("kdm/edit/template-layers.png", base).href, recipeAtlas] });
       await send("Page.navigate", { url: new URL("kdm/edit/", base).href });
       await waitFor(retryAssets);
       await evaluate(controls);
@@ -30,7 +30,7 @@ try {
         "A shared artwork failure leaves editing available with a blank preview",
       );
 
-      await send("Network.setBlockedURLs", { urls: [] });
+      await send("Network.setBlockedURLs", { urls: [recipeAtlas] });
       await send("Network.setBypassServiceWorker", { bypass: false });
       await evaluate(`${retryAssets}.click()`);
       await waitFor(`${ready} && !!navigator.serviceWorker.controller`);
@@ -39,9 +39,7 @@ try {
         "Retry restores the preview without reloading or losing edits",
       );
       assert(await evaluate(previewHasPixels), "The standard card is drawn before switching backgrounds");
-      assert(!(await evaluate(cached)), "The service worker does not precache the recipe atlas");
 
-      await send("Network.setBlockedURLs", { urls: [recipeAtlas] });
       await evaluate('setSelect("Body background", "beacon-shield")');
       await waitFor(retryButton);
       assert(await evaluate(`${saveButton}.disabled`), "An unavailable recipe atlas disables recipe export");
@@ -74,6 +72,34 @@ try {
         await evaluate(`fetch(${JSON.stringify(recipeAtlas)}, { cache: "no-store" }).then(response => response.ok)`),
         "The service worker serves the cached recipe atlas offline",
       );
+    },
+  );
+
+  await runBrowser(
+    { name: "reference-card-recipe-preload", diagnostics: "document.body.innerText", base },
+    async ({ base, send, waitFor, evaluate, assert, frames }) => {
+      const requests = `performance.getEntriesByName(${JSON.stringify(recipeAtlas)}).length`;
+      await send("Page.navigate", { url: new URL("kdm/edit/", base).href });
+      await waitFor(`${ready} && !!navigator.serviceWorker.controller`);
+      assert(!(await evaluate(cached)) && (await evaluate(requests)) === 0, "Opening the editor leaves the recipe atlas unloaded");
+
+      await evaluate(canvasSetup);
+      await evaluate("saveCardPng()");
+      await frames();
+      assert((await evaluate(requests)) === 0, "Saving a standard card does not load recipe artwork");
+
+      await evaluate('field("Title").focus()');
+      await waitFor(requests);
+      await waitFor(cached);
+      assert(
+        await evaluate(`${ready} && !${retryButton}`),
+        "Focusing an editor field warms the atlas while standard export stays available",
+      );
+
+      await evaluate('setValue(field("Title"), "New title"); setSelect("Body background", "beacon-shield")');
+      await waitFor(ready);
+      assert((await evaluate(requests)) === 1, "Selecting a recipe background reuses the artwork request");
+      assert(await evaluate(previewHasPixels), "The warmed artwork renders the recipe preview");
     },
   );
 } finally {
