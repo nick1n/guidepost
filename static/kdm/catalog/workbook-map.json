@@ -261,7 +261,7 @@
       "sheet": "KDM Miniatures",
       "row": 35,
       "name": "Naked Future 2024",
-      "primary": { "category": "bundles", "contentId": "naked-future-2024", "editionId": "plastic" }
+      "primary": { "category": "bundles", "contentId": "naked-future-bundle", "editionId": "2024" }
     },
     {
       "sheet": "KDM Miniatures",
@@ -992,7 +992,7 @@
       "sheet": "KDM Miniatures",
       "row": 126,
       "name": "Naked Future 2023",
-      "primary": { "category": "bundles", "contentId": "naked-future-2023", "editionId": "plastic" }
+      "primary": { "category": "bundles", "contentId": "naked-future-bundle", "editionId": "2023" }
     },
     {
       "sheet": "KDM Miniatures",

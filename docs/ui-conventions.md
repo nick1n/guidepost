@@ -12,7 +12,7 @@ The window owns scrolling as the link list grows; do not add a navigation scroll
 
 Use Svelte 5 runes and callback props.
 
-Use the shared [Select component](../src/lib/components/Select.svelte) for single-choice dropdowns. Supply native options and an associated label. The component provides the settings menu styling and native keyboard and touch behavior.
+Use the shared [Select component](../src/lib/components/ui/Select.svelte) for single-choice dropdowns. Supply native options and an associated label. The component provides the settings menu styling and native keyboard and touch behavior.
 Use `variant="dark"` when the dropdown should match the text input background.
 
 For UI refactors, use the [UI refactor skill](../.agents/skills/ui-refactor/SKILL.md) to capture and compare working-tree behavior.
@@ -44,6 +44,15 @@ Verify idle, pending, and completed states at narrow and wide widths.
 Never use all-uppercase text in interface designs. Use sentence case for headings, labels, buttons, and navigation; do not apply `text-transform: uppercase` or manually capitalize entire words for visual emphasis.
 
 Use component-scoped `<style>` blocks for layout, spacing, typography, and interaction. Keep UnoCSS for icons; do not add Tailwind-style layout utilities, Tailwind, `clsx`, `tailwind-merge`, or `cn`. Migrate existing utility-heavy components incrementally when touched.
+
+Use the shared `.full-width` class in [app.css](../src/app.css) when an element should fill its container's inline size. Scoped styles can override it.
+
+Native fields use the defaults in [app.css](../src/app.css). Use scoped CSS for field layout and any local overrides.
+Shared app controls live in the [UI components folder](../src/lib/components/ui/).
+Use [Field](../src/lib/components/ui/Field.svelte) for a control with a visible label, supporting text, or a value readout.
+Pass the snippet's `id` to the control and use `describedBy` for its `aria-describedby` when the field has help text.
+Use [Button](../src/lib/components/ui/Button.svelte) for standard actions and choose a `primary` or `destructive` variant where appropriate.
+Pass `href` to Button for navigation that needs the same appearance.
 
 ### Selectors and markup
 

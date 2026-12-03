@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Field from "#lib/components/ui/Field.svelte";
+  import Button from "#lib/components/ui/Button.svelte";
   import { clamp } from "#lib/helpers.ts";
   import type { ListEntry } from "#lib/kdm/showdown/sheet.ts";
   import Section from "#lib/kdm/ui/sections/Section.svelte";
@@ -220,27 +222,29 @@
   {/if}
   {#if adding}
     <form {onsubmit}>
-      <label for={`${id}-entry`}>
-        {editing === null ? "New Entry" : "Edit Entry"}
-        <input
-          id={`${id}-entry`}
-          aria-label={`New ${title} entry`}
-          bind:value={draft}
-          required
-          maxlength="160"
-          autocomplete="off"
-          {@attach (element) => element.focus()}
-        />
-      </label>
-      <label for={`${id}-description`}>
-        Description
-        <textarea id={`${id}-description`} bind:value={description} required maxlength="320" rows="3"></textarea>
-      </label>
+      <Field label={editing === null ? "New Entry" : "Edit Entry"}>
+        {#snippet children({ id })}
+          <input
+            {id}
+            aria-label={`New ${title} entry`}
+            bind:value={draft}
+            required
+            maxlength="160"
+            autocomplete="off"
+            {@attach (element) => element.focus()}
+          />
+        {/snippet}
+      </Field>
+      <Field label="Description">
+        {#snippet children({ id })}
+          <textarea {id} bind:value={description} required maxlength="320" rows="3"></textarea>
+        {/snippet}
+      </Field>
       <div class="form-actions">
-        <button class="save" type="submit" disabled={!draft.trim() || !description.trim()}
-          >{editing === null ? "Add Entry" : "Save Entry"}</button
-        >
-        <button type="button" onclick={cancel}>Cancel</button>
+        <Button variant="primary" type="submit" disabled={!draft.trim() || !description.trim()}>
+          {editing === null ? "Add Entry" : "Save Entry"}
+        </Button>
+        <Button onclick={cancel}>Cancel</Button>
       </div>
     </form>
   {:else if !entries.length}
@@ -315,33 +319,10 @@
     display: grid;
     gap: 0.375rem;
   }
-  label {
-    display: grid;
-    gap: 0.25rem;
-    color: var(--muted-foreground);
-    font-size: var(--text-xs);
-  }
-  input,
-  textarea {
-    min-inline-size: 0;
-    min-block-size: var(--size-control);
-    padding: 0.5rem;
-    border: 1px solid var(--color-divider);
-    border-radius: var(--radius-control);
-    background: var(--background);
-    color: var(--foreground);
-    font-size: 1rem;
-    user-select: text;
-  }
   .form-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.25rem;
-  }
-  .save {
-    background: var(--card);
-    &:disabled {
-      color: var(--muted-foreground);
-    }
   }
   p {
     color: var(--muted-foreground);

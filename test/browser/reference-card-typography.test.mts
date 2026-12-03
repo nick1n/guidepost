@@ -50,6 +50,7 @@ await runBrowser(
     assert(await evaluate(fits), "Increasing the line height clears the overlap warning");
 
     await evaluate('setSelect("Body background", "Custom")');
+    await evaluate('if (field("Outline body text").checked) field("Outline body text").click()');
     assert(
       await evaluate(`appearance.open && field("Body color").closest("details") === appearance
         && document.getElementById("background-image-action")?.textContent === "Choose image"`),

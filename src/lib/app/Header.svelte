@@ -26,5 +26,6 @@
 
   p {
     color: var(--muted-foreground);
+    line-height: var(--line-height-snug);
   }
 </style>

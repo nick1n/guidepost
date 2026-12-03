@@ -7,6 +7,11 @@
     { value: "comfortable", label: "Comfortable", size: "3.5rem" },
   ];
   const snaps: Snap[] = ["left", "center", "right", "free"];
+  const lightnessFields = [
+    ["Border lightness", "borderLightness"],
+    ["Foreground lightness", "foregroundLightness"],
+    ["Background lightness", "backgroundLightness"],
+  ] as const;
   const themes = [
     { label: "Obsidian", href: "/kdm/showdown1" },
     { label: "Folio", href: "/kdm/showdown2" },
@@ -25,10 +30,11 @@
 </script>
 
 <script lang="ts">
+  import Field from "#lib/components/ui/Field.svelte";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { getShowdownDisplay } from "#lib/kdm/showdown/display.svelte.ts";
-  import ToggleButton from "#lib/components/ToggleButton.svelte";
+  import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
   import StatusIcon from "#lib/kdm/ui/status/StatusIcon.svelte";
 
   let { onnavigate }: { onnavigate: (event: MouseEvent, href: string) => void } = $props();
@@ -77,18 +83,15 @@
   </fieldset>
   <fieldset>
     <legend>Attribute and token colors</legend>
-    <label for={`${id}-border`}>
-      Border lightness <output for={`${id}-border`}>{display.settings.borderLightness}%</output>
-      <input id={`${id}-border`} type="range" min="0" max="100" step="1" bind:value={display.settings.borderLightness} />
-    </label>
-    <label for={`${id}-foreground`}>
-      Foreground lightness <output for={`${id}-foreground`}>{display.settings.foregroundLightness}%</output>
-      <input id={`${id}-foreground`} type="range" min="0" max="100" step="1" bind:value={display.settings.foregroundLightness} />
-    </label>
-    <label for={`${id}-background`}>
-      Background lightness <output for={`${id}-background`}>{display.settings.backgroundLightness}%</output>
-      <input id={`${id}-background`} type="range" min="0" max="100" step="1" bind:value={display.settings.backgroundLightness} />
-    </label>
+    <div class="lightness-fields">
+      {#each lightnessFields as [label, setting] (setting)}
+        <Field {label} value={display.settings[setting] + "%"}>
+          {#snippet children({ id })}
+            <input {id} type="range" min="0" max="100" step="1" bind:value={display.settings[setting]} />
+          {/snippet}
+        </Field>
+      {/each}
+    </div>
   </fieldset>
   <fieldset>
     <legend>Theme</legend>
@@ -190,21 +193,9 @@
   .snap {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  label {
+  .lightness-fields {
     display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    font-size: var(--text-sm);
-  }
-  output {
-    color: var(--muted-foreground);
-    font-variant-numeric: tabular-nums;
-  }
-  input {
-    grid-column: 1 / -1;
-    inline-size: 100%;
-    min-block-size: 2.75rem;
-    accent-color: var(--accent);
+    gap: 0.5rem;
   }
   summary {
     padding-block: 0.75rem;

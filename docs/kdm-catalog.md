@@ -168,7 +168,18 @@ The regular Ultimate Starting Survivor Set follows the cached `lantern-year-29-b
 
 The Oblivion Mosquito monster and Armor Kit have included Plastic editions for the expansion's 2027 release window. Both use `includedOnly: true` and omit prices. The monster's separate Naked edition remains; the armor kit's duplicate Naked edition was removed because its contents match the retained Plastic edition.
 
-Goblin Dragon is confirmed by the catalog owner as part of Abyssal Woods. Its included Plastic edition follows the expansion's 2030 release window; its distinct Naked edition retains its 2023 date and, because it is included-only, has no price. Steel Wax Armor Kit is confirmed by the catalog owner as part of Honeycomb Weaver. Its retained Plastic edition follows the expansion's 2026 release window and uses `includedOnly: true` without prices; the duplicate Naked edition was removed because its contents match Plastic.
+Goblin Dragon is confirmed by the catalog owner as part of Abyssal Woods. Its included Plastic edition follows the expansion's 2030 release window; its distinct Naked edition retains its 2023 date and, because it is included-only, has no price. Steel Wax Armor Kit is confirmed by the catalog owner as part of Honeycomb Weaver. Its retained Plastic edition follows the expansion's 2027 release window and uses `includedOnly: true` without prices; the duplicate Naked edition was removed because its contents match Plastic.
+
+Regional listings for a bundle share an edition when their contents and format match. Expansions of Death groups Sim, the original
+physical Vol. 1, and the seven-expansion 2026 retail bundle. The listed regional offers map to 2026. Both the 2026 retail bundle and the
+Ultimate Starting Survivor Set's 2026 edition include Dung Beetle Knight and Slenderman 1.7.
+
+Ultimate Starting Survivor Set groups the 2023, 2025 Finale, and 2026 releases. Naked Future groups the 2017, 2019 Naked Forbidden,
+2023, 2024, and 2026 releases. Indomitable Survivors Collection groups the 17-survivor set, the three-survivor 2026 set, and the eight-survivor
+Sim release. Their contents and listings are scoped to the individual editions.
+
+Naked Future 2026 and Campaigns of Death share the Dark Flower Armor Set's included Plastic edition. Its release date follows the earlier
+Naked Future sale announcement. Core 1.3 includes the separately sold Monster 1.3 Token Sheets edition and shares its release date.
 
 Core 1.3 and Resin boxes include the same 1.3 rulebook and share its `1-3-included` edition reference. The former `resin-included` rulebook ID is retired and must not be reused.
 

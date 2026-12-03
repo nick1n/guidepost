@@ -25,6 +25,7 @@
 </script>
 
 <script lang="ts">
+  import Button from "#lib/components/ui/Button.svelte";
   import { onDestroy, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
@@ -356,7 +357,7 @@
     {#if loadError}
       <div class="load-status" role="alert">
         <p>Could not load this hunt card. Check your connection and try again.</p>
-        <button class="retry" type="button" onclick={retryImages}>Retry images</button>
+        <Button class="retry" onclick={retryImages}>Retry images</Button>
       </div>
     {:else if busy}<p class="load-status" role="status">Drawing...</p>{/if}
   </div>
@@ -385,12 +386,12 @@
       </span>
       <span class="selection-label">Event {card}<span>Select event</span></span>
     </button>
-    <button class="random" type="button" onclick={draw} disabled={drawing || flipping} aria-keyshortcuts="r" title="Random event (R)">
+    <Button class="random" onclick={draw} disabled={drawing || flipping} aria-keyshortcuts="r" title="Random event (R)">
       <span>
         {#if drawing}Drawing{:else}Random{/if}
       </span>
       <span class="control-icon i-material-symbols:playing-cards-outline" aria-hidden="true"></span>
-    </button>
+    </Button>
     <div class="menu"><MenuButton /></div>
   </footer>
   <p class="visually-hidden" aria-live="polite" aria-atomic="true">
@@ -493,15 +494,8 @@
       z-index: 2;
     }
   }
-  :is(.retry, .selection, .random) {
-    min-inline-size: var(--size-control);
-    min-block-size: var(--size-control);
-  }
-  .retry {
+  .load-status :global(.retry) {
     margin-block-start: 0.75rem;
-    padding-inline: 1rem;
-    border: var(--border-width) solid var(--accent);
-    border-radius: var(--radius-control);
   }
   footer {
     display: grid;
@@ -517,6 +511,8 @@
     display: flex;
     align-items: center;
     justify-self: start;
+    min-inline-size: var(--size-control);
+    min-block-size: var(--size-control);
     padding-inline: 0.375rem;
     gap: 0.75rem;
     border-radius: var(--radius-control);
@@ -571,29 +567,16 @@
       font-size: var(--text-sm);
     }
   }
-  .random {
-    --accent: var(--grey-4);
+  footer :global(.random) {
     display: flex;
     align-items: center;
     justify-content: space-between;
     inline-size: 8rem;
-    padding: 0.5rem;
-    border: var(--border-width) solid var(--grey-7);
-    border-radius: var(--radius-control);
-    background: var(--panel);
-    font-weight: var(--font-bold);
-    font-size: var(--text-lg);
-    line-height: var(--line-height-none);
-    transition: var(--transition-colors);
-    &:is(:hover, :focus-visible):not(:disabled) {
-      border-color: var(--accent);
-      background: var(--card);
-    }
     & .control-icon {
       scale: 1 -1;
     }
   }
-  :is(.selection, .random):disabled {
+  .selection:disabled {
     cursor: default;
     opacity: 0.5;
   }

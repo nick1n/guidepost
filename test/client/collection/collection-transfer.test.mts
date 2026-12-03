@@ -20,6 +20,38 @@ const data = catalogJson as Catalog;
 const mapped = workbookMap.rows[0];
 const primaryKey = collectionKey(mapped.primary.contentId, mapped.primary.editionId);
 
+it.effect("restores former bundle identities from backups and direct workbook rows", () =>
+  Effect.gen(function* () {
+    const oldItem = "expansions-of-death-2026-bundle";
+    const oldKey = collectionKey(oldItem, "1-6");
+    const currentKey = collectionKey("expansion-of-death-vol-1-6", "1-6-2026");
+    const state = { wished: true };
+    assert.deepEqual(yield* decodeBackup(JSON.stringify({ formatVersion: 1, entries: { [oldKey]: state } }), data), {
+      [currentKey]: state,
+    });
+    for (const item of [oldItem, "expansion-of-death-vol-1-6"]) {
+      const entries = { [collectionKey(item, "1-7")]: state };
+      assert.deepEqual(yield* decodeBackup(JSON.stringify({ formatVersion: 1, entries }), data), { [currentKey]: state });
+    }
+    assert.deepEqual(
+      yield* previewWorkbookRows(
+        [
+          {
+            sheet: "Guidepost collection",
+            row: 2,
+            name: "Expansions of Death Bundle (2026)",
+            contentId: oldItem,
+            editionId: "1-6",
+            ...state,
+          },
+        ],
+        data,
+      ),
+      { [currentKey]: state },
+    );
+  }),
+);
+
 it.effect("exports and restores a versioned collection with stable edition IDs", () =>
   Effect.gen(function* () {
     const entries = { [primaryKey]: { owned: true, copyNumber: 42 } };

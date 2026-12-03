@@ -10,6 +10,7 @@ import {
   type EntryState,
 } from "#lib/types/index.ts";
 import { StoreError, type CollectionStore } from "./collection-store";
+import { resolveCollectionEditionAliases } from "./collection-edition-aliases";
 
 const storeError =
   (operation: StoreError["operation"], reason: StoreError["reason"] = "unavailable") =>
@@ -111,7 +112,7 @@ export class DexieStore implements CollectionStore {
         state[key] = row.state;
       }
       this.revision = metadata.revision;
-      return state;
+      return resolveCollectionEditionAliases(state);
     },
     (effect) =>
       effect.pipe(

@@ -10,7 +10,7 @@ const product = (titles = ["US Warehouse"]): Product => ({
   variants: titles.map((title, index) => ({ id: index + 1, title, price: 3000, compare_at_price: null, requires_shipping: true, sku: "" })),
 });
 
-function update(item: Item, data = product(), mapping?: Mapping, category: "content" | "bundles" = "content") {
+function update(item: Item, data = product(), mapping?: Mapping, category: "content" | "bundles" | "accessories" = "content") {
   const catalog: Catalog = { content: {}, bundles: {}, accessories: {}, homebrew: {}, "included-only": {} };
   catalog[category].example = item;
   const tags = { content: {}, bundles: {}, accessories: {}, homebrew: {}, "included-only": {}, [category]: { example: item.tags } };
@@ -78,6 +78,13 @@ it("keeps edition-less bundles on their synthetic bundle identity", () => {
   expect(result.unresolved).toEqual([]);
   expect(result.catalog.bundles.example?.editions).toBeUndefined();
   expect(result.catalog.bundles.example?.price).toBe(3000);
+});
+
+it("keeps a single priced accessory on its existing identity when variants are warehouses", () => {
+  const item: Item = { name: "Example", kind: "accessory", accessoryType: "other", tags: ["board"], price: 2000, handle: "example" };
+  const result = update(item, product(["U.S Warehouse", "EU Warehouse"]), undefined, "accessories");
+  expect(result.unresolved).toEqual([]);
+  expect(result.catalog.accessories.example).toEqual(item);
 });
 
 it("groups announcement dates by normalized shop handle without mixing products", () => {

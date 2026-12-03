@@ -258,7 +258,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             minLength: 1,
             description:
               "Display label, such as First Run, Encore, Plastic, or Sim. Labels may repeat; the edition ID supplies identity and includedOnly supplies inclusion status.",
-            enum: "1.3,1.5,1.6,1.7,2013,2015,2025,3D Files,Box,Bust: Encore,Bust: First Run,Bust: Second Run,Bust,Deathgrey M2,Deathgrey,Deathmas 2024,Deathmas,Deathpink,Digital Files,Dwelling Key,Early Variant,Easter,Ein Lee,Encore,First Run,First,Halloween,Illusionist Key,Lokman Lam,Master Dwelling Key,Metal,Naked,Original,Painters: Cheeky,Painters: Deathgrey,Painters: Encore,Painters: First Run,Painters,Pawel Zdanowski,Photoresin,Plastic,Pledge,Preorder,Prize,Promo,Reforged: Encore,Reforged: First Run,Remaster: Deathgrey,Remaster: Encore,Remaster: First Run,Remaster,Resculpt: Encore,Resculpt: First Run,Resin & Metal,Resin,Second,Sim,Valentines,Wenjuinn Png,White Resin".split(
+            enum: "1.3,1.5,1.6,1.7,2013,2015,2017,2019,2023,2024,2025,2026,3D Files,Box,Bundle,Bust: Encore,Bust: First Run,Bust: Second Run,Bust,Deathgrey M2,Deathgrey,Deathmas 2024,Deathmas,Deathpink,Digital Files,Dwelling Key,Early Variant,Easter,Ein Lee,Encore,Expanded,First Run,First,Halloween,Illusionist Key,Lokman Lam,Master Dwelling Key,Metal,Naked,Original,Painters: Cheeky,Painters: Deathgrey,Painters: Encore,Painters: First Run,Painters,Pawel Zdanowski,Photoresin,Plastic,Pledge,Preorder,Prize,Promo,Reforged: Encore,Reforged: First Run,Remaster: Deathgrey,Remaster: Encore,Remaster: First Run,Remaster,Resculpt: Encore,Resculpt: First Run,Resin & Metal,Resin,Second,Sim,Valentines,Vol. 1,Wenjuinn Png,White Resin".split(
               ",",
             ),
           },
@@ -704,9 +704,15 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             n !== "1.7" &&
             n !== "2013" &&
             n !== "2015" &&
+            n !== "2017" &&
+            n !== "2019" &&
+            n !== "2023" &&
+            n !== "2024" &&
             n !== "2025" &&
+            n !== "2026" &&
             n !== "3D Files" &&
             n !== "Box" &&
+            n !== "Bundle" &&
             n !== "Bust: Encore" &&
             n !== "Bust: First Run" &&
             n !== "Bust: Second Run" &&
@@ -722,6 +728,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             n !== "Easter" &&
             n !== "Ein Lee" &&
             n !== "Encore" &&
+            n !== "Expanded" &&
             n !== "First Run" &&
             n !== "First" &&
             n !== "Halloween" &&
@@ -756,6 +763,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             n !== "Second" &&
             n !== "Sim" &&
             n !== "Valentines" &&
+            n !== "Vol. 1" &&
             n !== "Wenjuinn Png" &&
             n !== "White Resin"
           ) {

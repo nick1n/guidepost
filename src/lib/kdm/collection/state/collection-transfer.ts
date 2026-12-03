@@ -22,6 +22,7 @@ import {
   type CollectionWorkbookRow,
 } from "#lib/types/workbook.ts";
 import { normalizeSnapshot } from "#lib/types/collection.ts";
+import { resolveCollectionEditionAliases } from "./collection-edition-aliases";
 export type { WorkbookMap, WorkbookRow } from "#lib/types/workbook.ts";
 
 export class TransferError extends Schema.TaggedError<TransferError>()("TransferError", {
@@ -102,7 +103,7 @@ export const decodeBackup = Effect.fn("CollectionTransfer.decodeBackup")(functio
   const backup = yield* Schema.decodeUnknownEffect(BackupJsonSchema, { onExcessProperty: "error" })(json).pipe(
     Effect.mapError(() => invalid("import", "Backup format or collection entries are invalid.")),
   );
-  return normalizeSnapshot(yield* validateSnapshot(backup.entries, catalog, "import"));
+  return normalizeSnapshot(yield* validateSnapshot(resolveCollectionEditionAliases(backup.entries), catalog, "import"));
 });
 
 export const previewWorkbookRows = Effect.fn("CollectionTransfer.previewWorkbookRows")(function* (
@@ -211,7 +212,7 @@ const resolveWorkbookRows = Effect.fn("CollectionTransfer.resolveWorkbookRows")(
       entries[key] = { ...previous, ...entry };
     }
   }
-  return yield* validateSnapshot(entries, catalog, operation);
+  return yield* validateSnapshot(resolveCollectionEditionAliases(entries), catalog, operation);
 });
 
 // These rows contain only collection fields and product locators. The XLSX adapter owns cell handling.

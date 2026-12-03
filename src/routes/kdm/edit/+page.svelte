@@ -1,8 +1,9 @@
 <script lang="ts">
+  import Button from "#lib/components/ui/Button.svelte";
   import { beforeNavigate } from "$app/navigation";
   import { getActions } from "#lib/app/actions.ts";
   import BackToTop from "#lib/components/BackToTop.svelte";
-  import Modal from "#lib/components/Modal.svelte";
+  import Modal from "#lib/components/ui/Modal.svelte";
   import { onMount } from "svelte";
   import { on } from "svelte/events";
   import { createBackgroundEditor } from "#lib/kdm/edit/ui/background-editor.svelte.ts";
@@ -141,16 +142,16 @@
 <main class="scrollbar-stable">
   <header>
     <h1>Reference Card Editor</h1>
-    <button
+    <Button
+      variant="primary"
       class="save-button"
-      type="button"
       onclick={preview.savePng}
       disabled={!draft.ready || !preview.canSave}
       aria-busy={preview.exporting}
     >
       <span class="control-icon i-material-symbols:download" aria-hidden="true"></span>
       Save PNG
-    </button>
+    </Button>
   </header>
   <CardFileActions {draft} onerror={(message) => (fileError = message)} />
 
@@ -198,28 +199,7 @@
     letter-spacing: var(--letter-spacing-tight);
   }
 
-  button {
-    min-inline-size: var(--size-control);
-    min-block-size: var(--size-control);
-    padding: 0.5rem 1rem;
-    border-radius: var(--radius-control);
-    background: var(--accent);
-    color: var(--background);
-    font-weight: var(--font-bold);
-    transition: var(--transition-colors);
-
-    &:not(:disabled):hover {
-      background: var(--blue-2);
-    }
-
-    &:disabled {
-      background: var(--card);
-      color: var(--muted-foreground);
-      cursor: default;
-    }
-  }
-
-  .save-button {
+  header :global(.save-button) {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;

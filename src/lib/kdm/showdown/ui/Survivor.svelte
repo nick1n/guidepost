@@ -5,7 +5,7 @@
   import ActionRow from "./actions/ActionRow.svelte";
   import AttackProfile from "./AttackProfile.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
-  import Select from "#lib/components/Select.svelte";
+  import Select from "#lib/components/ui/Select.svelte";
   import { pluralize } from "#lib/helpers.ts";
   import Section from "#lib/kdm/ui/sections/Section.svelte";
   import Gear from "#lib/kdm/survivors/ui/Gear.svelte";
@@ -1273,16 +1273,11 @@
 
   input[type="text"],
   textarea {
-    inline-size: 100%;
-    min-inline-size: 0;
-    min-block-size: var(--size-control);
     padding: 0.5rem;
-    border: var(--border-width) solid var(--color-divider);
-    border-radius: var(--radius-control);
+    border-color: var(--color-divider);
     background: var(--panel);
     color: var(--foreground);
     font-size: var(--text-sm);
-    user-select: text;
   }
   :global(.folio) h2 {
     font-weight: var(--font-normal);

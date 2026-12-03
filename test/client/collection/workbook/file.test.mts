@@ -467,12 +467,10 @@ it.effect("limits the miniatures tab to physical models and model-containing pro
       "black-knight-citadel-board-travel-edition",
       "adversaries-and-allies-bundle",
       "expansion-of-death-vol-1-6",
-      "naked-forbidden-bundle",
       "pinups-of-death-collection",
       "satan-pledge",
       "starting-survivor-set",
       "starting-survivor-set-kingdom-death-monster-1-6-and-gamblers-chest",
-      "ultimate-starting-survivor-set-finale-edition",
       "vignette-of-death-collection",
     ])
       assert.equal(productRows(workbook, id).length, 0, id);
@@ -482,12 +480,14 @@ it.effect("limits the miniatures tab to physical models and model-containing pro
       "philosophies-of-death-gatherism",
       "questing-aya",
       "naked-future-bundle",
-      "naked-future-2023",
-      "naked-future-2024",
       "halloween-trick-or-treat-bag",
       "black-friday-black-grab-bag-of-death",
     ])
       assert.ok(productRows(workbook, id).length, id);
+    const nakedFutureEditions = productRows(workbook, "naked-future-bundle").flatMap((row) =>
+      JSON.parse(String(row.getCell(metadataColumn).value)).entries.map((entry: { editionId: string }) => entry.editionId),
+    );
+    assert.deepEqual(nakedFutureEditions.sort(), ["2023", "2024", "plastic"]);
     const native = workbook.getWorksheet("KDM Miniatures")!;
     const byId = new Map(reviewEntries(data).map((item) => [item.id, item]));
     native.eachRow((row) => {

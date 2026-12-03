@@ -1,6 +1,6 @@
 {
   "source": "https://kingdomdeath.com/news",
-  "startedAt": "2026-11-27T06:54:19.688Z",
+  "startedAt": "2026-12-03T05:57:00.770Z",
   "complete": true,
   "discoveredPosts": 137,
   "posts": [
@@ -8667,11 +8667,11 @@
     }
   ],
   "errors": [],
-  "requestsThisRun": 1,
+  "requestsThisRun": 0,
   "skippedPostsThisRun": 137,
   "processedPostsThisRun": 0,
   "removedLinksThisRun": 0,
   "linkHistoryVersion": 3,
   "historyRecovery": { "postsRecovered": 133, "postsMissingCache": 0 },
-  "finishedAt": "2026-11-27T06:54:20.129Z"
+  "finishedAt": "2026-12-03T05:57:00.984Z"
 }

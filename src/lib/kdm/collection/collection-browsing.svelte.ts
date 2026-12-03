@@ -103,8 +103,8 @@ export class CollectionBrowsing {
   #visible = $derived(this.#filtered.slice(0, this.#limit));
   #latestUnowned = $derived(
     this.#filtered.flatMap((item) => {
-      const edition = reviewEditions(item).at(-1);
-      return edition && !edition.includedOnly && !this.#getEdition(item.id, edition.id).owned ? [{ item, edition }] : [];
+      const edition = reviewEditions(item).findLast((edition) => !edition.includedOnly);
+      return edition && !this.#getEdition(item.id, edition.id).owned ? [{ item, edition }] : [];
     }),
   );
   #tagCounts = $derived.by(() => {

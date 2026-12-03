@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MenuRow from "#lib/components/ui/MenuRow.svelte";
   import { onDestroy } from "svelte";
   import { Effect, Fiber, Result } from "effect";
   import { getCollection } from "../state/collection.svelte.ts";
@@ -9,7 +10,8 @@
   import { reviewEditions } from "#lib/catalog-view.ts";
   import type { WorkbookRow } from "#lib/types/workbook.ts";
   import type { Draft } from "./file.ts";
-  import Select from "#lib/components/Select.svelte";
+  import Select from "#lib/components/ui/Select.svelte";
+  import Button from "#lib/components/ui/Button.svelte";
 
   let { showButtons, reviewing, onreview, onclose }: { showButtons: boolean; reviewing: boolean; onreview: Noop; onclose: Noop } = $props();
   const collection = getCollection();
@@ -204,34 +206,26 @@
 <input bind:this={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" {onchange} hidden />
 {#if showButtons}
   <div class="group">
-    <button
-      type="button"
+    <MenuRow
+      label="Import workbook"
+      subtitle="Merge a collection .xlsx file"
+      icon="i-material-symbols:upload-file-outline"
+      status={importStatus}
       onclick={importFile}
       disabled={busy || !ready}
       aria-busy={busy && !exporting}
       aria-describedby={importStatus ? `${id}-import-status` : undefined}
-    >
-      <span class="icon i-material-symbols:upload-file-outline" aria-hidden="true"></span>
-      <span class="copy progress">
-        <strong>Import workbook</strong>
-        <small class={["placeholder", importStatus && "concealed"]}>Merge a collection .xlsx file</small>
-        {#if importStatus}<small class="feedback" aria-hidden="true">{importStatus}</small>{/if}
-      </span>
-    </button>
-    <button
-      type="button"
+    />
+    <MenuRow
+      label="Export workbook"
+      subtitle="Download your collection as .xlsx"
+      icon="i-material-symbols:download"
+      status={exportStatus}
       onclick={exportFile}
       disabled={busy || !ready}
       aria-busy={exporting}
       aria-describedby={exportStatus ? `${id}-export-status` : undefined}
-    >
-      <span class="icon i-material-symbols:download" aria-hidden="true"></span>
-      <span class="copy progress">
-        <strong>Export workbook</strong>
-        <small class={["placeholder", exportStatus && "concealed"]}>Download your collection as .xlsx</small>
-        {#if exportStatus}<small class="feedback" aria-hidden="true">{exportStatus}</small>{/if}
-      </span>
-    </button>
+    />
   </div>
   <span id={`${id}-import-status`} class="visually-hidden" role="status">{importStatus}</span>
   <span id={`${id}-export-status`} class="visually-hidden" role="status">{exportStatus}</span>
@@ -274,13 +268,13 @@
       {/if}
     {/if}
     <div class="actions">
-      <button type="button" onclick={cancel} disabled={busy}>Cancel</button>
+      <Button onclick={cancel} disabled={busy}>Cancel</Button>
       {#if drafts.length}
-        <button type="button" onclick={confirmImport} disabled={busy || !rows || !count || !ready}
-          >Import {count || "selected"} editions</button
-        >
+        <Button variant="primary" onclick={confirmImport} disabled={busy || !rows || !count || !ready}>
+          Import {count || "selected"} editions
+        </Button>
       {:else}
-        <button type="button" onclick={chooseFile} disabled={busy || !ready}>Choose workbook</button>
+        <Button variant="primary" onclick={chooseFile} disabled={busy || !ready}>Choose workbook</Button>
       {/if}
     </div>
   </section>
@@ -293,54 +287,6 @@
     border: var(--border-width) solid var(--grey-7);
     border-radius: var(--radius-control);
     background: var(--panel);
-  }
-  button {
-    display: flex;
-    align-items: center;
-    inline-size: 100%;
-    min-block-size: 4rem;
-    padding: 0.875rem;
-    gap: 0.75rem;
-    text-align: start;
-
-    &:disabled {
-      cursor: default;
-      opacity: 0.5;
-    }
-    &:enabled:hover {
-      background: var(--card);
-    }
-  }
-  .group button + button {
-    border-block-start: var(--border-width) solid var(--grey-7);
-  }
-  .icon {
-    --size-icon: 1.5rem;
-    flex: none;
-    color: var(--accent);
-  }
-  .copy {
-    display: grid;
-  }
-  .copy > small {
-    line-height: var(--line-height-snug);
-  }
-  .progress {
-    position: relative;
-  }
-  .placeholder {
-    &.concealed {
-      visibility: hidden;
-    }
-  }
-  .feedback {
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline: 0;
-  }
-  strong {
-    font-weight: var(--font-bold);
-    font-size: var(--text-md);
   }
   small,
   p {
@@ -380,15 +326,7 @@
   }
   .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.75rem;
-  }
-  .actions button {
-    justify-content: center;
-    min-block-size: 2.75rem;
-    padding: 0.5rem;
-    border: var(--border-width) solid var(--grey-7);
-    border-radius: var(--radius-control);
-    background: var(--card);
-    text-align: center;
   }
 </style>

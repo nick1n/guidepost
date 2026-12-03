@@ -27,6 +27,8 @@ type Word = { runs: Run[]; width: number; space?: MeasuredRun };
 type BodyRow =
   | { kind: "line"; runs: MeasuredRun[]; width: number; inkLeft: number; inkRight: number; inkTop: number; inkBottom: number }
   | { kind: "gap" | "rule" | "edge" };
+type WrappedLine = { kind: "line"; words: Word[]; start: number; end: number };
+type WrappedRow = WrappedLine | Exclude<BodyRow, { kind: "line" }>;
 type BodyBlock = { kind: "paragraph"; lines: InlineSegment[][] } | { kind: "rule" };
 
 export function setFont(ctx: CanvasRenderingContext2D, { font, spacing }: Pick<Run, "font" | "spacing">) {
@@ -218,7 +220,7 @@ function wrapBodyLine(
   segments: InlineSegment[],
   style: BodyStyle,
   spaceWidths: Map<string, number>,
-): BodyRow[] {
+): WrappedLine[] {
   const words = measureWords(ctx, segments, style, spaceWidths);
   if (!words.length) return [];
 
@@ -226,47 +228,53 @@ function wrapBodyLine(
   for (const word of words) totals.push(totals[totals.length - 1] + word.width + (word.space?.width ?? 0));
   const widthOf = (start: number, end: number) => totals[end] - totals[start] - (words[start].space?.width ?? 0);
 
-  const rows: BodyRow[] = [];
+  const rows: WrappedLine[] = [];
   let start = 0;
   for (const end of chooseLineEnds(words.length, style, widthOf)) {
-    const runs: Run[] = [];
-    for (let index = start; index < end; index++) {
-      const { runs: parts, space } = words[index];
-      for (const run of index > start && space ? [space, ...parts] : parts) {
-        const previous = runs.at(-1);
-        if (previous && previous.font === run.font && previous.spacing === run.spacing) {
-          previous.text += run.text;
-        } else {
-          runs.push({ ...run });
-        }
-      }
-    }
-    const measuredRuns: MeasuredRun[] = [];
-    let width = 0;
-    let inkLeft = 0;
-    let inkRight = 0;
-    let inkTop = Infinity;
-    let inkBottom = -Infinity;
-    for (const run of runs) {
-      setFont(ctx, run);
-      const metrics = ctx.measureText(run.text);
-      inkLeft = Math.min(inkLeft, width - metrics.actualBoundingBoxLeft);
-      inkRight = Math.max(inkRight, width + metrics.actualBoundingBoxRight);
-      inkTop = Math.min(inkTop, -metrics.actualBoundingBoxAscent);
-      inkBottom = Math.max(inkBottom, metrics.actualBoundingBoxDescent);
-      width += metrics.width;
-      measuredRuns.push({ ...run, width: metrics.width });
-    }
-    rows.push({ kind: "line", runs: measuredRuns, width, inkLeft, inkRight, inkTop, inkBottom });
+    rows.push({ kind: "line", words, start, end });
     start = end;
   }
   return rows;
 }
 
+function measureBodyRow(ctx: CanvasRenderingContext2D, row: WrappedRow): BodyRow {
+  if (row.kind !== "line") return row;
+  const { words, start, end } = row;
+  const runs: Run[] = [];
+  for (let index = start; index < end; index++) {
+    const { runs: parts, space } = words[index];
+    for (const run of index > start && space ? [space, ...parts] : parts) {
+      const previous = runs.at(-1);
+      if (previous && previous.font === run.font && previous.spacing === run.spacing) {
+        previous.text += run.text;
+      } else {
+        runs.push({ ...run });
+      }
+    }
+  }
+  const measuredRuns: MeasuredRun[] = [];
+  let width = 0;
+  let inkLeft = 0;
+  let inkRight = 0;
+  let inkTop = Infinity;
+  let inkBottom = -Infinity;
+  for (const run of runs) {
+    setFont(ctx, run);
+    const metrics = ctx.measureText(run.text);
+    inkLeft = Math.min(inkLeft, width - metrics.actualBoundingBoxLeft);
+    inkRight = Math.max(inkRight, width + metrics.actualBoundingBoxRight);
+    inkTop = Math.min(inkTop, -metrics.actualBoundingBoxAscent);
+    inkBottom = Math.max(inkBottom, metrics.actualBoundingBoxDescent);
+    width += metrics.width;
+    measuredRuns.push({ ...run, width: metrics.width });
+  }
+  return { kind: "line", runs: measuredRuns, width, inkLeft, inkRight, inkTop, inkBottom };
+}
+
 function layoutBody(ctx: CanvasRenderingContext2D, blocks: BodyBlock[], style: BodyStyle) {
   const { size, lineHeight, paragraphGap } = style;
   // Keep the outer dividers as layout anchors even when they are hidden.
-  const rows: BodyRow[] = [{ kind: "edge" }];
+  const rows: WrappedRow[] = [{ kind: "edge" }];
   const spaceWidths = new Map<string, number>();
   for (const [index, block] of blocks.entries()) {
     if (block.kind === "rule") {
@@ -358,10 +366,11 @@ function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
     style = styleAtSize(size, Math.max(bodyTypography.lineHeight.min, smallestPreset.lineHeight * ratio), paragraphGap * ratio);
     layout = layoutBody(ctx, blocks, style);
   }
-  return { layout, left: style.left };
+  // Only the selected size needs the merged glyph runs and ink bounds used for painting.
+  return { layout: { ...layout, rows: layout.rows.map((row) => measureBodyRow(ctx, row)) }, left: style.left };
 }
 
-function positionBodyRows({ rows, heights }: ReturnType<typeof layoutBody>, top: number) {
+function positionBodyRows({ rows, heights }: ReturnType<typeof fitBody>["layout"], top: number) {
   const centers: number[] = [];
   let previousDivider = -1;
   let inkTop = Infinity;

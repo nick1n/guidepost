@@ -1,9 +1,10 @@
 <script lang="ts">
+  import Button from "./Button.svelte";
   import { flushSync, type Snippet } from "svelte";
   import type { KeyboardEventHandler, FocusEventHandler } from "svelte/elements";
   import { createSwipeDismiss } from "#lib/swipe-dismiss.svelte.ts";
-  import DragHandle from "./DragHandle.svelte";
-  import InlineMarkdown from "./InlineMarkdown.svelte";
+  import DragHandle from "../DragHandle.svelte";
+  import InlineMarkdown from "../InlineMarkdown.svelte";
 
   let {
     title,
@@ -118,12 +119,14 @@
       {/if}
     </div>
     <footer>
-      {#if footer}
-        {@render footer()}
-      {:else if onconfirm}
+      {#if footer || onconfirm}
         <div class="actions">
-          <button class="action" type="button" onclick={dismiss}>Cancel</button>
-          <button class="action confirm" type="button" onclick={confirm} disabled={confirmDisabled}>{confirmLabel}</button>
+          {#if footer}
+            {@render footer()}
+          {:else}
+            <Button class="action" onclick={dismiss}>Cancel</Button>
+            <Button class="action confirm" {variant} onclick={confirm} disabled={confirmDisabled}>{confirmLabel}</Button>
+          {/if}
         </div>
       {/if}
     </footer>
@@ -246,40 +249,6 @@
     gap: 0.5rem;
   }
 
-  .action {
-    min-inline-size: var(--size-control);
-    min-block-size: var(--size-control);
-    padding-inline: 0.875rem;
-    border: var(--border-width) solid var(--muted-foreground);
-    border-radius: var(--radius-control);
-    font-weight: var(--font-semibold);
-    transition:
-      border-color var(--duration-fast) var(--ease-standard),
-      background-color var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
-
-    &:is(:hover, :focus-visible) {
-      border-color: var(--foreground);
-      color: var(--foreground);
-    }
-
-    &.confirm {
-      border-color: var(--color-modal-accent);
-      background: var(--color-modal-accent);
-      color: var(--contrast);
-
-      &:is(:hover, :focus-visible) {
-        border-color: var(--foreground);
-        background: var(--foreground);
-        color: var(--contrast);
-      }
-    }
-
-    &:disabled {
-      cursor: not-allowed;
-      opacity: 0.65;
-    }
-  }
   @starting-style {
     dialog[open] .sheet {
       translate: 0 calc(50dvh + 50%);

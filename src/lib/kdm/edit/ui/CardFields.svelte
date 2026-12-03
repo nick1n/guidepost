@@ -1,11 +1,12 @@
 <script lang="ts">
+  import Field from "#lib/components/ui/Field.svelte";
   import { resolve } from "$app/paths";
   import KdCheckbox from "#lib/components/KdCheckbox.svelte";
-  import Modal from "#lib/components/Modal.svelte";
-  import Select from "#lib/components/Select.svelte";
+  import Modal from "#lib/components/ui/Modal.svelte";
+  import Select from "#lib/components/ui/Select.svelte";
   import { on } from "svelte/events";
   import BackgroundImageEditor from "./BackgroundImageEditor.svelte";
-  import CardConfirmationActions from "./CardConfirmationActions.svelte";
+  import Button from "#lib/components/ui/Button.svelte";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
   import {
     backgroundLabel,
@@ -383,27 +384,38 @@
 
   <fieldset>
     <legend>Text</legend>
-    <label>
-      Title
-      <input type="text" bind:value={card.title} maxlength={cardTextLimits.title} />
-    </label>
-    <label>
-      Subtitle
-      <input type="text" bind:value={card.subtitle} maxlength={cardTextLimits.subtitle} />
-    </label>
-    <label>
-      Body
-      <textarea class="main-content" bind:value={card.content} rows="6" maxlength={cardTextLimits.content} aria-describedby="content-format"
-      ></textarea>
-    </label>
-    <p id="content-format">
-      Separate paragraphs with a blank line. Put <code>---</code> on its own line for a divider. Use <code>**bold**</code>,
-      <code>*italics*</code>, and names like <code>[activation]</code> for <a href={resolve("/test/font")}>KD icons</a>.
-    </p>
-    <label>
-      Footer
-      <textarea bind:value={card.footer} rows="2" maxlength={cardTextLimits.footer}></textarea>
-    </label>
+    <Field label="Title">
+      {#snippet children({ id })}
+        <input {id} type="text" bind:value={card.title} maxlength={cardTextLimits.title} />
+      {/snippet}
+    </Field>
+    <Field label="Subtitle">
+      {#snippet children({ id })}
+        <input {id} type="text" bind:value={card.subtitle} maxlength={cardTextLimits.subtitle} />
+      {/snippet}
+    </Field>
+    <Field label="Body">
+      {#snippet children({ id, describedBy })}
+        <textarea
+          {id}
+          class="main-content"
+          bind:value={card.content}
+          rows="6"
+          maxlength={cardTextLimits.content}
+          aria-describedby={describedBy}></textarea>
+      {/snippet}
+      {#snippet help()}
+        <p class="content-format">
+          Separate paragraphs with a blank line. Put <code>---</code> on its own line for a divider. Use <code>**bold**</code>,
+          <code>*italics*</code>, and names like <code>[activation]</code> for <a href={resolve("/test/font")}>KD icons</a>.
+        </p>
+      {/snippet}
+    </Field>
+    <Field label="Footer">
+      {#snippet children({ id })}
+        <textarea {id} bind:value={card.footer} rows="2" maxlength={cardTextLimits.footer}></textarea>
+      {/snippet}
+    </Field>
   </fieldset>
 </div>
 
@@ -414,11 +426,9 @@
   ondismiss={closeTemplatePrompt}
 >
   {#snippet footer()}
-    <CardConfirmationActions
-      cancel={closeTemplatePrompt}
-      destructive={{ label: "Replace all fields", onclick: () => applyTemplate() }}
-      confirm={{ label: "Keep my edits", onclick: () => applyTemplate(true) }}
-    />
+    <Button onclick={closeTemplatePrompt}>Cancel</Button>
+    <Button variant="destructive" onclick={() => applyTemplate()}>Replace all fields</Button>
+    <Button variant="primary" onclick={() => applyTemplate(true)}>Keep my edits</Button>
   {/snippet}
 </Modal>
 
@@ -495,32 +505,13 @@
     position: relative;
   }
 
-  label {
-    display: grid;
-    align-content: start;
-    font-size: var(--text-md);
-    cursor: pointer;
-  }
-
-  input:not([type="checkbox"], [type="range"]),
-  textarea {
-    inline-size: 100%;
-    min-block-size: var(--size-control);
-    padding: 0.5rem 0.625rem;
-    border: var(--border-width) solid var(--grey-4);
-    border-radius: var(--radius-control);
-    background: var(--background);
-    font: inherit;
-    font-size: 1rem;
-    user-select: text;
-  }
-
   .main-content {
     block-size: 9rem;
   }
 
-  input[type="color"] {
-    cursor: pointer;
+  label {
+    display: grid;
+    align-content: start;
   }
 
   .toggle {
@@ -538,13 +529,7 @@
     margin-block: 0;
   }
 
-  #content-format {
-    margin-block-start: -0.5rem;
-    color: var(--muted-foreground);
-    font-size: var(--text-sm);
-  }
-
-  #content-format a {
+  .content-format a {
     color: var(--accent);
     text-decoration: underline;
   }

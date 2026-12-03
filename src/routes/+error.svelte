@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from "#lib/components/ui/Button.svelte";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { Cause, Effect, Fiber } from "effect";
@@ -73,8 +74,8 @@
     {/if}
 
     <div class="actions">
-      {#if !missing}<button type="button" {onclick} disabled={retrying}>Try again</button>{/if}
-      <a class={["home", missing && "primary"]} href={resolve("/")}>Back to Guidepost</a>
+      {#if !missing}<Button variant="primary" {onclick} disabled={retrying}>Try again</Button>{/if}
+      <Button class="home" variant={missing ? "primary" : "secondary"} href={resolve("/")}>Back to Guidepost</Button>
     </div>
     {#if !missing}
       <p class="retry-status" role="status">
@@ -156,42 +157,6 @@
     align-items: center;
     margin-block-start: 1.25rem;
     gap: 0.75rem 1.5rem;
-  }
-
-  button,
-  .home {
-    min-block-size: 2.75rem;
-  }
-
-  button,
-  .primary {
-    padding: 0.75rem 1.25rem;
-    border-radius: var(--radius-control);
-    background: var(--accent);
-    color: var(--background);
-    font-weight: var(--font-bold);
-    transition: background-color var(--duration-fast) var(--ease-standard);
-
-    &:hover {
-      background: var(--blue-2);
-    }
-
-    &:disabled {
-      cursor: wait;
-      opacity: 0.7;
-    }
-  }
-
-  .home {
-    display: inline-flex;
-    align-items: center;
-    &:not(.primary) {
-      color: var(--muted-foreground);
-
-      &:hover {
-        color: var(--foreground);
-      }
-    }
   }
 
   .suggestion {

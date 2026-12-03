@@ -193,6 +193,15 @@ export function planUpdate(
       unresolved.push({ handle: product.handle, reason: "Mapped variants are absent from the current listing" });
       continue;
     }
+    const singleAccessory =
+      mapping.category === "accessories" &&
+      item.accessoryType === "other" &&
+      !item.editions?.length &&
+      !mapping.editionLabel &&
+      !digital &&
+      resolved.releases.length === 1 &&
+      resolved.releases[0]?.label === "General" &&
+      selectedVariants.every((variant) => /\bwarehouse\b/i.test(variant.title));
     // Work with listing URLs internally; normalization writes compact handles.
     if (item.handle) {
       item.url = catalogListing(item);
@@ -213,6 +222,9 @@ export function planUpdate(
       if (prices.length > 1) item.priceMinimum = true;
       else delete item.priceMinimum;
       if (!temporary) item.url ??= "/products/" + product.handle;
+    } else if (singleAccessory) {
+      item.price ??= Math.min(...selectedVariants.map((variant) => variant.price));
+      if (!temporary && (!item.url || mapping.replaceUrl)) item.url = "/products/" + product.handle;
     } else {
       item.editions ??= [];
       if (item.url) for (const edition of item.editions) edition.url ??= item.url;

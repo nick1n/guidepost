@@ -156,7 +156,7 @@
   import { onDestroy, onMount, tick } from "svelte";
   import type { PointerEventHandler } from "svelte/elements";
   import { prefersReducedMotion } from "svelte/motion";
-  import Modal from "#lib/components/Modal.svelte";
+  import Modal from "#lib/components/ui/Modal.svelte";
   import type TrailBackground from "#lib/components/TrailBackground.svelte";
   import VersionPicker from "#lib/kdm/catalog/ui/VersionPicker.svelte";
   import { navigate } from "#lib/app/navigation/navigate.ts";

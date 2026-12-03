@@ -194,6 +194,9 @@ and its supplied descendants; independent sources can still supply those descend
 
 Saved edits omit false defaults and absent copy numbers, deleting empty entries. Patches retain false values to clear fields;
 loading never rewrites snapshots. JSON backups preserve overrides; workbook exports reject unrepresentable values.
+When catalog editions move under a shared item, [collection edition aliases](../src/lib/kdm/collection/state/collection-edition-aliases.ts)
+translate former keys on load, JSON backup import, and direct workbook import. An existing selection under the current key takes
+precedence. The next saved snapshot replaces former keys within the usual revision-checked transaction.
 
 Bundle savings price uncovered listed contents, deduplicating shared contents and descendants of listed boxes. Unknown prices or unavailable
 standalone products prevent savings calculations. An edition uses its own price, or an explicit reviewed `priceFrom` reference to

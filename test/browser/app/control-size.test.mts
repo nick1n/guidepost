@@ -35,17 +35,22 @@ await runBrowser(
         await cancel();
         await evaluate("if(document.querySelector('dialog[data-swipe-ignore]').open)document.querySelector('[data-menu-trigger]').click()");
         await waitFor("!document.querySelector('dialog[data-swipe-ignore]').open");
-        await evaluate("document.querySelector('a[href*=\"/kdm/start\"]').click()");
-        await waitFor("document.querySelector('dialog:modal')");
-        await settle("dialog:modal");
+        await evaluate("document.querySelector('a[href*=\"/kdm/edit\"]').click()");
+        await waitFor(
+          "document.querySelector('main header button')?.disabled === false && document.title.startsWith('Reference Card Editor')",
+        );
         assert(
           await evaluate(
-            `['button[aria-pressed]','.actions button'].every(s=>{const buttons=[...document.querySelectorAll('dialog:modal '+s)];return buttons.length>0&&buttons.every(b=>getComputedStyle(b).minBlockSize==='${size}px'&&getComputedStyle(b).minInlineSize==='${size}px')})`,
+            `['main header button', 'main select', 'main input[type="text"]'].every(selector =>
+              getComputedStyle(document.querySelector(selector)).minBlockSize === '${size}px')`,
           ),
-          `${width}px ${label}: home actions and version buttons follow the setting`,
+          `${width}px ${label}: editor buttons, selects and inputs follow the setting`,
         );
         await saveScreenshot(`controls-${width}-${label.toLowerCase()}.png`);
-        await cancel();
+        await activate("Open menu");
+        await waitFor("document.querySelector('dialog[data-swipe-ignore][open] nav a')");
+        await evaluate("document.querySelector('dialog[data-swipe-ignore][open] nav a').click()");
+        await waitFor("document.querySelector('.landing.is-ready')");
         await evaluate("document.querySelector('a[href*=\"/kdm/hunt\"]').click()");
         await waitFor(
           "document.querySelector('button.card') && !document.querySelector('.random').disabled && document.querySelector('.selection').getAttribute('aria-disabled')!=='true'",

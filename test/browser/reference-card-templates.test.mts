@@ -31,10 +31,10 @@ await runBrowser(
       })()`),
       "Editor disclosure, checkbox rows, selects, and buttons meet the global density minimum",
     );
+    assert((await evaluate(recipeRequests)) === 0, "Opening a standard card skips the recipe background atlas");
     await evaluate(`${template}.focus()`);
     await evaluate("document.fonts.ready.then(() => null)");
     await settle("main");
-    assert((await evaluate(recipeRequests)) === 0, "Opening a standard card skips the recipe background atlas");
     await saveScreenshot("desktop.png");
     await viewport(390, 844);
     await frames();
@@ -49,7 +49,7 @@ await runBrowser(
       "The second down arrow advances to Dragon Slayer",
     );
     await waitFor(`${saveButton}?.disabled === false`);
-    assert((await evaluate(recipeRequests)) === 1, "The first recipe background loads the recipe atlas");
+    assert((await evaluate(recipeRequests)) === 1, "The first recipe background reuses the atlas warmed by the form");
     await key("ArrowUp", "ArrowUp", 38);
     assert(await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`), "Up arrow returns to Analyze");
 

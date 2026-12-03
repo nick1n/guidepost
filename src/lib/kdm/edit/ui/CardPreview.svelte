@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import Button from "#lib/components/ui/Button.svelte";
   import Markdown from "#lib/components/Markdown.svelte";
   import { on } from "svelte/events";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
@@ -61,60 +62,28 @@
     <div class="status">
       <span class={[status?.warning && "status-warning"]} role="status">{status?.message ?? ""}</span>
       {#if status?.action}
-        <button type="button" class="secondary" aria-label={status.action.ariaLabel} onclick={status.action.onclick}>
+        <Button aria-label={status.action.ariaLabel} onclick={status.action.onclick}>
           {status.action.label}
-        </button>
+        </Button>
       {/if}
       <p class="status-warning" role="alert">{fileError}</p>
     </div>
     <div class="preview-controls">
       <span class="preview-size">{cardSize} x {cardSize} px</span>
       {#if hasCustomImage}
-        <button
-          class="secondary background-toggle"
-          type="button"
+        <Button
+          class="background-toggle"
           aria-pressed={backgroundEditor.adjusting}
           onclick={() => (backgroundEditor.adjusting = !backgroundEditor.adjusting)}
         >
           Adjust background
-        </button>
+        </Button>
       {/if}
     </div>
   </figcaption>
 </figure>
 
 <style>
-  button {
-    min-inline-size: var(--size-control);
-    min-block-size: var(--size-control);
-    padding: 0.5rem 1rem;
-    border-radius: var(--radius-control);
-    background: var(--accent);
-    color: var(--background);
-    font-weight: var(--font-bold);
-    transition: var(--transition-colors);
-
-    &:not(:disabled):hover {
-      background: var(--blue-2);
-    }
-
-    &:disabled {
-      background: var(--card);
-      color: var(--muted-foreground);
-      cursor: default;
-    }
-  }
-
-  .secondary {
-    border: var(--border-width) solid var(--grey-4);
-    background: var(--panel);
-    color: var(--foreground);
-
-    &:not(:disabled):hover {
-      background: var(--card);
-    }
-  }
-
   figure {
     justify-self: center;
     inline-size: min(100%, 42rem);
@@ -137,10 +106,10 @@
     touch-action: none;
   }
 
-  .background-toggle {
+  .preview-controls :global(.background-toggle) {
     font-size: 1rem;
 
-    &[aria-pressed="true"] {
+    &:global([aria-pressed="true"]) {
       border-color: var(--accent);
     }
   }

@@ -1,10 +1,9 @@
 <script lang="ts">
   import { getActions } from "#lib/app/actions.ts";
   import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
-  import Modal from "#lib/components/Modal.svelte";
+  import Modal from "#lib/components/ui/Modal.svelte";
   import { Effect, Fiber } from "effect";
   import { onMount } from "svelte";
-  import CardConfirmationActions from "./CardConfirmationActions.svelte";
   import type { CardSnapshot } from "../card-snapshot";
   import { downloadEditableCard, readEditableCard } from "../editable-card";
   import type { createEditorStore } from "../state/editor-store.svelte.ts";
@@ -68,15 +67,14 @@
     );
   }
 
-  function closeCardFilePrompt() {
+  function clearPendingCardFile() {
     pendingCardFile = undefined;
-    fileConfirmation.close();
   }
 
   function applyCardFile() {
     if (!pendingCardFile) return;
     draft.importSnapshot(pendingCardFile);
-    closeCardFilePrompt();
+    clearPendingCardFile();
   }
 
   function downloadCardFile() {
@@ -98,9 +96,7 @@
   bind:this={fileConfirmation}
   title="Open card file?"
   description="This replaces the card in the editor."
-  ondismiss={closeCardFilePrompt}
->
-  {#snippet footer()}
-    <CardConfirmationActions cancel={closeCardFilePrompt} confirm={{ label: "Load card", onclick: applyCardFile }} />
-  {/snippet}
-</Modal>
+  confirmLabel="Load card"
+  ondismiss={clearPendingCardFile}
+  onconfirm={applyCardFile}
+/>

@@ -30,9 +30,9 @@ await runBrowser(
     await open();
     await evaluate("document.documentElement.requestFullscreen = () => Promise.reject(new Error('Simulated fullscreen failure'))");
     await activateMenuButton("Fullscreen");
+    await close();
     await waitFor(`${persistent} !== null`);
     await evaluate(`Promise.all(${persistent}.getAnimations().map(animation => animation.finished))`);
-    await close();
     await saveScreenshot("initial-error.png");
     const errorColor = await color(`getComputedStyle(${persistent}).backgroundColor`);
     await evaluate(`window.previousDot = ${persistent}`);
@@ -124,6 +124,7 @@ await runBrowser(
     await saveScreenshot("success-log.png");
     await activate("Back to menu");
     await activateMenuButton("Fullscreen");
+    await close();
     await waitFor(`${persistent} !== null`);
     assert(
       await evaluate(`getComputedStyle(${persistent}).animationName === 'none' && !${activity}`),

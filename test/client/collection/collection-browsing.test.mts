@@ -146,7 +146,7 @@ describe("collection browsing", () => {
     expect(browsing.filtered).toHaveLength(207);
     expect(browsing.visible).toHaveLength(100);
     expect(browsing.tagCounts.get("model")).toBe(205);
-    expect(browsing.latestUnowned).toHaveLength(206);
+    expect(browsing.latestUnowned).toHaveLength(207);
     expect(browsing.nextCount).toBe(100);
     browsing.showMoreItems();
     expect(browsing.visible).toHaveLength(200);
@@ -250,9 +250,16 @@ describe("collection browsing", () => {
     expect(browsing.status).toBe("all");
   });
 
+  it("targets a standalone edition when a later edition is included-only", () => {
+    const { browsing, states } = fixture(0, "#/content?q=included");
+    expect(browsing.latestUnowned.map(({ item, edition }) => [item.id, edition.id])).toEqual([["included", "old"]]);
+    states.set("included/old", { owned: true });
+    expect(browsing.latestUnowned).toEqual([]);
+  });
+
   it("targets latest standalone unowned editions across all results, using stable and synthetic IDs", () => {
     const { browsing, states } = fixture(205);
-    expect(browsing.latestUnowned).toHaveLength(207);
+    expect(browsing.latestUnowned).toHaveLength(208);
     expect(browsing.latestUnowned.slice(0, 2).map(({ item, edition }) => [item.id, edition.id])).toEqual([
       ["core", "item"],
       ["model", "new"],

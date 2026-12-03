@@ -25,17 +25,7 @@
   select {
     appearance: none;
     grid-area: 1 / 1;
-    inline-size: 100%;
-    min-inline-size: 0;
-    min-block-size: var(--size-control);
-    padding: 0.5rem;
     padding-inline-end: 2.75rem;
-    border: var(--border-width) solid var(--select-border-color, var(--grey-7));
-    border-radius: var(--radius-control);
-    background: var(--card);
-    color: var(--foreground);
-    font-size: 1rem;
-    cursor: pointer;
   }
   .input-surface select {
     background: var(--background);

@@ -241,6 +241,69 @@ button {
   cursor: pointer;
 }
 
+/* Native fields. Scoped component rules can override individual defaults. */
+label {
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+select,
+textarea,
+input:where(
+  :not([type]),
+  [type="text"],
+  [type="search"],
+  [type="email"],
+  [type="url"],
+  [type="tel"],
+  [type="password"],
+  [type="number"],
+  [type="color"],
+  [type="date"],
+  [type="datetime-local"],
+  [type="month"],
+  [type="time"],
+  [type="week"]
+) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--size-control);
+  padding: 0.5rem 0.625rem;
+  border: var(--border-width) solid var(--grey-4);
+  border-radius: var(--radius-control);
+  background: var(--background);
+  font: inherit;
+  font-size: 1rem;
+  user-select: text;
+}
+
+select {
+  padding: 0.5rem;
+  border-color: var(--select-border-color, var(--grey-7));
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+input:where([type="range"]) {
+  inline-size: 100%;
+  min-block-size: var(--size-control);
+}
+
+input:where([type="color"], [type="checkbox"], [type="radio"], [type="range"]) {
+  cursor: pointer;
+}
+
+input:where([type="checkbox"], [type="radio"], [type="range"]) {
+  accent-color: var(--accent);
+}
+
+textarea {
+  min-block-size: max(3lh, var(--size-control));
+  field-sizing: content;
+  resize: vertical;
+}
+
 [data-drag-handle] {
   cursor: grab;
   touch-action: none;
@@ -254,6 +317,10 @@ button {
 :where(a, button, input, select, textarea, [role="button"]):focus-visible {
   outline: var(--border-width) solid var(--accent);
   outline-offset: var(--border-width);
+}
+
+:where(.full-width) {
+  inline-size: 100%;
 }
 
 .visually-hidden {
@@ -297,10 +364,4 @@ button {
 b,
 strong {
   font-weight: var(--font-bold);
-}
-
-textarea {
-  min-block-size: 3lh !important;
-  field-sizing: content;
-  resize: vertical;
 }

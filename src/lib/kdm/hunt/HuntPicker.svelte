@@ -3,8 +3,9 @@
 </script>
 
 <script lang="ts">
+  import Button from "#lib/components/ui/Button.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
-  import Modal from "#lib/components/Modal.svelte";
+  import Modal from "#lib/components/ui/Modal.svelte";
   import { selectDigit } from "./cards.ts";
 
   let { card, onselect }: { card: number; onselect: (card: number) => void } = $props();
@@ -122,27 +123,11 @@
     {/each}
   </div>
   {#snippet footer()}
-    <button class="close" type="button" onclick={close}>Close</button>
+    <Button class="close full-width" onclick={close}>Close</Button>
   {/snippet}
 </Modal>
 
 <style>
-  .close {
-    inline-size: 100%;
-    min-inline-size: var(--size-control);
-    min-block-size: var(--size-control);
-    padding: 0.5rem 1rem;
-    border: var(--border-width) solid var(--grey-6);
-    border-radius: var(--radius-control);
-    background: var(--card);
-    font-weight: var(--font-bold);
-    touch-action: pan-x;
-    transition: var(--transition-colors);
-    &:is(:hover, :focus-visible) {
-      border-color: var(--grey-4);
-      background: var(--grey-7);
-    }
-  }
   .dice {
     --gap-dice: 2.5rem;
     /* Larger rotated dice need more edge space to keep their outlines inside the scroll area. */

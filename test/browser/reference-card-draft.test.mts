@@ -220,7 +220,7 @@ await runBrowser(
     `);
     await activateMenuButton("Import card");
     await waitFor(`${dialog}?.textContent.includes("Open card file?")`);
-    await evaluate('chooseTemplateAction("Open card")');
+    await evaluate('chooseTemplateAction("Load card")');
     await waitFor('document.querySelector(".image-filename")?.textContent === "local.png"');
     assert(
       await evaluate(`field("Title").value === "Stale tab edits" && document.querySelector('input[aria-label="Opacity"]').value === "68"`),

@@ -8,12 +8,14 @@
 </script>
 
 <script lang="ts">
+  import Button from "#lib/components/ui/Button.svelte";
   import { beforeNavigate } from "$app/navigation";
   import { onDestroy, onMount, untrack } from "svelte";
   import { Effect, Fiber } from "effect";
   import CollectionCard from "#lib/kdm/collection/ui/CollectionCard.svelte";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
   import { reviewTagLabel } from "#lib/catalog-view.ts";
+  import { pluralize } from "#lib/helpers.ts";
   import { CollectionBrowsing } from "#lib/kdm/collection/collection-browsing.svelte.ts";
   import { categories, type CollectionView } from "#lib/kdm/collection/url.ts";
   import { CollectionCards } from "#lib/kdm/collection/collection-cards.svelte.ts";
@@ -231,21 +233,23 @@
   <div class="catalog-filters">
     <div class={["search-controls", browsing.selectedTags.length > 0 && browsing.selectedTags.length <= 2 && "is-inline"]}>
       <div class="search-heading">
-        <label class="search" for="catalog-search">Search</label>
-        {#if browsing.hasSearch}
-          <button class="search-command" type="button" onclick={markLatestOwned} disabled={!writable || !browsing.latestUnowned.length}>
-            Mark latest editions owned
-          </button>
-        {/if}
-        <button
-          class="search-command"
-          type="button"
-          onclick={browsing.clearSearch}
-          disabled={!browsing.isItemView && !browsing.query && !browsing.selectedTags.length && browsing.status === "all"}
-        >
-          Clear search
-        </button>
-        <p class="results">{browsing.filtered.length} items</p>
+        <div class="search-summary">
+          <label class="search" for="catalog-search">Search</label>
+          <p class="results">{pluralize(browsing.filtered.length, "item")}</p>
+        </div>
+        <div class="search-commands">
+          {#if browsing.hasSearch}
+            <Button class="mark-latest" onclick={markLatestOwned} disabled={!writable || !browsing.latestUnowned.length}>
+              Mark latest editions owned
+            </Button>
+          {/if}
+          <Button
+            onclick={browsing.clearSearch}
+            disabled={!browsing.isItemView && !browsing.query && !browsing.selectedTags.length && browsing.status === "all"}
+          >
+            Clear search
+          </Button>
+        </div>
       </div>
       <div class="search-row">
         <div class="search-field">
@@ -282,20 +286,13 @@
           </section>
         {/if}
         <div class="search-actions">
-          <button
-            class="tag-heading"
-            type="button"
-            aria-expanded={tagsOpen}
-            aria-controls="tag-browser"
-            onclick={() => (tagsOpen = !tagsOpen)}
-          >
+          <Button class="tag-heading" aria-expanded={tagsOpen} aria-controls="tag-browser" onclick={() => (tagsOpen = !tagsOpen)}>
             <span class="tag-icon control-icon i-material-symbols:label-outline" aria-hidden="true"></span>
             <strong class="tag-title">Tags</strong>
             <span class="tag-chevron control-icon i-material-symbols:expand-more" aria-hidden="true"></span>
-          </button>
-          <button
+          </Button>
+          <Button
             class="collapse-all"
-            type="button"
             aria-label={cards.allCollapsed ? "Expand all" : "Collapse all"}
             disabled={!entries.length}
             onclick={() => cards.toggleAll()}
@@ -308,7 +305,7 @@
               ]}
               aria-hidden="true"
             ></span>
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -324,9 +321,9 @@
         {/if}
         {#if browsing.category === "content" && browsing.allTags.length}
           <details class="more-tags" bind:open={allTagsOpen}>
-            <summary class="more-heading"
-              >All tags<span class="more-chevron control-icon i-material-symbols:expand-more" aria-hidden="true"></span></summary
-            >
+            <summary class="more-heading">
+              All tags<span class="more-chevron control-icon i-material-symbols:expand-more" aria-hidden="true"></span>
+            </summary>
             {#if allTagsOpen}
               <fieldset class="tag-list">
                 <legend class="visually-hidden">All tags</legend>
@@ -344,8 +341,7 @@
 
   {#if browsing.isItemView}
     <p class="item-navigation">
-      <button class="search-command" type="button" onclick={() => browsing.changeCategory(browsing.category)}>Back to {categoryName}</button
-      >
+      <Button onclick={() => browsing.changeCategory(browsing.category)}>Back to {categoryName}</Button>
     </p>
   {/if}
 
@@ -422,8 +418,10 @@
       class="category-tab"
       type="button"
       aria-pressed={browsing.category === option.id}
-      onclick={() => browsing.changeCategory(option.id)}>{option.label}</button
+      onclick={() => browsing.changeCategory(option.id)}
     >
+      {option.label}
+    </button>
   {/each}
   <span class="tab-highlight" aria-hidden="true"></span>
 {/snippet}
@@ -436,8 +434,10 @@
     aria-pressed={selected}
     disabled={!selected && !browsing.tagCounts.get(tag)}
     style:--tag-weight={weight}
-    onclick={() => browsing.toggleTag(tag)}>{reviewTagLabel(tag)}</button
+    onclick={() => browsing.toggleTag(tag)}
   >
+    {reviewTagLabel(tag)}
+  </button>
 {/snippet}
 
 <style>
@@ -564,9 +564,7 @@
     scale: 1.12;
     color: var(--accent);
   }
-  .tag-heading,
-  .show-more,
-  .collapse-all {
+  .show-more {
     border: var(--border-width) solid var(--color-divider);
     border-radius: var(--radius-control);
     background: var(--panel);
@@ -732,9 +730,7 @@
     gap: 0.5rem;
   }
   .search {
-    margin-inline-end: auto;
     color: var(--muted-foreground);
-    font-size: var(--text-sm);
   }
   .shortcut {
     grid-area: 1 / 1;
@@ -757,13 +753,28 @@
   }
   .search-controls {
     display: grid;
-    gap: 0.25rem;
+    gap: 0.5rem;
   }
   .search-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
     gap: 0.5rem;
+  }
+  .search-summary {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .search-commands {
+    display: contents;
+  }
+  .search-commands > :global(button) {
+    justify-self: end;
+  }
+  .search-commands > :global(.mark-latest) {
+    grid-row: 1;
+    grid-column: 1 / -1;
   }
   .search-row {
     display: grid;
@@ -803,11 +814,10 @@
     grid-row: 2;
     grid-column: 1 / -1;
   }
-  .tag-heading,
+  .search-actions :global(.tag-heading),
   .more-heading {
     display: flex;
     align-items: center;
-    min-block-size: 2.75rem;
     font-size: var(--text-md);
   }
   .search-actions {
@@ -816,7 +826,7 @@
     grid-column: 2;
     gap: 0.5rem;
   }
-  .tag-heading {
+  .search-actions :global(.tag-heading) {
     padding: 0.5rem;
     gap: 0.375rem;
   }
@@ -825,6 +835,7 @@
   }
   .more-heading {
     justify-content: space-between;
+    min-block-size: var(--size-control);
     padding-inline: 0.25rem;
     gap: 0.75rem;
     border-radius: var(--radius-control);
@@ -850,7 +861,7 @@
   .more-chevron {
     transition: rotate var(--duration-fast) var(--ease-standard);
   }
-  .tag-heading[aria-expanded="true"] .tag-chevron,
+  .search-actions :global(.tag-heading[aria-expanded="true"] .tag-chevron),
   .more-tags[open] .more-chevron {
     rotate: 180deg;
   }
@@ -925,7 +936,7 @@
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
   }
-  :is(.tag-heading, .more-heading, .cloud-tag, .active-tag):focus-visible {
+  :is(.more-heading, .cloud-tag, .active-tag):focus-visible {
     outline: var(--border-width) solid var(--accent);
     outline-offset: 3px;
   }
@@ -936,17 +947,8 @@
     color: var(--accent);
   }
   .results {
-    font-size: var(--text-sm);
+    font-size: var(--text-md);
     white-space: nowrap;
-  }
-  .search-command {
-    min-block-size: 1.5rem;
-    padding-inline: 0.25rem;
-    border-radius: var(--radius-control);
-    color: var(--muted-foreground);
-    font-size: var(--text-sm);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
   }
   .cards {
     display: grid;
@@ -966,10 +968,9 @@
     padding: 0.75rem 1rem;
     font-size: var(--text-md);
   }
-  .collapse-all {
+  .search-actions :global(.collapse-all) {
     display: grid;
     place-items: center;
-    min-inline-size: 2.75rem;
     padding: 0.5rem;
   }
   .collapse-icon {
@@ -1000,12 +1001,9 @@
     .clear-text:hover {
       color: var(--accent);
     }
-    button:not(:disabled, .cloud-tag, .search-command, .clear-text):hover,
+    button:not(:disabled, .cloud-tag, .clear-text):hover,
     summary:hover {
       background: var(--blue-8);
-      color: var(--accent);
-    }
-    .search-command:not(:disabled):hover {
       color: var(--accent);
     }
     .stat-wishlist:not(:disabled):hover {
@@ -1015,7 +1013,7 @@
     input[type="search"]:hover {
       border-color: var(--accent);
     }
-    .tag-heading:hover :is(.tag-icon, .tag-chevron),
+    .search-actions :global(.tag-heading:hover :is(.tag-icon, .tag-chevron)),
     summary:hover .more-chevron {
       color: var(--accent);
     }
@@ -1033,6 +1031,14 @@
     }
     .catalog-content {
       translate: none;
+    }
+  }
+  @media (min-width: 32rem) {
+    .search-commands {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: end;
+      gap: 0.5rem;
     }
   }
   @media (min-width: 40rem) {

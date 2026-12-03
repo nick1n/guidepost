@@ -35,7 +35,7 @@ await runBrowser(
     assert(await evaluate("!document.querySelector('.stat-value .rate-note')"), "The rate date is removed from the collection total");
     assert(
       await evaluate(
-        "document.querySelector('select[id$=\"-currency\"]').getAttribute('aria-describedby') === document.querySelector('dialog .rate-note').id",
+        "document.getElementById(document.querySelector('select[id$=\"-currency\"]').getAttribute('aria-describedby'))?.contains(document.querySelector('dialog .rate-note'))",
       ),
       "The rate status replaces the currency dropdown description",
     );

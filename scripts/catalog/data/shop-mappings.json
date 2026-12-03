@@ -3,313 +3,313 @@
     "category": "content",
     "itemId": "kingdom-death-simulator",
     "replaceUrl": true,
-    "variantIds": [42048655818935, 42048655786167, 42048655753399],
     "variantEditionIds": {
       "42048655818935": "master-dwelling-key",
       "42048655786167": "illusionist-key",
       "42048655753399": "dwelling-key"
-    }
+    },
+    "variantIds": [42048655818935, 42048655786167, 42048655753399]
   },
   "kds-gamblers-chest": {
     "category": "content",
     "itemId": "expansion-gamblers-chest",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2025-11-28",
-    "editionId": "sim"
+    "releaseDate": "2025-11-28"
   },
   "kds-flower-knight-expansion": {
     "category": "content",
     "itemId": "expansion-flower-knight",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-dung-beetle-knight-expansion": {
     "category": "content",
     "itemId": "expansion-dung-beetle-knight",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-frogdog-expansion": {
     "category": "content",
     "itemId": "expansion-frogdog",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2025-01-31",
-    "editionId": "sim"
+    "releaseDate": "2025-01-31"
   },
   "kds-gorm-expansion": {
     "category": "content",
     "itemId": "expansion-gorm",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-spidicules-expansion": {
     "category": "content",
     "itemId": "expansion-spidicules",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-sunstalker-expansion": {
     "category": "content",
     "itemId": "expansion-sunstalker",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-dragon-king-expansion-1": {
     "category": "content",
     "itemId": "expansion-dragon-king",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-lion-knight-expansion": {
     "category": "content",
     "itemId": "expansion-lion-knight",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-lion-god-expansion": {
     "category": "content",
     "itemId": "expansion-lion-god",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-manhunter-expansion": {
     "category": "content",
     "itemId": "expansion-manhunter",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-slenderman-expansion": {
     "category": "content",
     "itemId": "expansion-slenderman",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-lonely-tree-expansion": {
     "category": "content",
     "itemId": "expansion-lonely-tree",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-green-knight-armor-expansion": {
     "category": "content",
     "itemId": "expansion-green-knight-armor",
-    "gameplay": true,
-    "editionId": "sim"
+    "editionId": "sim",
+    "gameplay": true
   },
   "kds-black-knight": {
     "category": "content",
     "itemId": "expansion-black-knight",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2024-11-29",
-    "editionId": "sim"
+    "releaseDate": "2024-11-29"
   },
   "kds-candy-cola": {
     "category": "content",
     "itemId": "wanderer-candy-cola",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2026-04-01",
-    "editionId": "sim"
+    "releaseDate": "2026-04-01"
   },
   "kds-morg": {
     "category": "content",
     "itemId": "indomitable-survivor-greatest-gaxe-morg",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-lunar-aya": {
     "category": "content",
     "itemId": "lunar-aya",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2026-01-30",
-    "editionId": "sim"
+    "releaseDate": "2026-01-30"
   },
   "kds-aeneas": {
     "category": "content",
     "itemId": "wanderer-aeneas",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2026-04-30",
-    "editionId": "sim"
+    "releaseDate": "2026-04-30"
   },
   "kds-death-drifter": {
     "category": "content",
     "itemId": "wanderer-death-drifter",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2026-05-29",
-    "editionId": "sim"
+    "releaseDate": "2026-05-29"
   },
   "kds-wanderer-goth": {
     "category": "content",
     "itemId": "wanderer-goth",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2026-02-27",
-    "editionId": "sim"
+    "releaseDate": "2026-02-27"
   },
   "kds-red-witches": {
     "category": "content",
     "itemId": "expansion-red-witches",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2025-09-30",
-    "editionId": "sim"
+    "releaseDate": "2025-09-30"
   },
   "kds-pariah": {
     "category": "content",
     "itemId": "expansion-pariah",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2025-09-30",
-    "editionId": "sim"
+    "releaseDate": "2025-09-30"
   },
   "kds-gatherism": {
     "category": "content",
     "itemId": "philosophies-of-death-gatherism",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2026-08-31",
-    "editionId": "sim"
+    "releaseDate": "2026-08-31"
   },
   "kds-nukealope": {
     "category": "content",
     "itemId": "vignette-of-death-screaming-nukealope",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2026-06-30",
-    "editionId": "sim"
+    "releaseDate": "2026-06-30"
   },
   "kds-screaming-god": {
     "category": "content",
     "itemId": "expansion-screaming-god",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2026-07-31",
-    "editionId": "sim"
+    "releaseDate": "2026-07-31"
   },
   "kds-wave-2-bundle": {
     "category": "bundles",
     "itemId": "expansion-of-death-vol-1-6",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-glow": {
     "category": "content",
     "itemId": "legendary-character-glow",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2025-12-25",
-    "editionId": "sim"
+    "releaseDate": "2025-12-25"
   },
   "kds-fade": {
     "category": "content",
     "itemId": "pillar-fade",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2025-10-31",
-    "editionId": "sim"
+    "releaseDate": "2025-10-31"
   },
   "kds-percival": {
     "category": "content",
     "itemId": "pillar-percival",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2025-10-31",
-    "editionId": "sim"
+    "releaseDate": "2025-10-31"
   },
   "kds-killenium-butcher-vignette": {
     "category": "content",
     "itemId": "vignette-of-death-killennium-butcher",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2025-03-03",
-    "editionId": "sim"
+    "releaseDate": "2025-03-03"
   },
   "kds-echoes-of-death-1": {
     "category": "content",
     "itemId": "set-echoes-of-death",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2024-07-26",
-    "editionId": "sim"
+    "releaseDate": "2024-07-26"
   },
   "kds-echoes-of-death-2": {
     "category": "content",
     "itemId": "set-echoes-of-death-2",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2025-03-31",
-    "editionId": "sim"
+    "releaseDate": "2025-03-31"
   },
   "kds-echoes-of-death-4": {
     "category": "content",
     "itemId": "set-echoes-of-death-3",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2025-06-30",
-    "editionId": "sim"
+    "releaseDate": "2025-06-30"
   },
   "kds-rubi": {
     "category": "content",
     "itemId": "indomitable-survivor-tachyon-nodachi-rubi",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2025-06-30",
-    "editionId": "sim"
+    "releaseDate": "2025-06-30"
   },
   "kds-skrelle": {
     "category": "content",
     "itemId": "skrelle",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2024-07-03",
-    "editionId": "sim"
+    "releaseDate": "2024-07-03"
   },
   "kds-kale": {
     "category": "content",
     "itemId": "indomitable-survivor-roaring-harmonica-kale",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2024-04-30",
-    "editionId": "sim"
+    "releaseDate": "2024-04-30"
   },
   "kds-grimmory": {
     "category": "content",
     "itemId": "indomitable-survivor-gusk-knives-grimmory",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2024-04-02",
-    "editionId": "sim"
+    "releaseDate": "2024-04-02"
   },
   "kds-xell": {
     "category": "content",
     "itemId": "indomitable-survivor-stampede-glaive-xell",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2024-02-29",
-    "editionId": "sim"
+    "releaseDate": "2024-02-29"
   },
   "kds-longclaw-lenore": {
     "category": "content",
     "itemId": "indomitable-survivor-longclaw-lenore",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2024-01-31",
-    "editionId": "sim"
+    "releaseDate": "2024-01-31"
   },
   "kds-gigalion-expansion": {
     "category": "content",
     "itemId": "vignette-of-death-white-gigalion",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2023-11-24",
-    "editionId": "sim"
+    "releaseDate": "2023-11-24"
   },
   "kds-rene": {
     "category": "content",
     "itemId": "indomitable-survivor-heartleech-baselard-rene",
+    "editionId": "sim",
     "gameplay": true,
-    "releaseDate": "2026-09-30",
-    "editionId": "sim"
+    "releaseDate": "2026-09-30"
   },
   "grand-manner-portrait-simon-painters-scale": {
     "category": "content",
     "itemId": "grand-manner-portrait-simon",
+    "editionId": "painters-first-run",
     "gameplay": false,
     "materials": ["Photoresin"],
     "releaseDate": "2026-09-30",
-    "editionId": "painters-first-run",
     "variantEditionIds": {
       "67599333228913": "painters-encore"
     }
@@ -317,10 +317,10 @@
   "life-model-simone-painters-scale": {
     "category": "content",
     "itemId": "death-high-life-model-simone",
+    "editionId": "painters-first-run",
     "gameplay": false,
     "materials": ["Photoresin"],
     "releaseDate": "2026-09-30",
-    "editionId": "painters-first-run",
     "variantEditionIds": {
       "67599396700529": "painters-encore"
     }
@@ -328,10 +328,10 @@
   "death-high-portraitist-snow-painters-scale": {
     "category": "content",
     "itemId": "death-high-portraitist-snow",
+    "editionId": "painters-first-run",
     "gameplay": false,
     "materials": ["Photoresin"],
     "releaseDate": "2026-09-30",
-    "editionId": "painters-first-run",
     "variantEditionIds": {
       "67599408824689": "painters-encore"
     }
@@ -339,10 +339,10 @@
   "death-high-simon-jr": {
     "category": "content",
     "itemId": "death-high-simon-jr",
+    "editionId": "first-run",
     "gameplay": false,
     "materials": ["Photoresin"],
     "releaseDate": "2026-09-30",
-    "editionId": "first-run",
     "variantEditionIds": {
       "64601722683761": "deathgrey",
       "64601722716529": "encore"
@@ -351,46 +351,46 @@
   "seed-pattern-survivor-astri-the-promised": {
     "category": "content",
     "itemId": "seed-pattern-survivor-astri-the-promised",
+    "editionId": "box",
     "gameplay": true,
-    "releaseDate": "2026-09-30",
-    "editionId": "box"
+    "releaseDate": "2026-09-30"
   },
   "survivors-of-death-iii": {
     "category": "content",
     "itemId": "set-survivors-of-death-3",
+    "editionId": "box",
     "gameplay": true,
-    "releaseDate": "2026-09-30",
-    "editionId": "box"
+    "releaseDate": "2026-09-30"
   },
   "hollow": {
     "category": "content",
     "itemId": "legendary-character-hollow",
+    "editionId": "box",
     "gameplay": true,
     "replaceUrl": true,
-    "releaseDate": "2026-09-30",
-    "editionId": "box"
+    "releaseDate": "2026-09-30"
   },
   "slenderman-expansion-1-7": {
     "category": "content",
     "itemId": "expansion-slenderman",
+    "editionId": "1-7",
     "gameplay": true,
-    "releaseDate": "2026-09-30",
-    "editionId": "1-7"
+    "releaseDate": "2026-09-30"
   },
   "dung-beetle-knight-expansion-1-7": {
     "category": "content",
     "itemId": "expansion-dung-beetle-knight",
+    "editionId": "1-7",
     "gameplay": true,
-    "releaseDate": "2026-09-30",
-    "editionId": "1-7"
+    "releaseDate": "2026-09-30"
   },
   "death-high-esther": {
     "category": "content",
     "itemId": "death-high-esther",
+    "editionId": "first-run",
     "gameplay": false,
     "materials": ["Photoresin"],
     "releaseDate": "2025-09-30",
-    "editionId": "first-run",
     "variantEditionIds": {
       "62367144083825": "deathgrey",
       "62367144116593": "encore"
@@ -399,10 +399,10 @@
   "death-high-dung-beetle-knight": {
     "category": "content",
     "itemId": "death-high-pe-teacher-dung-beetle-knight",
+    "editionId": "first-run",
     "gameplay": false,
     "materials": ["Photoresin"],
     "releaseDate": "2025-09-30",
-    "editionId": "first-run",
     "variantEditionIds": {
       "62367121441137": "encore"
     }
@@ -410,9 +410,9 @@
   "death-high-white-lion-1": {
     "category": "content",
     "itemId": "death-high-white-lion",
+    "editionId": "encore",
     "gameplay": false,
     "materials": ["Photoresin"],
-    "editionId": "encore",
     "variantEditionIds": {
       "43519864701111": "first-run"
     }
@@ -420,9 +420,9 @@
   "death-high-murderer": {
     "category": "content",
     "itemId": "death-high-murderer",
+    "editionId": "encore",
     "gameplay": false,
     "materials": ["Photoresin"],
-    "editionId": "encore",
     "variantEditionIds": {
       "31479428776019": "first-run",
       "31479428841555": "deathgrey"
@@ -431,22 +431,22 @@
   "kingdom-death-monster-1-5": {
     "category": "content",
     "itemId": "core",
-    "gameplay": true,
-    "editionId": "1-6"
+    "editionId": "1-6",
+    "gameplay": true
   },
   "red-witches-expansion": {
     "category": "content",
     "itemId": "expansion-red-witches",
+    "editionId": "box",
     "gameplay": true,
-    "releaseDate": "2025-09-30",
-    "editionId": "box"
+    "releaseDate": "2025-09-30"
   },
   "pariah-expansion": {
     "category": "content",
     "itemId": "expansion-pariah",
+    "editionId": "box",
     "gameplay": true,
-    "releaseDate": "2025-09-30",
-    "editionId": "box"
+    "releaseDate": "2025-09-30"
   },
   "fall-death-dice": {
     "category": "accessories",
@@ -455,207 +455,207 @@
   "gamblers-chest-expansion": {
     "category": "content",
     "itemId": "expansion-gamblers-chest",
-    "releaseDate": "2023-11-24",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2023-11-24"
   },
   "black-knight-expansion": {
     "category": "content",
     "itemId": "expansion-black-knight",
-    "releaseDate": "2024-04-02",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2024-04-02"
   },
   "frogdog-expansion": {
     "category": "content",
     "itemId": "expansion-frogdog",
-    "releaseDate": "2024-07-26",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2024-07-26"
   },
   "screaming-god-expansion": {
     "category": "content",
     "itemId": "expansion-screaming-god",
-    "releaseDate": "2026-07-31",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2026-07-31"
   },
   "vignette-of-death-screaming-nukealope": {
     "category": "content",
     "itemId": "vignette-of-death-screaming-nukealope",
+    "editionId": "box",
     "gameplay": true,
-    "releaseDate": "2025-10-31",
-    "editionId": "box"
+    "releaseDate": "2025-10-31"
   },
   "pinup-screaming-god-armor": {
     "category": "content",
     "itemId": "pinup-screaming-god-armor",
-    "releaseDate": "2020-02-14",
-    "editionId": "first-run"
+    "editionId": "first-run",
+    "releaseDate": "2020-02-14"
   },
   "blushing-owl-photoresin": {
     "category": "content",
     "itemId": "blushing-owl",
-    "releaseDate": "2024-02-29",
-    "editionId": "encore"
+    "editionId": "encore",
+    "releaseDate": "2024-02-29"
   },
   "ringtail-vixen-wb": {
     "category": "content",
     "itemId": "ringtail-vixen",
-    "releaseDate": "2019-08-16",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2019-08-16"
   },
   "pinup-easter-twilight-knight": {
     "category": "content",
     "itemId": "pinup-easter-twilight-knight",
-    "releaseDate": "2018-04-02",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2018-04-02"
   },
   "plastic-halloween-pinup-twilight-knight": {
     "category": "content",
     "itemId": "pinup-halloween-special-twilight-knight",
-    "releaseDate": "2018-10-31",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2018-10-31"
   },
   "indomitable-survivor-fated-dagger-domino": {
     "category": "content",
     "itemId": "indomitable-survivor-fated-dagger-domino",
-    "releaseDate": "2025-09-30",
-    "editionId": "plastic"
+    "editionId": "plastic",
+    "releaseDate": "2025-09-30"
   },
   "indomitable-survivor-oblouk-shield-arco": {
     "category": "content",
     "itemId": "indomitable-survivor-oblouk-shield-arco",
-    "releaseDate": "2025-08-29",
-    "editionId": "plastic"
+    "editionId": "plastic",
+    "releaseDate": "2025-08-29"
   },
   "indomitable-survivor-poison-partisan-ritika": {
     "category": "content",
     "itemId": "indomitable-survivor-poison-partisan-ritika",
-    "releaseDate": "2025-05-30",
-    "editionId": "plastic"
+    "editionId": "plastic",
+    "releaseDate": "2025-05-30"
   },
   "indomitable-survivor-pulverizing-star-venus": {
     "category": "content",
     "itemId": "indomitable-survivor-pulverizing-star-venus",
-    "releaseDate": "2026-06-30",
-    "editionId": "plastic"
+    "editionId": "plastic",
+    "releaseDate": "2026-06-30"
   },
   "indomitable-survivor-toxicimitar-badar": {
     "category": "content",
     "itemId": "indomitable-survivor-toxicimitar-badar",
-    "releaseDate": "2025-08-29",
-    "editionId": "plastic"
+    "editionId": "plastic",
+    "releaseDate": "2025-08-29"
   },
   "indomitable-survivor-tyrant-slayer-scarlet": {
     "category": "content",
     "itemId": "indomitable-survivor-tyrant-slayer-scarlet",
-    "releaseDate": "2025-06-30",
-    "editionId": "plastic"
+    "editionId": "plastic",
+    "releaseDate": "2025-06-30"
   },
   "naked-cat-doctors": {
     "category": "content",
     "itemId": "cat-doctors",
-    "releaseDate": "2025-11-28",
-    "editionId": "plastic"
+    "editionId": "plastic",
+    "releaseDate": "2025-11-28"
   },
   "seed-pattern-ingama": {
     "category": "content",
     "itemId": "seed-pattern-survivor-ingama",
-    "releaseDate": "2026-01-30",
-    "editionId": "plastic"
+    "editionId": "plastic",
+    "releaseDate": "2026-01-30"
   },
   "seed-pattern-zaniyah": {
     "category": "content",
     "itemId": "seed-pattern-survivor-zaniyah",
-    "releaseDate": "2026-04-30",
-    "editionId": "plastic"
+    "editionId": "plastic",
+    "releaseDate": "2026-04-30"
   },
   "survivors-of-death-2": {
     "category": "content",
     "itemId": "set-survivors-of-death-2",
-    "releaseDate": "2025-08-29",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2025-08-29"
   },
   "wanderer-preacher": {
     "category": "content",
     "itemId": "wanderer-preacher",
-    "releaseDate": "2026-01-30",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2026-01-30"
   },
   "ashbloom-of-dedheim": {
     "category": "content",
     "itemId": "ashbloom-of-dedheim",
-    "releaseDate": "2025-10-31",
-    "editionId": "painters"
+    "editionId": "painters",
+    "releaseDate": "2025-10-31"
   },
   "deathmas-percival": {
     "category": "content",
     "itemId": "deathmas-percival",
-    "releaseDate": "2025-12-25",
-    "editionId": "plastic"
+    "editionId": "plastic",
+    "releaseDate": "2025-12-25"
   },
   "indomitable-survivor-heartleech-baselard-rene": {
     "category": "content",
     "itemId": "indomitable-survivor-heartleech-baselard-rene",
-    "releaseDate": "2026-02-27",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2026-02-27"
   },
   "snow-the-savior": {
     "category": "content",
     "itemId": "legendary-character-snow-the-savior",
-    "releaseDate": "2025-08-29",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2025-08-29"
   },
   "fade-pillar-survivor": {
     "category": "content",
     "itemId": "pillar-fade",
-    "releaseDate": "2025-08-29",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2025-08-29"
   },
   "pillar-forge-priest": {
     "category": "content",
     "itemId": "pillar-forge-priest",
-    "releaseDate": "2026-04-01",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2026-04-01"
   },
   "pillar-percival": {
     "category": "content",
     "itemId": "pillar-percival",
-    "releaseDate": "2025-09-30",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2025-09-30"
   },
   "pinup-warrior-of-the-sun-1": {
     "category": "content",
     "itemId": "pinup-warrior-of-the-sun",
-    "releaseDate": "2024-08-29",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2024-08-29"
   },
   "pinup-wet-nurse-1": {
     "category": "content",
     "itemId": "pinup-wet-nurse",
-    "releaseDate": "2024-08-29",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2024-08-29"
   },
   "wanderer-aeneas": {
     "category": "content",
     "itemId": "wanderer-aeneas",
-    "releaseDate": "2025-09-30",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2025-09-30"
   },
   "wanderer-death-drifter": {
     "category": "content",
     "itemId": "wanderer-death-drifter",
-    "releaseDate": "2025-09-30",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2025-09-30"
   },
   "wanderer-goth": {
     "category": "content",
     "itemId": "wanderer-goth",
-    "releaseDate": "2025-09-30",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2025-09-30"
   },
   "summer-grimmory": {
     "category": "content",
     "itemId": "pillar-summer-grimmory",
-    "releaseDate": "2025-06-30",
     "editionId": "first-run",
+    "releaseDate": "2025-06-30",
     "variantEditionIds": {
       "55277494075761": "encore"
     }
@@ -663,32 +663,32 @@
   "beyond-the-wall-1a": {
     "category": "content",
     "itemId": "beyond-the-wall",
-    "releaseDate": "2024-08-29",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2024-08-29"
   },
   "philosophy-of-death-gatherism": {
     "category": "content",
     "itemId": "philosophies-of-death-gatherism",
-    "releaseDate": "2025-09-30",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2025-09-30"
   },
   "people-of-the-sun-priestess-percival": {
     "category": "content",
     "itemId": "priestess-percival",
-    "releaseDate": "2025-11-28",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2025-11-28"
   },
   "stone-wrecker-1": {
     "category": "content",
     "itemId": "character-stone-wrecker",
-    "releaseDate": "2026-05-29",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2026-05-29"
   },
   "white-speaker-1": {
     "category": "content",
     "itemId": "white-speaker-koshka",
-    "releaseDate": "2024-08-29",
-    "editionId": "box"
+    "editionId": "box",
+    "releaseDate": "2024-08-29"
   },
   "frozen-survivor-cyclamen": {
     "category": "content",
@@ -1080,8 +1080,8 @@
   "naked-nightmare-ram": {
     "category": "content",
     "itemId": "nightmare-ram",
-    "materials": ["Resin"],
-    "editionId": "encore"
+    "editionId": "encore",
+    "materials": ["Resin"]
   },
   "naked-xmas-pinup-twilight-knight": {
     "category": "content",
@@ -1209,24 +1209,26 @@
   "forge-priest-1": {
     "category": "content",
     "itemId": "pillar-forge-priest",
-    "releaseDate": "2026-04-01",
+    "editionId": "box",
     "replaceUrl": true,
-    "editionId": "box"
+    "releaseDate": "2026-04-01"
   },
   "naked-pinups-of-death-2": {
     "category": "content",
     "itemId": "set-pinups-of-death-series-2",
+    "editionId": "naked",
     "materials": ["Plastic"],
-    "releaseDate": "2019-11-29",
-    "editionId": "naked"
+    "releaseDate": "2019-11-29"
   },
   "starting-survivor-set-copy": {
     "category": "bundles",
-    "itemId": "ultimate-starting-survivor-set-finale-edition"
+    "itemId": "starting-survivor-set-kingdom-death-monster-1-6-and-gamblers-chest",
+    "editionId": "2025"
   },
   "lantern-year-29-bundle": {
     "category": "bundles",
-    "itemId": "starting-survivor-set-kingdom-death-monster-1-6-and-gamblers-chest"
+    "itemId": "starting-survivor-set-kingdom-death-monster-1-6-and-gamblers-chest",
+    "editionId": "2023"
   },
   "sci-fi-dwelling-keeper": {
     "category": "content",
@@ -1277,8 +1279,8 @@
   "lagomorph-incubation": {
     "category": "content",
     "itemId": "lagomorph-incubation",
-    "materials": ["Photoresin"],
     "editionId": "first-run",
+    "materials": ["Photoresin"],
     "variantEditionIds": {
       "55159889330545": "first-run",
       "55159889363313": "encore"
@@ -1296,8 +1298,8 @@
   "white-speaker-bloodmage": {
     "category": "content",
     "itemId": "white-speaker-bloodmage",
-    "materials": ["Photoresin"],
     "editionId": "first-run",
+    "materials": ["Photoresin"],
     "variantEditionIds": {
       "52193423753585": "first-run",
       "52193423786353": "encore"
@@ -1306,8 +1308,8 @@
   "rain-stalker": {
     "category": "content",
     "itemId": "rain-stalker",
-    "materials": ["Photoresin"],
     "editionId": "first-run",
+    "materials": ["Photoresin"],
     "variantEditionIds": {
       "52193422377329": "first-run",
       "52193422442865": "encore"
@@ -3003,17 +3005,18 @@
   },
   "naked-forbidden-bundle": {
     "category": "bundles",
-    "itemId": "naked-forbidden-bundle"
+    "itemId": "naked-future-bundle",
+    "editionId": "2019"
   },
   "naked-future-2023": {
     "category": "bundles",
-    "itemId": "naked-future-2023",
-    "editionId": "plastic"
+    "itemId": "naked-future-bundle",
+    "editionId": "2023"
   },
   "naked-future-2024": {
     "category": "bundles",
-    "itemId": "naked-future-2024",
-    "editionId": "plastic"
+    "itemId": "naked-future-bundle",
+    "editionId": "2024"
   },
   "naked-future-bundle": {
     "category": "bundles",
@@ -3103,11 +3106,11 @@
   "white-speaker-bloodmage-preorder": {
     "category": "content",
     "itemId": "white-speaker-bloodmage",
+    "retired": "Released as /products/white-speaker-bloodmage; historical preorder listing.",
     "variantEditionIds": {
       "55254909026673": "first-run",
       "55254909059441": "encore"
-    },
-    "retired": "Released as /products/white-speaker-bloodmage; historical preorder listing."
+    }
   },
   "preorder-2025-adversaries-and-allies-bundle": {
     "category": "bundles",
@@ -3122,8 +3125,8 @@
   "naked-disciples-of-the-witch": {
     "category": "content",
     "itemId": "set-disciples-of-the-witch",
-    "releaseDate": "2026-10-30",
-    "editionId": "naked"
+    "editionId": "naked",
+    "releaseDate": "2026-10-30"
   },
   "golden-bat-t-shirt": {
     "category": "accessories",
@@ -3161,12 +3164,318 @@
   "lucy-of-dedheim-painters-scale": {
     "category": "content",
     "itemId": "lucy-of-dedheim",
-    "releaseDate": "2026-10-30",
-    "editionId": "painters"
+    "editionId": "painters",
+    "releaseDate": "2026-10-30"
   },
   "percival-1": {
     "category": "content",
     "itemId": "pillar-percival",
     "editionId": "promo"
+  },
+  "people-of-the-sun-ashbloom": {
+    "category": "content",
+    "itemId": "people-of-the-sun-ashbloom",
+    "variantEditionIds": {
+      "68756779565425": "first-run",
+      "68756779598193": "deathgrey",
+      "68756779630961": "encore"
+    }
+  },
+  "shadow-box-death-high-issue-one": {
+    "category": "content",
+    "itemId": "shadow-box-death-high-issue-one",
+    "variantEditionIds": {
+      "68957448995185": "first-run",
+      "68957448962417": "encore"
+    }
+  },
+  "kingdom-death-comic-death-high-issue-one": {
+    "category": "accessories",
+    "itemId": "death-high-1",
+    "variantEditionIds": {
+      "68974676410737": "allison",
+      "68974676443505": "simone",
+      "68974676476273": "dwelling-keeper",
+      "68988604186993": "simon"
+    }
+  },
+  "naked-future-2026": {
+    "category": "bundles",
+    "itemId": "naked-future-bundle",
+    "variantEditionIds": {
+      "68777643901297": "2026"
+    },
+    "editionId": "2026"
+  },
+  "people-of-the-sun-woe-grimmory": {
+    "category": "content",
+    "itemId": "woe-grimmory",
+    "editionId": "box",
+    "variantEditionIds": {
+      "68988651569521": "box"
+    }
+  },
+  "starting-survivor-bundle-all-regions": {
+    "category": "bundles",
+    "itemId": "starting-survivor-set"
+  },
+  "starting-survivor-bundle-au": {
+    "category": "bundles",
+    "itemId": "starting-survivor-set"
+  },
+  "starting-survivor-bundle-uk": {
+    "category": "bundles",
+    "itemId": "starting-survivor-set"
+  },
+  "starting-survivor-bundle-eu": {
+    "category": "bundles",
+    "itemId": "starting-survivor-set"
+  },
+  "kds-starting-survivor-bundle-1": {
+    "category": "bundles",
+    "itemId": "starting-survivor-bundle-sim",
+    "editionId": "sim"
+  },
+  "us-expansion-bundle": {
+    "category": "bundles",
+    "itemId": "expansion-of-death-vol-1-6",
+    "editionId": "1-6-2026"
+  },
+  "expansion-of-death-2026-bundle-au": {
+    "category": "bundles",
+    "itemId": "expansion-of-death-vol-1-6",
+    "editionId": "1-6-2026"
+  },
+  "expansion-of-death-2026-bundle-ca": {
+    "category": "bundles",
+    "itemId": "expansion-of-death-vol-1-6",
+    "editionId": "1-6-2026"
+  },
+  "expansion-of-death-2026-bundle-eu": {
+    "category": "bundles",
+    "itemId": "expansion-of-death-vol-1-6",
+    "editionId": "1-6-2026"
+  },
+  "expansion-of-death-2026-bundle-uk": {
+    "category": "bundles",
+    "itemId": "expansion-of-death-vol-1-6",
+    "editionId": "1-6-2026"
+  },
+  "test-bundle-us": {
+    "category": "bundles",
+    "itemId": "starting-survivor-set-kingdom-death-monster-1-6-and-gamblers-chest",
+    "editionId": "2026"
+  },
+  "all-in-one-bundle-uk": {
+    "category": "bundles",
+    "itemId": "starting-survivor-set-kingdom-death-monster-1-6-and-gamblers-chest",
+    "editionId": "2026"
+  },
+  "ultimate-starting-survivor-bundle-au": {
+    "category": "bundles",
+    "itemId": "starting-survivor-set-kingdom-death-monster-1-6-and-gamblers-chest",
+    "editionId": "2026"
+  },
+  "ultimate-starting-survivor-bundle-eu-1": {
+    "category": "bundles",
+    "itemId": "starting-survivor-set-kingdom-death-monster-1-6-and-gamblers-chest",
+    "editionId": "2026"
+  },
+  "anniversary-survivors-collection": {
+    "category": "bundles",
+    "itemId": "anniversary-survivors-collection",
+    "editionId": "box"
+  },
+  "survivors-of-death-bundle": {
+    "category": "bundles",
+    "itemId": "survivors-of-death-collection",
+    "editionId": "box"
+  },
+  "echoes-of-death-bundle": {
+    "category": "bundles",
+    "itemId": "echoes-of-death-collection",
+    "editionId": "box"
+  },
+  "indomitable-survivors-2026-collection": {
+    "category": "bundles",
+    "itemId": "indomitable-survivors-collection",
+    "editionId": "2026"
+  },
+  "kds-indomitable-survivor-collection": {
+    "category": "bundles",
+    "itemId": "indomitable-survivors-collection",
+    "editionId": "sim"
+  },
+  "indomitable-survivors-bundle": {
+    "category": "bundles",
+    "itemId": "indomitable-survivors-collection",
+    "editionId": "box"
+  },
+  "wanderer-bundle": {
+    "category": "bundles",
+    "itemId": "wanderer-collection",
+    "editionId": "box"
+  },
+  "wanderer-bundle-ca": {
+    "category": "bundles",
+    "itemId": "wanderer-collection",
+    "editionId": "box"
+  },
+  "wanderer-bundle-uk": {
+    "category": "bundles",
+    "itemId": "wanderer-collection",
+    "editionId": "box"
+  },
+  "wanderer-bundle-eu": {
+    "category": "bundles",
+    "itemId": "wanderer-collection",
+    "editionId": "box"
+  },
+  "wanderer-collection-au": {
+    "category": "bundles",
+    "itemId": "wanderer-collection",
+    "editionId": "box"
+  },
+  "seed-pattern-survivors-collection": {
+    "category": "bundles",
+    "itemId": "seed-pattern-survivors-collection",
+    "editionId": "2026"
+  },
+  "preorder-ultimate-core-game-terrain": {
+    "category": "content",
+    "itemId": "ultimate-core-terrain",
+    "editionId": "box"
+  },
+  "preorder-philosophy-starbound": {
+    "category": "content",
+    "itemId": "philosophies-of-death-starbound",
+    "editionId": "box"
+  },
+  "preorder-philosophy-heliocenterism": {
+    "category": "content",
+    "itemId": "philosophies-of-death-heliocenterism",
+    "editionId": "box"
+  },
+  "preorder-inverted-mountain-expansion": {
+    "category": "content",
+    "itemId": "expansion-inverted-mountain",
+    "editionId": "box"
+  },
+  "preorder-nightmare-ram-expansion": {
+    "category": "content",
+    "itemId": "expansion-nightmare-ram",
+    "editionId": "box"
+  },
+  "preorder-silver-city-expansion": {
+    "category": "content",
+    "itemId": "expansion-silver-city",
+    "editionId": "box"
+  },
+  "preorder-honeycomb-weaver-expansion": {
+    "category": "content",
+    "itemId": "expansion-honeycomb-weaver",
+    "editionId": "box"
+  },
+  "preorder-oblivion-mosquito-expansion": {
+    "category": "content",
+    "itemId": "expansion-oblivion-mosquito",
+    "editionId": "box"
+  },
+  "preorder-gryphon-expansion": {
+    "category": "content",
+    "itemId": "expansion-gryphon",
+    "editionId": "box"
+  },
+  "preorder-first-hero-expansion": {
+    "category": "content",
+    "itemId": "expansion-first-hero",
+    "editionId": "box"
+  },
+  "preorder-ivory-dragon-expansion": {
+    "category": "content",
+    "itemId": "expansion-ivory-dragon",
+    "editionId": "box"
+  },
+  "preorder-abyssal-woods-expansion": {
+    "category": "content",
+    "itemId": "expansion-abyssal-woods",
+    "editionId": "box"
+  },
+  "preorder-promos-of-death": {
+    "category": "content",
+    "itemId": "set-promos-of-death",
+    "editionId": "box"
+  },
+  "preorder-death-armor-dead-armor-expansion": {
+    "category": "content",
+    "itemId": "expansion-dead-armor",
+    "editionId": "box"
+  },
+  "preorder-pathfinders-of-death-kingdom-death-x-paizo-crossover": {
+    "category": "content",
+    "itemId": "set-pathfinders-of-death",
+    "editionId": "box"
+  },
+  "preorder-super-survivors": {
+    "category": "content",
+    "itemId": "vignette-of-death-super-survivors",
+    "editionId": "preorder"
+  },
+  "preorder-campaigns-of-death": {
+    "category": "content",
+    "itemId": "expansion-campaigns-of-death",
+    "editionId": "box"
+  },
+  "white-lion-armor-kit": {
+    "category": "content",
+    "itemId": "armor-kit-white-lion",
+    "editionId": "naked"
+  },
+  "naked-rawhide-armor-kit": {
+    "category": "content",
+    "itemId": "armor-kit-rawhide",
+    "editionId": "naked"
+  },
+  "naked-phoenix-armor-kit": {
+    "category": "content",
+    "itemId": "armor-kit-phoenix",
+    "editionId": "naked"
+  },
+  "naked-sunstalker-armor-kit": {
+    "category": "content",
+    "itemId": "armor-kit-cycloid-scale",
+    "editionId": "naked"
+  },
+  "screaming-sun-armor-lucy-hard-plastic-copy": {
+    "category": "content",
+    "itemId": "sunlantern-armor-aya",
+    "editionId": "box",
+    "replaceUrl": true
+  },
+  "sunlantern-armor-aya-painters-scale": {
+    "category": "content",
+    "itemId": "sunlantern-armor-aya",
+    "editionId": "painters",
+    "replaceUrl": true
+  },
+  "deathmas-cockroach-queen": {
+    "category": "content",
+    "itemId": "deathmas-cockroach-queen",
+    "replaceUrl": true,
+    "variantEditionIds": {
+      "42113274282167": "first-run",
+      "42113274314935": "deathgrey",
+      "42113274347703": "encore"
+    }
+  },
+  "kds-paleun": {
+    "category": "content",
+    "itemId": "indomitable-survivor-dashing-reaper-paleun",
+    "editionId": "sim"
+  },
+  "monster-1-3-token-sheets": {
+    "category": "accessories",
+    "itemId": "monster-1-3-token-sheets",
+    "editionId": "1-3"
   }
 }

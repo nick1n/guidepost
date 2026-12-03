@@ -16,6 +16,9 @@
 </script>
 
 <script lang="ts">
+  import Field from "#lib/components/ui/Field.svelte";
+  import MenuRow from "#lib/components/ui/MenuRow.svelte";
+  import Button from "#lib/components/ui/Button.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { Effect, Fiber } from "effect";
   import type { ResetError } from "#lib/app/delete-data.ts";
@@ -31,10 +34,10 @@
   import { getCurrencyPreferences } from "#lib/app/currency/preferences.svelte.ts";
   import { currencies, defaultEuroRate } from "#lib/app/currency/model.ts";
   import { getNotificationLog } from "#lib/app/notifications/notification-log.svelte.ts";
-  import Modal from "#lib/components/Modal.svelte";
+  import Modal from "#lib/components/ui/Modal.svelte";
   import DragHandle from "#lib/components/DragHandle.svelte";
-  import Select from "#lib/components/Select.svelte";
-  import ToggleButton from "#lib/components/ToggleButton.svelte";
+  import Select from "#lib/components/ui/Select.svelte";
+  import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
   import { MenuSession } from "./menu-session.ts";
   import { createSwipeDismiss } from "#lib/swipe-dismiss.svelte.ts";
   import MenuButton from "./MenuButton.svelte";
@@ -283,46 +286,47 @@
                 {/key}
               </button>
               <div class="group">
-                <button class="row" type="button" onclick={() => showView("account")}>
-                  <span class="row-icon i-material-symbols:account-circle-outline" aria-hidden="true"></span>
-                  <span class="copy"><strong>Guest</strong><span>User account</span></span>
-                  <span class="chevron i-material-symbols:chevron-right" aria-hidden="true"></span>
-                </button>
-                <button class="row" type="button" onclick={() => showView("settings")}>
-                  <span class="row-icon i-material-symbols:settings-outline" aria-hidden="true"></span>
-                  <span class="copy"><strong>Settings</strong><span>Display and gameplay options</span></span>
-                  <span class="chevron i-material-symbols:chevron-right" aria-hidden="true"></span>
-                </button>
-                <button
-                  class="row"
-                  type="button"
+                <MenuRow
+                  label="Guest"
+                  subtitle="User account"
+                  icon="i-material-symbols:account-circle-outline"
+                  chevron
+                  onclick={() => showView("account")}
+                />
+                <MenuRow
+                  label="Settings"
+                  subtitle="Display and gameplay options"
+                  icon="i-material-symbols:settings-outline"
+                  chevron
+                  onclick={() => showView("settings")}
+                />
+                <MenuRow
+                  label="Notification log"
+                  chevron
                   data-kind={notificationKind}
                   aria-describedby={notificationKind ? `${id}-notification-status` : undefined}
                   onclick={() => showView("notifications")}
                 >
-                  <span class="bell" aria-hidden="true">
-                    <span class="row-icon i-material-symbols:notifications-outline"></span>
-                    {#if notificationKind}
-                      <span class="log-dot"></span>
-                    {/if}
-                  </span>
-                  <span class="copy">
-                    <strong>
-                      Notification log
-                      <span class="count">{log.notices.length}</span>
-                    </strong>
+                  {#snippet leading()}
+                    <span class="bell" aria-hidden="true">
+                      <span class="row-icon i-material-symbols:notifications-outline"></span>
+                      {#if notificationKind}<span class="log-dot"></span>{/if}
+                    </span>
+                  {/snippet}
+                  {#snippet labelEnd()}
+                    <span class="count">{log.notices.length}</span>{/snippet}
+                  {#snippet detail()}
                     <span class="activity-detail">
                       <span class="latest">{latest?.message ?? "No activity yet"}</span>
                       {#if latest}<time datetime={new Date(latest.timestamp).toISOString()}>{dates.formatTime(latest.timestamp)}</time>{/if}
                     </span>
+                  {/snippet}
+                </MenuRow>
+                {#if notificationKind}
+                  <span class="visually-hidden" id={`${id}-notification-status`}>
+                    {notificationKind === "error" ? "Unread errors in the notification log" : "New activity in the notification log"}
                   </span>
-                  <span class="chevron i-material-symbols:chevron-right" aria-hidden="true"></span>
-                  {#if notificationKind}
-                    <span class="visually-hidden" id={`${id}-notification-status`}>
-                      {notificationKind === "error" ? "Unread errors in the notification log" : "New activity in the notification log"}
-                    </span>
-                  {/if}
-                </button>
+                {/if}
               </div>
             {/if}
             {#if page.route.id === "/kdm/collection"}
@@ -335,40 +339,36 @@
             {:else if view === "main" && menu.cardFiles}
               {@const files = menu.cardFiles}
               <div class="group" role="group" aria-label="Card files">
-                <button
-                  class="row"
-                  type="button"
+                <MenuRow
+                  label="Import card"
+                  subtitle="Restore a card from a .json file"
+                  icon="i-material-symbols:upload-file-outline"
                   disabled={!files.ready || files.importing || files.exporting}
                   aria-busy={files.importing}
                   onclick={files.import}
-                >
-                  <span class="row-icon i-material-symbols:upload-file-outline" aria-hidden="true"></span>
-                  <span class="copy"><strong>Import card</strong><span>Restore a card from a .json file</span></span>
-                </button>
-                <button
-                  class="row"
-                  type="button"
+                />
+                <MenuRow
+                  label="Export card"
+                  subtitle="Back up this card as .json"
+                  icon="i-material-symbols:download"
                   disabled={!files.ready || files.importing || files.exporting}
                   aria-busy={files.exporting}
                   onclick={files.export}
-                >
-                  <span class="row-icon i-material-symbols:download" aria-hidden="true"></span>
-                  <span class="copy"><strong>Export card</strong><span>Back up this card as .json</span></span>
-                </button>
+                />
               </div>
             {/if}
             {#if view === "main"}
               <nav class="navigation" aria-label="Site">
-                <a href={resolve("/")} onclick={(event) => onnavigate(event, resolve("/"))}>
+                <Button href={resolve("/")} onclick={(event: MouseEvent) => onnavigate(event, resolve("/"))}>
                   <span class="row-icon i-material-symbols:home-outline" aria-hidden="true"></span>Home
-                </a>
-                <button type="button" disabled={!fullscreenAvailable || fullscreenPending} onclick={toggleFullscreen}>
+                </Button>
+                <Button disabled={!fullscreenAvailable || fullscreenPending} onclick={toggleFullscreen}>
                   <span
                     class={["row-icon", fullscreen ? "i-material-symbols:fullscreen-exit" : "i-material-symbols:fullscreen"]}
                     aria-hidden="true"
                   ></span>
                   {fullscreenLabel}
-                </button>
+                </Button>
               </nav>
               {#if fullscreenError}<p class="error" role="alert">{fullscreenError}</p>{/if}
             {:else if view === "account"}
@@ -410,54 +410,58 @@
                 </div>
               {/if}
             {:else if view === "settings"}
-              <ToggleButton pressed={glass.enabled} onclick={() => glass.setEnabled(!glass.enabled)} style="margin-block-end: 0.75rem">
-                Glass effects
-              </ToggleButton>
-              <div class="preference">
-                <label for={`${id}-date-format`}>Date format</label>
-                <Select
-                  id={`${id}-date-format`}
-                  value={dates.dateFormat}
-                  onchange={(event) => dates.setDateFormat(event.currentTarget.value)}
-                >
-                  {#each dates.formats as format (format.value)}
-                    <option value={format.value}>{format.label}</option>
-                  {/each}
-                </Select>
-              </div>
-              <div class="preference">
-                <label for={`${id}-currency`}>Totals currency</label>
-                <Select
-                  id={`${id}-currency`}
-                  value={money.currency}
-                  onchange={(event) => money.setCurrency(event.currentTarget.value)}
-                  aria-describedby={`${id}-currency-description`}
-                >
-                  {#each currencies as currency (currency)}
-                    <option value={currency}>{currency} ({currencyNames.of(currency)})</option>
-                  {/each}
-                </Select>
-                <p id={`${id}-currency-description`} class="description rate-note">
-                  {#if money.date}
-                    {money.unavailable ? "Saved rates" : "Rates"}: {dates.formatDate(money.date)}
-                  {:else if money.pending}
-                    Updating exchange rates...
-                  {:else if money.currency === "USD" || money.currency === "EUR"}
-                    Default estimate: €1 = ${defaultEuroRate}
-                  {:else if money.unavailable}
-                    Exchange rates unavailable
-                  {:else}
-                    Rates load with your collection
-                  {/if}
-                </p>
+              <div class="preferences">
+                <ToggleButton pressed={glass.enabled} onclick={() => glass.setEnabled(!glass.enabled)}>Glass effects</ToggleButton>
+                <Field label="Date format" id={`${id}-date-format`}>
+                  {#snippet children({ id })}
+                    <Select {id} value={dates.dateFormat} onchange={(event) => dates.setDateFormat(event.currentTarget.value)}>
+                      {#each dates.formats as format (format.value)}
+                        <option value={format.value}>{format.label}</option>
+                      {/each}
+                    </Select>
+                  {/snippet}
+                </Field>
+                <Field label="Totals currency" id={`${id}-currency`}>
+                  {#snippet children({ id, describedBy })}
+                    <Select
+                      {id}
+                      value={money.currency}
+                      onchange={(event) => money.setCurrency(event.currentTarget.value)}
+                      aria-describedby={describedBy}
+                    >
+                      {#each currencies as currency (currency)}
+                        <option value={currency}>{currency} ({currencyNames.of(currency)})</option>
+                      {/each}
+                    </Select>
+                  {/snippet}
+                  {#snippet help()}
+                    <span class="rate-note">
+                      {#if money.date}
+                        {money.unavailable ? "Saved rates" : "Rates"}: {dates.formatDate(money.date)}
+                      {:else if money.pending}
+                        Updating exchange rates...
+                      {:else if money.currency === "USD" || money.currency === "EUR"}
+                        Default estimate: €1 = ${defaultEuroRate}
+                      {:else if money.unavailable}
+                        Exchange rates unavailable
+                      {:else}
+                        Rates load with your collection
+                      {/if}
+                    </span>
+                  {/snippet}
+                </Field>
               </div>
               <HuntSettings />
               <ShowdownSettings {onnavigate} />
               <div class="reset-settings">
-                <button class="reset" type="button" disabled={resetting} onclick={() => resetDialog.show()}>
-                  {resetting ? "Deleting saved data…" : "Reset saved data"}
-                </button>
-                <p class="description">Permanently delete all saved collections and settings from this browser.</p>
+                <Field>
+                  {#snippet children({ describedBy })}
+                    <Button variant="destructive" disabled={resetting} aria-describedby={describedBy} onclick={() => resetDialog.show()}>
+                      {resetting ? "Deleting saved data…" : "Reset saved data"}
+                    </Button>
+                  {/snippet}
+                  {#snippet help()}Permanently delete all saved collections and settings from this browser.{/snippet}
+                </Field>
                 {#if resetError}<p class="error" role="alert">{resetError}</p>{/if}
               </div>
             {/if}
@@ -637,13 +641,12 @@
     /* Keep the controls aligned to the sheet while letting the scrollbar use the end inset. */
     inline-size: min(100%, calc(100cqi - var(--space-menu) - var(--toggle-padding-inline)));
   }
-  .preference {
+  .preferences {
     display: grid;
-    margin-block-end: 1.25rem;
-    gap: 0.5rem;
+    gap: 1rem;
 
-    & label {
-      font-weight: var(--font-bold);
+    & > :global(button) {
+      justify-self: start;
     }
   }
   .reset-settings {
@@ -654,22 +657,9 @@
     border-block-start: var(--border-width) solid var(--grey-7);
   }
   .rate-note {
+    display: block;
     min-block-size: 1.25rem;
     line-height: var(--line-height-snug);
-  }
-  .reset {
-    min-block-size: 2.75rem;
-    padding: 0.5rem 0.875rem;
-    border: var(--border-width) solid var(--destructive);
-    border-radius: var(--radius-control);
-    background: var(--panel);
-    color: var(--destructive);
-    font-weight: var(--font-semibold);
-
-    &:is(:hover, :focus-visible):not(:disabled) {
-      background: var(--destructive);
-      color: var(--foreground);
-    }
   }
   .brand {
     --brand-border: var(--grey-7);
@@ -778,34 +768,27 @@
     border-radius: var(--radius-control);
     background: var(--panel);
   }
-  .brand,
-  .row {
+  .brand {
     display: flex;
     align-items: center;
     inline-size: 100%;
     min-block-size: 4rem;
-    padding: 0.875rem;
+    padding: calc(0.875rem - var(--border-width)) 0.875rem;
     gap: 0.75rem;
     text-align: start;
-  }
-  .row + .row {
-    border-block-start: var(--border-width) solid var(--grey-7);
-  }
-  .brand {
-    padding-block: calc(0.875rem - var(--border-width));
   }
   .row-icon {
     --size-icon: 1.5rem;
     flex: none;
     color: var(--accent);
   }
-  [data-kind] {
+  :is([data-kind], .group :global(.row[data-kind])) {
     --notice-color: var(--accent-blue);
   }
-  [data-kind="error"] {
+  :is([data-kind="error"], .group :global(.row[data-kind="error"])) {
     --notice-color: var(--destructive);
   }
-  [data-kind="success"] {
+  :is([data-kind="success"], .group :global(.row[data-kind="success"])) {
     --notice-color: var(--accent-green);
   }
   .bell {
@@ -824,11 +807,6 @@
     border: 0.125rem solid var(--card);
     border-radius: 50%;
     background: var(--notice-color);
-  }
-  .chevron {
-    --size-icon: 1.25rem;
-    flex: none;
-    color: var(--muted-foreground);
   }
   .activity-detail {
     display: flex;
@@ -858,16 +836,13 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-menu);
 
-    & :is(a, button) {
+    & > :global(:is(a, button)) {
       display: flex;
       align-items: center;
       justify-content: center;
       min-block-size: 3rem;
       padding: 0.5rem;
       gap: 0.5rem;
-      border: var(--border-width) solid var(--grey-7);
-      border-radius: var(--radius-control);
-      background: var(--card);
       font-size: var(--text-md);
     }
   }
@@ -977,12 +952,11 @@
     cursor: default;
     opacity: 0.5;
   }
-  :is(button, a) {
+  button {
     transition: var(--transition-colors);
   }
   @media (hover: hover) {
-    :is(.row, .back):hover:not(:disabled),
-    .navigation :is(a, button):hover {
+    .back:hover:not(:disabled) {
       background: var(--blue-9);
     }
     .brand:hover {

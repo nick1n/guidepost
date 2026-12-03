@@ -1,5 +1,7 @@
 <script lang="ts">
-  import Select from "#lib/components/Select.svelte";
+  import Field from "#lib/components/ui/Field.svelte";
+  import Button from "#lib/components/ui/Button.svelte";
+  import Select from "#lib/components/ui/Select.svelte";
   import { bodyTextColors, type Card } from "../card-model";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
   let {
@@ -27,14 +29,13 @@
 <div class="pair image-file">
   <div class="image-picker">
     <span id="background-image-label">Background image</span>
-    <button
-      type="button"
+    <Button
       aria-busy={editor.uploading}
       aria-labelledby="background-image-action background-image-label"
       onclick={() => imageInput?.click()}
     >
       <span id="background-image-action">{editor.image ? "Change image" : "Choose image"}</span>
-    </button>
+    </Button>
     <input type="file" accept="image/*" bind:this={imageInput} onchange={editor.upload} hidden />
     <span class="upload-status" role="status">{editor.uploading ? "Loading background image…" : ""}</span>
   </div>
@@ -46,86 +47,40 @@
   {@const image = editor.image}
   {@const [horizontal, vertical, scale, opacity] = editor.controls}
   {#snippet slider({ field, label, min, max }: (typeof editor.controls)[number])}
-    <label>
-      {label} ({image[field]}%)
-      <input
-        type="range"
-        {min}
-        {max}
-        value={image[field]}
-        aria-label={label}
-        oninput={(event) => editor.setImageControl(field, event.currentTarget.valueAsNumber)}
-      />
-    </label>
+    <Field {label} value={image[field] + "%"}>
+      {#snippet children({ id })}
+        <input
+          {id}
+          type="range"
+          {min}
+          {max}
+          value={image[field]}
+          aria-label={label}
+          oninput={(event) => editor.setImageControl(field, event.currentTarget.valueAsNumber)}
+        />
+      {/snippet}
+    </Field>
   {/snippet}
   <div class="pair">
     {@render slider(horizontal)}
     {@render slider(vertical)}
     {@render slider(scale)}
     {@render slider(opacity)}
-    <button class="reset-image" type="button" onclick={editor.reset}>Reset image</button>
-    <button class="remove-image" type="button" onclick={editor.remove}>Remove image</button>
+    <Button class="reset-image" onclick={editor.reset}>Reset image</Button>
+    <Button variant="destructive" onclick={editor.remove}>Remove image</Button>
   </div>
 {/if}
 
 <style>
-  button {
-    min-inline-size: var(--size-control);
-    min-block-size: var(--size-control);
-    padding: 0.5rem 1rem;
-    border: var(--border-width) solid var(--grey-4);
-    border-radius: var(--radius-control);
-    background: var(--panel);
-    color: var(--foreground);
-    font-weight: var(--font-bold);
-    transition: var(--transition-colors);
-
-    &:hover {
-      background: var(--card);
-    }
-  }
-
-  .remove-image {
-    border-color: var(--destructive);
-    background: var(--red-8);
-
-    &:is(:hover, :focus-visible) {
-      background: var(--red-7);
-    }
+  label {
+    display: grid;
+    align-content: start;
   }
 
   .pair {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
     gap: 0.75rem;
-  }
-
-  label {
-    display: grid;
-    align-content: start;
-    font-size: var(--text-md);
-    cursor: pointer;
-  }
-
-  input:not([type="checkbox"], [type="range"]) {
-    inline-size: 100%;
-    min-block-size: var(--size-control);
-    padding: 0.5rem 0.625rem;
-    border: var(--border-width) solid var(--grey-4);
-    border-radius: var(--radius-control);
-    background: var(--background);
-    font: inherit;
-    font-size: 1rem;
-    user-select: text;
-  }
-
-  input[type="color"] {
-    cursor: pointer;
-  }
-
-  input[type="range"] {
-    inline-size: 100%;
-    min-block-size: var(--size-control);
   }
 
   .image-picker {
@@ -147,7 +102,7 @@
     align-items: center;
   }
 
-  .reset-image {
+  .pair :global(.reset-image) {
     align-self: end;
   }
 

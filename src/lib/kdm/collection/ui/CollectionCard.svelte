@@ -159,19 +159,17 @@
 <article class={[badges.beta && !badges.gameplay && "beta-only"]} {@attach observe}>
   <h2>
     <HoldRipple
-      ontap={tapOwnership}
-      onhold={holdOwnership}
-      holdHint={hasOwned
-        ? "Click to own the selected edition. Hold or press Shift+Enter to remove ownership from all editions of this item."
-        : "Click to own the selected edition. Hold or press Shift+Enter to own all editions of this item."}
+      ontap={onToggle}
+      onhold={onHold}
+      holdHint="Click to collapse or expand this card. Hold or press Shift+Enter to collapse or expand all cards across every category."
     >
       {#snippet children(events, paint)}
         <button
-          class="ownership"
+          class="card-heading"
           type="button"
-          aria-label="Ownership of {item.name}"
-          aria-pressed={hasOwned}
-          disabled={!writable || (!hasOwned && !selected)}
+          aria-label={`${collapsed ? "Expand" : "Collapse"} ${item.name}`}
+          aria-expanded={!collapsed}
+          aria-controls={`card-body-${item.id}`}
           {...events}
         >
           {@render paint()}
@@ -188,26 +186,29 @@
               {/if}
             </span>
           </span>
-          <span class={["ownership-label", hasPartial && "partial"]}>{hasPartial ? "Partial" : "Owned"}</span>
+          <span class="card-chevron control-icon i-material-symbols:expand-more" aria-hidden="true"></span>
         </button>
       {/snippet}
     </HoldRipple>
     <HoldRipple
-      ontap={onToggle}
-      onhold={onHold}
-      holdHint="Click to collapse or expand this card. Hold or press Shift+Enter to collapse or expand all cards across every category."
+      ontap={tapOwnership}
+      onhold={holdOwnership}
+      holdHint={hasOwned
+        ? "Click to own the selected edition. Hold or press Shift+Enter to remove ownership from all editions of this item."
+        : "Click to own the selected edition. Hold or press Shift+Enter to own all editions of this item."}
     >
       {#snippet children(events, paint)}
         <button
-          class="card-heading"
+          class={["ownership", hasPartial && "partial"]}
           type="button"
-          aria-label={`${collapsed ? "Expand" : "Collapse"} ${item.name}`}
-          aria-expanded={!collapsed}
-          aria-controls={`card-body-${item.id}`}
+          aria-label="Ownership of {item.name}"
+          aria-pressed={hasOwned}
+          disabled={!writable || (!hasOwned && !selected)}
           {...events}
         >
           {@render paint()}
-          <span class="card-chevron control-icon i-material-symbols:expand-more" aria-hidden="true"></span>
+          <span class="ownership-label" aria-hidden="true" style:visibility={hasPartial ? "hidden" : "visible"}>Owned</span>
+          <span class="ownership-label" aria-hidden="true" style:visibility={hasPartial ? "visible" : "hidden"}>Partial</span>
         </button>
       {/snippet}
     </HoldRipple>
@@ -538,6 +539,7 @@
     gap: 0.5rem;
   }
   .card-chevron {
+    flex-shrink: 0;
     color: var(--muted-foreground);
     transition: rotate var(--duration-fast) var(--ease-standard);
   }
@@ -580,12 +582,14 @@
     background: var(--panel);
   }
   .card-heading {
-    display: grid;
+    display: flex;
     position: relative;
-    flex-shrink: 0;
-    place-items: center;
+    flex: 1;
+    align-items: center;
+    min-inline-size: 0;
     padding: var(--space-card);
-    border-inline-start: 1px solid color-mix(var(--foreground) 3%, transparent);
+    gap: 0.5rem;
+    text-align: start;
   }
   .card-title,
   .card-meta {
@@ -628,34 +632,29 @@
     min-inline-size: 0;
   }
   .ownership {
-    display: flex;
+    display: grid;
     position: relative;
-    flex: 1;
-    align-items: center;
-    min-inline-size: 0;
-    padding: var(--space-card);
-    gap: 0.5rem;
-    text-align: start;
+    flex-shrink: 0;
+    place-items: center;
+    padding: var(--space-card) 1.25rem;
+    border-inline-start: 1px solid color-mix(var(--foreground) 3%, transparent);
+    color: var(--grey-8);
+    font-weight: var(--font-bold);
+    font-size: 1rem;
+    &:focus-visible {
+      color: var(--muted-foreground);
+    }
+    &:is([aria-pressed="true"], .partial):not(:disabled) {
+      background: var(--accent);
+      color: var(--accent-foreground);
+    }
+    &:disabled {
+      color: transparent;
+      opacity: 1;
+    }
   }
   .ownership-label {
-    display: inline-block;
-    flex-shrink: 0;
-    padding: 0.25rem 0.5rem;
-    border: var(--border-width) solid var(--accent);
-    border-radius: var(--radius-control);
-    background: var(--accent);
-    color: var(--foreground);
-    font-weight: var(--font-bold);
-    font-size: var(--text-sm);
-    opacity: 0.05;
-    transition: opacity var(--duration-fast) var(--ease-standard);
-  }
-  .ownership[aria-pressed="true"] .ownership-label,
-  .ownership-label.partial {
-    opacity: 1;
-  }
-  .ownership:disabled .ownership-label {
-    opacity: 0;
+    grid-area: 1 / 1;
   }
   .edition-details {
     display: grid;
@@ -979,9 +978,6 @@
     cursor: default;
     opacity: 0.4;
   }
-  .ownership:disabled {
-    opacity: 1;
-  }
   button,
   a,
   summary,
@@ -992,17 +988,17 @@
   }
   @media (hover: hover) {
     .ownership:not(:disabled):hover,
-    .card-heading:hover,
-    .ownership:not(:disabled):hover .ownership-label {
+    .card-heading:hover {
       transition-duration: 0s;
     }
     button.badge:hover {
       background: var(--badge-fill);
     }
-    .ownership[aria-pressed="false"]:not(:disabled):hover .ownership-label:not(.partial) {
-      opacity: 0.5;
+    .ownership[aria-pressed="false"]:not(:disabled, .partial):hover {
+      background: var(--blue-8);
+      color: var(--accent);
     }
-    button:not(:disabled, .wish, .edition-label, .badge):hover,
+    button:not(:disabled, .wish, .edition-label, .badge, .ownership):hover,
     summary:hover,
     .edition:hover,
     .included-row:hover {

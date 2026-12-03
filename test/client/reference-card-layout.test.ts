@@ -1,4 +1,5 @@
 import { KD_ICONS } from "#lib/constants.ts";
+import { positionBody } from "#lib/kdm/edit/body-layout.ts";
 import { cardGeometry } from "#lib/kdm/edit/card-geometry.ts";
 import { layoutCard } from "#lib/kdm/edit/card-renderer.ts";
 import { cardFromTemplate } from "#lib/kdm/edit/templates.ts";
@@ -28,6 +29,22 @@ function measurementContext(widthRatio = 0.5) {
 }
 
 describe("reference card layout", () => {
+  it("measures finished lines only at the chosen Autofit size", () => {
+    const { context, measureText } = measurementContext();
+    const text = "alpha beta gamma";
+    const content = Array(8).fill(text).join("\n");
+    const { rows, diagnostics } = positionBody(context, {
+      ...cardFromTemplate("analyze"),
+      bodySizeStep: "Autofit",
+      availableHeight: 280,
+      content,
+    });
+
+    expect(diagnostics.size).toBeLessThan(42);
+    expect(rows.filter((row) => row.kind === "line")).toHaveLength(8);
+    expect(measureText.mock.calls.filter(([measured]) => measured === text)).toHaveLength(8);
+  });
+
   it("measures subtitle icons and emphasis at their rendered widths", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
