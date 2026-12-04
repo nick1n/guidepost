@@ -247,6 +247,15 @@ label {
   cursor: pointer;
 }
 
+.settings-group {
+  min-inline-size: 0;
+}
+
+.settings-group > legend {
+  font-weight: var(--font-bold);
+  font-size: var(--text-md);
+}
+
 select,
 textarea,
 input:where(

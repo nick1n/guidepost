@@ -5,10 +5,12 @@ export const saveButton = 'document.querySelector("main header button")';
 export const fits = '!document.querySelector(".status").textContent.trim()';
 
 export const controls = `
-  window.field = (name, tag = "input") => [...document.querySelectorAll("label")]
-    .find(label => label.textContent.trim() === name
-      || [...label.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim() === name))
-    ?.querySelector(tag);
+  window.field = (name, tag = "input") => {
+    const label = [...document.querySelectorAll("label")].find(label => label.textContent.trim() === name
+      || label.querySelector(":scope > .label-text")?.textContent.trim() === name
+      || [...label.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim() === name));
+    return label?.control?.matches(tag) ? label.control : label?.querySelector(tag);
+  };
   window.setValue = (element, value, event = "input") => {
     element.value = value;
     element.dispatchEvent(new Event(event, { bubbles: true }));

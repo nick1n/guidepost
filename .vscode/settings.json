@@ -169,6 +169,7 @@
     "ondismiss",
     "onexpand",
     "onhold",
+    "oninteract",
     "onnavigate",
     "onoutroend",
     "onoutrostart",

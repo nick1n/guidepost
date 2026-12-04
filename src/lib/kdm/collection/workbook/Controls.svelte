@@ -1,5 +1,6 @@
 <script lang="ts">
   import MenuRow from "#lib/components/ui/MenuRow.svelte";
+  import FilePicker from "#lib/components/ui/FilePicker.svelte";
   import { onDestroy } from "svelte";
   import { Effect, Fiber, Result } from "effect";
   import { getCollection } from "../state/collection.svelte.ts";
@@ -18,7 +19,7 @@
   const ready = $derived(collection.hasCatalog && collection.canWrite);
   const actions = getActions();
   const id = $props.id();
-  let input: HTMLInputElement;
+  let filePicker: FilePicker;
   let busy = $state(false);
   let error = $state("");
   let errorInReview = $state(false);
@@ -91,8 +92,7 @@
   }
 
   function chooseFile() {
-    input.value = "";
-    input.click();
+    filePicker.choose();
   }
 
   function importFile() {
@@ -100,10 +100,8 @@
     else chooseFile();
   }
 
-  function onchange() {
-    const file = input.files?.[0];
-    input.value = "";
-    if (!file || busy) return;
+  function selectFile(file: File) {
+    if (busy) return;
     clearReview();
     status = "Reading workbook…";
     onreview();
@@ -203,9 +201,9 @@
   }
 </script>
 
-<input bind:this={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" {onchange} hidden />
+<FilePicker bind:this={filePicker} accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onselect={selectFile} />
 {#if showButtons}
-  <div class="group">
+  <div class="menu-group">
     <MenuRow
       label="Import workbook"
       subtitle="Merge a collection .xlsx file"
@@ -281,13 +279,6 @@
 {/if}
 
 <style>
-  .group {
-    margin-block-end: 1rem;
-    overflow: hidden;
-    border: var(--border-width) solid var(--grey-7);
-    border-radius: var(--radius-control);
-    background: var(--panel);
-  }
   small,
   p {
     color: var(--muted-foreground);

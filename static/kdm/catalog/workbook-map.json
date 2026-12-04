@@ -6017,7 +6017,7 @@
       "sheet": "Shirt Catalog",
       "row": 4,
       "name": "Kickstarter 1.0 Despair Shirt",
-      "primary": { "category": "accessories", "contentId": "shirt-kickstarter-1-0-despair", "editionId": "item" }
+      "primary": { "category": "accessories", "contentId": "shirt-kickstarter-1-0-despair", "editionId": "original" }
     },
     {
       "sheet": "Shirt Catalog",
@@ -6113,7 +6113,7 @@
       "sheet": "Shirt Catalog",
       "row": 20,
       "name": "Lantern 10 Shirt (2020)",
-      "primary": { "category": "accessories", "contentId": "shirt-lantern-10", "editionId": "item" }
+      "primary": { "category": "accessories", "contentId": "shirt-lantern-10", "editionId": "original" }
     },
     {
       "sheet": "Shirt Catalog",
@@ -6131,7 +6131,7 @@
       "sheet": "Shirt Catalog",
       "row": 23,
       "name": "Crimson Croc Shirt (2022)",
-      "primary": { "category": "accessories", "contentId": "shirt-crimson-croc", "editionId": "item" }
+      "primary": { "category": "accessories", "contentId": "shirt-crimson-croc", "editionId": "original" }
     },
     {
       "sheet": "Shirt Catalog",
@@ -6155,7 +6155,7 @@
       "sheet": "Shirt Catalog",
       "row": 27,
       "name": "Bone Eater Shirt (2023)",
-      "primary": { "category": "accessories", "contentId": "shirt-bone-eater", "editionId": "item" }
+      "primary": { "category": "accessories", "contentId": "shirt-bone-eater", "editionId": "original" }
     },
     {
       "sheet": "Shirt Catalog",
@@ -6179,7 +6179,7 @@
       "sheet": "Dice Catalog",
       "row": 4,
       "name": "Black Friday Death Dice",
-      "primary": { "category": "accessories", "contentId": "dice-black-friday", "editionId": "item" }
+      "primary": { "category": "accessories", "contentId": "dice-black-friday", "editionId": "original" }
     },
     {
       "sheet": "Dice Catalog",
@@ -6191,7 +6191,7 @@
       "sheet": "Dice Catalog",
       "row": 6,
       "name": "Classic Death Dice",
-      "primary": { "category": "accessories", "contentId": "dice-classic", "editionId": "item" }
+      "primary": { "category": "accessories", "contentId": "dice-classic", "editionId": "original" }
     },
     {
       "sheet": "Dice Catalog",
@@ -6203,7 +6203,7 @@
       "sheet": "Dice Catalog",
       "row": 8,
       "name": "Fall Death Dice",
-      "primary": { "category": "accessories", "contentId": "dice-fall", "editionId": "item" }
+      "primary": { "category": "accessories", "contentId": "dice-fall", "editionId": "original" }
     },
     {
       "sheet": "Dice Catalog",
@@ -6227,7 +6227,7 @@
       "sheet": "Dice Catalog",
       "row": 12,
       "name": "Squire Death Dice",
-      "primary": { "category": "accessories", "contentId": "dice-squire", "editionId": "item" }
+      "primary": { "category": "accessories", "contentId": "dice-squire", "editionId": "original" }
     },
     {
       "sheet": "Dice Catalog",
@@ -6251,7 +6251,7 @@
       "sheet": "Dice Catalog",
       "row": 16,
       "name": "Golden Bat Death Dice",
-      "primary": { "category": "accessories", "contentId": "dice-golden-bat", "editionId": "item" }
+      "primary": { "category": "accessories", "contentId": "dice-golden-bat", "editionId": "original" }
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { template, title, dialog, saveButton, controls } from "./support/reference-card.mts";
+﻿import { template, title, dialog, saveButton, controls } from "./support/reference-card.mts";
 import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
@@ -20,27 +20,35 @@ await runBrowser(
             }, reject));
           })
         : createBitmap(source, ...args);
-      window.uploadImage = async name => {
+      window.uploadImage = async (name, drop = false) => {
         const source = document.createElement("canvas");
         source.width = source.height = 10;
         const blob = await new Promise(resolve => source.toBlob(resolve));
         const transfer = new DataTransfer();
         transfer.items.add(new File([blob], name, { type: blob.type }));
+        if (drop) {
+          const button = document.getElementById("background-image-action").closest("button");
+          const drag = type => button.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+          const accepted = !drag("dragover");
+          await new Promise(requestAnimationFrame);
+          const highlighted = button.classList.contains("file-picker-dragging");
+          return !drag("drop") && accepted && highlighted;
+        }
         const picker = document.querySelector('input[accept="image/*"]');
         picker.files = transfer.files;
         picker.dispatchEvent(new Event("change", { bubbles: true }));
       };
       setSelect("Body background", "Custom");
     `);
-    await evaluate('uploadImage("kept.png")');
+    assert(await evaluate('uploadImage("kept.png", true)'), "Dropping a file on the picker uses the image upload path");
     await waitFor('pendingImages.has("kept.png")');
     assert(
-      await evaluate('document.querySelector(".upload-status").textContent.includes("Loading background image")'),
+      await evaluate('document.querySelector(".file-status").textContent.includes("Loading background image")'),
       "The image picker reports a pending decode",
     );
     await evaluate('applyTemplate("glass-mask"); chooseTemplateAction("Keep my edits")');
     await evaluate('pendingImages.get("kept.png")()');
-    await waitFor('document.querySelector(".image-filename")?.textContent === "kept.png"');
+    await waitFor('document.querySelector(".file-name")?.textContent === "kept.png"');
     assert(await evaluate('decoded.get("kept.png").width === 10'), "Keeping edits lets a pending image finish on the new template");
 
     await settle(".workspace dialog");
@@ -56,7 +64,7 @@ await runBrowser(
     await send("Input.dispatchMouseEvent", { type: "mouseWheel", ...moved, deltaX: 0, deltaY: -100 });
     assert(
       await evaluate(`["Horizontal position", "Vertical position", "Scale"]
-        .every(name => Number(document.querySelector('input[aria-label="' + name + '"]').value) > (name === "Scale" ? 100 : 0))`),
+        .every(name => Number(field(name, "input[type=range]").value) > (name === "Scale" ? 100 : 0))`),
       "Dragging and wheel zoom update the image controls",
     );
 
@@ -65,7 +73,7 @@ await runBrowser(
       const bounds = canvas.getBoundingClientRect.bind(canvas);
       const capture = canvas.setPointerCapture;
       const { left, top, width } = bounds();
-      const horizontal = document.querySelector('input[aria-label="Horizontal position"]');
+      const horizontal = field("Horizontal position", "input[type=range]");
       const startX = Number(horizontal.value);
       let boundsReads = 0;
       canvas.getBoundingClientRect = () => {
@@ -99,7 +107,7 @@ await runBrowser(
     await evaluate('pendingImages.get("replaced.png")()');
     await waitFor('decoded.get("replaced.png")?.width === 0');
     assert(
-      await evaluate('decoded.get("kept.png").width === 0 && !document.querySelector(".image-filename")'),
+      await evaluate('decoded.get("kept.png").width === 0 && !document.querySelector(".file-name")'),
       "Replacing the card closes its bitmap and disposes of an upload that finishes afterward",
     );
 

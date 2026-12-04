@@ -450,7 +450,8 @@
   },
   "fall-death-dice": {
     "category": "accessories",
-    "itemId": "dice-fall"
+    "itemId": "dice-fall",
+    "editionId": "original"
   },
   "gamblers-chest-expansion": {
     "category": "content",
@@ -2828,7 +2829,8 @@
   },
   "black-friday-death-dice": {
     "category": "accessories",
-    "itemId": "dice-black-friday"
+    "itemId": "dice-black-friday",
+    "editionId": "original"
   },
   "black-out-dice": {
     "category": "accessories",
@@ -2836,7 +2838,8 @@
   },
   "classic-death-die": {
     "category": "accessories",
-    "itemId": "dice-classic"
+    "itemId": "dice-classic",
+    "editionId": "original"
   },
   "easter-death-dice": {
     "category": "accessories",
@@ -2844,7 +2847,8 @@
   },
   "golden-bat-hunter-death-dice": {
     "category": "accessories",
-    "itemId": "dice-golden-bat"
+    "itemId": "dice-golden-bat",
+    "editionId": "original"
   },
   "halloween-death-dice": {
     "category": "accessories",
@@ -2864,7 +2868,8 @@
   },
   "squire-dice": {
     "category": "accessories",
-    "itemId": "dice-squire"
+    "itemId": "dice-squire",
+    "editionId": "original"
   },
   "summer-death-dice": {
     "category": "accessories",
@@ -2880,11 +2885,13 @@
   },
   "bone-eater-t-shirt": {
     "category": "accessories",
-    "itemId": "shirt-bone-eater"
+    "itemId": "shirt-bone-eater",
+    "editionId": "original"
   },
   "crimson-croc-t-shirt": {
     "category": "accessories",
-    "itemId": "shirt-crimson-croc"
+    "itemId": "shirt-crimson-croc",
+    "editionId": "original"
   },
   "dragon-king-t-shirt": {
     "category": "accessories",
@@ -2896,7 +2903,8 @@
   },
   "dungeon-deck-t-shirt": {
     "category": "accessories",
-    "itemId": "shirt-dungeon-deck"
+    "itemId": "shirt-dungeon-deck",
+    "editionId": "original"
   },
   "gambler-t-shirt": {
     "category": "accessories",
@@ -2916,11 +2924,13 @@
   },
   "ivory-dragon-t-shirt-gc-copy": {
     "category": "accessories",
-    "itemId": "shirt-ivory-dragon"
+    "itemId": "shirt-ivory-dragon",
+    "editionId": "original"
   },
   "despair-t-shirt": {
     "category": "accessories",
-    "itemId": "shirt-kickstarter-1-0-despair"
+    "itemId": "shirt-kickstarter-1-0-despair",
+    "editionId": "original"
   },
   "killenium-butcher-t-shirt": {
     "category": "accessories",
@@ -2928,11 +2938,13 @@
   },
   "lantern-10-t-shirt": {
     "category": "accessories",
-    "itemId": "shirt-lantern-10"
+    "itemId": "shirt-lantern-10",
+    "editionId": "original"
   },
   "parasite-queen-t-shirt": {
     "category": "accessories",
-    "itemId": "shirt-parasite-queen"
+    "itemId": "shirt-parasite-queen",
+    "editionId": "original"
   },
   "pariah-t-shirt": {
     "category": "accessories",
@@ -2948,7 +2960,8 @@
   },
   "screaming-nukealope-t-shirt": {
     "category": "accessories",
-    "itemId": "shirt-screaming-nukealope"
+    "itemId": "shirt-screaming-nukealope",
+    "editionId": "original"
   },
   "titan-bee-t-shirt": {
     "category": "accessories",
@@ -2996,7 +3009,8 @@
   },
   "ultimate-showdown-board": {
     "category": "accessories",
-    "itemId": "ultimate-showdown-board"
+    "itemId": "ultimate-showdown-board",
+    "editionId": "original"
   },
   "expansion-of-death-vol-1-6": {
     "category": "bundles",
@@ -3025,11 +3039,13 @@
   },
   "pinups-of-death-1-5-bundle": {
     "category": "bundles",
-    "itemId": "pinups-of-death-collection"
+    "itemId": "pinups-of-death-collection",
+    "editionId": "1-5"
   },
   "core-game-bundle": {
     "category": "bundles",
-    "itemId": "starting-survivor-set"
+    "itemId": "starting-survivor-set",
+    "editionId": "2023"
   },
   "preorder-screaming-god-expansion": {
     "category": "content",
@@ -3217,19 +3233,23 @@
   },
   "starting-survivor-bundle-all-regions": {
     "category": "bundles",
-    "itemId": "starting-survivor-set"
+    "itemId": "starting-survivor-set",
+    "editionId": "2023"
   },
   "starting-survivor-bundle-au": {
     "category": "bundles",
-    "itemId": "starting-survivor-set"
+    "itemId": "starting-survivor-set",
+    "editionId": "2023"
   },
   "starting-survivor-bundle-uk": {
     "category": "bundles",
-    "itemId": "starting-survivor-set"
+    "itemId": "starting-survivor-set",
+    "editionId": "2023"
   },
   "starting-survivor-bundle-eu": {
     "category": "bundles",
-    "itemId": "starting-survivor-set"
+    "itemId": "starting-survivor-set",
+    "editionId": "2023"
   },
   "kds-starting-survivor-bundle-1": {
     "category": "bundles",

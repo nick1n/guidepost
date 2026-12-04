@@ -51,8 +51,15 @@ Native fields use the defaults in [app.css](../src/app.css). Use scoped CSS for 
 Shared app controls live in the [UI components folder](../src/lib/components/ui/).
 Use [Field](../src/lib/components/ui/Field.svelte) for a control with a visible label, supporting text, or a value readout.
 Pass the snippet's `id` to the control and use `describedBy` for its `aria-describedby` when the field has help text.
+Pass `inline` for checkbox fields with the control beside its label.
 Use [Button](../src/lib/components/ui/Button.svelte) for standard actions and choose a `primary` or `destructive` variant where appropriate.
 Pass `href` to Button for navigation that needs the same appearance.
+Use [SegmentedControl](../src/lib/components/ui/SegmentedControl.svelte) for a short single-choice group with visible options and native radio keyboard behavior.
+Use [Slider](../src/lib/components/ui/Slider.svelte) for a labeled numeric range with a visible value.
+Use [FilePicker](../src/lib/components/ui/FilePicker.svelte) for single-file selection. Provide button content or call `choose()` from an existing menu action.
+Set `dropHint` to enable dropping a file on the button. The caller supplies the current filename and busy state when needed.
+Use [Accordion](../src/lib/components/ui/Accordion.svelte) for expandable sections with a native summary and shared focus and chevron styling.
+Use `settings-group` on settings fieldsets to share legend styling.
 
 ### Selectors and markup
 

@@ -31,6 +31,8 @@ See the [project layout](docs/development.md#project-layout) for data and test d
 
 ## Code conventions
 
+- Before adding a schema field, check the existing schema, its readers and writers, and a comparable record. Use the existing model
+  when it can represent the requested data. Propose a schema change only after identifying the specific requirement the existing model cannot meet.
 - Infer types unless annotations clarify a contract or prevent incorrect widening. Avoid redundant names and nested ternaries.
 - Keep single-component constants local and shared constants with their consumers; check `src/lib/constants.ts` before adding a constants module.
 - Use Svelte 5 runes, callback props, class arrays, and scoped CSS. UnoCSS is for icons; do not add utility layout systems.

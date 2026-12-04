@@ -9,6 +9,7 @@
 
 <script lang="ts">
   import Button from "#lib/components/ui/Button.svelte";
+  import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
   import { beforeNavigate } from "$app/navigation";
   import { onDestroy, onMount, untrack } from "svelte";
   import { Effect, Fiber } from "effect";
@@ -118,6 +119,8 @@
   });
   let tagsOpen = $state(false);
   let allTagsOpen = $state(false);
+  const canShowAllTags = $derived(browsing.category === "content" && browsing.allTags.length > 0);
+  const showAllTags = $derived(canShowAllTags && allTagsOpen);
   const writable = $derived(collection.canWrite);
   const cards = new CollectionCards(entries);
   onDestroy(() => {
@@ -240,7 +243,7 @@
         <div class="search-commands">
           {#if browsing.hasSearch}
             <Button class="mark-latest" onclick={markLatestOwned} disabled={!writable || !browsing.latestUnowned.length}>
-              Mark latest editions owned
+              Mark all as owned
             </Button>
           {/if}
           <Button
@@ -286,11 +289,17 @@
           </section>
         {/if}
         <div class="search-actions">
-          <Button class="tag-heading" aria-expanded={tagsOpen} aria-controls="tag-browser" onclick={() => (tagsOpen = !tagsOpen)}>
+          <ToggleButton
+            class="tag-heading"
+            pressed={tagsOpen}
+            aria-expanded={tagsOpen}
+            aria-controls="tag-browser"
+            onclick={() => (tagsOpen = !tagsOpen)}
+          >
             <span class="tag-icon control-icon i-material-symbols:label-outline" aria-hidden="true"></span>
             <strong class="tag-title">Tags</strong>
             <span class="tag-chevron control-icon i-material-symbols:expand-more" aria-hidden="true"></span>
-          </Button>
+          </ToggleButton>
           <Button
             class="collapse-all"
             aria-label={cards.allCollapsed ? "Expand all" : "Collapse all"}
@@ -311,20 +320,18 @@
     </div>
     <div class="tag-body" id="tag-browser" hidden={!tagsOpen}>
       {#if tagsOpen}
-        {#if browsing.cloudTags.length}
-          <fieldset class="tag-cloud">
-            <legend class="visually-hidden">Filter by tags</legend>
-            {#each browsing.cloudTags as option (option.tag)}
-              {@render tagButton(option.tag, tagWeight(option.count, browsing.tags[0]?.count ?? 0))}
-            {/each}
-          </fieldset>
-        {/if}
-        {#if browsing.category === "content" && browsing.allTags.length}
-          <details class="more-tags" bind:open={allTagsOpen}>
-            <summary class="more-heading">
-              All tags<span class="more-chevron control-icon i-material-symbols:expand-more" aria-hidden="true"></span>
-            </summary>
-            {#if allTagsOpen}
+        {#if canShowAllTags}
+          <ToggleButton
+            class="full-width"
+            pressed={showAllTags}
+            aria-expanded={showAllTags}
+            aria-controls="all-tags"
+            onclick={() => (allTagsOpen = !allTagsOpen)}
+          >
+            All tags
+          </ToggleButton>
+          <div id="all-tags" hidden={!showAllTags}>
+            {#if showAllTags}
               <fieldset class="tag-list">
                 <legend class="visually-hidden">All tags</legend>
                 {#each browsing.allTags as option (option.tag)}
@@ -332,7 +339,15 @@
                 {/each}
               </fieldset>
             {/if}
-          </details>
+          </div>
+        {/if}
+        {#if !showAllTags && browsing.cloudTags.length}
+          <fieldset class="tag-cloud">
+            <legend class="visually-hidden">Filter by tags</legend>
+            {#each browsing.cloudTags as option (option.tag)}
+              {@render tagButton(option.tag, tagWeight(option.count, browsing.tags[0]?.count ?? 0))}
+            {/each}
+          </fieldset>
         {/if}
         {#if !browsing.tags.length}<p>No tags are listed for this category.</p>{/if}
       {/if}
@@ -814,12 +829,6 @@
     grid-row: 2;
     grid-column: 1 / -1;
   }
-  .search-actions :global(.tag-heading),
-  .more-heading {
-    display: flex;
-    align-items: center;
-    font-size: var(--text-md);
-  }
   .search-actions {
     display: flex;
     grid-row: 1;
@@ -827,42 +836,24 @@
     gap: 0.5rem;
   }
   .search-actions :global(.tag-heading) {
-    padding: 0.5rem;
     gap: 0.375rem;
+    font-size: var(--text-md);
   }
   .tag-icon {
     display: none;
   }
-  .more-heading {
-    justify-content: space-between;
-    min-block-size: var(--size-control);
-    padding-inline: 0.25rem;
-    gap: 0.75rem;
-    border-radius: var(--radius-control);
-    background: var(--grey-9);
-    color: var(--muted-foreground);
-    list-style: none;
-    cursor: pointer;
-
-    &::-webkit-details-marker {
-      display: none;
-    }
-  }
   .tag-icon,
-  .tag-chevron,
-  .more-chevron {
+  .tag-chevron {
     flex-shrink: 0;
     color: var(--muted-foreground);
   }
   .tag-title {
     flex: 1;
   }
-  .tag-chevron,
-  .more-chevron {
+  .tag-chevron {
     transition: rotate var(--duration-fast) var(--ease-standard);
   }
-  .search-actions :global(.tag-heading[aria-expanded="true"] .tag-chevron),
-  .more-tags[open] .more-chevron {
+  .search-actions :global(.tag-heading[aria-expanded="true"] .tag-chevron) {
     rotate: 180deg;
   }
   .tag-body {
@@ -876,6 +867,9 @@
     &[hidden] {
       display: none;
     }
+  }
+  .tag-body > :global(.toggle-button) {
+    font-size: inherit;
   }
   .tag-body p {
     color: var(--muted-foreground);
@@ -896,7 +890,6 @@
   }
   .tag-cloud {
     justify-content: center;
-    padding-block: 1rem;
   }
   .tag-list {
     max-block-size: 20rem;
@@ -936,7 +929,7 @@
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
   }
-  :is(.more-heading, .cloud-tag, .active-tag):focus-visible {
+  :is(.cloud-tag, .active-tag):focus-visible {
     outline: var(--border-width) solid var(--accent);
     outline-offset: 3px;
   }
@@ -993,7 +986,6 @@
     opacity: 0.4;
   }
   button,
-  summary,
   input {
     transition: var(--transition-colors);
   }
@@ -1001,8 +993,7 @@
     .clear-text:hover {
       color: var(--accent);
     }
-    button:not(:disabled, .cloud-tag, .clear-text):hover,
-    summary:hover {
+    button:not(:disabled, .cloud-tag, .clear-text):hover {
       background: var(--blue-8);
       color: var(--accent);
     }
@@ -1012,10 +1003,6 @@
     .active-tag:not(:disabled):hover,
     input[type="search"]:hover {
       border-color: var(--accent);
-    }
-    .search-actions :global(.tag-heading:hover :is(.tag-icon, .tag-chevron)),
-    summary:hover .more-chevron {
-      color: var(--accent);
     }
     .cloud-tag:not(:disabled):hover {
       z-index: 1;

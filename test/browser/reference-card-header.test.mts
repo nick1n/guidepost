@@ -13,7 +13,7 @@ await runBrowser(
     );
     assert(
       await evaluate(
-        '!headerSection.open && headerSection.querySelector(".section-selection").textContent.trim() === "Ability, The Watcher"',
+        '!headerSection.open && headerSection.querySelector(".section-selection").textContent.trim() === "The Watcher, Ability"',
       ),
       "Card header starts collapsed and summarizes the preset and ribbon",
     );
@@ -37,7 +37,7 @@ await runBrowser(
     );
     await evaluate('setSelect("Text alignment", "left"); setSelect("Ribbon banner", "None")');
     assert(
-      await evaluate('headerSection.querySelector(".section-selection").textContent.trim() === "Ability"'),
+      await evaluate('headerSection.querySelector(".section-selection").textContent.trim() === "None, Ability"'),
       "Removing the ribbon updates the Card header summary",
     );
     await viewport(390, 844);
@@ -128,6 +128,15 @@ await runBrowser(
       document.querySelector(".watermark-menu summary").click();
       watermarkOption("Strain").focus();
     `);
+    assert(
+      await evaluate(`(() => {
+        const trigger = document.querySelector(".watermark-menu[open] summary");
+        if (!trigger) return false;
+        const style = getComputedStyle(trigger);
+        return style.borderBottomLeftRadius === "0px" && style.borderBottomRightRadius === "0px";
+      })()`),
+      "The open watermark trigger has square corners where it joins the options panel",
+    );
     await key("Escape");
     assert(
       await evaluate(`document.activeElement.matches(".watermark-menu summary")

@@ -23,7 +23,7 @@ await runBrowser(
         await activateMenuButton("Settings");
         await waitFor("document.querySelector('.reset-settings button')");
         await evaluate(
-          `[...document.querySelectorAll('dialog[data-swipe-ignore] button')].find(b=>b.textContent.trim()===${JSON.stringify(label)}).click()`,
+          `document.querySelector('dialog[data-swipe-ignore] input[type="radio"][value="${label.toLowerCase()}"]').labels[0].click()`,
         );
         await evaluate("document.querySelector('.reset-settings button').click()");
         await waitFor("document.querySelector('dialog:modal')");

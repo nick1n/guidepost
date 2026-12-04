@@ -52,6 +52,10 @@ export default defineConfig({
     "i-material-symbols:link-off",
     "i-material-symbols:arrow-outward",
     "i-material-symbols:do-not-disturb-on",
+    "i-material-symbols:account-circle-outline",
+    "i-material-symbols:settings-outline",
+    "i-material-symbols:upload-file-outline",
+    "i-material-symbols:download",
   ],
   presets: [
     presetIcons({

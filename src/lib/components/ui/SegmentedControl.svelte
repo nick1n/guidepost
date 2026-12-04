@@ -1,0 +1,83 @@
+<script lang="ts" generics="Value extends string">
+  let {
+    label,
+    options,
+    value,
+    onselect,
+  }: {
+    label: string;
+    options: readonly { value: Value; label: string; minBlockSize?: string }[];
+    value: Value;
+    onselect: (value: Value) => void;
+  } = $props();
+
+  const name = $props.id();
+</script>
+
+<fieldset class="settings-group">
+  <legend>{label}</legend>
+  <div class="segments">
+    {#each options as option (option.value)}
+      <label style:min-block-size={option.minBlockSize}>
+        <input
+          class="visually-hidden"
+          type="radio"
+          {name}
+          value={option.value}
+          checked={option.value === value}
+          onchange={() => onselect(option.value)}
+        />
+        {option.label}
+      </label>
+    {/each}
+  </div>
+</fieldset>
+
+<style>
+  .segments {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  label {
+    display: grid;
+    flex: 1 1 3.5rem;
+    place-items: center;
+    min-block-size: var(--size-control);
+    padding: 0.5rem;
+    border: var(--border-width) solid var(--grey-7);
+    border-radius: var(--radius-control);
+    background: var(--panel);
+    color: var(--foreground);
+    font-weight: var(--font-bold);
+    font-size: var(--text-sm);
+    text-align: center;
+    transition: var(--transition-colors);
+
+    &:where(:has(:checked)) {
+      border-color: var(--accent);
+      background: var(--blue-7);
+    }
+
+    &:where(:has(:focus-visible)) {
+      outline: var(--border-width) solid var(--accent);
+      outline-offset: var(--border-width);
+    }
+  }
+  @media (hover: hover) {
+    label:hover {
+      border-color: var(--accent);
+      background: var(--blue-8);
+
+      &:where(:has(:checked)) {
+        background: var(--blue-6);
+      }
+    }
+  }
+  @media (forced-colors: active) {
+    label:has(:checked) {
+      border-color: Highlight;
+    }
+  }
+</style>

@@ -2,6 +2,7 @@
   import { getActions } from "#lib/app/actions.ts";
   import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
   import Modal from "#lib/components/ui/Modal.svelte";
+  import FilePicker from "#lib/components/ui/FilePicker.svelte";
   import { Effect, Fiber } from "effect";
   import { onMount } from "svelte";
   import type { CardSnapshot } from "../card-snapshot";
@@ -19,7 +20,7 @@
   const actions = getActions();
   const menu = getSiteMenu();
   let fileConfirmation: Modal;
-  let cardFileInput: HTMLInputElement;
+  let cardFileInput: FilePicker;
   let pendingCardFile: CardSnapshot | undefined;
   let readingCard = $state(false);
   let downloadingCard = $state(false);
@@ -37,7 +38,7 @@
       get exporting() {
         return downloadingCard;
       },
-      import: () => cardFileInput.click(),
+      import: () => cardFileInput.choose(),
       export: downloadCardFile,
     });
     return () => {
@@ -47,10 +48,8 @@
     };
   });
 
-  function openCardFile(event: Event & { currentTarget: HTMLInputElement }) {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (!file || readingCard) return;
+  function openCardFile(file: File) {
+    if (readingCard) return;
     onerror("");
     readingCard = true;
     fileFiber = actions.run(
@@ -90,7 +89,7 @@
   }
 </script>
 
-<input type="file" accept=".json,application/json" bind:this={cardFileInput} onchange={openCardFile} hidden />
+<FilePicker accept=".json,application/json" bind:this={cardFileInput} onselect={openCardFile} />
 
 <Modal
   bind:this={fileConfirmation}

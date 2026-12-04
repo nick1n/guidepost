@@ -1,4 +1,4 @@
-import { template, title, dialog, saveButton, controls } from "./support/reference-card.mts";
+﻿import { template, title, dialog, saveButton, controls } from "./support/reference-card.mts";
 import { runBrowser } from "./support/harness.mts";
 
 const canUnload = 'window.dispatchEvent(new Event("beforeunload", { cancelable: true }))';
@@ -28,18 +28,18 @@ await runBrowser(
         picker.dispatchEvent(new Event("change", { bubbles: true }));
       })()
     `);
-    await waitFor('document.querySelector(".image-filename")?.textContent === "local.png"');
-    await evaluate("setValue(document.querySelector('input[aria-label=\"Opacity\"]'), 68)");
+    await waitFor('document.querySelector(".file-name")?.textContent === "local.png"');
+    await evaluate('setValue(field("Opacity", "input[type=range]"), 68)');
     await waitFor('window.dispatchEvent(new Event("beforeunload", { cancelable: true }))');
     await evaluate("window.beforeDraftReload = true");
     await send("Page.reload");
     await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
     await evaluate(controls);
-    await waitFor('document.querySelector(".image-filename")?.textContent === "local.png"');
+    await waitFor('document.querySelector(".file-name")?.textContent === "local.png"');
     assert(
       await evaluate(`field("Title").value === "My saved Glass Mask" && ${template}.selectedIndex === 0
-        && document.querySelector(".image-filename")?.textContent === "local.png"
-        && document.querySelector('input[aria-label="Opacity"]').value === "68"`),
+        && document.querySelector(".file-name")?.textContent === "local.png"
+        && field("Opacity", "input[type=range]").value === "68"`),
       "Autosave restores the edited card and image placement with the first template option selected",
     );
     await evaluate('applyTemplate("analyze")');
@@ -60,7 +60,7 @@ await runBrowser(
     await waitFor("Boolean(document.querySelector('button[aria-label=\"Retry background image\"]'))");
     await evaluate(controls);
     assert(
-      await evaluate(`field("Title").value === "My saved Glass Mask" && !document.querySelector(".image-filename")`),
+      await evaluate(`field("Title").value === "My saved Glass Mask" && !document.querySelector(".file-name")`),
       "An image decode failure leaves the saved card editable",
     );
     await activate("Open menu");
@@ -105,9 +105,9 @@ await runBrowser(
       window.failSavedImage = false;
       document.querySelector('button[aria-label="Retry background image"]').click();
     `);
-    await waitFor('document.querySelector(".image-filename")?.textContent === "local.png"');
+    await waitFor('document.querySelector(".file-name")?.textContent === "local.png"');
     assert(
-      await evaluate('document.querySelector(\'input[aria-label="Opacity"]\').value === "68"'),
+      await evaluate('field("Opacity", "input[type=range]").value === "68"'),
       "Retry restores the original image and placement after edits and reload",
     );
     await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: failDecode.identifier });
@@ -221,9 +221,9 @@ await runBrowser(
     await activateMenuButton("Import card");
     await waitFor(`${dialog}?.textContent.includes("Open card file?")`);
     await evaluate('chooseTemplateAction("Load card")');
-    await waitFor('document.querySelector(".image-filename")?.textContent === "local.png"');
+    await waitFor('document.querySelector(".file-name")?.textContent === "local.png"');
     assert(
-      await evaluate(`field("Title").value === "Stale tab edits" && document.querySelector('input[aria-label="Opacity"]').value === "68"`),
+      await evaluate(`field("Title").value === "Stale tab edits" && field("Opacity", "input[type=range]").value === "68"`),
       "Opening the downloaded card restores the stale tab title and original image settings",
     );
 

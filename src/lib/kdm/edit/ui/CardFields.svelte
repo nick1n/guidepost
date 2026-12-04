@@ -1,7 +1,8 @@
 <script lang="ts">
   import Field from "#lib/components/ui/Field.svelte";
   import { resolve } from "$app/paths";
-  import KdCheckbox from "#lib/components/KdCheckbox.svelte";
+  import KdCheckbox from "#lib/components/ui/KdCheckbox.svelte";
+  import Accordion from "#lib/components/ui/Accordion.svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
   import Select from "#lib/components/ui/Select.svelte";
   import { on } from "svelte/events";
@@ -51,7 +52,7 @@
   );
   const typographyFields = ["bodySize", "letterSpacing", "lineHeight", "horizontalOffset", "bodyOffset", "paragraphGap"] as const;
   const card = $derived(draft.card);
-  let watermarkMenu: HTMLDetailsElement;
+  let watermarkMenu = $state<HTMLDetailsElement>();
   const watermarkSummary = $derived.by(() => {
     const selected = card.headerWatermarks;
     if (selected.length === 0) return "None";
@@ -203,13 +204,13 @@
         {/each}
       </Select>
     </label>
-    <details>
-      <summary>
+    <Accordion class="editor-accordion">
+      {#snippet heading()}
         Card header
         <span class="section-selection">
           {ribbonLabel}, {card.type}
         </span>
-      </summary>
+      {/snippet}
       <div class="section-fields">
         <label>
           Ribbon banner
@@ -239,23 +240,23 @@
           </label>
           <div class="watermark-field">
             <span id="watermark-label">Header watermarks</span>
-            <details class="watermark-menu" bind:this={watermarkMenu}>
-              <summary aria-labelledby="watermark-label watermark-value">
+            <Accordion class="watermark-menu" bind:element={watermarkMenu} aria-labelledby="watermark-label watermark-value">
+              {#snippet heading()}
                 <span id="watermark-value">{watermarkSummary}</span>
-                <span class="watermark-chevron i-material-symbols:keyboard-arrow-down" aria-hidden="true"></span>
-              </summary>
+              {/snippet}
               <div class="watermark-options">
                 {#each headerWatermarks as watermark (watermark)}
-                  <label class="toggle">
-                    <KdCheckbox
-                      class="toggle-input"
-                      bind:checked={() => card.headerWatermarks.includes(watermark), (checked) => setHeaderWatermark(watermark, checked)}
-                    />
-                    <span>{headerWatermarkLabels[watermark]}</span>
-                  </label>
+                  <Field label={headerWatermarkLabels[watermark]} inline>
+                    {#snippet children({ id })}
+                      <KdCheckbox
+                        {id}
+                        bind:checked={() => card.headerWatermarks.includes(watermark), (checked) => setHeaderWatermark(watermark, checked)}
+                      />
+                    {/snippet}
+                  </Field>
                 {/each}
               </div>
-            </details>
+            </Accordion>
           </div>
         </div>
         <div class="header-colors">
@@ -273,15 +274,15 @@
           </label>
         </div>
       </div>
-    </details>
-    <details>
-      <summary>
+    </Accordion>
+    <Accordion class="editor-accordion">
+      {#snippet heading()}
         Body appearance
         <span class="section-selection">
           {card.background === "Custom" && backgroundEditor.image ? "Custom image" : backgroundLabel(card.background)}{#if card.invertBody},
             Inverted{/if}
         </span>
-      </summary>
+      {/snippet}
       <div class="section-fields">
         <label>
           Body background
@@ -300,26 +301,24 @@
           <BackgroundImageEditor bind:bodyColor={card.bodyColor} bind:bodyTextColor={card.bodyTextColor} editor={backgroundEditor} />
         {/if}
         <div class="body-toggles">
-          <label class="toggle">
-            <KdCheckbox
-              class="toggle-input"
-              bind:checked={() => !!card.invertBody, (checked) => (card.invertBody = checked || undefined)}
-            />
-            <span>Invert body</span>
-          </label>
-          <label class="toggle">
-            <KdCheckbox class="toggle-input" bind:checked={card.edgeRules} />
-            <span>Add dividers above and below the content</span>
-          </label>
-          <label class="toggle">
-            <KdCheckbox class="toggle-input" bind:checked={card.textOutline} />
-            <span>Outline body text</span>
-          </label>
+          <Field label="Invert body" inline>
+            {#snippet children({ id })}
+              <KdCheckbox {id} bind:checked={() => !!card.invertBody, (checked) => (card.invertBody = checked || undefined)} />
+            {/snippet}
+          </Field>
+          <Field label="Add dividers above and below the content" inline>
+            {#snippet children({ id })}<KdCheckbox {id} bind:checked={card.edgeRules} />{/snippet}
+          </Field>
+          <Field label="Outline body text" inline>
+            {#snippet children({ id })}<KdCheckbox {id} bind:checked={card.textOutline} />{/snippet}
+          </Field>
         </div>
       </div>
-    </details>
-    <details>
-      <summary>Body typography <span class="section-selection">{card.typeface}, {card.bodySizeStep}</span></summary>
+    </Accordion>
+    <Accordion class="editor-accordion">
+      {#snippet heading()}
+        Body typography <span class="section-selection">{card.typeface}, {card.bodySizeStep}</span>
+      {/snippet}
       <div class="typography-fields">
         <label>
           Body typeface
@@ -379,7 +378,7 @@
           </label>
         {/each}
       </div>
-    </details>
+    </Accordion>
   </fieldset>
 
   <fieldset>
@@ -434,6 +433,8 @@
 
 <style>
   .controls {
+    --fieldset-inset: 0.75rem;
+
     display: grid;
     align-items: start;
     gap: 1rem;
@@ -442,9 +443,9 @@
   fieldset {
     display: grid;
     min-inline-size: 0;
-    padding: 0.75rem;
+    padding: var(--fieldset-inset);
     padding-block-start: 0;
-    gap: 0.75rem;
+    gap: 0.175rem;
     border: var(--border-width) solid var(--grey-7);
     border-radius: var(--radius-card);
     background: var(--panel);
@@ -459,7 +460,6 @@
   .section-fields,
   .typography-fields {
     --style-gap: 0.75rem;
-    margin-block-start: var(--style-gap);
   }
 
   .section-fields,
@@ -514,19 +514,9 @@
     align-content: start;
   }
 
-  .toggle {
-    grid-template-columns: auto 1fr;
-    align-content: center;
-    align-items: center;
-    min-block-size: var(--size-control);
-    gap: 0.5rem;
-    font-size: 1rem;
-    line-height: var(--line-height-snug);
-    cursor: pointer;
-  }
-
-  .toggle :global(.toggle-input) {
-    margin-block: 0;
+  .body-toggles,
+  .watermark-options {
+    --inline-field-font-size: 1rem;
   }
 
   .content-format a {
@@ -534,12 +524,10 @@
     text-decoration: underline;
   }
 
-  summary {
-    align-content: center;
-    min-block-size: var(--size-control);
-    color: var(--muted-foreground);
-    font-size: var(--text-md);
-    cursor: pointer;
+  fieldset :global(.editor-accordion) {
+    --accordion-color: var(--muted-foreground);
+    --accordion-hover-inset: var(--fieldset-inset);
+    --accordion-padding: 0;
   }
 
   .watermark-field {
@@ -550,12 +538,17 @@
   }
 
   #watermark-value {
+    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .watermark-menu {
+  .watermark-field :global(.watermark-menu) {
+    --accordion-color: var(--foreground);
+    --accordion-hover-background: transparent;
+    --accordion-font-size: 1rem;
+    --accordion-padding: 0 0.75rem 0 0.5rem;
     --watermark-border: var(--select-border-color);
     position: relative;
 
@@ -568,13 +561,13 @@
       content: "";
       pointer-events: none;
     }
-
-    &[open]:has(summary:focus-visible) {
-      --watermark-border: var(--accent);
-    }
   }
 
-  .watermark-menu[open] summary {
+  .watermark-field :global(.watermark-menu[open]:has(> summary:focus-visible)) {
+    --watermark-border: var(--accent);
+  }
+
+  .watermark-field :global(.watermark-menu[open] > summary) {
     padding-block-end: var(--border-width);
     border-block-end: 0;
     border-end-start-radius: 0;
@@ -585,28 +578,11 @@
     }
   }
 
-  .watermark-menu summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-inline: 0.5rem 0.75rem;
-    gap: 0.25rem;
+  .watermark-field :global(.watermark-menu > summary) {
     border: var(--border-width) solid var(--watermark-border);
     border-radius: var(--radius-control);
     background: var(--background);
-    color: var(--foreground);
-    font-size: 1rem;
-    list-style: none;
-
-    &::-webkit-details-marker {
-      display: none;
-    }
-  }
-
-  .watermark-chevron {
-    --size-icon: 1.5rem;
-    flex-shrink: 0;
-    color: var(--muted-foreground);
+    color: var(--accordion-color);
   }
 
   .watermark-options {

@@ -237,5 +237,25 @@ await runBrowser(
     assert(await evaluate(`${owned}?.checked`), "Rechecking the set owns the canonical Plastic model");
 
     await saveScreenshot("ownership.png");
+
+    for (const width of [1280, 390]) {
+      await viewport(width, 900, width === 390);
+      await send("Page.navigate", { url: "about:blank" });
+      await waitFor("location.href === 'about:blank'");
+      await navigate(new URL("/kdm/collection/", base).href);
+      await evaluate("document.querySelector('.tag-heading').click()");
+      const allTags = "document.querySelector('button[aria-controls=all-tags]')";
+      await waitFor(`${allTags} && document.querySelector('.tag-cloud')`);
+      await evaluate(`${allTags}.focus(); ${allTags}.click()`);
+      await waitFor(`${allTags}.getAttribute('aria-expanded') === 'true' && document.querySelector('#all-tags .tag-list')`);
+      assert(
+        await evaluate(`!document.querySelector('.tag-cloud') && document.activeElement === ${allTags} &&
+          Math.abs(${allTags}.getBoundingClientRect().width - document.querySelector('#all-tags').getBoundingClientRect().width) < 1`),
+        `All tags replaces the cloud with a full-width toggle that retains focus at ${width}px`,
+      );
+      await saveScreenshot(`collection-all-tags-${width}.png`);
+      await evaluate(`${allTags}.click()`);
+      await waitFor(`document.querySelector('.tag-cloud') && ${allTags}.getAttribute('aria-expanded') === 'false'`);
+    }
   },
 );

@@ -34,13 +34,7 @@
         },
         "required": ["sheet", "row", "name", "primary"],
         "additionalProperties": false,
-        "allOf": [
-          { "if": { "required": ["related"] }, "then": { "required": ["ownershipScope"] } },
-          {
-            "if": { "properties": { "sheet": { "enum": ["Shirt Catalog", "Dice Catalog"] } }, "required": ["sheet"] },
-            "then": { "properties": { "primary": { "properties": { "editionId": { "const": "item" } } } } }
-          }
-        ]
+        "allOf": [{ "if": { "required": ["related"] }, "then": { "required": ["ownershipScope"] } }]
       }
     }
   },

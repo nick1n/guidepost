@@ -285,7 +285,7 @@
                   </span>
                 {/key}
               </button>
-              <div class="group">
+              <div class="menu-group">
                 <MenuRow
                   label="Guest"
                   subtitle="User account"
@@ -338,7 +338,7 @@
               />
             {:else if view === "main" && menu.cardFiles}
               {@const files = menu.cardFiles}
-              <div class="group" role="group" aria-label="Card files">
+              <div class="menu-group" role="group" aria-label="Card files">
                 <MenuRow
                   label="Import card"
                   subtitle="Restore a card from a .json file"
@@ -578,7 +578,7 @@
     min-inline-size: 0;
     min-block-size: 0;
     max-block-size: inherit;
-    overflow: hidden;
+    overflow: clip;
     translate: 0 calc(100% + var(--inset-floating-control));
     border: var(--border-width) solid var(--grey-7);
     border-inline-end: 0;
@@ -761,7 +761,7 @@
     font-weight: var(--font-normal);
     font-size: var(--text-sm);
   }
-  .group {
+  .content > :global(.menu-group) {
     margin-block-end: var(--space-menu);
     overflow: hidden;
     border: var(--border-width) solid var(--grey-7);
@@ -782,13 +782,13 @@
     flex: none;
     color: var(--accent);
   }
-  :is([data-kind], .group :global(.row[data-kind])) {
+  :is([data-kind], .menu-group :global(.row[data-kind])) {
     --notice-color: var(--accent-blue);
   }
-  :is([data-kind="error"], .group :global(.row[data-kind="error"])) {
+  :is([data-kind="error"], .menu-group :global(.row[data-kind="error"])) {
     --notice-color: var(--destructive);
   }
-  :is([data-kind="success"], .group :global(.row[data-kind="success"])) {
+  :is([data-kind="success"], .menu-group :global(.row[data-kind="success"])) {
     --notice-color: var(--accent-green);
   }
   .bell {

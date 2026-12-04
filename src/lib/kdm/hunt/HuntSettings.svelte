@@ -1,6 +1,6 @@
 <script lang="ts">
   import Field from "#lib/components/ui/Field.svelte";
-  import KdCheckbox from "#lib/components/KdCheckbox.svelte";
+  import KdCheckbox from "#lib/components/ui/KdCheckbox.svelte";
   import { page } from "$app/state";
   import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
   import { huntHash } from "./url.ts";
@@ -32,32 +32,23 @@
       </Select>
     {/snippet}
   </Field>
-  <fieldset>
+  <fieldset class="settings-group">
     <legend>Expansion options</legend>
-    <label for={`${id}-devil-satan`}>
-      <KdCheckbox
-        id={`${id}-devil-satan`}
-        checked={preferences.devilSatan}
-        onchange={(event) => preferences.setDevilSatan(event.currentTarget.checked)}
-      />
-      Devil Satan
-    </label>
-    <label for={`${id}-bravado-beta`}>
-      <KdCheckbox
-        id={`${id}-bravado-beta`}
-        checked={preferences.bravadoBeta}
-        onchange={(event) => preferences.setBravadoBeta(event.currentTarget.checked)}
-      />
-      Great Game Hunter - Bravado
-    </label>
-    <label for={`${id}-gregalope-ce`}>
-      <KdCheckbox
-        id={`${id}-gregalope-ce`}
-        checked={preferences.gregalopeCE}
-        onchange={(event) => preferences.setGregalopeCE(event.currentTarget.checked)}
-      />
-      Gregalope CE (CCG only)
-    </label>
+    <Field id={`${id}-devil-satan`} label="Devil Satan" inline>
+      {#snippet children({ id })}
+        <KdCheckbox {id} checked={preferences.devilSatan} onchange={(event) => preferences.setDevilSatan(event.currentTarget.checked)} />
+      {/snippet}
+    </Field>
+    <Field id={`${id}-bravado-beta`} label="Great Game Hunter - Bravado" inline>
+      {#snippet children({ id })}
+        <KdCheckbox {id} checked={preferences.bravadoBeta} onchange={(event) => preferences.setBravadoBeta(event.currentTarget.checked)} />
+      {/snippet}
+    </Field>
+    <Field id={`${id}-gregalope-ce`} label="Gregalope CE (CCG only)" inline>
+      {#snippet children({ id })}
+        <KdCheckbox {id} checked={preferences.gregalopeCE} onchange={(event) => preferences.setGregalopeCE(event.currentTarget.checked)} />
+      {/snippet}
+    </Field>
   </fieldset>
 </section>
 
@@ -76,17 +67,5 @@
   }
   fieldset {
     display: grid;
-    min-inline-size: 0;
-  }
-  legend {
-    font-weight: var(--font-bold);
-    font-size: var(--text-md);
-  }
-  fieldset label {
-    display: flex;
-    align-items: center;
-    min-block-size: 2.75rem;
-    gap: 0.75rem;
-    cursor: pointer;
   }
 </style>

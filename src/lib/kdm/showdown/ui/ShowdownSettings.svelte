@@ -1,12 +1,17 @@
 <script module lang="ts">
   import type { Density, Snap } from "#lib/kdm/showdown/display.svelte.ts";
 
-  const densities: { value: Density; label: string; size: string }[] = [
-    { value: "compact", label: "Compact", size: "2rem" },
-    { value: "default", label: "Default", size: "2.75rem" },
-    { value: "comfortable", label: "Comfortable", size: "3.5rem" },
+  const densities: { value: Density; label: string; minBlockSize: string }[] = [
+    { value: "compact", label: "Compact", minBlockSize: "2rem" },
+    { value: "default", label: "Default", minBlockSize: "2.75rem" },
+    { value: "comfortable", label: "Comfortable", minBlockSize: "3.5rem" },
   ];
-  const snaps: Snap[] = ["left", "center", "right", "free"];
+  const snaps: { value: Snap; label: string }[] = [
+    { value: "left", label: "Left" },
+    { value: "center", label: "Center" },
+    { value: "right", label: "Right" },
+    { value: "free", label: "Free" },
+  ];
   const lightnessFields = [
     ["Border lightness", "borderLightness"],
     ["Foreground lightness", "foregroundLightness"],
@@ -30,10 +35,12 @@
 </script>
 
 <script lang="ts">
-  import Field from "#lib/components/ui/Field.svelte";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { getShowdownDisplay } from "#lib/kdm/showdown/display.svelte.ts";
+  import SegmentedControl from "#lib/components/ui/SegmentedControl.svelte";
+  import Slider from "#lib/components/ui/Slider.svelte";
+  import Accordion from "#lib/components/ui/Accordion.svelte";
   import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
   import StatusIcon from "#lib/kdm/ui/status/StatusIcon.svelte";
 
@@ -48,7 +55,7 @@
   {#if display.summary}
     <div class="summary">{@render display.summary()}</div>
   {/if}
-  <fieldset>
+  <fieldset class="settings-group">
     <legend>Survivor colors</legend>
     <ToggleButton
       pressed={display.settings.brightenZachary}
@@ -57,45 +64,24 @@
       Brighten Zachary
     </ToggleButton>
   </fieldset>
-  <fieldset>
-    <legend>Dashboard snap</legend>
-    <div class="options snap">
-      {#each snaps as value (value)}
-        <ToggleButton pressed={display.settings.snap === value} onclick={() => display.setSnap(value)}>
-          {value[0].toUpperCase() + value.slice(1)}
-        </ToggleButton>
-      {/each}
-    </div>
-  </fieldset>
-  <fieldset>
-    <legend>Interface density</legend>
-    <div class="options">
-      {#each densities as option (option.value)}
-        <ToggleButton
-          style={`min-block-size: ${option.size}`}
-          pressed={display.settings.density === option.value}
-          onclick={() => (display.settings.density = option.value)}
-        >
-          {option.label}
-        </ToggleButton>
-      {/each}
-    </div>
-  </fieldset>
-  <fieldset>
+  <SegmentedControl label="Dashboard snap" options={snaps} value={display.settings.snap} onselect={(value) => display.setSnap(value)} />
+  <SegmentedControl
+    label="Interface density"
+    options={densities}
+    value={display.settings.density}
+    onselect={(value) => (display.settings.density = value)}
+  />
+  <fieldset class="settings-group">
     <legend>Attribute and token colors</legend>
     <div class="lightness-fields">
       {#each lightnessFields as [label, setting] (setting)}
-        <Field {label} value={display.settings[setting] + "%"}>
-          {#snippet children({ id })}
-            <input {id} type="range" min="0" max="100" step="1" bind:value={display.settings[setting]} />
-          {/snippet}
-        </Field>
+        <Slider {label} value={display.settings[setting]} unit="%" onvaluechange={(value) => (display.settings[setting] = value)} />
       {/each}
     </div>
   </fieldset>
-  <fieldset>
+  <fieldset class="settings-group">
     <legend>Theme</legend>
-    <nav class="options themes" aria-label="Showdown themes">
+    <nav class="themes" aria-label="Showdown themes">
       {#each themes as theme (theme.href)}
         <a
           href={resolve(theme.href)}
@@ -107,8 +93,8 @@
       {/each}
     </nav>
   </fieldset>
-  <details>
-    <summary>Quick view key</summary>
+  <Accordion>
+    {#snippet heading()}Quick view key{/snippet}
     <dl>
       <div>
         <dt>M / T</dt>
@@ -133,7 +119,7 @@
         <dd>Available survival actions</dd>
       </div>
     </dl>
-  </details>
+  </Accordion>
 </section>
 
 <style>
@@ -156,13 +142,6 @@
     border-radius: var(--radius-control);
     background: var(--background);
   }
-  fieldset {
-    min-inline-size: 0;
-  }
-  legend {
-    font-weight: var(--font-bold);
-    font-size: var(--text-md);
-  }
   a {
     display: flex;
     align-items: center;
@@ -181,26 +160,15 @@
       background: var(--blue-7);
     }
   }
-  .options {
+  .themes {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     gap: 0.25rem;
-  }
-  .themes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .snap {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .lightness-fields {
     display: grid;
     gap: 0.5rem;
-  }
-  summary {
-    padding-block: 0.75rem;
-    font-size: var(--text-md);
-    cursor: pointer;
   }
   dl {
     display: grid;

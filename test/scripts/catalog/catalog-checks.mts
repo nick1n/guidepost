@@ -628,6 +628,39 @@ test("price history retains earlier prices and compare-at amounts across price c
   assert.deepEqual(releasePrices([{ ...product().variants[0]!, price: 6500, compare_at_price: 8000 }], [5000, 8000]), [5000, 6500, 8000]);
 });
 
+test("discounted accessories and bundles require an explicit edition to retain both prices", () => {
+  const listing = product({
+    handle: "sale-item",
+    title: "Sale Item",
+    description: "",
+    variants: [{ id: 1, title: "U.S. Warehouse", price: 1000, compare_at_price: 2000, requires_shipping: true, sku: "" }],
+  });
+  for (const category of ["accessories", "bundles"] as const) {
+    const catalog = empty();
+    const item = {
+      name: listing.title,
+      handle: listing.handle,
+      tags: [category === "accessories" ? "dice" : "bundle"],
+      price: 1500,
+      ...(category === "accessories" ? { accessoryType: "dice" } : {}),
+    };
+    catalog[category].sale = item;
+    const mapping = { category, itemId: "sale" };
+    const pending = planUpdate(catalog, [source(listing)], { [listing.handle]: mapping }, []);
+    assert.match(pending.unresolved[0]?.reason ?? "", /compare-at prices require a mapped edition/);
+    assert.equal(pending.catalog[category].sale?.price, 1500);
+
+    catalog[category].sale = {
+      ...item,
+      editions: [{ id: "original", label: "Original", format: "physical", prices: [1500] }],
+    };
+    const updated = planUpdate(catalog, [source(listing)], { [listing.handle]: { ...mapping, editionId: "original" } }, []);
+    assert.deepEqual(updated.unresolved, []);
+    assert.deepEqual(updated.catalog[category].sale?.editions?.[0]?.prices, [1000, 1500, 2000]);
+    assert.equal(updated.catalog[category].sale?.price, undefined);
+  }
+});
+
 test("master tags replace existing and mapping tags without guessing or merging them", () => {
   const before = empty();
   before.content.rene = { name: "Rene", tags: ["generic", "female"], kind: "model" };

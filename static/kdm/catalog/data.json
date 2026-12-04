@@ -8762,13 +8762,11 @@
       "accessoryType": "dice",
       "announcements": ["2019-11-29", "2020-11-27", "2021-11-26", "2022-11-25", "2023-11-24", "2024-11-29", "2025-11-28", "2026-11-27"],
       "colors": ["#6f6a68", "#151313"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [1000, 2000], "releaseDate": "2019-11-29", "shop": "in-stock" }],
       "handle": "black-friday-death-dice",
       "kind": "accessory",
       "name": "Black Friday Death Dice",
-      "price": 1000,
-      "releaseDate": "2019-11-29",
-      "shop": "in-stock",
-      "tags": ["seasonal", "2019", "promo", "dice", "black-friday", "black", "grey"],
+      "tags": ["in-stock", "seasonal", "2019", "promo", "dice", "black-friday", "black", "grey"],
       "text": ["Grey", "Black"]
     },
     "dice-black-out": {
@@ -8788,13 +8786,11 @@
       "accessoryType": "dice",
       "announcements": ["2022-11-25"],
       "colors": ["#fdfffe", "#151313"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [1000, 2000], "releaseDate": "2017-03-06", "shop": "in-stock" }],
       "handle": "classic-death-die",
       "kind": "accessory",
       "name": "Classic Death Dice",
-      "price": 1000,
-      "releaseDate": "2017-03-06",
-      "shop": "in-stock",
-      "tags": ["2017", "dice", "black", "white", "classic"],
+      "tags": ["in-stock", "2017", "dice", "black", "white", "classic"],
       "text": ["White Resin", "Black"]
     },
     "dice-easter": {
@@ -8811,26 +8807,22 @@
     "dice-fall": {
       "accessoryType": "dice",
       "announcements": ["2019-10-09", "2020-09-29", "2020-10-30", "2022-10-01", "2022-11-25", "2023-10-02", "2024-10-31", "2025-09-30", "2025-10-31", "2026-09-30"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [1000, 2000], "releaseDate": "2017-09-11", "shop": "in-stock" }],
       "handle": "fall-death-dice",
       "kind": "accessory",
       "name": "Fall Death Dice",
-      "price": 1000,
-      "releaseDate": "2017-09-11",
-      "shop": "in-stock",
-      "tags": ["seasonal", "2017", "dice", "apricot", "brown", "fall"],
+      "tags": ["in-stock", "seasonal", "2017", "dice", "apricot", "brown", "fall"],
       "urls": ["/products/summer-death-dice"]
     },
     "dice-gold-smoke-knight": { "accessoryType": "dice", "colors": ["#c9a227", "#151313"], "kind": "accessory", "name": "Gold Smoke Knight Dice", "price": 2000, "tags": ["knight", "dice", "black", "monster-gold-smoke-knight", "gold"], "text": ["Gold", "Black"] },
     "dice-golden-bat": {
       "accessoryType": "dice",
       "announcements": ["2024-08-29"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [1000, 2000], "releaseDate": "2024-07-24", "shop": "in-stock" }],
       "handle": "golden-bat-hunter-death-dice",
       "kind": "accessory",
       "name": "Golden Bat Death Dice",
-      "price": 1000,
-      "releaseDate": "2024-07-24",
-      "shop": "in-stock",
-      "tags": ["2024", "dice", "black", "gold", "monster-golden-bat"]
+      "tags": ["in-stock", "2024", "dice", "black", "gold", "monster-golden-bat"]
     },
     "dice-halloween": {
       "accessoryType": "dice",
@@ -8880,7 +8872,15 @@
       "shop": "missing",
       "tags": ["seasonal", "2019", "dice", "green", "pale", "spring"]
     },
-    "dice-squire": { "accessoryType": "dice", "announcements": ["2024-04-02"], "handle": "squire-dice", "kind": "accessory", "name": "Squire Death Dice", "price": 1000, "releaseDate": "2023-11-16", "shop": "in-stock", "tags": ["2023", "dice", "squire", "silver", "teal"] },
+    "dice-squire": {
+      "accessoryType": "dice",
+      "announcements": ["2024-04-02"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [1000, 2000], "releaseDate": "2023-11-16", "shop": "in-stock" }],
+      "handle": "squire-dice",
+      "kind": "accessory",
+      "name": "Squire Death Dice",
+      "tags": ["in-stock", "2023", "dice", "squire", "silver", "teal"]
+    },
     "dice-summer": {
       "accessoryType": "dice",
       "announcements": ["2019-07-02", "2019-08-16", "2020-06-24", "2020-07-17", "2020-08-28", "2021-07-19", "2022-06-01", "2022-07-01", "2022-08-09", "2022-10-01", "2023-06-12", "2023-07-11", "2023-07-13", "2023-08-28", "2024-07-03", "2025-06-30", "2026-06-30", "2026-08-31"],
@@ -9020,13 +9020,11 @@
       "accessoryType": "shirt",
       "aliases": ["Bone Eater Shirt (2023)", "Bone Eater T Shirt"],
       "announcements": ["2023-06-12"],
+      "editions": [{ "id": "original", "label": "Original", "format": "physical", "prices": [1250, 2500], "releaseDate": "2023-06-12", "shop": "out-of-stock" }],
       "handle": "bone-eater-t-shirt",
       "kind": "accessory",
       "name": "Bone Eater Shirt",
-      "price": 1250,
-      "releaseDate": "2023-06-12",
       "releaseYear": 2023,
-      "shop": "out-of-stock",
       "tags": ["2023", "shirt", "crest", "bone-eaters"]
     },
     "shirt-butcher": { "accessoryType": "shirt", "aliases": ["Butcher Shirt (2016)"], "kind": "accessory", "name": "Butcher Shirt", "price": 2500, "releaseYear": 2016, "tags": ["2016", "shirt", "monster-butcher"] },
@@ -9034,13 +9032,11 @@
       "accessoryType": "shirt",
       "aliases": ["Crimson Croc Shirt (2022)", "Crimson Crocodile T-Shirt"],
       "announcements": ["2022-07-01"],
+      "editions": [{ "id": "original", "label": "Original", "format": "physical", "prices": [1250, 2500], "releaseDate": "2022-07-01", "shop": "out-of-stock" }],
       "handle": "crimson-croc-t-shirt",
       "kind": "accessory",
       "name": "Crimson Croc Shirt",
-      "price": 1250,
-      "releaseDate": "2022-07-01",
       "releaseYear": 2022,
-      "shop": "out-of-stock",
       "tags": ["shirt", "2022", "crest", "monster-crimson-crocodile"]
     },
     "shirt-dragon-king": {
@@ -9072,13 +9068,11 @@
     "shirt-dungeon-deck": {
       "accessoryType": "shirt",
       "announcements": ["2025-09-30"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [1600, 3200], "releaseDate": "2025-09-30", "shop": "in-stock" }],
       "handle": "dungeon-deck-t-shirt",
       "kind": "accessory",
       "name": "Dungeon Deck Shirt",
-      "price": 1600,
-      "releaseDate": "2025-09-30",
-      "shop": "in-stock",
-      "tags": ["2025", "shirt", "crest", "silver-city", "dungeon-deck"]
+      "tags": ["in-stock", "2025", "shirt", "crest", "silver-city", "dungeon-deck"]
     },
     "shirt-flower-knight": { "accessoryType": "shirt", "aliases": ["Flower Knight Shirt (2017)"], "kind": "accessory", "name": "Flower Knight Shirt", "price": 2500, "releaseYear": 2017, "tags": ["knight", "2017", "shirt"] },
     "shirt-frogdog": { "accessoryType": "shirt", "aliases": ["Frogdog Shirt (2016)"], "kind": "accessory", "name": "Frogdog Shirt", "price": 2500, "releaseYear": 2016, "tags": ["2016", "shirt", "crest", "monster-frogdog"] },
@@ -9138,25 +9132,21 @@
     "shirt-ivory-dragon": {
       "accessoryType": "shirt",
       "announcements": ["2025-08-29"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [1600, 3200], "releaseDate": "2025-08-29", "shop": "in-stock" }],
       "handle": "ivory-dragon-t-shirt-gc-copy",
       "kind": "accessory",
       "name": "Ivory Dragon Shirt",
-      "price": 1600,
-      "releaseDate": "2025-08-29",
-      "shop": "in-stock",
-      "tags": ["2025", "shirt", "crest", "monster-ivory-dragon"]
+      "tags": ["in-stock", "2025", "shirt", "crest", "monster-ivory-dragon"]
     },
     "shirt-kickstarter-1-0-despair": {
       "accessoryType": "shirt",
       "aliases": ["Despair Shirt"],
       "announcements": ["2026-02-27"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [1600, 3200], "releaseDate": "2017-11-22", "shop": "in-stock" }],
       "handle": "despair-t-shirt",
       "kind": "accessory",
       "name": "Kickstarter 1.0 Despair Shirt",
-      "price": 1600,
-      "releaseDate": "2017-11-22",
-      "shop": "in-stock",
-      "tags": ["2017", "shirt", "kickstarter", "despair"]
+      "tags": ["in-stock", "2017", "shirt", "kickstarter", "despair"]
     },
     "shirt-kickstarter-1-5-exclusive-gamblers": {
       "accessoryType": "shirt",
@@ -9202,26 +9192,22 @@
       "accessoryType": "shirt",
       "aliases": ["Lantern 10 Shirt (2020)", "Lantern 10 T-Shirt"],
       "announcements": ["2020-10-30", "2026-05-29"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [1600, 3200], "releaseDate": "2020-10-30", "shop": "in-stock" }],
       "handle": "lantern-10-t-shirt",
       "kind": "accessory",
       "name": "Lantern 10 Shirt",
-      "price": 1600,
-      "releaseDate": "2020-10-30",
       "releaseYear": 2020,
-      "shop": "in-stock",
-      "tags": ["2020", "shirt", "lantern"]
+      "tags": ["in-stock", "2020", "shirt", "lantern"]
     },
     "shirt-oblivion-mosquito": { "accessoryType": "shirt", "aliases": ["Oblivion Mosquito Shirt (2017)"], "kind": "accessory", "name": "Oblivion Mosquito Shirt", "price": 2500, "releaseYear": 2017, "tags": ["2017", "shirt", "monster-oblivion-mosquito"] },
     "shirt-parasite-queen": {
       "accessoryType": "shirt",
       "announcements": ["2025-05-30"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [1600, 3200], "releaseDate": "2025-05-30", "shop": "in-stock" }],
       "handle": "parasite-queen-t-shirt",
       "kind": "accessory",
       "name": "Parasite Queen Shirt",
-      "price": 1600,
-      "releaseDate": "2025-05-30",
-      "shop": "in-stock",
-      "tags": ["female", "2025", "shirt", "crest"]
+      "tags": ["female", "in-stock", "2025", "shirt", "crest"]
     },
     "shirt-pariah": {
       "accessoryType": "shirt",
@@ -9265,13 +9251,11 @@
     "shirt-screaming-nukealope": {
       "accessoryType": "shirt",
       "announcements": ["2025-10-31"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [1600, 3200], "releaseDate": "2025-10-31", "shop": "in-stock" }],
       "handle": "screaming-nukealope-t-shirt",
       "kind": "accessory",
       "name": "Screaming Nukealope Shirt",
-      "price": 1600,
-      "releaseDate": "2025-10-31",
-      "shop": "in-stock",
-      "tags": ["2025", "shirt", "crest", "monster-screaming-nukealope"]
+      "tags": ["in-stock", "2025", "shirt", "crest", "monster-screaming-nukealope"]
     },
     "shirt-team-death": { "accessoryType": "shirt", "kind": "accessory", "name": "Team Death Shirt", "price": 2500, "tags": ["shirt", "team-death"] },
     "shirt-they-await-the-king": { "accessoryType": "shirt", "aliases": ["They Await the King Shirt (2016)"], "kind": "accessory", "name": "They Await the King Shirt", "price": 2500, "releaseYear": 2016, "tags": ["2016", "shirt", "king"] },
@@ -9316,13 +9300,11 @@
     "ultimate-showdown-board": {
       "accessoryType": "other",
       "announcements": ["2024-07-26", "2024-08-29", "2024-11-30"],
+      "editions": [{ "id": "original", "label": "Original", "available": true, "format": "physical", "prices": [12500, 20000, 25000], "releaseDate": "2024-07-26", "shop": "in-stock" }],
       "handle": "ultimate-showdown-board",
       "kind": "accessory",
       "name": "Ultimate Showdown Board",
-      "price": 20000,
-      "releaseDate": "2024-07-26",
-      "shop": "in-stock",
-      "tags": ["plastic", "2024", "showdown", "board"]
+      "tags": ["plastic", "in-stock", "2024", "showdown", "board"]
     }
   },
   "bundles": {
@@ -9564,14 +9546,12 @@
     "pinups-of-death-collection": {
       "aliases": ["Pinups of Death Bundle"],
       "announcements": ["2021-07-19"],
+      "editions": [{ "id": "1-5", "label": "Bundle", "available": true, "format": "physical", "prices": [28750, 57500], "releaseDate": "2021-07-19", "shop": "in-stock" }],
       "gameplay": true,
       "handle": "pinups-of-death-1-5-bundle",
       "includes": ["set-pinups-of-death-series-1", { "item": "set-pinups-of-death-series-2", "editionId": "box" }, "set-pinups-of-death-series-3", "set-pinups-of-death-series-4", "set-pinups-of-death-series-5"],
       "name": "Pinups of Death Collection",
-      "price": 28750,
-      "releaseDate": "2021-07-19",
-      "shop": "in-stock",
-      "tags": ["gameplay", "pinup", "2021", "pot-sun"]
+      "tags": ["gameplay", "in-stock", "pinup", "2021", "pot-sun"]
     },
     "revampedgame-crests-bundle": {
       "includes": ["revampedgame-black-knight-crest", "revampedgame-gamblers-chest-crest", "revampedgame-gorm-crest", "revampedgame-lonely-tree-crest", "revampedgame-screaming-god-crest", "revampedgame-slenderman-crest", "revampedgame-the-hands-crest"],
@@ -10074,18 +10054,16 @@
     "starting-survivor-set": {
       "aliases": ["Starting Survivor Set (Kingdom Death: Monster 1.6 + Gambler's Chest)"],
       "announcements": ["2023-11-24", "2024-11-29", "2025-11-28"],
+      "editions": [{ "id": "2023", "label": "2023", "available": true, "format": "physical", "prices": [66600, 86400], "releaseDate": "2023-11-24", "shop": "in-stock" }],
       "gameplay": true,
-      "handle": "core-game-bundle",
+      "handle": "starting-survivor-bundle-all-regions",
       "includes": [
         { "item": "core", "editionId": "1-6" },
         { "item": "expansion-gamblers-chest", "editionId": "box" }
       ],
       "name": "Starting Survivor Set",
-      "price": 66600,
-      "releaseDate": "2023-11-24",
-      "shop": "missing",
-      "tags": ["gameplay", "2023", "core", "survivor", "gamblers-chest", "bundle"],
-      "urls": ["/products/starting-survivor-set"]
+      "tags": ["gameplay", "in-stock", "2023", "core", "survivor", "gamblers-chest", "bundle"],
+      "urls": ["/products/starting-survivor-set", "/products/core-game-bundle"]
     },
     "starting-survivor-set-kingdom-death-monster-1-6-and-gamblers-chest": {
       "aliases": ["(Kingdom Death: Monster 1.6 + Gambler's Chest + Expansion Bundle", "Starting Survivor Set (Kingdom Death: Monster 1.6 + Gambler's Chest)", "Ultimate Starting Survivor Set - Finale Edition", "Ultimate Starting Survivor Bundle (2026)"],

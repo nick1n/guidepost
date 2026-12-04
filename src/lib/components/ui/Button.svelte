@@ -31,7 +31,7 @@
     min-inline-size: var(--size-control);
     min-block-size: var(--size-control);
     padding: 0.5rem 1rem;
-    border: var(--border-width) solid var(--grey-4);
+    border: var(--border-width) solid var(--grey-7);
     border-radius: var(--radius-control);
     background: var(--panel);
     color: var(--foreground);
@@ -39,6 +39,7 @@
     transition: var(--transition-colors);
 
     &:where(:not(:disabled):hover) {
+      border-color: var(--grey-4);
       background: var(--card);
     }
 

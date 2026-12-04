@@ -122,10 +122,7 @@ export function createBackgroundEditor(
     if (scale !== image.scale) setImageControl("scale", scale);
   }
 
-  function upload(event: Event & { currentTarget: HTMLInputElement }) {
-    const file = event.currentTarget.files?.[0];
-    if (!file) return;
-    event.currentTarget.value = "";
+  function upload(file: File) {
     cancelImageUpload();
     const request = Symbol();
     uploadRequest = request;

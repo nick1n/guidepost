@@ -45,13 +45,6 @@ const MapRowSchema = Schema.Struct({
     message: "Related workbook targets require source-row ownership.",
     toJsonSchema: () => ({ if: { required: ["related"] }, then: { required: ["ownershipScope"] } }),
   }),
-  Schema.makeFilter((row) => row.sheet === "KDM Miniatures" || row.primary.editionId === "item", {
-    message: "Shirt and dice rows require the synthetic item edition.",
-    toJsonSchema: () => ({
-      if: { properties: { sheet: { enum: ["Shirt Catalog", "Dice Catalog"] } }, required: ["sheet"] },
-      then: { properties: { primary: { properties: { editionId: { const: "item" } } } } },
-    }),
-  }),
 );
 export interface MappingRow extends Schema.Schema.Type<typeof MapRowSchema> {}
 

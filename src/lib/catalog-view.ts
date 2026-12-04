@@ -177,7 +177,7 @@ export function reviewIndex(catalog: Catalog) {
     [...tags].map(([category, values]) => [
       category,
       {
-        cloud: values.filter(({ tag, count }) => count >= 5 && !/^\d+$/.test(tag)),
+        cloud: values.filter(({ tag, count }) => count >= 8 && !/^\d+$/.test(tag)),
         all: values.filter(({ count }) => count > 1).toSorted((a, b) => reviewTagLabel(a.tag).localeCompare(reviewTagLabel(b.tag), "en")),
         counts: new Map(values.map(({ tag, count }) => [tag, count])),
       },

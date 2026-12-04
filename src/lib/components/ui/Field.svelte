@@ -6,12 +6,14 @@
     id = generatedId,
     label,
     value,
+    inline = false,
     help,
     children,
   }: {
     id?: string;
     label?: string;
     value?: string;
+    inline?: boolean;
     help?: Snippet;
     children: Snippet<[{ id: string; describedBy: string | undefined }]>;
   } = $props();
@@ -28,9 +30,14 @@
     </div>
     {@render children({ id, describedBy })}
   {:else if label}
-    <label for={id}>
-      {label}
-      {@render children({ id, describedBy })}
+    <label for={id} class={[inline && "inline"]}>
+      {#if inline}
+        {@render children({ id, describedBy })}
+        <span>{label}</span>
+      {:else}
+        <span class="label-text">{label}</span>
+        {@render children({ id, describedBy })}
+      {/if}
     </label>
   {:else}
     {@render children({ id, describedBy })}
@@ -47,17 +54,33 @@
     min-inline-size: 0;
   }
 
+  .inline {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    min-block-size: var(--size-control);
+    gap: 0.5rem;
+    font-weight: var(--font-normal);
+    font-size: var(--inline-field-font-size, var(--text-md));
+    line-height: var(--line-height-snug);
+  }
+
   .field {
     gap: 0.25rem;
   }
 
   label {
     align-content: start;
+  }
+
+  .label-text,
+  .caption label {
     font-weight: var(--font-bold);
   }
 
   .caption {
     display: flex;
+    align-items: end;
     justify-content: space-between;
     gap: 0.5rem;
   }

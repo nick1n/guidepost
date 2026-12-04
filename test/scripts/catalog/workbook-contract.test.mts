@@ -39,7 +39,14 @@ it.each([
     false,
   ],
   ["invalid edition ID", { ...metadata, rows: [{ ...row, primary: { ...target, editionId: "First Run" } }] }, false],
-  ["explicit shirt edition", { ...metadata, rows: [{ ...row, sheet: "Shirt Catalog" }] }, false],
+  [
+    "explicit shirt edition",
+    {
+      ...metadata,
+      rows: [{ ...row, sheet: "Shirt Catalog", primary: { category: "accessories", contentId: "shirt-hero", editionId: "original" } }],
+    },
+    true,
+  ],
   ["personal cell", { ...metadata, rows: [{ ...row, note: "Private" }] }, false],
   ["unknown nested field", { ...metadata, rows: [{ ...row, primary: { ...target, owned: true } }] }, false],
 ] as const)("keeps runtime and generated schema aligned for %s", (_name, map, valid) => {

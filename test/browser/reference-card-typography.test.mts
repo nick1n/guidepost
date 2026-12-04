@@ -1,4 +1,4 @@
-import { saveButton, canvasSetup, fits } from "./support/reference-card.mts";
+﻿import { saveButton, canvasSetup, fits } from "./support/reference-card.mts";
 import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
@@ -8,6 +8,15 @@ await runBrowser(
     await send("Page.navigate", { url: new URL("/kdm/edit/", base).href });
     await waitFor(`${saveButton}?.disabled === false`);
     await evaluate(canvasSetup);
+    assert(
+      await evaluate(`[["Title", "input"], ["Subtitle", "input"], ["Body", "textarea"], ["Footer", "textarea"]]
+        .every(([name, tag]) => {
+          const control = field(name, tag);
+          return getComputedStyle(control).fontWeight === "400"
+            && getComputedStyle(control.labels[0].querySelector(".label-text")).fontWeight === "700";
+        })`),
+      "Editor text uses regular weight under bold field labels",
+    );
     assert(
       await evaluate(`(() => {
         const section = field("Body background", "select").closest("details");
@@ -72,7 +81,7 @@ await runBrowser(
         });
       })
     `);
-    await waitFor('document.querySelector(".image-filename")?.textContent === "black.png"');
+    await waitFor('document.querySelector(".file-name")?.textContent === "black.png"');
     assert(
       await evaluate('appearance.querySelector(".section-selection").textContent.trim() === "Custom image"'),
       "Uploading an image updates the Body appearance summary",
@@ -106,21 +115,21 @@ await runBrowser(
       };
     `);
     assert(await evaluate("measuredText > 0"), "Autofit measures new body text");
-    await evaluate('measuredText = 0; setValue(document.querySelector("input[aria-label=Opacity]"), 70)');
+    await evaluate('measuredText = 0; setValue(field("Opacity", "input[type=range]"), 70)');
     assert(
       await evaluate("measuredText === 0 && ctx.getImageData(2, 220, 1, 1).data[0] > 0"),
       "Changing image opacity repaints the card without measuring text again",
     );
     await evaluate(`
-      setValue(document.querySelector("input[aria-label='Horizontal position']"), 25);
-      setValue(document.querySelector("input[aria-label='Vertical position']"), -15);
-      setValue(document.querySelector("input[aria-label='Scale']"), 150);
+      setValue(field("Horizontal position", "input[type=range]"), 25);
+      setValue(field("Vertical position", "input[type=range]"), -15);
+      setValue(field("Scale", "input[type=range]"), 150);
     `);
     await frames();
     await evaluate('[...document.querySelectorAll("button")].find(button => button.textContent.trim() === "Reset image").click()');
     assert(
       await evaluate(`["Horizontal position", "Vertical position", "Scale", "Opacity"]
-        .map(name => Number(document.querySelector('input[aria-label="' + name + '"]').value)).join() === "0,0,100,70"
+        .map(name => Number(field(name, "input[type=range]").value)).join() === "0,0,100,70"
         && field("Body text color", "select").value === "dark"`),
       "Reset centers the image at its original scale and preserves opacity and text color",
     );
@@ -128,7 +137,7 @@ await runBrowser(
     assert(
       await evaluate(`document.getElementById("background-image-action")?.textContent === "Choose image"
         && document.querySelector('input[accept="image/*"]')
-        && !document.querySelector('input[aria-label="Horizontal position"]')`),
+        && !field("Horizontal position", "input[type=range]")`),
       "Removing an image keeps the picker and hides the image sliders",
     );
     await evaluate('setValue(field("Body color"), "#000000")');

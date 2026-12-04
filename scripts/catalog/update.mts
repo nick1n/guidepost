@@ -202,6 +202,22 @@ export function planUpdate(
       resolved.releases.length === 1 &&
       resolved.releases[0]?.label === "General" &&
       selectedVariants.every((variant) => /\bwarehouse\b/i.test(variant.title));
+    const implicitEdition = !item.editions?.length;
+    const singlePrice =
+      implicitEdition &&
+      (mapping.category === "bundles" ||
+        (mapping.category === "accessories" && ["shirt", "dice", "art-print"].includes(item.accessoryType ?? "")));
+    if (
+      (singlePrice || singleAccessory) &&
+      selectedVariants.some(({ price, compare_at_price }) => compare_at_price !== null && compare_at_price > price)
+    ) {
+      unresolved.push({
+        handle: product.handle,
+        reason: "Selling and compare-at prices require a mapped edition with a prices array",
+        candidates: [mapping.itemId],
+      });
+      continue;
+    }
     // Work with listing URLs internally; normalization writes compact handles.
     if (item.handle) {
       item.url = catalogListing(item);
@@ -213,10 +229,7 @@ export function planUpdate(
         delete edition.handle;
       }
     }
-    if (
-      (mapping.category === "bundles" && !item.editions?.length) ||
-      (mapping.category === "accessories" && ["shirt", "dice", "art-print"].includes(item.accessoryType ?? ""))
-    ) {
+    if (singlePrice) {
       const prices = [...new Set(selectedVariants.map((v) => v.price))];
       item.price = Math.min(...prices);
       if (prices.length > 1) item.priceMinimum = true;
@@ -254,7 +267,7 @@ export function planUpdate(
       delete item.price;
       delete item.priceMinimum;
       delete item.url;
-      delete item.urls;
+      if (implicitEdition) delete item.urls;
       delete item.shopReachable;
       for (const edition of item.editions)
         if (Object.hasOwn(edition, "gameplay") && edition.gameplay === item.gameplay) delete edition.gameplay;

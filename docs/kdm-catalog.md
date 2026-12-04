@@ -77,6 +77,7 @@ Current data rules:
   [stock.mts](../scripts/catalog/stock.mts) owns stock, availability, link-health, and listing-invalidation operations. Tag sorting and validation
   share its stock predicate; workflow code chooses whether a stock observation also replaces availability.
 - Prices are integer cents. Edition `prices` arrays retain observed selling and compare-at amounts, sorted lowest to highest. The range includes earlier prices after price changes. Missing prices are unknown; `[0]` is a known zero price. Lunar Aya's Sim price remains the user-authorized $7 estimate, documented in the report.
+  When an item with a synthetic edition has a selling and compare-at price, the updater requests a reviewed explicit edition before importing those prices. Update shop and workbook mappings and add a collection edition alias when converting a saved synthetic edition.
 - For reviewed bundle comparisons, an unpriced edition may set `priceFrom` to one standalone edition ID on the same item.
   The target must have its own `prices`, match the format and simulator status, and have neither `includedOnly` nor `priceFrom`.
   Do not combine `prices` with `priceFrom`. This reference does not establish content equivalence or product ownership and does not

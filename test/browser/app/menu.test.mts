@@ -115,6 +115,23 @@ await runBrowser(
       "One persistent menu button remains usable with a nonmodal drawer",
     );
     assert(await evaluate("getComputedStyle(document.documentElement).overflow === 'hidden'"), "Desktop menu locks background scrolling");
+    assert(
+      await evaluate(`["Guest", "Settings", "Import workbook", "Export workbook"].every(label => {
+        const row = [...document.querySelectorAll("dialog[data-swipe-ignore] .row")]
+          .find(button => button.querySelector("strong")?.textContent.trim() === label);
+        const icon = row?.querySelector(".icon");
+        return icon?.getBoundingClientRect().width > 0 && getComputedStyle(icon).maskImage !== "none";
+      })`),
+      "Account, settings, and workbook rows render their icons",
+    );
+    assert(
+      await evaluate(`(() => {
+        const rows = [...document.querySelectorAll('dialog[data-swipe-ignore] .content > :is(.brand, .menu-group, .navigation)')];
+        const gaps = rows.slice(1).map((row, index) => row.getBoundingClientRect().top - rows[index].getBoundingClientRect().bottom);
+        return rows.length === 4 && gaps[0] > 0 && gaps.every(gap => Math.abs(gap - gaps[0]) < 1);
+      })()`),
+      "The drawer has equal spacing between its main groups",
+    );
     await screenshot("desktop-main");
     await escape();
     assert(
@@ -195,8 +212,24 @@ await runBrowser(
     await closed();
     await open();
     await settings();
-    await activateMenuButton("Comfortable");
+    await evaluate("document.querySelector('dialog[data-swipe-ignore] input[type=radio][value=default]').focus()");
+    await key("ArrowLeft", "ArrowLeft", 37);
+    await waitFor("document.querySelector('main.showdown').dataset.density === 'compact'");
+    assert(
+      await evaluate("document.activeElement.matches('input[type=radio][value=compact]:checked')"),
+      "Arrow keys select and focus the adjacent density option",
+    );
+    await evaluate("document.querySelector('dialog[data-swipe-ignore] input[type=radio][value=comfortable]').labels[0].click()");
     await waitFor("document.querySelector('main.showdown').dataset.density === 'comfortable'");
+    assert(
+      await evaluate(`(() => {
+        const sheet = document.querySelector('dialog[data-swipe-ignore] .sheet');
+        return sheet.scrollTop === 0 && Math.abs(
+          sheet.querySelector('footer').getBoundingClientRect().bottom - sheet.getBoundingClientRect().bottom
+        ) < 1;
+      })()`),
+      "Changing density keeps the footer at the bottom of the open drawer",
+    );
     await evaluate("[...document.querySelectorAll('dialog[data-swipe-ignore] a')].find(e=>e.textContent.trim()==='Folio').click()");
     await waitFor("location.pathname.includes('showdown2') && document.querySelector('main.showdown')?.dataset.density === 'comfortable'");
     await closed();

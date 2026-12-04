@@ -32,7 +32,8 @@
 
 <script lang="ts">
   import TagRail from "#lib/kdm/collection/ui/TagRail.svelte";
-  import KdCheckbox from "#lib/components/KdCheckbox.svelte";
+  import KdCheckbox from "#lib/components/ui/KdCheckbox.svelte";
+  import Accordion from "#lib/components/ui/Accordion.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
   import HoldRipple from "#lib/components/gestures/HoldRipple.svelte";
   import {
@@ -307,12 +308,12 @@
         --tag-font-size="var(--text-sm)"
       />
       {#if item.notes || item.aliases?.length || item.gameplayContent}
-        <details class="notes">
-          <summary>{item.aliases?.length ? "Notes & other names" : "Notes"}</summary>
+        <Accordion class="notes">
+          {#snippet heading()}{item.aliases?.length ? "Notes & other names" : "Notes"}{/snippet}
           {#if item.notes}<p>{item.notes}</p>{/if}
           {#if item.gameplayContent}<p>{item.gameplayContent}</p>{/if}
           {#if item.aliases?.length}<p>Also known as: {item.aliases.join(", ")}</p>{/if}
-        </details>
+        </Accordion>
       {/if}
       {#if requirements.length}
         <div class="requirements">
@@ -333,13 +334,13 @@
 {#snippet editionDetail(edition: Edition)}
   {@const { children, exactCount } = includedCoverage(edition)}
   {#if children.length}
-    <details class="contents" bind:open={contentsOpen}>
-      <summary>
+    <Accordion class="contents" bind:open={contentsOpen}>
+      {#snippet heading()}
         {edition.label} includes
         <span class="contents-count">
           {exactCount} of {children.length} owned
         </span>
-      </summary>
+      {/snippet}
       {#if contentsOpen && selected?.id === edition.id}
         <ul>
           {#each children as child (collectionKey(child.item.id, child.edition.id))}
@@ -401,7 +402,7 @@
           {/each}
         </ul>
       {/if}
-    </details>
+    </Accordion>
   {/if}
 {/snippet}
 
@@ -522,8 +523,7 @@
     font-size: var(--text-sm);
   }
   small,
-  .contents-count,
-  .notes p {
+  .contents-count {
     color: var(--muted-foreground);
   }
   .bundle-price,
@@ -919,18 +919,15 @@
     padding: 0.375rem;
     color: var(--foreground);
   }
-  .contents,
-  .notes {
+  article :global(:is(.contents, .notes)) {
+    --accordion-hover-inset: var(--space-card);
+    --accordion-padding: 0;
     font-size: var(--text-sm);
-  }
-  summary {
-    padding: 0.25rem;
-    cursor: pointer;
   }
   .contents-count {
     float: inline-end;
   }
-  .contents ul {
+  :global(.contents) ul {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
     margin-block-start: 0.5rem;
@@ -957,7 +954,7 @@
     color: var(--accent-green);
     font-size: var(--text-sm);
   }
-  .notes p {
+  :global(.notes) p {
     margin-block-start: 0.5rem;
     white-space: pre-line;
   }
@@ -980,7 +977,6 @@
   }
   button,
   a,
-  summary,
   input,
   .edition,
   .included-row {
@@ -999,7 +995,6 @@
       color: var(--accent);
     }
     button:not(:disabled, .wish, .edition-label, .badge, .ownership):hover,
-    summary:hover,
     .edition:hover,
     .included-row:hover {
       background: var(--blue-8);
@@ -1009,7 +1004,7 @@
       border-color: var(--accent);
     }
     .card-heading:hover .card-chevron,
-    summary:hover .contents-count {
+    :global(summary:hover) .contents-count {
       color: var(--accent);
     }
     .wish:not(:disabled):hover {
