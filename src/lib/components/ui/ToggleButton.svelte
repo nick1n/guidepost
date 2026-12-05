@@ -15,31 +15,13 @@
 </Button>
 
 <style>
-  :global {
-    .toggle-button[aria-pressed] {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-inline-size: 0;
-      padding: 0.5rem;
-      gap: 0.5rem;
-      font-size: var(--text-sm);
-
-      &[aria-pressed="true"] {
-        border-color: var(--accent);
-        background: var(--blue-7);
-      }
-    }
-
-    @media (hover: hover) {
-      .toggle-button:hover:not(:disabled) {
-        border-color: var(--accent);
-        background: var(--blue-8);
-
-        &[aria-pressed="true"] {
-          background: var(--blue-6);
-        }
-      }
-    }
+  :global(.toggle-button[aria-pressed]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 0;
+    padding: 0.5rem;
+    gap: 0.5rem;
+    font-size: var(--text-sm);
   }
 </style>

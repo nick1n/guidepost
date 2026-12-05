@@ -176,7 +176,6 @@
 
 <style>
   main {
-    --select-border-color: var(--grey-4);
     max-inline-size: 76rem;
     margin-inline: auto;
     padding: 1.5rem 1rem 4rem;
@@ -200,6 +199,8 @@
   }
 
   header :global(.save-button) {
+    --control-primary-foreground: var(--contrast-foreground);
+
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;

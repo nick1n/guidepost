@@ -83,7 +83,7 @@ await runBrowser(
     `);
     await waitFor('document.querySelector(".file-name")?.textContent === "black.png"');
     assert(
-      await evaluate('appearance.querySelector(".section-selection").textContent.trim() === "Custom image"'),
+      await evaluate('appearance.querySelector("summary .detail").textContent.trim() === "Custom image"'),
       "Uploading an image updates the Body appearance summary",
     );
     assert(

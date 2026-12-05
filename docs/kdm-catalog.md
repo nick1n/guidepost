@@ -175,6 +175,9 @@ Regional listings for a bundle share an edition when their contents and format m
 physical Vol. 1, and the seven-expansion 2026 retail bundle. The listed regional offers map to 2026. Both the 2026 retail bundle and the
 Ultimate Starting Survivor Set's 2026 edition include Dung Beetle Knight and Slenderman 1.7.
 
+Vol. 1 lists the expansion boxes directly. Their components are reached through the boxes so marking a box missing also removes
+the coverage it provides.
+
 Ultimate Starting Survivor Set groups the 2023, 2025 Finale, and 2026 releases. Naked Future groups the 2017, 2019 Naked Forbidden,
 2023, 2024, and 2026 releases. Indomitable Survivors Collection groups the 17-survivor set, the three-survivor 2026 set, and the eight-survivor
 Sim release. Their contents and listings are scoped to the individual editions.

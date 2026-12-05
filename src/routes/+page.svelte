@@ -736,7 +736,6 @@
 
     &:focus-visible {
       outline: var(--border-width) solid var(--color-tool-accent);
-      outline-offset: 2px;
     }
   }
 

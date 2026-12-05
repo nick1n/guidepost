@@ -93,7 +93,13 @@
   const requirements = $derived(reviewRequirements(item, catalog.byId));
   const numberedEditions = $derived(editions.filter((edition) => edition.numbered === true && selection(edition).owned));
   const hasOwned = $derived(editions.some((edition) => selection(edition).owned));
-  const hasPartial = $derived(!hasOwned && editions.some((edition) => includedCoverage(edition).exactCount > 0));
+  const hasPartial = $derived(
+    editions.some((edition) => {
+      if (!selection(edition).owned) return !hasOwned && includedCoverage(edition).exactCount > 0;
+      const { exactCount, children } = includedCoverage(edition);
+      return exactCount < children.length;
+    }),
+  );
 
   function selection(edition: Edition) {
     return collection.getEdition(item.id, edition.id);
@@ -206,10 +212,20 @@
           aria-pressed={hasOwned}
           disabled={!writable || (!hasOwned && !selected)}
           {...events}
+          aria-describedby={hasPartial
+            ? [events["aria-describedby"], `partial-ownership-${item.id}`].filter(Boolean).join(" ")
+            : events["aria-describedby"]}
         >
           {@render paint()}
           <span class="ownership-label" aria-hidden="true" style:visibility={hasPartial ? "hidden" : "visible"}>Owned</span>
-          <span class="ownership-label" aria-hidden="true" style:visibility={hasPartial ? "visible" : "hidden"}>Partial</span>
+          <span
+            id="partial-ownership-{item.id}"
+            class="ownership-label"
+            aria-hidden="true"
+            style:visibility={hasPartial ? "visible" : "hidden"}
+          >
+            Partial
+          </span>
         </button>
       {/snippet}
     </HoldRipple>
@@ -308,8 +324,7 @@
         --tag-font-size="var(--text-sm)"
       />
       {#if item.notes || item.aliases?.length || item.gameplayContent}
-        <Accordion class="notes">
-          {#snippet heading()}{item.aliases?.length ? "Notes & other names" : "Notes"}{/snippet}
+        <Accordion class="notes" title={item.aliases?.length ? "Notes & other names" : "Notes"}>
           {#if item.notes}<p>{item.notes}</p>{/if}
           {#if item.gameplayContent}<p>{item.gameplayContent}</p>{/if}
           {#if item.aliases?.length}<p>Also known as: {item.aliases.join(", ")}</p>{/if}
@@ -334,13 +349,12 @@
 {#snippet editionDetail(edition: Edition)}
   {@const { children, exactCount } = includedCoverage(edition)}
   {#if children.length}
-    <Accordion class="contents" bind:open={contentsOpen}>
-      {#snippet heading()}
-        {edition.label} includes
-        <span class="contents-count">
-          {exactCount} of {children.length} owned
-        </span>
-      {/snippet}
+    <Accordion
+      class="contents"
+      title={`${edition.label} includes`}
+      detail={`${exactCount} of ${children.length} owned`}
+      bind:open={contentsOpen}
+    >
       {#if contentsOpen && selected?.id === edition.id}
         <ul>
           {#each children as child (collectionKey(child.item.id, child.edition.id))}
@@ -390,7 +404,7 @@
                 type="button"
                 aria-label="Wishlist {child.item.name}, {child.edition.label}"
                 aria-pressed={!!value.wished}
-                disabled={!writable || !!value.owned}
+                disabled={!writable || child.exactCovered || !!value.owned}
                 onclick={() => toggleWish(child.edition, child.item)}
               >
                 <span
@@ -522,8 +536,7 @@
     color: var(--muted-foreground);
     font-size: var(--text-sm);
   }
-  small,
-  .contents-count {
+  small {
     color: var(--muted-foreground);
   }
   .bundle-price,
@@ -549,8 +562,6 @@
   input[type="number"] {
     inline-size: 100%;
     padding: 0.5rem;
-    border: var(--border-width) solid var(--color-divider);
-    border-radius: var(--radius-control);
     background: var(--card);
   }
   .bundle-price {
@@ -638,19 +649,19 @@
     place-items: center;
     padding: var(--space-card) 1.25rem;
     border-inline-start: 1px solid color-mix(var(--foreground) 3%, transparent);
-    color: var(--grey-8);
+    color: var(--muted-foreground);
     font-weight: var(--font-bold);
     font-size: 1rem;
-    &:focus-visible {
-      color: var(--muted-foreground);
-    }
     &:is([aria-pressed="true"], .partial):not(:disabled) {
-      background: var(--accent);
-      color: var(--accent-foreground);
+      border-inline-start-color: var(--control-selected-border);
+      background: var(--control-primary-background);
+      color: var(--contrast-foreground);
     }
     &:disabled {
       color: transparent;
-      opacity: 1;
+    }
+    &:disabled:is([aria-pressed="true"], .partial) {
+      color: var(--control-disabled-foreground);
     }
   }
   .ownership-label {
@@ -706,7 +717,6 @@
 
     &:focus-visible {
       outline: var(--border-width) solid currentColor;
-      outline-offset: 3px;
     }
 
     &.beta {
@@ -924,9 +934,6 @@
     --accordion-padding: 0;
     font-size: var(--text-sm);
   }
-  .contents-count {
-    float: inline-end;
-  }
   :global(.contents) ul {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
@@ -973,39 +980,28 @@
   button:disabled,
   input:disabled {
     cursor: default;
-    opacity: 0.4;
   }
-  button,
   a,
-  input,
   .edition,
   .included-row {
     transition: var(--transition-colors);
   }
   @media (hover: hover) {
-    .ownership:not(:disabled):hover,
-    .card-heading:hover {
-      transition-duration: 0s;
-    }
-    button.badge:hover {
+    button.badge:enabled:hover {
       background: var(--badge-fill);
     }
-    .ownership[aria-pressed="false"]:not(:disabled, .partial):hover {
-      background: var(--blue-8);
-      color: var(--accent);
+    .ownership:is([aria-pressed="true"], .partial):enabled:hover {
+      background: var(--control-primary-hover-background);
     }
+    .ownership[aria-pressed="false"]:not(:disabled, .partial):hover,
     button:not(:disabled, .wish, .edition-label, .badge, .ownership):hover,
     .edition:hover,
     .included-row:hover {
-      background: var(--blue-8);
-      color: var(--accent);
+      background-color: var(--blue-8);
+      color: var(--foreground);
     }
-    input[type="number"]:not(:disabled):hover {
-      border-color: var(--accent);
-    }
-    .card-heading:hover .card-chevron,
-    :global(summary:hover) .contents-count {
-      color: var(--accent);
+    .card-heading:hover .card-chevron {
+      color: var(--foreground);
     }
     .wish:not(:disabled):hover {
       background: var(--red-8);

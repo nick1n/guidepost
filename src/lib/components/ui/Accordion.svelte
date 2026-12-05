@@ -2,14 +2,18 @@
   import type { Snippet } from "svelte";
 
   let {
-    heading,
+    title,
+    titleId,
+    detail,
     children,
     open = $bindable(false),
     element = $bindable(),
     class: className,
     "aria-labelledby": labelledBy,
   }: {
-    heading: Snippet;
+    title: string;
+    titleId?: string;
+    detail?: string;
     children: Snippet;
     open?: boolean;
     element?: HTMLDetailsElement;
@@ -20,7 +24,12 @@
 
 <details class={className} bind:open bind:this={element}>
   <summary aria-labelledby={labelledBy}>
-    <span class="heading">{@render heading()}</span>
+    <span class="heading">
+      <span class="title" id={titleId}>{title}</span>
+      {#if detail}
+        <span class="detail">{detail}</span>
+      {/if}
+    </span>
     <span class="chevron control-icon i-material-symbols:expand-more" aria-hidden="true"></span>
   </summary>
   {@render children()}
@@ -29,28 +38,46 @@
 <style>
   summary {
     display: flex;
+    position: relative;
     align-items: center;
     min-block-size: var(--size-control);
     padding: var(--accordion-padding, 0.25rem);
     gap: 0.5rem;
-    color: var(--accordion-color, var(--foreground));
+    isolation: isolate;
+    color: var(--accordion-color, var(--muted-foreground));
     font-size: var(--accordion-font-size, var(--text-md));
     list-style: none;
     cursor: pointer;
-    transition: var(--transition-colors);
 
     &::-webkit-details-marker {
       display: none;
     }
 
-    &:focus-visible {
-      outline: var(--border-width) solid var(--accent);
-      outline-offset: var(--border-width);
+    &::before {
+      z-index: -1;
+      position: absolute;
+      inset-block: 0;
+      inset-inline: calc(-1 * var(--accordion-hover-inset, 0px));
+      background: var(--accordion-hover-background, var(--control-selected-background));
+      content: "";
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--duration-fast) var(--ease-standard);
     }
   }
   .heading {
+    display: flex;
     flex: 1;
     min-inline-size: 0;
+    gap: 0.5rem;
+  }
+  .title {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .detail {
+    max-inline-size: 55%;
+    text-align: end;
   }
   .chevron {
     flex: none;
@@ -61,25 +88,8 @@
     rotate: 180deg;
   }
   @media (hover: hover) {
-    summary {
-      position: relative;
-      isolation: isolate;
-
-      &::before {
-        z-index: -1;
-        position: absolute;
-        inset-block: 0;
-        inset-inline: calc(-1 * var(--accordion-hover-inset, 0px));
-        background: var(--accordion-hover-background, var(--blue-8));
-        content: "";
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity var(--duration-fast) var(--ease-standard);
-      }
-    }
-
     summary:hover {
-      color: var(--accent);
+      color: var(--foreground);
 
       &::before {
         opacity: 1;

@@ -183,8 +183,9 @@ ownership or supplies new contents. Inclusion lists may be partial, so progress 
 Product ownership commands clear the product's missing override. Checking also clears its wish and exact included
 descendants' missing overrides in one save. For bundles and named sets (`kind: "set"`), checking also records ownership of the exact included editions, including nested
 contents, and clears their wishes while preserving copy numbers. Other products do not record child acquisitions.
-Unchecking a bundle or named set also clears ownership and missing overrides on its exact included descendants in the same save, preserving
-copy numbers and wishes. Unchecking other products preserves descendants and their overrides.
+Unchecking a product clears ownership of its exact included descendants in the same save, preserving their wishes and copy numbers.
+If another source still covers a descendant, the save records the same override as unchecking that descendant individually.
+Rechecking the product clears those overrides.
 Missing components do not change product ownership.
 
 `toggleIncludedOwned()` clears component ownership when unchecked, keeping `missing: true` only if another source still covers it.

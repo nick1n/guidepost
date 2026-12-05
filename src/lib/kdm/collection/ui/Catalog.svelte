@@ -636,7 +636,7 @@
     white-space: nowrap;
 
     &[aria-pressed="true"] {
-      background: var(--card);
+      background: var(--control-selected-background);
       color: var(--foreground);
     }
   }
@@ -670,8 +670,9 @@
       inset-inline-end: anchor(--active-category right);
       inset-inline-start: anchor(--active-category left);
       border-radius: calc(var(--radius-control) - 0.25rem);
-      background: var(--card);
+      background: var(--control-selected-background);
       transition:
+        var(--transition-colors),
         inset-block-start var(--duration-fast) var(--ease-standard),
         inset-block-end var(--duration-fast) var(--ease-standard),
         inset-inline-start var(--duration-fast) var(--ease-standard),
@@ -702,10 +703,12 @@
   .stat-owned {
     --stat-accent: var(--accent-blue);
     --stat-tint: var(--blue-10);
+    --stat-hover: var(--blue-9);
   }
   .stat-wishlist {
-    --stat-accent: var(--accent-red);
+    --stat-accent: var(--red-3);
     --stat-tint: var(--red-10);
+    --stat-hover: var(--red-9);
     justify-items: end;
   }
   .stat-value {
@@ -729,11 +732,8 @@
     display: flex;
     align-items: center;
     gap: 0.375rem;
-    color: var(--muted-foreground);
-    font-size: var(--text-lg);
-  }
-  .stat-icon {
     color: var(--stat-accent);
+    font-size: var(--text-lg);
   }
   .stats button strong {
     color: var(--stat-accent);
@@ -767,6 +767,8 @@
     background: var(--panel);
   }
   .search-controls {
+    --button-background: var(--background);
+
     display: grid;
     gap: 0.5rem;
   }
@@ -803,13 +805,7 @@
   }
   input[type="search"] {
     grid-area: 1 / 1;
-    inline-size: 100%;
-    min-inline-size: 0;
-    padding: 0.5rem;
     padding-inline-end: 2.5rem;
-    border: var(--border-width) solid var(--color-divider);
-    border-radius: var(--radius-control);
-    background: var(--card);
 
     &::-webkit-search-cancel-button {
       display: none;
@@ -837,6 +833,7 @@
   }
   .search-actions :global(.tag-heading) {
     gap: 0.375rem;
+    color: var(--muted-foreground);
     font-size: var(--text-md);
   }
   .tag-icon {
@@ -845,7 +842,7 @@
   .tag-icon,
   .tag-chevron {
     flex-shrink: 0;
-    color: var(--muted-foreground);
+    color: inherit;
   }
   .tag-title {
     flex: 1;
@@ -907,12 +904,19 @@
     overflow-wrap: anywhere;
     transition:
       scale var(--duration-fast) var(--ease-standard),
-      background-color var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
+      var(--transition-colors);
 
     &[aria-pressed="true"] {
-      background: var(--accent);
-      color: var(--accent-foreground);
+      background: var(--control-selected-background);
+      color: var(--foreground);
+    }
+  }
+  .cloud-tag[aria-pressed="true"]:not(:focus-visible) {
+    outline: var(--border-width) solid var(--control-selected-border);
+    outline-offset: calc(-1 * var(--border-width));
+
+    @media (forced-colors: active) {
+      outline-color: Highlight;
     }
   }
   .active-tag {
@@ -922,16 +926,12 @@
     min-block-size: 2.75rem;
     padding: 0.375rem 0.625rem;
     gap: 0.375rem;
-    border: var(--border-width) solid var(--blue-6);
+    border: var(--border-width) solid var(--control-selected-border);
     border-radius: var(--radius-control);
-    background: var(--blue-10);
-    color: var(--accent);
+    background: var(--control-selected-background);
+    color: var(--foreground);
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
-  }
-  :is(.cloud-tag, .active-tag):focus-visible {
-    outline: var(--border-width) solid var(--accent);
-    outline-offset: 3px;
   }
   .remove-icon {
     --size-icon: 1rem;
@@ -982,33 +982,30 @@
     text-align: center;
   }
   button:disabled {
+    color: var(--control-disabled-foreground);
     cursor: default;
-    opacity: 0.4;
-  }
-  button,
-  input {
-    transition: var(--transition-colors);
   }
   @media (hover: hover) {
-    .clear-text:hover {
-      color: var(--accent);
+    button:enabled:hover {
+      background: var(--control-hover-background);
+      color: var(--foreground);
     }
-    button:not(:disabled, .cloud-tag, .clear-text):hover {
-      background: var(--blue-8);
-      color: var(--accent);
+    .stats button[aria-pressed="true"]:enabled:hover {
+      background: var(--stat-hover);
     }
-    .stat-wishlist:not(:disabled):hover {
-      background: var(--red-8);
+    .category-tab[aria-pressed="true"]:enabled:hover,
+    .cloud-tag[aria-pressed="true"]:enabled:hover,
+    .active-tag:enabled:hover {
+      background: var(--control-selected-hover-background);
     }
-    .active-tag:not(:disabled):hover,
-    input[type="search"]:hover {
-      border-color: var(--accent);
-    }
-    .cloud-tag:not(:disabled):hover {
+    .cloud-tag:enabled:hover {
       z-index: 1;
       scale: 1.25;
-      background: var(--accent);
-      color: var(--accent-foreground);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cloud-tag:enabled:hover {
+      scale: none;
     }
   }
   @media (prefers-reduced-motion: reduce) {

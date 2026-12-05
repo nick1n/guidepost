@@ -55,15 +55,14 @@
     padding: 0.875rem;
     gap: 0.75rem;
     text-align: start;
-    transition: var(--transition-colors);
 
     &:not(:first-child) {
       border-block-start: var(--border-width) solid var(--grey-7);
     }
 
-    &:disabled {
+    &:where(:disabled, [aria-disabled="true"]) {
+      color: var(--control-disabled-foreground);
       cursor: default;
-      opacity: 0.5;
     }
   }
 
@@ -109,8 +108,8 @@
   }
 
   @media (hover: hover) {
-    button:hover:not(:disabled) {
-      background: var(--blue-9);
+    button:where(:hover:not(:disabled, [aria-disabled="true"])) {
+      background: var(--control-hover-background);
     }
   }
 </style>

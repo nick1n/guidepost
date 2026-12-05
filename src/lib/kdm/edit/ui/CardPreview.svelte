@@ -50,7 +50,7 @@
       ></canvas>
     </div>
     <div class={["loading-overlay", loading && "is-loading"]} aria-hidden="true">
-      <span class="spinner i-lucide:loader-circle"></span>
+      <span class="spinner spin i-lucide:loader-circle"></span>
     </div>
   </div>
   <div class="visually-hidden">
@@ -132,23 +132,11 @@
 
   .spinner {
     --size-icon: 2rem;
-    animation: spin 1s linear infinite paused;
+    animation-play-state: paused;
   }
 
   .is-loading .spinner {
     animation-play-state: running;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(1turn);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .spinner {
-      animation: none;
-    }
   }
 
   figcaption {

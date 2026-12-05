@@ -116,13 +116,18 @@
     color: var(--tag-color, var(--foreground));
     font-size: var(--tag-font-size, inherit);
     white-space: nowrap;
-    transition:
-      color var(--duration-fast) var(--ease-standard),
-      background-color var(--duration-fast) var(--ease-standard);
-
     &[aria-pressed="true"] {
-      background: var(--accent);
-      color: var(--accent-foreground);
+      background: var(--control-selected-background);
+      color: var(--foreground);
+
+      &:not(:focus-visible) {
+        outline: var(--border-width) solid var(--control-selected-border);
+        outline-offset: calc(-1 * var(--border-width));
+
+        @media (forced-colors: active) {
+          outline-color: Highlight;
+        }
+      }
     }
 
     &.is-dragging {
@@ -130,9 +135,13 @@
     }
   }
   @media (hover: hover) {
-    button:not(.is-dragging):hover {
-      background: var(--accent);
-      color: var(--accent-foreground);
+    button:where(:enabled:hover:not(.is-dragging)) {
+      background: var(--control-hover-background);
+      color: var(--foreground);
+
+      &[aria-pressed="true"] {
+        background: var(--control-selected-hover-background);
+      }
     }
   }
 </style>

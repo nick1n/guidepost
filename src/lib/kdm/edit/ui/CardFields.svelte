@@ -59,6 +59,9 @@
     return selected.length === 1 ? headerWatermarkLabels[selected[0]] : `${selected.length} selected`;
   });
   const ribbonLabel = $derived(ribbonOptions.find(({ value }) => value === card.ribbon)?.label);
+  const bodyBackgroundLabel = $derived(
+    card.background === "Custom" && backgroundEditor.image ? "Custom image" : backgroundLabel(card.background),
+  );
   const presetSize = $derived(bodySizeForPreset(card));
   const activeSize = $derived(card.bodySizeStep === "Autofit" ? (preview ?? presetSize) : presetSize);
   const matchingTemplate = $derived(draft.hasEdits() ? "" : draft.template);
@@ -196,7 +199,7 @@
   <fieldset>
     <legend>Style</legend>
     <label>
-      Apply template
+      <span class="label-text">Apply template</span>
       <Select variant="dark" bind:value={templateSelection} onchange={loadTemplate}>
         <option value="">Choose a template</option>
         {#each templateOptions as { id, label } (id)}
@@ -204,16 +207,10 @@
         {/each}
       </Select>
     </label>
-    <Accordion class="editor-accordion">
-      {#snippet heading()}
-        Card header
-        <span class="section-selection">
-          {ribbonLabel}, {card.type}
-        </span>
-      {/snippet}
+    <Accordion class="editor-accordion" title="Card header" detail={`${ribbonLabel ?? ""}, ${card.type}`}>
       <div class="section-fields">
         <label>
-          Ribbon banner
+          <span class="label-text">Ribbon banner</span>
           <Select variant="dark" bind:value={card.ribbon}>
             <option value="None">None</option>
             {#each ribbonOptionGroups as group (group.label)}
@@ -227,7 +224,7 @@
         </label>
         <div class="header-presets">
           <label>
-            Card type
+            <span class="label-text">Card type</span>
             <Select variant="dark" bind:value={() => card.type, setType}>
               {#each cardTypeGroups as [label, types] (label)}
                 <optgroup {label}>
@@ -240,10 +237,13 @@
           </label>
           <div class="watermark-field">
             <span id="watermark-label">Header watermarks</span>
-            <Accordion class="watermark-menu" bind:element={watermarkMenu} aria-labelledby="watermark-label watermark-value">
-              {#snippet heading()}
-                <span id="watermark-value">{watermarkSummary}</span>
-              {/snippet}
+            <Accordion
+              class="watermark-menu"
+              title={watermarkSummary}
+              titleId="watermark-value"
+              bind:element={watermarkMenu}
+              aria-labelledby="watermark-label watermark-value"
+            >
               <div class="watermark-options">
                 {#each headerWatermarks as watermark (watermark)}
                   <Field label={headerWatermarkLabels[watermark]} inline>
@@ -261,31 +261,24 @@
         </div>
         <div class="header-colors">
           <label>
-            Header top
+            <span class="label-text">Header top</span>
             <input type="color" bind:value={() => card.headerTop, (value) => setHeaderColor("headerTop", value)} />
           </label>
           <label>
-            Header bottom
+            <span class="label-text">Header bottom</span>
             <input type="color" bind:value={() => card.headerBottom, (value) => setHeaderColor("headerBottom", value)} />
           </label>
           <label>
-            Header border
+            <span class="label-text">Header border</span>
             <input type="color" bind:value={() => cardHeaderBorder(card), (value) => setHeaderColor("headerBorder", value)} />
           </label>
         </div>
       </div>
     </Accordion>
-    <Accordion class="editor-accordion">
-      {#snippet heading()}
-        Body appearance
-        <span class="section-selection">
-          {card.background === "Custom" && backgroundEditor.image ? "Custom image" : backgroundLabel(card.background)}{#if card.invertBody},
-            Inverted{/if}
-        </span>
-      {/snippet}
+    <Accordion class="editor-accordion" title="Body appearance" detail={bodyBackgroundLabel + (card.invertBody ? ", Inverted" : "")}>
       <div class="section-fields">
         <label>
-          Body background
+          <span class="label-text">Body background</span>
           <Select variant="dark" bind:value={card.background}>
             <option value="Custom">Custom</option>
             {#each backgroundOptionGroups as { label, options } (label)}
@@ -315,13 +308,10 @@
         </div>
       </div>
     </Accordion>
-    <Accordion class="editor-accordion">
-      {#snippet heading()}
-        Body typography <span class="section-selection">{card.typeface}, {card.bodySizeStep}</span>
-      {/snippet}
+    <Accordion class="editor-accordion" title="Body typography" detail={`${card.typeface}, ${card.bodySizeStep}`}>
       <div class="typography-fields">
         <label>
-          Body typeface
+          <span class="label-text">Body typeface</span>
           <Select variant="dark" bind:value={card.typeface}>
             {#each bodyTypefaces as typeface (typeface)}
               <option value={typeface}>{typeface}</option>
@@ -329,7 +319,7 @@
           </Select>
         </label>
         <label>
-          Text size preset
+          <span class="label-text">Text size preset</span>
           <Select variant="dark" bind:value={() => card.bodySizeStep, setMainTextSize}>
             <option value="Autofit">Autofit</option>
             {#each bodySizeSteps as { label } (label)}
@@ -339,7 +329,7 @@
           </Select>
         </label>
         <label>
-          Text alignment
+          <span class="label-text">Text alignment</span>
           <Select variant="dark" bind:value={card.alignment}>
             <option value="balanced">Balanced</option>
             <option value="center">Centered</option>
@@ -351,7 +341,7 @@
           {@const { label, min, max, step } = bodyTypography[field]}
           {@const isPresetField = field === "bodySize" || field === "lineHeight"}
           <label class={[isPresetField && "preset-field", field === "lineHeight" && "last-field"]}>
-            {label} (px)
+            <span class="label-text">{label} (px)</span>
             {#if isPresetField}
               <input
                 type="number"
@@ -445,7 +435,7 @@
     min-inline-size: 0;
     padding: var(--fieldset-inset);
     padding-block-start: 0;
-    gap: 0.175rem;
+    gap: 0.25rem;
     border: var(--border-width) solid var(--grey-7);
     border-radius: var(--radius-card);
     background: var(--panel);
@@ -459,7 +449,7 @@
 
   .section-fields,
   .typography-fields {
-    --style-gap: 0.75rem;
+    --style-gap: 0.25rem 0.75rem;
   }
 
   .section-fields,
@@ -491,7 +481,7 @@
       position: absolute;
       inset-block: calc(-1 * var(--style-gap)) 0;
       inset-inline-end: calc(var(--size-control) / 2);
-      border-inline-start: var(--border-width) solid var(--grey-4);
+      border-inline-start: var(--border-width) solid var(--control-border);
       content: "";
       pointer-events: none;
     }
@@ -514,6 +504,11 @@
     align-content: start;
   }
 
+  .label-text,
+  #watermark-label {
+    font-weight: var(--font-bold);
+  }
+
   .body-toggles,
   .watermark-options {
     --inline-field-font-size: 1rem;
@@ -525,7 +520,6 @@
   }
 
   fieldset :global(.editor-accordion) {
-    --accordion-color: var(--muted-foreground);
     --accordion-hover-inset: var(--fieldset-inset);
     --accordion-padding: 0;
   }
@@ -537,8 +531,7 @@
     font-size: var(--text-md);
   }
 
-  #watermark-value {
-    display: block;
+  .watermark-field :global(#watermark-value) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -549,7 +542,7 @@
     --accordion-hover-background: transparent;
     --accordion-font-size: 1rem;
     --accordion-padding: 0 0.75rem 0 0.5rem;
-    --watermark-border: var(--select-border-color);
+    --watermark-border: var(--control-border);
     position: relative;
 
     &::before {
@@ -557,14 +550,14 @@
       inline-size: var(--style-gap);
       inset-block-start: 50%;
       inset-inline-end: 100%;
-      border-block-start: var(--border-width) solid var(--grey-4);
+      border-block-start: var(--border-width) solid var(--control-border);
       content: "";
       pointer-events: none;
     }
   }
 
   .watermark-field :global(.watermark-menu[open]:has(> summary:focus-visible)) {
-    --watermark-border: var(--accent);
+    --watermark-border: var(--control-focus);
   }
 
   .watermark-field :global(.watermark-menu[open] > summary) {
@@ -585,6 +578,12 @@
     color: var(--accordion-color);
   }
 
+  @media (hover: hover) {
+    .watermark-field :global(.watermark-menu:has(> summary:hover:not(:focus-visible))) {
+      --watermark-border: var(--control-hover-border);
+    }
+  }
+
   .watermark-options {
     z-index: 1;
     position: absolute;
@@ -596,13 +595,6 @@
     border-end-start-radius: var(--radius-control);
     border-end-end-radius: var(--radius-control);
     background: var(--background);
-  }
-
-  .section-selection {
-    max-inline-size: 55%;
-    margin-inline-start: 0.5rem;
-    float: inline-end;
-    text-align: end;
   }
 
   @media (min-width: 58rem) {

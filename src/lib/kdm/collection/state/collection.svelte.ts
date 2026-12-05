@@ -358,10 +358,11 @@ export class Collection {
     const shouldOwn = owned ?? !this.coverage.edition(itemId, editionId).covered;
     const restored = { ...this.state, [key]: { ...entry, owned: false, missing: false } };
     const supplied = this.catalog.coverage(restored).edition(itemId, editionId);
+    const acquired = supplied.source === "included" && supplied.via.some(({ item }) => acquiresContents(item));
     if (!shouldOwn) {
+      if (this.catalog.includedEditions(itemId, editionId).length) return yield* this.setManyOwned([key], false, supplied.covered);
       return yield* this.commitMany({ [key]: { owned: false, missing: supplied.covered } });
     }
-    const acquired = supplied.source === "included" && supplied.via.some(({ item }) => acquiresContents(item));
     return yield* supplied.covered && !acquired ? this.setMissing(key, false) : this.setOwned(key, true);
   });
 
@@ -387,21 +388,48 @@ export class Collection {
     return yield* this.commitMany({ [key]: { copyNumber } });
   });
 
-  setManyOwned = Effect.fn("Collection.setManyOwned")({ self: this }, function* (keys: readonly string[], owned: boolean) {
-    const patch: CollectionPatch = Object.fromEntries(keys.map((key) => [key, ownershipPatch(owned)]));
-    for (const key of keys) {
-      const [itemId, editionId] = yield* decodeKey(key);
-      const item = this.catalog.byId.get(itemId);
-      const acquireIncluded = acquiresContents(item);
-      if (!owned && !acquireIncluded) continue;
-      for (const child of this.catalog.includedEditions(itemId, editionId)) {
-        const childKey = collectionKey(child.item.id, child.edition.id);
-        if (acquireIncluded) patch[childKey] = ownershipPatch(owned);
-        else if (this.get(childKey).missing) patch[childKey] = { ...patch[childKey], missing: false };
+  setManyOwned = Effect.fn("Collection.setManyOwned")(
+    { self: this },
+    function* (keys: readonly string[], owned: boolean, keepMissing = false) {
+      const patch: CollectionPatch = Object.fromEntries(keys.map((key) => [key, ownershipPatch(owned)]));
+      const removedContents: Record<string, EditionSelection> = {};
+      for (const key of keys) {
+        const [itemId, editionId] = yield* decodeKey(key);
+        const item = this.catalog.byId.get(itemId);
+        const acquireIncluded = acquiresContents(item);
+        const children = this.catalog.includedEditions(itemId, editionId);
+        const entry = this.get(key);
+        // Bundles also record nested contents as owned, so blocking the expansion alone leaves those records active.
+        let bundledContents = false;
+        if (children.length && (!owned || entry.missing)) {
+          const coverage = entry.missing ? this.catalog.coverage({ ...this.state, [key]: { ...entry, missing: false } }) : this.coverage;
+          const source = coverage.edition(itemId, editionId);
+          bundledContents =
+            (source.source === "owned" || source.source === "included") &&
+            source.via.some(({ item, edition }) => acquiresContents(item) && collectionKey(item.id, edition.id) !== key);
+          if (!owned && (bundledContents || keepMissing)) patch[key] = { ...patch[key], missing: true };
+        }
+        for (const child of children) {
+          const childKey = collectionKey(child.item.id, child.edition.id);
+          if (!owned) {
+            patch[childKey] = ownershipPatch(false);
+            removedContents[childKey] = child;
+          } else if (acquireIncluded || bundledContents) patch[childKey] = ownershipPatch(true);
+          else if (owned && this.get(childKey).missing) patch[childKey] = { ...patch[childKey], missing: false };
+        }
       }
-    }
-    return yield* this.commitMany(patch);
-  });
+      const removed = Object.entries(removedContents);
+      if (removed.length) {
+        const projected = { ...this.state };
+        for (const [key, fields] of Object.entries(patch)) projected[key] = { ...projected[key], ...fields };
+        const coverage = this.catalog.coverage(projected);
+        for (const [key, { item, edition }] of removed) {
+          if (coverage.edition(item.id, edition.id).covered) patch[key] = { ...patch[key], missing: true };
+        }
+      }
+      return yield* this.commitMany(patch);
+    },
+  );
 
   setEditionsOwned = Effect.fn("Collection.setEditionsOwned")(
     { self: this },

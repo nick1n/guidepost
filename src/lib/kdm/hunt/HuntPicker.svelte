@@ -150,7 +150,7 @@
   fieldset:focus-within legend {
     position: relative;
     isolation: isolate;
-    color: var(--accent-foreground);
+    color: var(--control-primary-foreground);
     &::before,
     &::after {
       z-index: -1;
@@ -159,7 +159,7 @@
     }
     &::before {
       inset: 0 -0.75rem;
-      background: var(--blue-4);
+      background: var(--control-primary-background);
     }
     &::after {
       z-index: -2;
@@ -220,7 +220,7 @@
       outline: var(--border-width) solid var(--accent);
       outline-offset: 0.125rem;
     }
-    &:is([aria-pressed="true"], :hover, :focus-visible) {
+    &[aria-pressed="true"] {
       border-color: var(--accent);
       box-shadow: 0 0 1rem color-mix(var(--accent) 40%, transparent);
     }
@@ -230,6 +230,20 @@
       inline-size: 100%;
       block-size: 100%;
       rotate: -45deg;
+    }
+  }
+  @media (hover: hover) {
+    .die:where(:enabled:hover) {
+      border-color: var(--control-hover-border);
+      background: var(--control-hover-background);
+    }
+
+    .die.light:where(:enabled:hover) {
+      background: var(--grey-1);
+    }
+
+    .die[aria-pressed="true"]:where(:enabled:hover) {
+      border-color: var(--control-selected-border);
     }
   }
   .ones .die {

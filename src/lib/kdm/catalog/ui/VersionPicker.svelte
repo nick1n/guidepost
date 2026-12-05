@@ -52,20 +52,26 @@
     background: var(--panel);
     color: var(--foreground);
     font-variant-numeric: tabular-nums;
-    transition:
-      color var(--duration-fast) var(--ease-standard),
-      background-color var(--duration-fast) var(--ease-standard);
-
     &[aria-pressed="true"] {
-      background: var(--accent);
-      color: var(--accent-foreground);
-    }
+      background: var(--control-selected-background);
 
-    &:is(:hover, :focus-visible) {
-      background: var(--grey-8);
+      &:not(:focus-visible) {
+        outline: var(--border-width) solid var(--control-selected-border);
+        outline-offset: calc(-1 * var(--border-width));
+
+        @media (forced-colors: active) {
+          outline-color: Highlight;
+        }
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    button:where(:enabled:hover) {
+      background: var(--control-hover-background);
 
       &[aria-pressed="true"] {
-        background: var(--blue-4);
+        background: var(--control-selected-hover-background);
       }
     }
   }

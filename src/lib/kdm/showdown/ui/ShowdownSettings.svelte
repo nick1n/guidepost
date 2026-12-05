@@ -93,8 +93,7 @@
       {/each}
     </nav>
   </fieldset>
-  <Accordion>
-    {#snippet heading()}Quick view key{/snippet}
+  <Accordion title="Quick view key">
     <dl>
       <div>
         <dt>M / T</dt>

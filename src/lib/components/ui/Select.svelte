@@ -27,8 +27,8 @@
     grid-area: 1 / 1;
     padding-inline-end: 2.75rem;
   }
-  .input-surface select {
-    background: var(--background);
+  .input-surface {
+    --select-background: var(--background);
   }
   .chevron {
     --size-icon: 1.5rem;

@@ -46,7 +46,7 @@
     place-items: center;
     min-block-size: var(--size-control);
     padding: 0.5rem;
-    border: var(--border-width) solid var(--grey-7);
+    border: var(--border-width) solid var(--control-border);
     border-radius: var(--radius-control);
     background: var(--panel);
     color: var(--foreground);
@@ -56,22 +56,22 @@
     transition: var(--transition-colors);
 
     &:where(:has(:checked)) {
-      border-color: var(--accent);
-      background: var(--blue-7);
+      border-color: var(--control-selected-border);
+      background: var(--control-selected-background);
     }
 
     &:where(:has(:focus-visible)) {
-      outline: var(--border-width) solid var(--accent);
-      outline-offset: var(--border-width);
+      outline: var(--border-width) solid var(--control-focus);
     }
   }
   @media (hover: hover) {
-    label:hover {
-      border-color: var(--accent);
-      background: var(--blue-8);
+    label:where(:hover:has(:enabled)) {
+      border-color: var(--control-hover-border);
+      background: var(--control-hover-background);
 
       &:where(:has(:checked)) {
-        background: var(--blue-6);
+        border-color: var(--control-selected-border);
+        background: var(--control-selected-hover-background);
       }
     }
   }

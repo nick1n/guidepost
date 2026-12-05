@@ -31,46 +31,55 @@
     min-inline-size: var(--size-control);
     min-block-size: var(--size-control);
     padding: 0.5rem 1rem;
-    border: var(--border-width) solid var(--grey-7);
+    border: var(--border-width) solid var(--control-border);
     border-radius: var(--radius-control);
-    background: var(--panel);
+    background: var(--button-background, var(--panel));
     color: var(--foreground);
     font-weight: var(--font-bold);
     transition: var(--transition-colors);
+  }
 
-    &:where(:not(:disabled):hover) {
-      border-color: var(--grey-4);
-      background: var(--card);
-    }
+  :is(button, a):where([aria-pressed="true"], [aria-expanded="true"]) {
+    --button-hover-border: var(--control-selected-border);
+    --button-hover-background: var(--control-selected-hover-background);
 
-    &:where(:disabled) {
-      cursor: default;
-      opacity: 0.5;
-    }
+    border-color: var(--control-selected-border);
+    background: var(--control-selected-background);
   }
 
   :is(button, a):where(.primary) {
-    border: 0;
-    background: var(--accent);
-    color: var(--background);
+    --button-hover-border: transparent;
+    --button-hover-background: var(--control-primary-hover-background);
 
-    &:where(:not(:disabled):hover) {
-      background: var(--blue-2);
-    }
-
-    &:where(:disabled) {
-      background: var(--card);
-      color: var(--muted-foreground);
-      opacity: 1;
-    }
+    border-color: transparent;
+    background: var(--control-primary-background);
+    color: var(--control-primary-foreground);
   }
 
   :is(button, a):where(.destructive) {
-    border-color: var(--destructive);
-    background: var(--red-8);
+    --button-hover-border: var(--control-destructive-border);
+    --button-hover-background: var(--control-destructive-hover-background);
 
-    &:where(:is(:hover, :focus-visible):not(:disabled)) {
-      background: var(--red-7);
+    border-color: var(--control-destructive-border);
+    background: var(--control-destructive-background);
+  }
+
+  :is(button, a):where(:disabled, [aria-disabled="true"]) {
+    border-color: var(--control-disabled-border);
+    background: var(--control-disabled-background);
+    color: var(--control-disabled-foreground);
+    cursor: default;
+  }
+
+  @media (hover: hover) {
+    :is(button, a):where(:not(:disabled, [aria-disabled="true"]):hover) {
+      border-color: var(--button-hover-border, var(--control-hover-border));
+      background: var(--button-hover-background, var(--control-hover-background));
+    }
+  }
+  @media (forced-colors: active) {
+    :is(button, a):where(:not(:disabled, [aria-disabled="true"]):is([aria-pressed="true"], [aria-expanded="true"])) {
+      border-color: Highlight;
     }
   }
 </style>

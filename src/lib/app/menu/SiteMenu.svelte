@@ -280,8 +280,8 @@
                   <span role="status">{updateLabel}</span>
                 </span>
                 {#key updateAttempt}
-                  <span class={["refresh", updatePending && "animating"]} aria-hidden="true">
-                    <span class="row-icon i-material-symbols:refresh"></span>
+                  <span class="refresh" aria-hidden="true">
+                    <span class={["row-icon i-material-symbols:refresh", updatePending && "spin"]}></span>
                   </span>
                 {/key}
               </button>
@@ -704,13 +704,11 @@
     overflow: visible;
   }
   .refresh {
+    --spin-iterations: 2;
+
     display: grid;
     flex: none;
     place-items: center;
-
-    &.animating .row-icon {
-      animation: refresh-spin 1s linear 2;
-    }
   }
   @property --menu-update-angle {
     syntax: "<angle>";
@@ -734,11 +732,6 @@
     to {
       --menu-update-angle: 360deg;
       --menu-update-strength: 0%;
-    }
-  }
-  @keyframes refresh-spin {
-    to {
-      transform: rotate(360deg);
     }
   }
   .copy {
@@ -949,22 +942,18 @@
     font-size: var(--text-sm);
   }
   button:disabled {
+    color: var(--control-disabled-foreground);
     cursor: default;
-    opacity: 0.5;
-  }
-  button {
-    transition: var(--transition-colors);
   }
   @media (hover: hover) {
     .back:hover:not(:disabled) {
-      background: var(--blue-9);
+      background: var(--control-hover-background);
     }
-    .brand:hover {
-      background-color: var(--card);
+    .brand:hover:not([aria-disabled="true"]) {
+      background-color: var(--control-hover-background);
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .refresh.animating .row-icon,
     .brand[aria-disabled="true"] {
       animation: none;
     }

@@ -59,7 +59,20 @@ Use [Slider](../src/lib/components/ui/Slider.svelte) for a labeled numeric range
 Use [FilePicker](../src/lib/components/ui/FilePicker.svelte) for single-file selection. Provide button content or call `choose()` from an existing menu action.
 Set `dropHint` to enable dropping a file on the button. The caller supplies the current filename and busy state when needed.
 Use [Accordion](../src/lib/components/ui/Accordion.svelte) for expandable sections with a native summary and shared focus and chevron styling.
+Pass a `title` and an optional `detail` for the right-aligned text.
 Use `settings-group` on settings fieldsets to share legend styling.
+
+### Control states
+
+Use the shared `--control-*` color tokens in [app.css](../src/app.css) for buttons, fields, and selection controls.
+Use `--control-border` for the resting border color of neutral buttons, inputs, selects, and field-like triggers.
+On hover, neutral buttons lighten their fill and border, and fields lighten their border. Selected toggles and segments keep
+their accent border and lighten their tinted fill. Accordion headers show the blue tint on hover and rest transparent.
+Primary and destructive buttons lighten the fill within their own color family.
+
+Limit hover styles to enabled controls inside `@media (hover: hover)`. Use the shared `:focus-visible` outline for keyboard focus,
+and use `--transition-colors` for state changes so they respect reduced motion. Check text and placeholder contrast against each
+state's actual fill, including disabled text. Keep selection visible when focus or the pointer moves away.
 
 ### Selectors and markup
 
@@ -106,6 +119,9 @@ The reduced-motion query in [app.css](../src/app.css) disables shared durations;
 ### Icons
 
 Use the shared `icon-change` class on icons that swap when a control changes state. Key the icon by its state in Svelte so the animation restarts on each swap. The class respects reduced motion.
+
+Use the shared `spin` class for loading and refresh icons. It rotates once per second and respects reduced motion.
+Set `--spin-iterations` to limit the number of turns.
 
 Use Material Symbols through UnoCSS, for example `class="search-icon i-material-symbols:search"`. The icon preset in [uno.config.ts](../uno.config.ts) supplies `display: inline-block` and square dimensions from `--size-icon`, falling back to `1em`. Set `--size-icon` on the icon for a custom size instead of repeating display and dimension declarations. Use the shared `control-icon` and `external-icon` classes when their sizes fit. Keep local display overrides required by layout or visibility, and give icons an explicit text color on contrasting backgrounds. Follow the accessibility rules above.
 

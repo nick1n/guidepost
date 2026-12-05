@@ -12,13 +12,26 @@ await runBrowser(
       'window.headerSection = field("Card type", "select").closest("details"); headerSection.querySelector("summary").focus()',
     );
     assert(
-      await evaluate(
-        '!headerSection.open && headerSection.querySelector(".section-selection").textContent.trim() === "The Watcher, Ability"',
-      ),
+      await evaluate('!headerSection.open && headerSection.querySelector("summary .detail").textContent.trim() === "The Watcher, Ability"'),
       "Card header starts collapsed and summarizes the preset and ribbon",
     );
     await key("Enter");
     assert(await evaluate("headerSection.open"), "The keyboard opens Card header");
+    assert(
+      await evaluate(`(() => {
+        const controls = [
+          field("Title"), field("Body", "textarea"), field("Apply template", "select"),
+          field("Ribbon banner", "select"), field("Card type", "select"), field("Header top"),
+          document.querySelector(".watermark-menu > summary"),
+        ];
+        const borders = controls.map(control => {
+          const { borderTopColor, borderTopWidth, borderTopStyle, borderTopLeftRadius } = getComputedStyle(control);
+          return [borderTopColor, borderTopWidth, borderTopStyle, borderTopLeftRadius].join(" ");
+        });
+        return new Set(borders).size === 1;
+      })()`),
+      "Editor text fields, color inputs, selects, and watermark picker share the same resting border",
+    );
     await evaluate(
       'window.edgeRules = field("Add dividers above and below the content", "input"); if (!edgeRules.checked) edgeRules.click()',
     );
@@ -37,7 +50,7 @@ await runBrowser(
     );
     await evaluate('setSelect("Text alignment", "left"); setSelect("Ribbon banner", "None")');
     assert(
-      await evaluate('headerSection.querySelector(".section-selection").textContent.trim() === "None, Ability"'),
+      await evaluate('headerSection.querySelector("summary .detail").textContent.trim() === "None, Ability"'),
       "Removing the ribbon updates the Card header summary",
     );
     await viewport(390, 844);

@@ -17,7 +17,7 @@
     min-inline-size: var(--size-control);
     block-size: var(--size-floating-control);
     min-block-size: var(--size-control);
-    border: var(--border-width) solid var(--grey-7);
+    border: var(--border-width) solid var(--control-border);
     border-radius: var(--radius-control);
     backdrop-filter: blur(1.5px);
     background: color-mix(var(--card) 67%, transparent);
@@ -30,15 +30,24 @@
       anchor-name: --menu-trigger;
     }
 
-    &:is(:focus, :active) {
-      border-color: var(--grey-4);
-      background: var(--card);
+    &:where(:active, :focus-visible) {
+      background: var(--control-hover-background);
+    }
+
+    &[aria-expanded="true"] {
+      border-color: var(--control-selected-border);
+      background: var(--control-selected-background);
     }
   }
   @media (hover: hover) {
-    button:hover {
-      border-color: var(--grey-4);
-      background: var(--card);
+    button:where(:enabled:hover) {
+      border-color: var(--control-hover-border);
+      background: var(--control-hover-background);
+
+      &[aria-expanded="true"] {
+        border-color: var(--control-selected-border);
+        background: var(--control-selected-hover-background);
+      }
     }
   }
 </style>

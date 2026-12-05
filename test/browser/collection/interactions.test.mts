@@ -5,7 +5,7 @@ type StoredRow = { contentId: string; state: { owned?: boolean } };
 
 await runBrowser(
   { name: "collection", diagnostics: "document.body.innerText.slice(0,4000)" },
-  async ({ base, send, evaluate, waitFor, activate, assert, saveScreenshot, frames, viewport }) => {
+  async ({ base, send, evaluate, waitFor, activate, assert, saveScreenshot, frames, viewport, settle }) => {
     const rows = async () => {
       const records = await evaluate<StoredRow[]>(
         `(async()=>{const db=await new Promise((r,j)=>{const q=indexedDB.open('guidepost');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});try{return await new Promise((r,j)=>{const q=db.transaction('entries','readonly').objectStore('entries').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)})}finally{db.close()}})()`,
@@ -71,6 +71,30 @@ await runBrowser(
       await evaluate("document.querySelector('.edition-detail:not(.inactive) details.contents').open"),
       "Included contents stay open when editions change",
     );
+    const initialScroll = await evaluate<number>("scrollY");
+    for (const selector of [".edition.inspected", ".edition-detail:not(.inactive) .included-row"]) {
+      const row = `document.querySelector(${JSON.stringify(selector)})`;
+      const point = await evaluate<{ x: number; y: number }>(`(() => {
+        const row = ${row};
+        row.scrollIntoView({ block: 'center' });
+        const { x, y, width, height } = row.getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2 };
+      })()`);
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+      await waitFor(`${row}.matches(':hover')`);
+      await settle(selector, false);
+      assert(
+        await evaluate(`(() => {
+          const row = ${row};
+          const fill = getComputedStyle(row).backgroundColor;
+          return fill !== "rgba(0, 0, 0, 0)" && fill !== getComputedStyle(row.closest('article')).backgroundColor;
+        })()`),
+        `${selector} hover fill is distinct from the card background`,
+      );
+    }
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+    await evaluate(`scrollTo({ top: ${initialScroll}, behavior: 'instant' })`);
+    await frames();
     for (const width of [1280, 390]) {
       await viewport(width, 900, width === 390);
       await progress("Have Kingdom Death: Monster, 1.3", partial);
@@ -83,15 +107,24 @@ await runBrowser(
     );
     await send("Emulation.setEmulatedMedia", { features: [] });
     await activate("View Kingdom Death: Monster, 1.6, includes gameplay");
+    const butcherWishVisible = `getComputedStyle(document.querySelector('.edition-detail:not(.inactive) .wish[aria-label="Wishlist Butcher, Plastic"]')).visibility === 'visible'`;
+    assert(!(await evaluate(butcherWishVisible)), "The wishlist heart is hidden when the core box supplies Butcher");
     await activate("Mark Butcher, Plastic missing");
-    await waitFor("document.querySelector('.edition-detail:not(.inactive) .contents-count').textContent.includes('19 of 20 owned')");
+    await waitFor(
+      "document.querySelector('.edition-detail:not(.inactive) .contents > summary .detail').textContent.includes('19 of 20 owned')",
+    );
+    assert(await evaluate(butcherWishVisible), "The wishlist heart returns when Butcher is marked missing");
     assert(
       await evaluate("document.querySelector('input[aria-label=\"Remove ownership of Kingdom Death: Monster, 1.6\"]').checked"),
       "Missing component leaves product owned",
     );
+    const coreBadge = "document.querySelector('button[aria-label=\"Ownership of Kingdom Death: Monster\"]')";
+    await waitFor(`${coreBadge}.classList.contains('partial') && ${coreBadge}.getAttribute('aria-pressed') === 'true'`);
     await activate("Remove ownership of Kingdom Death: Monster, 1.6");
     await activate("Have Kingdom Death: Monster, 1.6");
-    await waitFor("document.querySelector('.edition-detail:not(.inactive) .contents-count').textContent.includes('20 of 20')");
+    await waitFor("document.querySelector('.edition-detail:not(.inactive) .contents > summary .detail').textContent.includes('20 of 20')");
+    assert(!(await evaluate(butcherWishVisible)), "The wishlist heart is hidden again when coverage is restored");
+    await waitFor(`!${coreBadge}.classList.contains('partial')`);
     let saved = await savedRows((rows) => rows.length === 1 && rows[0].contentId === "core" && rows[0].state.owned);
     assert(
       saved.length === 1 && saved[0].contentId === "core" && saved[0].state.owned,
@@ -101,22 +134,21 @@ await runBrowser(
     await activate("Have Butcher, Plastic");
     await activate("Have Kingdom Death: Monster, 1.6");
     await activate("Remove ownership of Kingdom Death: Monster, 1.6");
-    saved = await savedRows((rows) => rows.length === 1 && rows[0].contentId === "butcher" && rows[0].state.owned);
-    assert(
-      saved.length === 1 && saved[0].contentId === "butcher" && saved[0].state.owned,
-      "Removing product preserves separately acquired component and removes empty product row",
-    );
+    saved = await savedRows((rows) => rows.length === 0);
+    assert(saved.length === 0, "Removing the product clears its included component and both empty records");
     await evaluate("window.verificationReloadSentinel = true");
     await send("Page.reload");
     await waitFor(
       "!window.verificationReloadSentinel && document.querySelector('input[aria-label=\"Have Kingdom Death: Monster, 1.6\"]:not(:disabled)') !== null && document.querySelector('.edition-detail:not(.inactive) details.contents summary') !== null",
     );
     await evaluate("document.querySelector('.edition-detail:not(.inactive) details.contents summary').click()");
+    await waitFor("document.querySelector('input[aria-label=\"Have Butcher, Plastic\"]')?.checked === false");
+    await activate("Have Butcher, Plastic");
     await waitFor("document.querySelector('input[aria-label=\"Mark Butcher, Plastic missing\"]')?.checked === true");
     saved = await savedRows((rows) => rows.some((r) => r.contentId === "butcher" && r.state.owned));
     assert(
       saved.some((r) => r.contentId === "butcher" && r.state.owned),
-      "Separate component ownership survives reload",
+      "The component can be acquired separately after reload",
     );
     await activate("Mark Butcher, Plastic missing");
     await waitFor("document.querySelector('input[aria-label=\"Have Butcher, Plastic\"]')?.checked === false");

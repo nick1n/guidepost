@@ -14,11 +14,11 @@
 
 <div class="pair">
   <label>
-    Body color
+    <span class="label-text">Body color</span>
     <input type="color" bind:value={bodyColor} />
   </label>
   <label>
-    Body text color
+    <span class="label-text">Body text color</span>
     <Select variant="dark" bind:value={bodyTextColor}>
       {#each Object.entries(bodyTextColors) as [value, label] (value)}
         <option {value}>{label}</option>
@@ -66,6 +66,11 @@
   .image-picker {
     display: grid;
     align-content: start;
+  }
+
+  .label-text,
+  #background-image-label {
+    font-weight: var(--font-bold);
   }
 
   #background-image-label {

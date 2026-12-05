@@ -480,7 +480,7 @@ it.effect("failed bundle saves restore selections, totals, and coverage together
   }),
 );
 
-it.effect("removing one bundle clears component ownership while another bundle still supplies coverage", () =>
+it.effect("removing one bundle unchecks shared components while keeping the other bundle owned", () =>
   Effect.gen(function* () {
     const catalog: Catalog = {
       content: {
@@ -518,8 +518,8 @@ it.effect("removing one bundle clears component ownership while another bundle s
     yield* collection.setEditionsOwned([{ item: first, edition: first.editions![0]! }], false);
     expect(collection.state[firstKey]).toBeUndefined();
     expect(collection.state[secondKey]).toEqual({ owned: true });
-    expect(collection.state[componentKey]).toBeUndefined();
-    expect(collection.catalog.coverage(collection.state).edition("component", "plastic").covered).toBe(true);
+    expect(collection.state[componentKey]).toEqual({ missing: true });
+    expect(collection.catalog.coverage(collection.state).edition("component", "plastic").covered).toBe(false);
   }),
 );
 
@@ -756,6 +756,68 @@ it.effect("bundle ownership changes apply to exact nested contents without chang
   }),
 );
 
+it.effect("unchecking any physical expansion from Expansions of Death removes its contents and keeps the bundle", () =>
+  Effect.gen(function* () {
+    const collection = new Collection(data);
+    const store = makeStore();
+    yield* collection.setStore(store);
+    const bundleId = "expansion-of-death-vol-1-6";
+    for (const [bundleEdition, expansionCount] of [
+      ["1-6", 12],
+      ["1-6-2026", 7],
+    ] as const) {
+      const bundle = collectionKey(bundleId, bundleEdition);
+      const expansions = collection.catalog
+        .includedEditions(bundleId, bundleEdition, false)
+        .filter(({ item }) => item.id.startsWith("expansion-"));
+      expect(expansions).toHaveLength(expansionCount);
+      yield* collection.toggleOwned(bundle, true);
+      const acquired = collection.state;
+
+      for (const { item, edition } of expansions) {
+        const key = collectionKey(item.id, edition.id);
+        const { children, count } = collection.coverage.contents(item.id, edition.id);
+        expect(count, item.name).toBe(children.length);
+        yield* collection.toggleOwned(key, false);
+        yield* collection.refresh();
+        expect(collection.get(key).owned, item.name).toBeUndefined();
+        const remaining = collection.coverage.contents(item.id, edition.id).children.filter((child) => child.covered);
+        expect(
+          remaining.map((child) => child.name),
+          item.name,
+        ).toEqual([]);
+        expect(collection.get(bundle).owned).toBe(true);
+        for (const sibling of expansions) {
+          if (sibling.item.id !== item.id) expect(collection.getEdition(sibling.item.id, sibling.edition.id).owned).toBe(true);
+        }
+        yield* collection.toggleOwned(key, true);
+        expect(collection.state, item.name).toEqual(acquired);
+      }
+      yield* collection.toggleOwned(bundle, false);
+    }
+  }),
+);
+
+it.effect("unchecking Gambler's Chest clears the matching Satan Pledge rewards", () =>
+  Effect.gen(function* () {
+    const collection = new Collection(data);
+    yield* collection.setStore(makeStore());
+    const pledge = collectionKey("satan-pledge", "pledge");
+    const chest = collectionKey("expansion-gamblers-chest", "box");
+    const model = collectionKey("anna-the-gourmet-hunter", "plastic");
+    yield* collection.toggleOwned(pledge, true);
+    yield* collection.toggleOwned(chest, true);
+    yield* collection.toggleOwned(chest, false);
+    yield* collection.refresh();
+    expect(collection.get(model).owned).toBeUndefined();
+    expect(collection.coverage.contents("expansion-gamblers-chest", "box").exactCount).toBe(0);
+    expect(collection.get(pledge).owned).toBe(true);
+    expect(collection.getEdition("wanderer-aeneas", "box").owned).toBe(true);
+    yield* collection.toggleOwned(chest, true);
+    expect(collection.coverage.edition("anna-the-gourmet-hunter", "plastic").covered).toBe(true);
+  }),
+);
+
 it.effect("ordinary product ownership restores included coverage without acquiring components", () =>
   Effect.gen(function* () {
     const catalog = bundleCatalog();
@@ -855,12 +917,12 @@ it.effect("Core 1.5 with upgrades supplies Core 1.6 contents without owning the 
     expect(collection.state[current]).toBeUndefined();
     expect(collection.get(gameplay).owned).toBe(true);
     expect(collection.get(rulebook).owned).toBe(true);
-    expect(collection.coverage.edition("core-gameplay", "1-6").covered).toBe(true);
-    expect(collection.coverage.edition("kingdom-death-monster-rulebook", "1-6").covered).toBe(true);
+    expect(collection.coverage.edition("core-gameplay", "1-6").covered).toBe(false);
+    expect(collection.coverage.edition("kingdom-death-monster-rulebook", "1-6").covered).toBe(false);
     expect(collection.coverage.edition("core", "1-6").covered).toBe(false);
     expect(collection.get(previous).owned).toBe(true);
     expect(collection.coverage.edition("core", "1-5").covered).toBe(true);
-    expect(collection.coverage.edition("butcher", "plastic").covered).toBe(true);
+    expect(collection.coverage.edition("butcher", "plastic").covered).toBe(false);
     expect(f.state).toEqual(collection.state);
   }),
 );
