@@ -198,38 +198,48 @@
 </script>
 
 {#if contours.length}
-  <svg
-    viewBox="0 0 1600 1000"
-    preserveAspectRatio="xMidYMid slice"
-    aria-hidden="true"
-    focusable="false"
-    style:--duration-trail={`${drawDuration}ms`}
-    style:--steps-trail={drawSteps}
-  >
-    {#each contours as contour (contour.d)}
-      <path d={contour.d} class={["contour", contour.index && "index-contour"]} />
-    {/each}
-    {#each trails as trail (trail.id)}
-      {@const trailMask = `${maskId}-${trail.id}`}
-      <g
-        {@attach (node: SVGGElement) => {
-          if (!prefersReducedMotion.current) measureMarker(node, trail.marker);
-        }}
-        out:fade={{ duration: prefersReducedMotion.current ? 0 : 4000 }}
-      >
-        <defs>
-          <mask id={trailMask} maskUnits="userSpaceOnUse" x="-100" y="-100" width="1800" height="1200">
-            <path class="reveal" d={trail.d} pathLength="1" />
-          </mask>
-        </defs>
-        <path d={trail.d} stroke-dasharray="5 12" stroke-dashoffset="0" mask={`url(#${trailMask})`} />
-        <circle class="marker" transform={`translate(${trail.marker})`} r="3" stroke-dasharray="none" />
-      </g>
-    {/each}
-  </svg>
+  <div class="map" aria-hidden="true">
+    <svg class="terrain" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false">
+      {#each contours as contour (contour.d)}
+        <path d={contour.d} class={["contour", contour.index && "index-contour"]} />
+      {/each}
+    </svg>
+    <svg
+      viewBox="0 0 1600 1000"
+      preserveAspectRatio="xMidYMid slice"
+      focusable="false"
+      style:--duration-trail={`${drawDuration}ms`}
+      style:--steps-trail={drawSteps}
+    >
+      {#each trails as trail (trail.id)}
+        {@const trailMask = `${maskId}-${trail.id}`}
+        <g
+          {@attach (node: SVGGElement) => {
+            if (!prefersReducedMotion.current) measureMarker(node, trail.marker);
+          }}
+          out:fade={{ duration: prefersReducedMotion.current ? 0 : 4000 }}
+        >
+          <defs>
+            <mask id={trailMask} maskUnits="userSpaceOnUse" x="-100" y="-100" width="1800" height="1200">
+              <path class="reveal" d={trail.d} pathLength="1" />
+            </mask>
+          </defs>
+          <path d={trail.d} stroke-dasharray="5 12" stroke-dashoffset="0" mask={`url(#${trailMask})`} />
+          <circle class="marker" transform={`translate(${trail.marker})`} r="3" stroke-dasharray="none" />
+        </g>
+      {/each}
+    </svg>
+  </div>
 {/if}
 
 <style>
+  .map {
+    position: absolute;
+    inset: 0;
+    mix-blend-mode: color-dodge;
+    opacity: 0.1;
+  }
+
   svg {
     --color-trail: #8a6038;
 
@@ -241,8 +251,6 @@
     stroke: var(--color-trail);
     stroke-linecap: round;
     stroke-width: 1.5;
-    mix-blend-mode: color-dodge;
-    opacity: 0.1;
   }
 
   .contour {
@@ -267,14 +275,19 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    svg {
+    .map {
       transition: opacity var(--duration-slower) var(--ease-standard);
     }
 
     @starting-style {
-      svg {
+      .map {
         opacity: 0;
       }
+    }
+
+    .terrain {
+      /* Keep the static contours cached while the trail masks repaint. */
+      will-change: transform;
     }
 
     .reveal {

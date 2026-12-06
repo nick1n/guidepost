@@ -26,13 +26,8 @@ import { workbookIdentities } from "./identity.ts";
 
 // The product-only mapping loads after a workbook action; the XLSX reader loads only for imports.
 export const mapping = decodeWorkbookMap(mappingJson);
-const sheetName = "Guidepost collection";
-const marker = "Guidepost collection v2";
-const oldHeaders = ["Sheet", "Row", "Name", "Release column", "Edition ID", "Owned", "Wanted", "Copy number"];
-const headers = [...oldHeaders, "Content ID", "Missing"];
 const sources = new Map(mapping.rows.map((row) => [workbookLocator(row), row]));
 const decodeCopyNumber = Schema.decodeUnknownResult(CopyNumberSchema);
-const decodeTableRows = Schema.decodeUnknownSync(WorkbookRowsSchema, { onExcessProperty: "error" });
 const decodeMetadata = Schema.decodeUnknownSync(Schema.fromJsonString(MetadataSchema), { onExcessProperty: "error" });
 
 type Selection = { editionId: string; contentId?: string; releaseColumn?: ReleaseColumn; label?: string };
@@ -60,8 +55,8 @@ function preferred(entries: Metadata["entries"], field: "owned" | "wished") {
   return entries.filter((entry) => !entry.sharedWith).slice(0, 1);
 }
 
-function cell(sheet: Sheet, row: number, column: number | string): Cell {
-  const index = typeof column === "number" ? column : [...column].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0);
+function cell(sheet: Sheet, row: number, column: string): Cell {
+  const index = [...column].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0);
   return { value: sheet.data[row - 1]?.[index - 1], address: `${column}${row}`, sheet: sheet.sheet };
 }
 
@@ -121,41 +116,7 @@ function selections(source: MappingRow, column?: ReleaseColumn): Selection[] {
   return [...options.values()];
 }
 
-function readTable(sheet: Sheet): Draft[] {
-  const version = cell(sheet, 1, "A").value;
-  const expectedHeaders = version === "Guidepost collection v1" ? oldHeaders : headers;
-  if (
-    (version !== marker && version !== "Guidepost collection v1") ||
-    expectedHeaders.some((header, index) => cell(sheet, 2, index + 1).value !== header)
-  )
-    throw invalid("import", "This Guidepost workbook has an unsupported format or changed column headings.");
-  const rows: WorkbookRow[] = [];
-  sheet.data.forEach((line, index) => {
-    const number = index + 1;
-    if (number <= 2 || line.every((value) => value === null)) return;
-    const getCell = (column: number) => cell(sheet, number, column);
-    const releaseColumn = text(getCell(4));
-    const editionId = text(getCell(5));
-    const contentId = version === marker ? text(getCell(9)) : undefined;
-    const row = {
-      sheet: text(getCell(1)),
-      row: getCell(2).value,
-      name: text(getCell(3)),
-      ...(releaseColumn ? { releaseColumn } : {}),
-      ...(editionId ? { editionId } : {}),
-      owned: checkbox(getCell(6)),
-      wished: checkbox(getCell(7)),
-      copyNumber: numericCopyNumber(getCell(8)),
-      ...(contentId ? { contentId } : {}),
-      ...(version === marker ? { missing: checkbox(getCell(10)) } : {}),
-    };
-    const decoded = decodeTableRows([Object.fromEntries(Object.entries(row).filter(([, field]) => field !== undefined))]);
-    rows.push(decoded[0]);
-  });
-  return rows.map((row, index) => ({ id: `table-${index}`, row, options: [], hint: "" }));
-}
-
-function readLegacy(workbook: Sheet[]): Draft[] {
+function readOriginalWorkbook(workbook: Sheet[]): Draft[] {
   const drafts: Draft[] = [];
   let found = false;
   for (const name of sheets) {
@@ -419,10 +380,8 @@ export const readWorkbook = Effect.fn("WorkbookFile.read")(function* (file: Pick
   });
   const drafts = yield* Effect.try({
     try: () => {
-      const table = workbook.find((sheet) => sheet.sheet === sheetName);
-      if (table) return readTable(table);
       if (workbook.some((sheet) => cell(sheet, 1, metadataColumn).value === templateMarker)) return readTemplate(workbook);
-      return readLegacy(workbook);
+      return readOriginalWorkbook(workbook);
     },
     catch: (error) => (error instanceof TransferError ? error : invalid("import", "The workbook contains invalid collection cells.")),
   });

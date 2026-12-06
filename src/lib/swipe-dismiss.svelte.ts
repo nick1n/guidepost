@@ -8,19 +8,25 @@ import { swipe } from "./swipe.ts";
  * @example
  * const dismissal = createSwipeDismiss(close);
  * // <dialog {@attach dismissal.attach}>...</dialog>
- * // data-dragging={dismissal.distance > 0}
- * // style:translate={dismissal.distance > 0 ? `0 ${dismissal.distance}px` : undefined}
+ * // data-dragging={dismissal.distance !== undefined}
+ * // style:translate={dismissal.distance !== undefined ? `0 ${dismissal.distance}px` : undefined}
  */
-export function createSwipeDismiss(dismiss: () => void) {
-  let distance = $state(0);
+export function createSwipeDismiss(dismiss: () => boolean | void) {
+  let distance = $state<number>();
 
   return {
-    attach: swipe({ directions: ["down"], threshold: 64, duration: 1500, onSwipe: dismiss, onDrag: (value) => (distance = value) }),
+    attach: swipe({
+      directions: ["down"],
+      threshold: 64,
+      duration: 1500,
+      onSwipe: dismiss,
+      onDrag: (value, ready) => (distance = ready === undefined ? undefined : value),
+    }),
     get distance() {
       return distance;
     },
     reset() {
-      distance = 0;
+      distance = undefined;
     },
   };
 }

@@ -71,11 +71,6 @@ test("a renamed edition label keeps its mapped edition ID", () => {
   assert.equal(map.rows[0]?.releaseEditions?.M?.[0]?.editionId, first);
   assert.deepEqual(map, original);
   assert.deepEqual(buildWorkbookMap(imports(), changedCatalog), original);
-  const legacyMap = {
-    ...original,
-    rows: original.rows.map((row) => ({ ...row, primary: { ...row.primary, sourceEdition: "Old source label" } })),
-  };
-  assert.deepEqual(buildWorkbookMap(imports(), changedCatalog, legacyMap), original);
 });
 
 test("duplicate rows and unknown references fail before writing", () => {
@@ -111,31 +106,29 @@ test("generated map cannot contain personal cells or comments", async () => {
   assert.deepEqual(decodeWorkbookMap(map), map);
 });
 
-test("normalization validates stable references, strips source labels, and rejects personal fields", () => {
+test("normalization validates stable references and rejects personal fields", () => {
   const original = buildWorkbookMap(imports(), catalog());
   const value = structuredClone(original);
   Object.assign(value.rows[0]!, { cells: { I: true }, comments: "private comment" });
   assert.throws(() => normalizeWorkbookMap(value, catalog()));
-  const clean = structuredClone(original);
-  Object.assign(clean.rows[0]!.primary, { sourceEdition: "Former label" });
   const renamed = catalog();
   renamed.content.hero!.editions![0]!.label = "Box";
-  assert.deepEqual(normalizeWorkbookMap(clean, renamed), original);
+  assert.deepEqual(normalizeWorkbookMap(original, renamed), original);
   renamed.content.hero!.editions![0]!.id = "replacement";
-  assert.throws(() => normalizeWorkbookMap(clean, renamed), /Unknown workbook edition/);
+  assert.throws(() => normalizeWorkbookMap(original, renamed), /Unknown workbook edition/);
 });
 
 test("normalization enforces duplicate targets and release membership using stable IDs", () => {
   const duplicate = buildWorkbookMap(imports(), catalog());
   Object.assign(duplicate.rows[0]!, {
-    related: [...duplicate.rows[0]!.related!, { ...duplicate.rows[0]!.primary, sourceEdition: "Another label" }],
+    related: [...duplicate.rows[0]!.related!, duplicate.rows[0]!.primary],
   });
   assert.throws(() => normalizeWorkbookMap(duplicate, catalog()), /Duplicate workbook target/);
   const alternatives = buildWorkbookMap(imports(), catalog());
   Object.assign(alternatives.rows[0]!.releaseEditions!, {
-    N: [...alternatives.rows[0]!.releaseEditions!.N!, { ...alternatives.rows[0]!.releaseEditions!.N![0]!, sourceEdition: "Other label" }],
+    N: [...alternatives.rows[0]!.releaseEditions!.N!, alternatives.rows[0]!.releaseEditions!.N![0]!],
   });
-  assert.throws(() => normalizeWorkbookMap(alternatives, catalog()), /Duplicate workbook release target/);
+  assert.throws(() => normalizeWorkbookMap(alternatives, catalog()), /Workbook alternatives must be unique/);
   const missing = buildWorkbookMap(imports(), catalog());
   Object.assign(missing.rows[0]!, { related: [missing.rows[0]!.related![0]!] });
   assert.throws(() => normalizeWorkbookMap(missing, catalog()), /absent from row choices/);

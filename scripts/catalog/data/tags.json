@@ -554,6 +554,7 @@
     "wriel": ["2024", "female", "wriel"]
   },
   "included-only": {
+    "additional-1-5-token-sheet": ["2017", "core", "tokens"],
     "allison-the-twilight-knight-gameplay": ["gameplay"],
     "allison-the-twilight-knight-miniature": ["female"],
     "ancient-butcher": ["2027", "campaigns-of-death", "plastic", "upcoming"],
@@ -565,6 +566,8 @@
     "armor-kit-singing": ["2023", "armor-kit", "female", "gamblers-chest", "male", "naked", "plastic"],
     "armor-kit-skyking": ["2027", "armor-kit", "campaigns-of-death", "female", "male", "naked", "plastic", "upcoming"],
     "armor-kit-steel-wax": ["2024", "2027", "armor", "armor-kit", "naked", "plastic", "upcoming"],
+    "art-card-and-dwelling-master-key-set": ["2022", "master-key", "photoresin", "sim"],
+    "art-card-and-illusionist-key": ["2023", "illusionist-key", "plastic", "sim"],
     "atnas-the-child-eater": ["2023", "gamblers-chest", "node-2-nemesis", "plastic"],
     "axerman-family-child": ["2023", "axerman-family", "female", "gamblers-chest", "generic", "plastic"],
     "axerman-family-father": ["2023", "axerman-family", "gamblers-chest", "generic", "male", "plastic"],
@@ -622,6 +625,7 @@
     "oblivion-mosquito": ["2024", "2027", "monster", "monster-oblivion-mosquito", "naked", "node-2-quarry", "plastic", "quarry", "upcoming"],
     "old-survivor-joe": ["2017", "core", "female", "joe", "plastic", "survivor"],
     "order-knight-early-variant": ["2013", "female", "generic", "knight", "order-knight", "resin", "variant"],
+    "original-1-3-token-sheets": ["2015", "core", "tokens"],
     "parasite-queen": ["2026", "core-monster", "finale-monster", "monster", "monster-parasite-queen", "plastic"],
     "people-of-the-stars": ["2021", "female", "generic", "monster", "monster-dragon-king", "plastic", "pot-stars"],
     "people-of-the-stars-intimacy-couple": ["2027", "campaigns-of-death", "female", "generic", "intimacy-couple", "plastic", "pot-stars", "upcoming"],
@@ -921,7 +925,16 @@
   },
   "accessories": {
     "black-knight-citadel-board-travel-edition": ["2025", "board", "kale", "knight", "marchioness", "monster-black-knight", "morg", "photoresin", "rene", "scale-mini", "showdown"],
+    "kings-coins": ["2020", "2023", "coins", "monster-king"],
+    "kingdom-death-face-mask": ["2021", "face-mask"],
+    "monster-1-3-token-sheets": ["2015", "2017", "core", "tokens"],
+    "kingdom-death-monster-rulebook": ["2017", "2021", "core", "gameplay", "hunt-event", "rulebook"],
+    "survivor-tokens": ["2021", "allister", "core", "core-survivor", "erza", "lucy", "survivor", "tokens", "zachary"],
+    "founders-stone-momento": ["2022", "founders-stone", "momento", "sim"],
+    "ultimate-showdown-board": ["2024", "board", "plastic", "showdown"],
     "death-high-1": ["2026", "comic", "death-high"],
+    "phobia-1-the-hunt": ["2025", "comic", "hunt", "phobia"],
+    "phobia-2-the-settlement": ["2026", "comic", "phobia", "settlement"],
     "dice-1-0": ["black", "core", "dice", "white"],
     "dice-black-and-red": ["2025", "black", "dice", "red"],
     "dice-black-friday": ["2019", "black", "black-friday", "dice", "grey", "promo", "seasonal"],
@@ -940,13 +953,6 @@
     "dice-sunstalker": ["2026", "dice", "foil", "light-and-shadow", "monster-sunstalker", "yellow"],
     "dice-valentines-day": ["2019", "blush", "dice", "rose", "seasonal", "valentine"],
     "dice-winter": ["2018", "blue", "dice", "seasonal", "white", "winter"],
-    "founders-stone-momento": ["2022", "founders-stone", "momento", "sim"],
-    "kingdom-death-face-mask": ["2021", "face-mask"],
-    "kingdom-death-monster-rulebook": ["2017", "2021", "core", "gameplay", "hunt-event", "rulebook"],
-    "kings-coins": ["2020", "2023", "coins", "monster-king"],
-    "monster-1-3-token-sheets": ["2015", "core", "tokens"],
-    "phobia-1-the-hunt": ["2025", "comic", "hunt", "phobia"],
-    "phobia-2-the-settlement": ["2026", "comic", "phobia", "settlement"],
     "shirt-black-knight": ["2018", "knight", "shirt"],
     "shirt-bone-eater": ["2023", "bone-eaters", "crest", "shirt"],
     "shirt-butcher": ["2016", "monster-butcher", "shirt"],
@@ -979,8 +985,6 @@
     "shirt-they-await-the-king": ["2016", "king", "shirt"],
     "shirt-titan-bee": ["2020", "monster-titan-bee", "shirt"],
     "shirt-verdant-lord": ["2020", "shirt", "verdant-lord"],
-    "shirt-watcher": ["2018", "monster-watcher", "shirt"],
-    "survivor-tokens": ["2021", "allister", "core", "core-survivor", "erza", "lucy", "survivor", "tokens", "zachary"],
-    "ultimate-showdown-board": ["2024", "board", "plastic", "showdown"]
+    "shirt-watcher": ["2018", "monster-watcher", "shirt"]
   }
 }

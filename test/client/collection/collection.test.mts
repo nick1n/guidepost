@@ -22,6 +22,131 @@ const core = collectionKey("core", "1.6");
 const expansion = collectionKey("dragon-king", "1.6");
 const dice = collectionKey("dice", "1.6");
 
+it.effect("the Digital Dwelling Key and Core Sim record one acquisition", () =>
+  Effect.gen(function* () {
+    const collection = new Collection(data);
+    const store = makeStore();
+    const key = collectionKey("kingdom-death-simulator", "dwelling-key");
+    const sim = collectionKey("core", "sim");
+    const illusionist = collectionKey("kingdom-death-simulator", "illusionist-key");
+    yield* collection.setStore(store);
+
+    yield* collection.toggleOwned(key, true);
+    expect(collection.get(sim).owned).toBe(true);
+    expect(collection.get(key).owned).toBe(true);
+    expect(collection.ownedCount).toBe(1);
+    expect(collection.totals).toEqual({ USD: 2000 });
+
+    yield* collection.toggleOwned(illusionist, true);
+    yield* collection.toggleOwned(illusionist, false);
+    expect(collection.get(sim).owned).toBe(true);
+
+    yield* collection.toggleOwned(sim, false);
+    expect(collection.get(key).owned).toBeUndefined();
+    expect(collection.get(sim).owned).toBeUndefined();
+    expect(store.state).toEqual({});
+
+    yield* collection.toggleOwned(illusionist, true);
+    expect(collection.coverage.edition("core", "sim").covered).toBe(true);
+    expect(collection.get(key).owned).toBeUndefined();
+    yield* collection.toggleIncludedOwned(sim, false);
+    expect(collection.coverage.edition("core", "sim").covered).toBe(false);
+    expect(store.state[sim]).toEqual({ missing: true });
+    yield* collection.toggleIncludedOwned(sim, true);
+    expect(collection.coverage.edition("core", "sim").covered).toBe(true);
+    expect(store.state[sim]).toBeUndefined();
+    expect(store.state[illusionist]).toEqual({ owned: true });
+  }),
+);
+
+it.effect("saved Dwelling Keys and old workbook rows resolve to Core Sim without duplicating ownership", () =>
+  Effect.gen(function* () {
+    const collection = new Collection(data);
+    const dwelling = collectionKey("kingdom-death-simulator", "dwelling-key");
+    const sim = collectionKey("core", "sim");
+    const store = makeStore({ [dwelling]: { owned: true }, [sim]: { wished: true } });
+    yield* collection.setStore(store);
+    yield* collection.refresh();
+    expect(collection.get(dwelling)).toEqual({ owned: true });
+    expect(collection.get(sim)).toEqual({ owned: true });
+    expect(store.writes).toBe(0);
+    expect(JSON.parse(yield* collection.exportBackup()).entries).toEqual({ [sim]: { owned: true } });
+
+    const rows = yield* collection.exportMappedWorkbook(workbookMap);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ editionId: "dwelling-key", owned: true });
+    yield* collection.toggleOwned(dwelling, false);
+    expect(store.state).toEqual({});
+    yield* collection.importWorkbook(rows, workbookMap);
+    expect(store.state).toEqual({ [sim]: { owned: true } });
+  }),
+);
+
+it.effect("bulk Core ownership clears and restores shared Sim access without acquiring it separately", () =>
+  Effect.gen(function* () {
+    const master = collectionKey("kingdom-death-simulator", "master-dwelling-key");
+    const sim = collectionKey("core", "sim");
+    const physical = collectionKey("core", "1-6");
+    const collection = new Collection(data);
+    const store = makeStore({ [master]: { owned: true }, [physical]: { owned: true } });
+    yield* collection.setStore(store);
+    const item = collection.catalog.byId.get("core")!;
+    const targets = item.editions!.filter(({ id }) => id === "sim" || id === "1-6").map((edition) => ({ item, edition }));
+
+    yield* collection.setEditionsOwned(targets, false);
+    expect(store.writes).toBe(1);
+    expect(store.state[sim]).toEqual({ missing: true });
+    expect(store.state[physical]).toBeUndefined();
+    expect(collection.coverage.edition("core", "sim").covered).toBe(false);
+
+    yield* collection.setEditionsOwned(targets, true);
+    expect(store.writes).toBe(2);
+    expect(store.state[master]).toEqual({ owned: true });
+    expect(store.state[sim]).toBeUndefined();
+    expect(store.state[physical]).toEqual({ owned: true });
+    expect(collection.coverage.edition("core", "sim").covered).toBe(true);
+  }),
+);
+
+it.effect("bulk ownership shares the included state of the exact physical edition", () =>
+  Effect.gen(function* () {
+    const box = collectionKey("box", "item");
+    const plastic = collectionKey("part", "plastic");
+    const resin = collectionKey("part", "resin");
+    const collection = new Collection({
+      content: {
+        box: { name: "Box", tags: [], price: 2000, includes: [{ item: "part", editionId: "plastic" }] },
+        part: {
+          name: "Part",
+          tags: [],
+          editions: [
+            { id: "plastic", label: "Plastic", format: "physical", prices: [500] },
+            { id: "resin", label: "Resin", format: "physical", prices: [1000] },
+          ],
+        },
+      },
+      accessories: {},
+      bundles: {},
+      homebrew: {},
+      "included-only": {},
+    });
+    const store = makeStore({ [box]: { owned: true }, [plastic]: { wished: true }, [resin]: { wished: true } });
+    yield* collection.setStore(store);
+    const item = collection.catalog.byId.get("part")!;
+    const targets = [{ item, edition: item.editions![0] }];
+
+    expect(collection.wishlistCount).toBe(1);
+    yield* collection.setEditionsOwned(targets, false);
+    expect(collection.coverage.contents("box", "item").children[0]?.exactCovered).toBe(false);
+    expect(store.state[plastic]?.missing).toBe(true);
+    yield* collection.setEditionsOwned(targets, true);
+    expect(collection.coverage.contents("box", "item").children[0]?.exactCovered).toBe(true);
+    expect(store.state[plastic]).toBeUndefined();
+    expect(store.state[resin]).toEqual({ wished: true });
+    expect(collection.totals).toEqual({ USD: 2000 });
+  }),
+);
+
 it.effect("marking a product owned signals the menu activity pulse after saving", () =>
   Effect.gen(function* () {
     const collection = new Collection(data);

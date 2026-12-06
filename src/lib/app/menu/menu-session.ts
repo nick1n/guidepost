@@ -94,9 +94,11 @@ export class MenuSession {
   };
 
   close = () => {
-    if (!this.#dialog || this.#closing || !this.#options.history.isOpen()) return;
+    if (!this.#dialog || !this.#options.history.isOpen()) return false;
+    if (this.#closing) return true;
     this.#closing = true;
     this.#options.history.back();
+    return true;
   };
 
   navigate = (event: MouseEvent, href: string) => {
@@ -160,13 +162,13 @@ export class MenuSession {
     const placement = this.#placement;
     if (!dialog || !placement || !this.#open) return;
     const { innerWidth, innerHeight } = dialog.ownerDocument.defaultView!;
-    placement.style.removeProperty("right");
-    placement.style.removeProperty("bottom");
-    placement.style.setProperty("--viewport-width", `${innerWidth}px`);
     const bounds = placement.getBoundingClientRect();
-    // Root scrollbar gutters can inset fixed elements; dock the panel to the physical viewport edge.
-    placement.style.right = `${bounds.right - innerWidth}px`;
-    placement.style.bottom = `${bounds.bottom - innerHeight}px`;
+    const right = Number.parseFloat(placement.style.right) || 0;
+    const bottom = Number.parseFloat(placement.style.bottom) || 0;
+    // Correct the current bounds so clearing old offsets does not force layout during opening.
+    placement.style.right = `${right + (bounds.right - innerWidth)}px`;
+    placement.style.bottom = `${bottom + (bounds.bottom - innerHeight)}px`;
+    placement.style.setProperty("--viewport-width", `${innerWidth}px`);
   };
 
   #lock() {

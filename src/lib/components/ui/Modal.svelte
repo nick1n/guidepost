@@ -91,8 +91,8 @@
   bind:this={element}
   aria-labelledby={id}
   aria-describedby={describedBy}
-  data-dragging={dismissal.distance > 0}
-  style:--drag={dismissal.distance + "px"}
+  data-dragging={dismissal.distance !== undefined}
+  style:--drag={`${dismissal.distance ?? 0}px`}
   style:--color-modal-accent={variant === "destructive" ? "var(--destructive)" : "var(--accent)"}
   {onclick}
   {oncancel}

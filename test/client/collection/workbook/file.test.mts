@@ -10,6 +10,7 @@ import { FetchHttpClient } from "effect/http";
 import catalogJson from "#static/kdm/catalog/data.json";
 import { collectionKey, type Catalog, type Edition } from "#lib/types/index.ts";
 import { Collection } from "#lib/kdm/collection/state/collection.svelte.ts";
+import { mergeSharedAcquisitions } from "#lib/kdm/collection/state/collection-identity.ts";
 import { previewWorkbookRows, TransferError } from "#lib/kdm/collection/state/collection-transfer.ts";
 import { mapping, readWorkbook, writeWorkbook, resolveDrafts } from "#lib/kdm/collection/workbook/file.ts";
 import { makeStore } from "../test-store.ts";
@@ -619,7 +620,7 @@ function file(bytes: Uint8Array<ArrayBuffer>) {
 
 it.effect("shares included and standalone material rows without changing their independent saved records", () =>
   Effect.gen(function* () {
-    const id = "pinup-butcher";
+    const id = "pinup-storm-knight-armor";
     const standalone = collectionKey(id, "plastic");
     const included = collectionKey(id, "plastic-included");
     const painters = collectionKey(id, "painters");
@@ -630,7 +631,7 @@ it.effect("shares included and standalone material rows without changing their i
     const workbook = new ExcelJS.Workbook();
     yield* Effect.promise(() => workbook.xlsx.load(bytes.buffer));
     const rows = productRows(workbook, id);
-    assert.equal(rows.length, 2, "One Plastic row and one separate Photoresin painter's-scale row");
+    assert.equal(rows.length, 3, "One Plastic row, one Resin row, and one Photoresin painter's-scale row");
     const plastic = rows.find((row) => row.getCell("H").text === "Plastic")!;
     assert.equal(plastic.getCell("A").value, true);
     assert.equal(plastic.getCell("O").value, true);
@@ -656,8 +657,8 @@ it.effect("shares included and standalone material rows without changing their i
 it.effect("shows included model coverage on shared rows while reimport preserves the owning box and missing overrides", () =>
   Effect.gen(function* () {
     const parent = collectionKey("set-pinups-of-death-series-3", "box");
-    const included = collectionKey("pinup-butcher", "plastic-included");
-    const standalone = collectionKey("pinup-butcher", "plastic");
+    const included = collectionKey("pinup-storm-knight-armor", "plastic-included");
+    const standalone = collectionKey("pinup-storm-knight-armor", "plastic");
     const snapshot = { [parent]: { owned: true } };
     const collection = new Collection(data);
     const store = makeStore(snapshot);
@@ -665,13 +666,13 @@ it.effect("shows included model coverage on shared rows while reimport preserves
     const bytes = yield* writeWorkbook(yield* collection.exportWorkbook(), reviewEntries(data));
     const workbook = new ExcelJS.Workbook();
     yield* Effect.promise(() => workbook.xlsx.load(bytes.buffer));
-    const row = productRows(workbook, "pinup-butcher").find((row) => row.getCell("H").text === "Plastic")!;
+    const row = productRows(workbook, "pinup-storm-knight-armor").find((row) => row.getCell("H").text === "Plastic")!;
     assert.equal(row.getCell("A").value, true);
     assert.equal(row.getCell("O").value, true);
     yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(bytes))));
     assert.deepEqual(store.state, snapshot, "Derived model coverage must not become standalone ownership");
     const edited = editWorkbook(bytes, (worksheet) => {
-      for (const row of xmlProductRows(worksheet("KDM Miniatures"), "pinup-butcher", "plastic")) setCell(row, "O", false);
+      for (const row of xmlProductRows(worksheet("KDM Miniatures"), "pinup-storm-knight-armor", "plastic")) setCell(row, "O", false);
     });
     yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(edited))));
     assert.deepEqual(store.state, { ...snapshot, [included]: { missing: true } });
@@ -679,7 +680,7 @@ it.effect("shows included model coverage on shared rows while reimport preserves
 
     const missing = yield* writeWorkbook(yield* collection.exportWorkbook(), reviewEntries(data));
     const restored = editWorkbook(missing, (worksheet) => {
-      for (const row of xmlProductRows(worksheet("KDM Miniatures"), "pinup-butcher", "plastic")) setCell(row, "O", true);
+      for (const row of xmlProductRows(worksheet("KDM Miniatures"), "pinup-storm-knight-armor", "plastic")) setCell(row, "O", true);
     });
     yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(restored))));
     assert.deepEqual(store.state, snapshot, "Checking a supplied missing component clears its override without inventing an acquisition");
@@ -697,7 +698,7 @@ it.effect("editing unowned shared model fields records only its standalone editi
       ["L", 17, { copyNumber: 17 }],
     ] as const) {
       const edited = editWorkbook(bytes, (worksheet) => {
-        const rows = xmlProductRows(worksheet("KDM Miniatures"), "pinup-butcher", "plastic");
+        const rows = xmlProductRows(worksheet("KDM Miniatures"), "pinup-storm-knight-armor", "plastic");
         assert.equal(rows.length, 1);
         for (const row of rows) setCell(row, column, value);
       });
@@ -705,15 +706,15 @@ it.effect("editing unowned shared model fields records only its standalone editi
       const store = makeStore();
       yield* collection.setStore(store);
       yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(edited))));
-      assert.deepEqual(store.state, { [collectionKey("pinup-butcher", "plastic")]: expected }, column);
+      assert.deepEqual(store.state, { [collectionKey("pinup-storm-knight-armor", "plastic")]: expected }, column);
     }
   }),
 );
 
 it.effect("preserves both copy numbers on a shared model and requires a choice when editing them", () =>
   Effect.gen(function* () {
-    const standalone = collectionKey("pinup-butcher", "plastic");
-    const included = collectionKey("pinup-butcher", "plastic-included");
+    const standalone = collectionKey("pinup-storm-knight-armor", "plastic");
+    const included = collectionKey("pinup-storm-knight-armor", "plastic-included");
     const snapshot = { [standalone]: { owned: true, copyNumber: 12 }, [included]: { owned: true, copyNumber: 42 } };
     const collection = new Collection(data);
     const store = makeStore(snapshot);
@@ -722,7 +723,7 @@ it.effect("preserves both copy numbers on a shared model and requires a choice w
     yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(bytes))));
     assert.deepEqual(store.state, snapshot);
     const edited = editWorkbook(bytes, (worksheet) => {
-      for (const row of xmlProductRows(worksheet("KDM Miniatures"), "pinup-butcher", "plastic")) setCell(row, "L", 99);
+      for (const row of xmlProductRows(worksheet("KDM Miniatures"), "pinup-storm-knight-armor", "plastic")) setCell(row, "L", 99);
     });
     const drafts = yield* readWorkbook(file(edited));
     assert.equal(resolveDrafts(drafts), undefined);
@@ -737,7 +738,7 @@ it.effect("keeps explicitly missing included models unchecked even when their ac
   Effect.gen(function* () {
     const snapshot = {
       [collectionKey("set-pinups-of-death-series-3", "box")]: { owned: true },
-      [collectionKey("pinup-butcher", "plastic-included")]: { owned: true, missing: true },
+      [collectionKey("pinup-storm-knight-armor", "plastic-included")]: { owned: true, missing: true },
     };
     const collection = new Collection(data);
     const store = makeStore(snapshot);
@@ -745,7 +746,7 @@ it.effect("keeps explicitly missing included models unchecked even when their ac
     const bytes = yield* writeWorkbook(yield* collection.exportWorkbook(), reviewEntries(data));
     const workbook = new ExcelJS.Workbook();
     yield* Effect.promise(() => workbook.xlsx.load(bytes.buffer));
-    const row = productRows(workbook, "pinup-butcher").find((row) => row.getCell("H").text === "Plastic")!;
+    const row = productRows(workbook, "pinup-storm-knight-armor").find((row) => row.getCell("H").text === "Plastic")!;
     assert.equal(row.getCell("A").value, false);
     assert.equal(row.getCell("O").value, false);
     yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(bytes))));
@@ -817,7 +818,7 @@ it.effect("rejects shared model metadata without a matching material and control
     const bytes = yield* writeWorkbook([], reviewEntries(data));
     for (const changes of [{ sharedWith: "painters" }, { material: "Deathgrey" }, { column: "M" }]) {
       const edited = editWorkbook(bytes, (worksheet) => {
-        const row = xmlProductRows(worksheet("KDM Miniatures"), "pinup-butcher", "plastic")[0];
+        const row = xmlProductRows(worksheet("KDM Miniatures"), "pinup-storm-knight-armor", "plastic")[0];
         const raw = elements(row, "c").find((cell) => cell.getAttribute("r")?.startsWith(metadataColumn))!;
         const metadata = JSON.parse(raw.textContent!);
         const index = metadata.entries.findIndex((entry: TemplateEntry) => entry.sharedWith);
@@ -1439,7 +1440,7 @@ it.effect("workbook exports round trip all listed editions without changing excl
             }),
         ),
     );
-    assert.deepEqual(store.state, expected);
+    assert.deepEqual(store.state, mergeSharedAcquisitions(expected));
     assert.deepEqual(yield* collection.exportWorkbook(), rows);
   }).pipe(
     Effect.provideService(FetchHttpClient.Fetch, () => {
@@ -1469,23 +1470,20 @@ it.effect("native rows reject unknown editions and duplicate identities and reta
   }),
 );
 
-it.effect("continues reading Guidepost v1 workbooks with the original row identities", () =>
+it.effect("rejects Guidepost workbooks exported before the current template format", () =>
   Effect.gen(function* () {
-    const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet("Guidepost collection");
-    sheet.addRow(["Guidepost collection v1"]);
-    sheet.addRow(["Sheet", "Row", "Name", "Release column", "Edition ID", "Owned", "Wanted", "Copy number"]);
-    sheet.addRow([first.sheet, first.row, first.name, null, first.primary.editionId, true, false, 42]);
-    const drafts = yield* readWorkbook(yield* legacyFile(workbook));
-    const patch = yield* previewWorkbookRows(
-      drafts.map((draft) => draft.row),
-      data,
-      mapping,
-    );
-    assert.deepEqual(patch[key], { owned: true, wished: false, copyNumber: 42 });
-    sheet.getCell("H3").value = "of 500";
-    const error = yield* Effect.flip(readWorkbook(yield* legacyFile(workbook)));
-    assert.match(error.message, /Invalid copy number/u);
+    for (const version of [1, 2]) {
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet("Guidepost collection");
+      sheet.addRow([`Guidepost collection v${version}`]);
+      const headers = ["Sheet", "Row", "Name", "Release column", "Edition ID", "Owned", "Wanted", "Copy number"];
+      if (version === 2) headers.push("Content ID", "Missing");
+      sheet.addRow(headers);
+      sheet.addRow([first.sheet, first.row, first.name, null, first.primary.editionId, true, false, 42]);
+      const error = yield* Effect.flip(readWorkbook(yield* legacyFile(workbook)));
+      assert.equal(error.reason, "invalid-data");
+      assert.match(error.message, /Choose a KDM Collection Sheets workbook/u);
+    }
   }),
 );
 

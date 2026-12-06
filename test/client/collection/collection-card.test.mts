@@ -4,6 +4,8 @@ import { render } from "svelte/server";
 import { Parser } from "htmlparser2";
 import { reviewIndex } from "#lib/catalog-view.ts";
 import CollectionCard from "#lib/kdm/collection/ui/CollectionCard.svelte";
+import { collectionKey } from "#lib/types/collection.ts";
+import data from "#static/kdm/catalog/data.json";
 
 const context = await vi.hoisted(async () => {
   const { createHash } = await import("node:crypto");
@@ -26,7 +28,7 @@ vi.mock("#lib/app/preferences/date-preferences.svelte.ts", async (importOriginal
 // SSR assertions do not need UnoCSS output. Its shared virtual CSS cache can miss entries across Vitest projects.
 vi.mock(context.stylesheet, () => ({}));
 
-it("renders physical edition ownership and wishlist independently of content coverage", () => {
+it("checks only the physical edition supplied by an owned product", () => {
   const data: Catalog = {
     content: {
       core: {
@@ -37,6 +39,7 @@ it("renders physical edition ownership and wishlist independently of content cov
           { id: "new", label: "1.6", format: "physical" },
         ],
       },
+      box: { name: "Box", tags: [], includes: [{ item: "core", editionId: "old" }] },
     },
     accessories: {},
     bundles: {},
@@ -44,15 +47,13 @@ it("renders physical edition ownership and wishlist independently of content cov
     "included-only": {},
   };
   const catalog = reviewIndex(data);
+  const snapshot = { [collectionKey("box", "item")]: { owned: true }, [collectionKey("core", "new")]: { wished: true } };
   context.collection = {
     catalog,
-    state: {},
+    state: snapshot,
     canWrite: true,
-    getEdition: (_item: string, edition: string) => (edition === "old" ? { owned: true } : { wished: true }),
-    coverage: {
-      edition: () => ({ available: true }),
-      contents: () => ({ children: [], exactCount: 0 }),
-    },
+    getEdition: (_item: string, edition: string) => (edition === "new" ? { wished: true } : {}),
+    coverage: catalog.coverage(snapshot),
   };
   const { body } = render(CollectionCard, {
     props: {
@@ -72,10 +73,47 @@ it("renders physical edition ownership and wishlist independently of content cov
       if (attributes["aria-label"]) controls.set(attributes["aria-label"], attributes);
     },
   }).end(body);
-  expect(controls.get("Remove ownership of Core, 1.5")).toHaveProperty("checked");
+  expect(controls.get("Mark Core, 1.5 missing")).toHaveProperty("checked");
+  expect(controls.get("Ownership of Core")?.["aria-pressed"]).toBe("true");
   expect(controls.get("Have Core, 1.6")).not.toHaveProperty("checked");
   expect(controls.get("Have Core, 1.6")).not.toHaveProperty("indeterminate");
   expect(controls.get("Wishlist Core, 1.6")).not.toHaveProperty("disabled");
   expect(controls.get("Wishlist Core, 1.6")?.["aria-pressed"]).toBe("true");
   expect(controls.get("View Core, 1.5")?.["aria-pressed"]).toBe("true");
+});
+
+it("checks the Core Sim edition when a physical Simulator key supplies it", () => {
+  const catalog = reviewIndex(data as Catalog);
+  const item = catalog.byId.get("core")!;
+  const snapshot = { [collectionKey("kingdom-death-simulator", "master-dwelling-key")]: { owned: true } };
+  context.collection = {
+    catalog,
+    state: snapshot,
+    canWrite: true,
+    getEdition: () => ({}),
+    coverage: catalog.coverage(snapshot),
+  };
+  const { body } = render(CollectionCard, {
+    props: {
+      item,
+      ready: true,
+      collapsed: false,
+      selectedTags: [],
+      observe: () => {},
+      onToggle: () => {},
+      onHold: () => "",
+      onTagClick: () => {},
+    },
+  });
+  const controls = new Map<string, Record<string, string>>();
+  new Parser({
+    onopentag: (_name, attributes) => {
+      if (attributes["aria-label"]) controls.set(attributes["aria-label"], attributes);
+    },
+  }).end(body);
+  expect(controls.get("Mark Kingdom Death: Monster, Sim missing")).toHaveProperty("checked");
+  expect(controls.get("Ownership of Kingdom Death: Monster")?.["aria-pressed"]).toBe("true");
+  expect(controls.get("View Kingdom Death: Monster, Sim, includes gameplay")?.["aria-pressed"]).toBe("true");
+  expect(controls.get("Wishlist Kingdom Death: Monster, Sim")).toHaveProperty("disabled");
+  expect(controls.get("Have Kingdom Death: Monster, 1.6")).not.toHaveProperty("checked");
 });

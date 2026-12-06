@@ -143,6 +143,116 @@ describe("edition coverage", () => {
       }
     }
   });
+
+  it.each(["first-run", "encore"])("shares Resin monster coverage between Resin Core and standalone %s editions", (run) => {
+    const index = reviewIndex(catalog as Catalog);
+    const monsters = {
+      butcher: "first-run",
+      "kings-man": run,
+      phoenix: run,
+      "screaming-antelope": "resin",
+      "the-kings-hand": run,
+      "the-watcher": run,
+      "white-lion": "resin",
+    };
+    const coverage = index.coverage({
+      ...Object.fromEntries(Object.entries(monsters).map(([id, editionId]) => [collectionKey(id, editionId), { owned: true }])),
+      [collectionKey("armor-kit-leather", "naked")]: { owned: true },
+    });
+
+    const contents = coverage.contents("core", "resin");
+    expect(contents.children.filter((child) => child.exactCovered).map((child) => child.item.id)).toEqual(Object.keys(monsters));
+    expect(contents.exactCount).toBe(7);
+    expect(coverage.edition("core", "resin").covered).toBe(false);
+
+    const boxed = index.coverage({ [collectionKey("core", "resin")]: { owned: true } });
+    for (const [id, editionId] of Object.entries(monsters)) {
+      expect(boxed.edition(id, editionId).covered, id).toBe(true);
+      expect(boxed.edition(id, "plastic").covered, id).toBe(false);
+    }
+    expect(boxed.edition("butcher", "bust-first-run").covered).toBe(false);
+  });
+
+  it.each([
+    ["set-pinups-of-death-series-3", "box", "pinup-scout-of-death"],
+    ["set-pinups-of-death-series-4", "box", "pinup-faceless-survivor"],
+    ["set-pinups-of-death-series-5", "box", "pinup-manhunter-male"],
+    ["false-messengers", "plastic", "messenger-of-courage"],
+    ["set-pinups-of-death-series-2", "naked", "pinup-dragon-sacrifice"],
+    ["expansion-black-knight", "box", "black-knights-squire-female"],
+  ])("shares model coverage between %s (%s) and standalone %s", (box, boxEdition, model) => {
+    const index = reviewIndex(catalog as Catalog);
+
+    const boxed = index.coverage({ [collectionKey(box, boxEdition)]: { owned: true } });
+    expect(boxed.edition(model, "plastic").covered).toBe(true);
+
+    const standalone = index.coverage({ [collectionKey(model, "plastic")]: { owned: true } });
+    expect(standalone.contents(box, boxEdition).children.find(({ item }) => item.id === model)?.exactCovered).toBe(true);
+    expect(standalone.edition(box, boxEdition).covered).toBe(false);
+  });
+
+  it.each(["pinup-great-game-hunter-julia", "pinup-forsaker-helen", "pinup-architect"])(
+    "tracks Plastic %s under one edition for standalone and Pinups of Death I coverage",
+    (id) => {
+      const index = reviewIndex(catalog as Catalog);
+      expect(index.byId.get(id)?.editions?.map(({ id }) => id)).toEqual(["resin", "plastic"]);
+
+      const standalone = { [collectionKey(id, "plastic")]: { owned: true } };
+      const box = "set-pinups-of-death-series-1";
+      const boxed = index.coverage({ [collectionKey(box, "box")]: { owned: true } });
+      expect(boxed.edition(id, "plastic").covered).toBe(true);
+      expect(
+        index
+          .coverage(standalone)
+          .contents(box, "box")
+          .children.find(({ item }) => item.id === id)?.exactCovered,
+      ).toBe(true);
+    },
+  );
+
+  it("covers Naked Forge Priest from the Pillar box while keeping the Pillar gameplay separate", () => {
+    const index = reviewIndex(catalog as Catalog);
+    const id = "pillar-forge-priest";
+    const pillar = index.coverage({ [collectionKey(id, "box")]: { owned: true } });
+    expect(pillar.edition(id, "naked").covered).toBe(true);
+
+    const naked = index.coverage({ [collectionKey(id, "naked")]: { owned: true } });
+    expect(naked.edition(id, "box").covered).toBe(false);
+  });
+
+  it.each(["killennium-butcher", "white-gigalion"])("keeps %s Vignette survivor models separate from gameplay", (name) => {
+    const index = reviewIndex(catalog as Catalog);
+    const id = `vignette-of-death-${name}-survivors`;
+    const box = index.coverage({ [collectionKey(id, "box")]: { owned: true } });
+    expect(box.edition(id, "plastic-included").covered).toBe(true);
+    const models = index.coverage({ [collectionKey(id, "plastic-included")]: { owned: true } });
+    expect(models.edition(id, "box").covered).toBe(false);
+  });
+
+  it("covers the original Resin Manhunter through Gift of Death and preserves distinct resin variants", () => {
+    const index = reviewIndex(catalog as Catalog);
+    const gift = index.coverage({ [collectionKey("gift-of-death", "resin-metal")]: { owned: true } });
+    expect(gift.edition("manhunter", "first-run").covered).toBe(true);
+    expect(gift.edition("manhunter", "encore").covered).toBe(true);
+    expect(gift.edition("white-speaker-koshka", "painters").covered).toBe(false);
+
+    const mother = index.coverage({ [collectionKey("mother", "first-run")]: { owned: true } });
+    expect(mother.edition("mother", "early-variant").covered).toBe(false);
+  });
+
+  it("uses the listed White Speaker miniature in Promos of Death and derives Naked X-mas Pinup coverage from its box", () => {
+    const index = reviewIndex(catalog as Catalog);
+    const promos = index.includedEditions("set-promos-of-death", "box", false);
+    const id = "pinup-x-mas-special-twilight-knight";
+    expect(promos.some(({ item }) => item.id === "white-speaker-koshka-miniature")).toBe(true);
+    expect(promos.some(({ item }) => item.id === id)).toBe(false);
+
+    const box = index.coverage({ [collectionKey(id, "box")]: { owned: true } });
+    expect(box.edition(id, "naked").covered).toBe(true);
+    const naked = index.coverage({ [collectionKey(id, "naked")]: { owned: true } });
+    expect(naked.edition(id, "box").covered).toBe(false);
+  });
+
   it("covers live gameplay upgrades without synthesizing later physical Core or expansion products", () => {
     const index = reviewIndex(catalog as Catalog);
     const keys = (id: string, editionId: string) => {

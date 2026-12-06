@@ -41,7 +41,7 @@
       border-color: var(--control-hover-border);
 
       &:where(:checked) {
-        border-color: var(--control-selected-border);
+        border-color: var(--grey-5);
         background-color: var(--control-hover-background);
       }
     }

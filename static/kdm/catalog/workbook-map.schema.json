@@ -48,8 +48,7 @@
       "properties": {
         "category": { "type": "string", "enum": ["content", "accessories", "bundles", "included-only"] },
         "contentId": { "type": "string", "minLength": 1 },
-        "editionId": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
-        "sourceEdition": { "type": "string", "minLength": 1 }
+        "editionId": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
       },
       "required": ["category", "contentId", "editionId"],
       "additionalProperties": false

@@ -39,6 +39,7 @@
   import {
     reviewShopLink,
     reviewEditions,
+    reviewEditionDisplayLabel,
     reviewEditionReleased,
     reviewPrice,
     reviewTagLabel,
@@ -78,13 +79,11 @@
     copies.flush(item.id);
   });
   const editions = $derived(
-    reviewEditions(item).filter(
-      (edition) => !edition.includedOnly || selection(edition).owned || collection.coverage.edition(item.id, edition.id).covered,
-    ),
+    reviewEditions(item).filter((edition) => !edition.includedOnly || selection(edition).owned || editionChecked(edition)),
   );
   const selected = $derived(
     editions.find((edition) => edition.id === inspected) ??
-      editions.findLast((edition) => selection(edition).owned) ??
+      editions.findLast(editionChecked) ??
       editions.findLast((edition) => !edition.includedOnly && reviewEditionReleased(edition)) ??
       editions.findLast((edition) => !edition.includedOnly) ??
       editions.at(-1),
@@ -92,10 +91,10 @@
   const badges = $derived(reviewBadges(item));
   const requirements = $derived(reviewRequirements(item, catalog.byId));
   const numberedEditions = $derived(editions.filter((edition) => edition.numbered === true && selection(edition).owned));
-  const hasOwned = $derived(editions.some((edition) => selection(edition).owned));
+  const hasOwned = $derived(editions.some(editionChecked));
   const hasPartial = $derived(
     editions.some((edition) => {
-      if (!selection(edition).owned) return !hasOwned && includedCoverage(edition).exactCount > 0;
+      if (!editionChecked(edition)) return !hasOwned && includedCoverage(edition).exactCount > 0;
       const { exactCount, children } = includedCoverage(edition);
       return exactCount < children.length;
     }),
@@ -103,6 +102,9 @@
 
   function selection(edition: Edition) {
     return collection.getEdition(item.id, edition.id);
+  }
+  function editionChecked(edition: Edition) {
+    return collection.coverage.edition(item.id, edition.id).covered;
   }
   function updateProgressAnimation(event: TransitionEvent, editionId: string) {
     if (event.target !== event.currentTarget || event.propertyName !== "--ownership-progress") return;
@@ -120,13 +122,13 @@
   function tapOwnership() {
     if (!writable) return;
     const previouslyOwned = hasOwned;
-    if (selected && !selection(selected).owned) toggleOwned(selected);
+    if (selected && !editionChecked(selected)) toggleOwned(selected, true);
     if (previouslyOwned) showOwnershipFeedback("hint");
   }
   function holdOwnership() {
     if (!writable) return "Collection changes are unavailable until your collection is loaded.";
     const owned = !hasOwned;
-    const targets = editions.filter((edition) => owned || selection(edition).owned).map((edition) => ({ item, edition }));
+    const targets = editions.filter((edition) => editionChecked(edition) !== owned).map((edition) => ({ item, edition }));
     actions.run(collection.setEditionsOwned(targets, owned), { success: ownershipMessage(targets, owned) });
     showOwnershipFeedback(owned ? "owned" : "cleared");
     return `${item.name}, all editions marked ${owned ? "owned" : "not owned"}.`;
@@ -135,14 +137,19 @@
     if (selected?.id === edition.id) toggleOwned(edition);
     else inspected = edition.id;
   }
-  function toggleOwned(edition: Edition, target = item, owned?: boolean) {
+  function toggleOwned(edition: Edition, owned?: boolean) {
     if (!writable) return;
-    if (target.id === item.id) inspected = edition.id;
+    inspected = edition.id;
     clearTimeout(feedbackTimer);
     feedback = undefined;
-    const shouldOwn = owned ?? !collection.getEdition(target.id, edition.id).owned;
-    actions.run(collection.toggleOwned(collectionKey(target.id, edition.id), shouldOwn), {
-      success: ownershipMessage([{ item: target, edition }], shouldOwn),
+    const entry = selection(edition);
+    if (editionChecked(edition) || entry.missing) {
+      toggleIncludedOwned(edition, item, owned);
+      return;
+    }
+    const shouldOwn = owned ?? !entry.owned;
+    actions.run(collection.toggleOwned(collectionKey(item.id, edition.id), shouldOwn), {
+      success: ownershipMessage([{ item, edition }], shouldOwn),
     });
   }
   function toggleWish(edition: Edition, target = item) {
@@ -245,13 +252,14 @@
         <div class="edition-details">
           {#each editions as summaryEdition (summaryEdition.id)}
             {@const active = selected.id === summaryEdition.id}
+            {@const label = reviewEditionDisplayLabel(item, summaryEdition)}
             {@const price = reviewPrice(item, summaryEdition)}
             {@const bundle = catalog.bundlePricing(item.id, summaryEdition.id, collection.state)}
             <div class={["edition-summary", !active && "inactive"]} inert={!active}>
               {#if !summaryEdition.includedOnly}
                 <div class="edition-value">
                   <strong class="price">{price === undefined ? "Price unknown" : formatPrice(price, item.currency)}</strong>
-                  <span class="caption">for {summaryEdition.label}</span>
+                  {#if label}<span class="caption">for {label}</span>{/if}
                 </div>
               {/if}
               <div class="badges">
@@ -285,7 +293,7 @@
             {#each numberedEditions as numberedEdition (numberedEdition.id)}
               {@const value = selection(numberedEdition)}
               <label class="copy">
-                <span>{numberedEdition.label} #</span>
+                <span>{reviewEditionDisplayLabel(item, numberedEdition) ?? "Copy"} #</span>
                 <input
                   type="number"
                   min="0"
@@ -348,10 +356,11 @@
 
 {#snippet editionDetail(edition: Edition)}
   {@const { children, exactCount } = includedCoverage(edition)}
+  {@const editionLabel = reviewEditionDisplayLabel(item, edition)}
   {#if children.length}
     <Accordion
       class="contents"
-      title={`${edition.label} includes`}
+      title={editionLabel ? `${editionLabel} includes` : "Includes"}
       detail={`${exactCount} of ${children.length} owned`}
       bind:open={contentsOpen}
     >
@@ -360,12 +369,14 @@
           {#each children as child (collectionKey(child.item.id, child.edition.id))}
             {@const price = reviewPrice(child.item, child.edition)}
             {@const name = child.name === child.item.name ? child.name : `${child.name}, ${child.item.name}`}
-            {@const label = reviewIncludedEditionLabel(item, child.edition)}
+            {@const label = reviewIncludedEditionLabel(item, child.item, child.edition)}
+            {@const description = label ? `${name}, ${label}` : name}
+            {@const wishLabel = reviewEditionDisplayLabel(child.item, child.edition)}
             {@const value = collection.getEdition(child.item.id, child.edition.id)}
             <li class="included-row">
               <label class="own">
                 <KdCheckbox
-                  aria-label={child.status.covered ? `Mark ${name}, ${label} missing` : `Have ${name}, ${label}`}
+                  aria-label={child.status.covered ? `Mark ${description} missing` : `Have ${description}`}
                   checked={child.exactCovered}
                   disabled={!writable}
                   aria-describedby={child.covered && !child.exactCovered
@@ -377,15 +388,20 @@
               <button
                 class="edition-label"
                 type="button"
-                aria-label={child.status.covered ? `Mark ${name}, ${label} missing` : `Have ${name}, ${label}`}
+                aria-label={child.status.covered ? `Mark ${description} missing` : `Have ${description}`}
                 aria-pressed={child.exactCovered}
                 disabled={!writable}
                 onclick={() => toggleIncludedOwned(child.edition, child.item)}
               >
-                <span>{child.name} <small>{label}</small></span>
+                <span>
+                  {child.name}
+                  {#if label}<small>{label}</small>{/if}
+                </span>
                 {#if child.covered && !child.exactCovered}
                   <span class="included-owned" id={`other-owned-${item.id}-${edition.id}-${child.item.id}-${child.edition.id}`}>
-                    Owned: {[...new Set(child.coveredEditions.map((edition) => reviewIncludedEditionLabel(item, edition)))].join(", ")}
+                    Owned: {[
+                      ...new Set(child.coveredEditions.map((edition) => reviewIncludedEditionLabel(item, child.item, edition))),
+                    ].join(", ")}
                   </span>
                 {:else if child.status.source === "upgrade"}
                   <span class="included-owned">
@@ -402,7 +418,7 @@
               <button
                 class="wish"
                 type="button"
-                aria-label="Wishlist {child.item.name}, {child.edition.label}"
+                aria-label={wishLabel ? `Wishlist ${child.item.name}, ${wishLabel}` : `Wishlist ${child.item.name}`}
                 aria-pressed={!!value.wished}
                 disabled={!writable || child.exactCovered || !!value.owned}
                 onclick={() => toggleWish(child.edition, child.item)}
@@ -422,26 +438,33 @@
 
 {#snippet shopLink(edition: Edition)}
   {@const shop = reviewShopLink(item, edition)}
+  {@const label = reviewEditionDisplayLabel(item, edition)}
   {#if shop}
     <a class="shop" data-state={shop.state} href={shop.url} target="_blank" rel="noreferrer" title={shopStates[shop.state].description}>
       {shop.url.startsWith("https://docs.google.com/spreadsheets/") ? "Link" : "Shop"}<span
         class={["external-icon", shopStates[shop.state].icon]}
         aria-hidden="true"
       ></span>
-      <span class="visually-hidden">{item.name}, {edition.label}, {shopStates[shop.state].description}</span>
+      <span class="visually-hidden">{[item.name, label, shopStates[shop.state].description].filter(Boolean).join(", ")}</span>
     </a>
   {/if}
 {/snippet}
 
 {#snippet editionRow(edition: Edition, active: boolean)}
   {@const value = selection(edition)}
+  {@const checked = editionChecked(edition)}
+  {@const supplied = checked && !value.owned}
   {@const contents = includedCoverage(edition)}
   {@const hasContents = contents.children.length > 0}
   {@const gameplay = editionGameplay(item, edition)}
   {@const gameplayDescription = edition.beta ? ", includes beta gameplay" : ", includes gameplay"}
   {@const price = reviewPrice(item, edition)}
+  {@const includedOnlyDetails = edition.includedOnly ? catalog.includedOnlyDetails(item.id, edition.id) : undefined}
+  {@const includedOnlyDetailsId = includedOnlyDetails ? `included-only-${item.id}-${edition.id}` : undefined}
+  {@const label = reviewEditionDisplayLabel(item, edition)}
+  {@const description = label ? `${item.name}, ${label}` : item.name}
   {@const detail = [...new Set([edition.name, ...(edition.format === "digital" ? ["Digital"] : editionMaterials(edition))])]
-    .filter((part) => part && !edition.label.toLowerCase().includes(part.toLowerCase()))
+    .filter((part) => part && !label?.toLowerCase().includes(part.toLowerCase()))
     .join(", ")}
   <div
     class={["edition", active && "inspected", hasContents && "contents-progress", animatingEditions.has(edition.id) && "is-animating"]}
@@ -452,11 +475,11 @@
   >
     <label class="own">
       <KdCheckbox
-        aria-label={value.owned ? `Remove ownership of ${item.name}, ${edition.label}` : `Have ${item.name}, ${edition.label}`}
-        checked={!!value.owned}
+        aria-label={supplied ? `Mark ${description} missing` : checked ? `Remove ownership of ${description}` : `Have ${description}`}
+        {checked}
         aria-describedby={hasContents ? `ownership-${item.id}-${edition.id}` : undefined}
         disabled={!writable}
-        onchange={(event) => toggleOwned(edition, item, event.currentTarget.checked)}
+        onchange={(event) => toggleOwned(edition, event.currentTarget.checked)}
       />
       {#if hasContents}
         <span class="visually-hidden" id={`ownership-${item.id}-${edition.id}`}>
@@ -468,11 +491,13 @@
       class="edition-label"
       type="button"
       aria-pressed={active}
-      aria-label="View {item.name}, {edition.label}{gameplay ? gameplayDescription : ''}"
+      aria-label="View {description}{gameplay ? gameplayDescription : ''}"
+      aria-describedby={includedOnlyDetailsId}
+      title={includedOnlyDetails}
       onclick={() => selectEdition(edition)}
     >
       <span class="edition-name">
-        <strong class="edition-title">{edition.label}</strong>
+        <strong class="edition-title">{label ?? "Edition"}</strong>
         {#if detail}<span class="edition-meta">{detail}</span>{/if}
       </span>
     </button>
@@ -492,7 +517,8 @@
     {/if}
     <div class="edition-price">
       {#if edition.includedOnly}
-        <small>Included only</small>
+        <small title={includedOnlyDetails}>Included only</small>
+        <span class="visually-hidden" id={includedOnlyDetailsId}>{includedOnlyDetails}</span>
       {:else if price !== 0}
         {price === undefined ? "Unknown" : formatPrice(price, item.currency)}
       {/if}
@@ -501,8 +527,8 @@
       class="wish"
       type="button"
       aria-pressed={!!value.wished}
-      aria-label="Wishlist {item.name}, {edition.label}"
-      disabled={!writable || !!value.owned}
+      aria-label="Wishlist {description}"
+      disabled={!writable || checked}
       onclick={() => toggleWish(edition)}
     >
       <span class={["wish-icon", value.wished ? "i-material-symbols:favorite" : "i-material-symbols:favorite-outline"]} aria-hidden="true"
@@ -649,7 +675,7 @@
     place-items: center;
     padding: var(--space-card) 1.25rem;
     border-inline-start: 1px solid color-mix(var(--foreground) 3%, transparent);
-    color: var(--muted-foreground);
+    color: var(--grey-8);
     font-weight: var(--font-bold);
     font-size: 1rem;
     &:is([aria-pressed="true"], .partial):not(:disabled) {

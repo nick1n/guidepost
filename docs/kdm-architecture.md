@@ -39,6 +39,11 @@ The root layout provides one `Collection` per app instance through Svelte contex
 load/save errors, and pending-write status. Ownership commands record acquisitions; included content coverage is derived. Collection value sums catalog
 prices of directly owned products, excluding included-only components.
 
+The Digital Dwelling Key and Core Sim are two views of one acquisition. Collection commands save that acquisition under
+`core / sim` and show the same state in both cards. Loads and imports accept either key and preserve ownership if either record
+is owned. Loading a saved collection leaves storage untouched until the next write. Original workbook exports can represent
+the acquisition on the Dwelling Key row. The Illusionist and Master Dwelling keys supply Core Sim coverage through their inclusions.
+
 The root initializes an empty catalog. Quick Start imports generated [core-editions.json](../src/lib/gen/core-editions.json): playable core IDs and labels
 in catalog order, excluding Resin. The collection route loads the full catalog without replacing ownership or pending saves.
 Helpers receive catalog data explicitly. Collection links disable hover data preloading; the service worker caches catalog and collection
@@ -65,7 +70,7 @@ merge provided fields in one save. Exports targeting the original mapping reject
 
 [Workbook transfers](../src/lib/kdm/collection/workbook/file.ts) load on demand and run in the browser.
 Guidepost exports retain edition IDs and collection state for reimport; unknown or ambiguous identities fail validation.
-Original workbook imports ignore unchecked cells, blanks, and copy-number placeholders. Earlier v1/v2 exports remain supported.
+Original workbook imports ignore unchecked cells, blanks, and copy-number placeholders.
 Closing the drawer preserves work; unmounting interrupts it, and owner changes invalidate previews and downloads.
 
 Exports preserve the three source tabs and add a KDM Simulator tab generated from Simulator editions and access keys.
@@ -169,16 +174,15 @@ Choose the command by the control's purpose. These methods take a stable collect
 
 | Intent                                     | Collection command                 |
 | ------------------------------------------ | ---------------------------------- |
-| Toggle a product checkbox                  | `toggleOwned(key, owned?)`         |
-| Change an included-content control         | `toggleIncludedOwned(key, owned?)` |
+| Toggle recorded ownership                  | `toggleOwned(key, owned?)`         |
+| Change presence of a covered edition       | `toggleIncludedOwned(key, owned?)` |
 | Explicitly record or remove an acquisition | `setOwned(key, owned)`             |
 
-Run these Effects through the app's action runner. Do not substitute the product toggle for an included-content toggle:
-the former defaults to recorded ownership, while the latter defaults to derived coverage and manages missing overrides.
-
-Product checkboxes, badges, filters, counts, and value use recorded `owned` values. Included rows use derived `coverage` from acquisitions,
-inclusions, equivalences, and `completedBy` recipes. Each recipe requires all references; alternatives are independent. Coverage never records
-ownership or supplies new contents. Inclusion lists may be partial, so progress counts only listed contents.
+Run these Effects through the app's action runner. Main and included rows use the same coverage and missing override for
+the exact catalog edition. Card ownership buttons and browsing filters use coverage, while collection ownership counts and
+value use recorded purchases. Coverage comes from acquisitions, inclusions, equivalences, and `completedBy` recipes.
+Each recipe requires all references; alternatives are independent. Inclusion lists may be partial, so progress counts only
+listed contents.
 
 Product ownership commands clear the product's missing override. Checking also clears its wish and exact included
 descendants' missing overrides in one save. For bundles and named sets (`kind: "set"`), checking also records ownership of the exact included editions, including nested
@@ -195,9 +199,6 @@ and its supplied descendants; independent sources can still supply those descend
 
 Saved edits omit false defaults and absent copy numbers, deleting empty entries. Patches retain false values to clear fields;
 loading never rewrites snapshots. JSON backups preserve overrides; workbook exports reject unrepresentable values.
-When catalog editions move under a shared item, [collection edition aliases](../src/lib/kdm/collection/state/collection-edition-aliases.ts)
-translate former keys on load, JSON backup import, and direct workbook import. An existing selection under the current key takes
-precedence. The next saved snapshot replaces former keys within the usual revision-checked transaction.
 
 Bundle savings price uncovered listed contents, deduplicating shared contents and descendants of listed boxes. Unknown prices or unavailable
 standalone products prevent savings calculations. An edition uses its own price, or an explicit reviewed `priceFrom` reference to

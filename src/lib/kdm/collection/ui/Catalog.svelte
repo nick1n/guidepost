@@ -52,8 +52,8 @@
   const browsing = new CollectionBrowsing(
     catalog,
     (item, edition) => {
-      const value = collection.getEdition(item, edition);
-      return { owned: value.owned, wished: value.wished && !value.owned };
+      const { covered } = collection.coverage.edition(item, edition);
+      return { owned: covered, wished: !!collection.getEdition(item, edition).wished && !covered };
     },
     {
       current: () => route.value,
@@ -241,7 +241,7 @@
           <p class="results">{pluralize(browsing.filtered.length, "item")}</p>
         </div>
         <div class="search-commands">
-          {#if browsing.hasSearch}
+          {#if browsing.hasSearch && browsing.filtered.length <= 100}
             <Button class="mark-latest" onclick={markLatestOwned} disabled={!writable || !browsing.latestUnowned.length}>
               Mark all as owned
             </Button>
@@ -789,6 +789,9 @@
   .search-commands > :global(button) {
     justify-self: end;
   }
+  .search-commands > :global(button:enabled) {
+    color: var(--muted-foreground);
+  }
   .search-commands > :global(.mark-latest) {
     grid-row: 1;
     grid-column: 1 / -1;
@@ -818,8 +821,14 @@
     align-self: stretch;
     justify-self: end;
     inline-size: 2.25rem;
-    border-radius: var(--radius-control);
+    border-radius: 0 var(--radius-control) var(--radius-control) 0;
     color: var(--muted-foreground);
+
+    @media (hover: hover) {
+      &:enabled:hover {
+        background: var(--control-border);
+      }
+    }
   }
   .tag-filters {
     grid-row: 2;
@@ -855,8 +864,8 @@
   }
   .tag-body {
     display: grid;
-    padding: 0.75rem;
-    gap: 0.75rem;
+    padding: 0.5rem;
+    gap: 0.5rem;
     border: var(--border-width) solid var(--color-divider);
     border-radius: var(--radius-control);
     background: var(--card);
@@ -883,7 +892,6 @@
   .tag-cloud,
   .tag-list {
     min-inline-size: 0;
-    padding: 0.375rem;
   }
   .tag-cloud {
     justify-content: center;
@@ -911,12 +919,10 @@
       color: var(--foreground);
     }
   }
-  .cloud-tag[aria-pressed="true"]:not(:focus-visible) {
-    outline: var(--border-width) solid var(--control-selected-border);
-    outline-offset: calc(-1 * var(--border-width));
-
-    @media (forced-colors: active) {
-      outline-color: Highlight;
+  @media (forced-colors: active) {
+    .cloud-tag[aria-pressed="true"]:not(:focus-visible) {
+      outline: var(--border-width) solid Highlight;
+      outline-offset: calc(-1 * var(--border-width));
     }
   }
   .active-tag {

@@ -77,7 +77,7 @@ Current data rules:
   [stock.mts](../scripts/catalog/stock.mts) owns stock, availability, link-health, and listing-invalidation operations. Tag sorting and validation
   share its stock predicate; workflow code chooses whether a stock observation also replaces availability.
 - Prices are integer cents. Edition `prices` arrays retain observed selling and compare-at amounts, sorted lowest to highest. The range includes earlier prices after price changes. Missing prices are unknown; `[0]` is a known zero price. Lunar Aya's Sim price remains the user-authorized $7 estimate, documented in the report.
-  When an item with a synthetic edition has a selling and compare-at price, the updater requests a reviewed explicit edition before importing those prices. Update shop and workbook mappings and add a collection edition alias when converting a saved synthetic edition.
+  When an item with a synthetic edition has a selling and compare-at price, the updater requests a reviewed explicit edition before importing those prices. Update shop and workbook mappings when converting a synthetic edition.
 - For reviewed bundle comparisons, an unpriced edition may set `priceFrom` to one standalone edition ID on the same item.
   The target must have its own `prices`, match the format and simulator status, and have neither `includedOnly` nor `priceFrom`.
   Do not combine `prices` with `priceFrom`. This reference does not establish content equivalence or product ownership and does not
@@ -87,9 +87,9 @@ Current data rules:
   preorder URLs. Physical sizes may inherit the item default; Sim has no model size.
 - Exact dates remain edition `releaseDate`, formatted YYYY-MM-DD. Imprecise dates use `releaseWindow`; future quarters use YYYY Qn. Unknown run counts are omitted. Released expansion dates use the public shop launch announcement when only a month was documented.
 - Every explicit edition records `format: "physical"` or `format: "digital"`. Sim entitlements also record `simulator: true`; digital 3D Files do not grant simulator access. Known `materials` and `numbered: true` are explicit facts. A release-specific `name` can supply alternate display wording.
-- `includes` remains on the item. Child `editionId` selects a stable release ID on the referenced child item, and `parentEditionIds` selects releases on the containing item. IDs can repeat across different items. Sim references require explicit parent editions, which can include physical keys that grant digital access. Physical expansion contents are scoped to physical editions. Reverse membership is derived. Satan Pledge preserves its 184 exact release references.
-- Simulator keys share the `kingdom-death-simulator` content item. All three keys include the Core Sim edition. The Master Dwelling Key also lists the Sim editions of released Monster expansions, vignettes, and the first four Wanderers (Aeneas, Candy & Cola, Death Drifter, and Goth). Add eligible future releases as explicit inclusions when reviewing the catalog. Sim bundles already supply the same expansions individually.
-- Both catalog and master tag files share category and item ordering. Content starts with core, then expansions sorted by release date, then all remaining items alphabetically by `sortKey ?? itemId`. Homebrew puts CCG-tagged items first, sorting each group alphabetically by `sortKey ?? itemId`. Other categories sort alphabetically by `sortKey ?? itemId` within their existing groups. Optional `sortKey` uses lowercase kebab-case and changes ordering only, never identity; equal keys sort by item ID. The master tags file follows this catalog item order. Editions sort with Sim first, then by release date or release window, oldest first. Undated editions come last. Equal dates use the established release-label order as a tie-breaker.
+- `includes` remains on the item. Child `editionId` selects a stable release ID on the referenced child item, and `parentEditionIds` selects releases on the containing item. IDs can repeat across different items. Sim references require explicit parent editions, which can include physical keys that grant digital access. Physical expansion contents are scoped to physical editions. Reverse membership is derived. Satan Pledge inclusions reference specific editions.
+- Simulator keys share the `kingdom-death-simulator` content item. All three keys include the Core Sim edition. The Illusionist and Master Dwelling editions each list their art card and physical key together as one component, in Plastic and Photoresin respectively. The Master Dwelling Key also lists the Sim editions of released Monster expansions, vignettes, and the first four Wanderers (Aeneas, Candy & Cola, Death Drifter, and Goth). Add eligible future releases as explicit inclusions when reviewing the catalog. Sim bundles already supply the same expansions individually.
+- Both catalog and master tag files share category and item ordering. Content starts with core, then expansions sorted by release date, then all remaining items alphabetically by `sortKey ?? itemId`. Homebrew puts CCG-tagged items first, sorting each group alphabetically by `sortKey ?? itemId`. Accessories list Other, Comics, Dice, and Shirts in that order, alphabetized by display name within each group. Matching names sort by item ID. Remaining categories sort alphabetically by `sortKey ?? itemId` within their existing groups. Optional `sortKey` uses lowercase kebab-case and changes ordering only, never identity; equal keys sort by item ID. The master tags file follows this catalog item order. Editions sort with Sim first, then by release date or release window, oldest first. Undated editions come last. Equal dates use the established release-label order as a tie-breaker.
 - Item fields are alphabetical. Edition fields start with `id`, then `label`; inclusion-object fields start with `item`, followed by alphabetical fields. Catalog write commands preserve this property order; array contents and their established ordering remain unchanged.
 
 The schema retains ID-pattern rules and basic field validation without conditional branches. The CLI additionally checks references, cycles, edition labels, real dates, normalization, and ordering.
@@ -156,8 +156,44 @@ price and date; if both editions were included-only, keep Plastic. Inclusions an
 Resin remains distinct. Included-only components retain reviewed parent dates or windows and omit prices; a Naked label alone
 does not establish a standalone sale. Do not extend this normalization to unreviewed pairs.
 
-Unreviewed sold/included Plastic pairs remain separate; cached listings do not establish sculpt identity, and Pinup Apotheosis has an
-unresolved `remaster` difference. See `temp/kdm-catalog/reports/plastic-included-pairs-review.json` (Git-ignored).
+Use one edition when the box and standalone offering supply the same reviewed model release. Keep the standalone ID and redirect
+catalog and workbook references to it. Compare the sculpt, scale, contents, and recorded release dates before consolidating.
+Use `equivalentTo` when distinct releases contain the same reviewed miniature and gameplay.
+When a box adds gameplay, it can fulfill the model-only release through `completedBy`. Use shared miniature references when the
+gameplay and models already have their own catalog records.
+
+Pinups of Death III, IV, and V share model coverage with the standalone Plastic editions that the publisher identifies as the same
+miniatures from those collections. The publisher's boxed IV contents identify Pinup Apotheosis as the same remastered sculpt.
+[Boxed collection contents](https://shop.kingdomdeath.com/products/pinups-of-death-1-5-bundle),
+[Pinup Apotheosis](https://shop.kingdomdeath.com/products/pinup-apotheosis-1),
+[Pinup Scout of Death](https://shop.kingdomdeath.com/products/pinup-scout-of-death), and
+[Pinup Faceless Survivor](https://shop.kingdomdeath.com/products/pinup-faceless-survivor).
+
+False Messengers reuses the four original Plastic messenger miniatures. The individual entries share model coverage with the boxed
+miniatures. [Released box comparison](https://www.patreon.com/FenPaints/posts/review-of-false-145122215).
+
+The boxed-model review links the matching Plastic releases in Pinups of Death I and II and the remaining reviewed Pinups IV and V.
+The individual V listings for Dragon Goblin, Manhunter, and the two Dung Beetle Dancers cite other volumes. The publisher's boxed
+contents place these miniatures in V. For unreleased expansions, coverage follows the matching material and miniature identity
+in the catalog and should be checked against the delivered contents. [Pinups collection contents](https://shop.kingdomdeath.com/products/pinups-of-death-1-5-bundle).
+
+Pinup Great Game Hunter Julia, Pinup Forsaker Helen, and Pinup Architect each use one Plastic edition for Pinups of Death I and
+the standalone release. The catalog also consolidates previously reviewed Plastic and PVC pairs with matching release dates or
+windows and matching contents.
+
+Mother's early variant and White Speaker Koshka's 54 mm edition are distinct from the standard releases. Keep the Gift of Death
+White Speaker casting and the Lion Knight Role Survivors separate pending confirmation of their matches. The Gift of Death retailer
+description identifies an alternate White Speaker, and reports of the Role Survivors mention a scale change.
+[Gift of Death contents](https://www.nobleknight.com/P/2147744189/Gift-of-Death-Box-Set),
+[Role Survivors release discussion](https://www.reddit.com/r/KingdomDeath/comments/1ddys89/role_survivors_not_in_the_lion_knight_box/).
+
+Promos of Death lists the White Speaker miniature alongside the Twilight Knight. The X-mas Pinup belongs to its own Box and Naked
+releases. The Forge Priest Pillar box covers the Naked Future miniature and supplies its own gameplay.
+[Promos of Death contents](https://shop.kingdomdeath.com/products/preorder-promos-of-death),
+[Forge Priest release comparison](https://www.patreon.com/FenPaints/posts/review-of-pillar-155754598).
+
+The included Killennium Butcher and White Gigalion survivor entries represent miniatures. Their gameplay-bearing Box editions
+can satisfy the matching survivor entries through `completedBy`.
 
 Included Plastic monster editions follow the same parent-date convention and omit prices. Resin, Encore, Bust, and other standalone releases retain their own prices and dates. Physical Core and official expansion editions use Plastic materials, except Core's Resin edition; Sim editions have no physical material.
 
@@ -183,9 +219,18 @@ Ultimate Starting Survivor Set groups the 2023, 2025 Finale, and 2026 releases. 
 Sim release. Their contents and listings are scoped to the individual editions.
 
 Naked Future 2026 and Campaigns of Death share the Dark Flower Armor Set's included Plastic edition. Its release date follows the earlier
-Naked Future sale announcement. Core 1.3 includes the separately sold Monster 1.3 Token Sheets edition and shares its release date.
+Naked Future sale announcement.
+
+All physical Core editions list Monster 1.3 Token Sheets directly. Core 1.5 and 1.6 also list the Additional 1.5 Token Sheet directly.
+The original sheets satisfy coverage of the separately sold Monster Token Sheets 1.3 edition. Both sheets together satisfy coverage
+of the 1.5 edition.
+The [1.5 Update Pack install guide](https://vibrantlantern.com/downloads/KDM.1.5.Update.Pack.pdf) lists the contents of the additional sheet.
 
 Core 1.3 and Resin boxes include the same 1.3 rulebook and share its `1-3-included` edition reference. The former `resin-included` rulebook ID is retired and must not be reused.
+
+Resin Core lists the seven original monsters from the [first Kickstarter FAQ](https://kingdom-death-monster.backerkit.com/faq#project-faq).
+The boxed Resin miniatures use included-only editions alongside the existing antlered Screaming Antelope entry. Gold Smoke Knight joined the core game in 1.5.
+The six boxed Resin entries share model coverage with the corresponding standalone releases through `equivalentTo`, including First Run and Encore where cataloged.
 
 Gameplay components are included-only and versioned by physical ruleset; Core rulebooks are separate. Legendary Card Pack I upgrades Core
 gameplay and rulebooks from 1.5 to 1.6, plus gameplay from 1.3 to 1.6 for Dung Beetle Knight, Dragon King, Lonely Tree, Lion Knight,

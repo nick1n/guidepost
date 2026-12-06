@@ -258,7 +258,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             minLength: 1,
             description:
               "Display label, such as First Run, Encore, Plastic, or Sim. Labels may repeat; the edition ID supplies identity and includedOnly supplies inclusion status.",
-            enum: "1.3,1.5,1.6,1.7,2013,2015,2017,2019,2023,2024,2025,2026,3D Files,Box,Bundle,Bust: Encore,Bust: First Run,Bust: Second Run,Bust,Deathgrey M2,Deathgrey,Deathmas 2024,Deathmas,Deathpink,Digital Files,Dwelling Key,Early Variant,Easter,Ein Lee,Encore,Expanded,First Run,First,Halloween,Illusionist Key,Lokman Lam,Master Dwelling Key,Metal,Naked,Original,Painters: Cheeky,Painters: Deathgrey,Painters: Encore,Painters: First Run,Painters,Pawel Zdanowski,Photoresin,Plastic,Pledge,Preorder,Prize,Promo,Reforged: Encore,Reforged: First Run,Remaster: Deathgrey,Remaster: Encore,Remaster: First Run,Remaster,Resculpt: Encore,Resculpt: First Run,Resin & Metal,Resin,Second,Sim,Valentines,Vol. 1,Wenjuinn Png,White Resin".split(
+            enum: "1.3,1.5,1.6,1.7,2013,2015,2017,2019,2023,2024,2025,2026,3D Files,A - Allison & White Lion,B - Dwelling Keeper & Simon,Box,Bundle,Bust: Encore,Bust: First Run,Bust: Second Run,Bust,C - Simon & Starting Survivor Sprue,D - Simone,Dark Blue Cover,Deathgrey M2,Deathgrey,Deathmas 2024,Deathmas,Deathpink,Dice,Digital Files,Dwelling Key,Early Variant,Easter,Ein Lee,Encore,Expanded,First Run,First,Grey Cover,Halloween,Illusionist Key,Lokman Lam,Master Dwelling Key,Metal,Naked,Original,Original Cover,Painters: Cheeky,Painters: Deathgrey,Painters: Encore,Painters: First Run,Painters,Pawel Zdanowski,Photoresin,Pink Cover,Plastic,Pledge,Preorder,Prize,Promo,Red Cover,Reforged: Encore,Reforged: First Run,Remaster: Deathgrey,Remaster: Encore,Remaster: First Run,Remaster,Resculpt: Encore,Resculpt: First Run,Resin & Metal,Resin,Second,Shirts,Sim,Tan Cover,Valentines,Vol. 1,Wenjuinn Png,White Resin".split(
               ",",
             ),
           },
@@ -711,17 +711,23 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             n !== "2025" &&
             n !== "2026" &&
             n !== "3D Files" &&
+            n !== "A - Allison & White Lion" &&
+            n !== "B - Dwelling Keeper & Simon" &&
             n !== "Box" &&
             n !== "Bundle" &&
             n !== "Bust: Encore" &&
             n !== "Bust: First Run" &&
             n !== "Bust: Second Run" &&
             n !== "Bust" &&
+            n !== "C - Simon & Starting Survivor Sprue" &&
+            n !== "D - Simone" &&
+            n !== "Dark Blue Cover" &&
             n !== "Deathgrey M2" &&
             n !== "Deathgrey" &&
             n !== "Deathmas 2024" &&
             n !== "Deathmas" &&
             n !== "Deathpink" &&
+            n !== "Dice" &&
             n !== "Digital Files" &&
             n !== "Dwelling Key" &&
             n !== "Early Variant" &&
@@ -731,6 +737,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             n !== "Expanded" &&
             n !== "First Run" &&
             n !== "First" &&
+            n !== "Grey Cover" &&
             n !== "Halloween" &&
             n !== "Illusionist Key" &&
             n !== "Lokman Lam" &&
@@ -738,6 +745,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             n !== "Metal" &&
             n !== "Naked" &&
             n !== "Original" &&
+            n !== "Original Cover" &&
             n !== "Painters: Cheeky" &&
             n !== "Painters: Deathgrey" &&
             n !== "Painters: Encore" &&
@@ -745,11 +753,13 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             n !== "Painters" &&
             n !== "Pawel Zdanowski" &&
             n !== "Photoresin" &&
+            n !== "Pink Cover" &&
             n !== "Plastic" &&
             n !== "Pledge" &&
             n !== "Preorder" &&
             n !== "Prize" &&
             n !== "Promo" &&
+            n !== "Red Cover" &&
             n !== "Reforged: Encore" &&
             n !== "Reforged: First Run" &&
             n !== "Remaster: Deathgrey" &&
@@ -761,7 +771,9 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             n !== "Resin & Metal" &&
             n !== "Resin" &&
             n !== "Second" &&
+            n !== "Shirts" &&
             n !== "Sim" &&
+            n !== "Tan Cover" &&
             n !== "Valentines" &&
             n !== "Vol. 1" &&
             n !== "Wenjuinn Png" &&

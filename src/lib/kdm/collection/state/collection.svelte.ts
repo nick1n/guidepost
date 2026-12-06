@@ -4,10 +4,11 @@ import { SvelteSet } from "svelte/reactivity";
 import { CollectionError } from "./collection-errors.ts";
 import { StoreError, type CollectionStore } from "./collection-store.ts";
 import { OptimisticStore } from "./optimistic-store.ts";
+import { acquisitionKey, coreSimKey, mergeSharedAcquisitions } from "./collection-identity.ts";
 import { decodeBackup, encodeBackup, previewWorkbookRows, exportWorkbookRows, exportCollectionRows } from "./collection-transfer.ts";
 import type { Catalog, CollectionPatch, CollectionSnapshot, Currency, EntryState } from "#lib/types/index.ts";
-import { collectionKey, copyNumberMaximum, CopyNumberSchema, parseCollectionKey } from "#lib/types/collection.ts";
-import { reviewIndex, reviewEditions, reviewPrice, type EditionSelection } from "#lib/catalog-view.ts";
+import { collectionKey, copyNumberMaximum, CopyNumberSchema, normalizeSnapshot, parseCollectionKey } from "#lib/types/collection.ts";
+import { reviewIndex, reviewEditions, reviewPrice, type CoverageStatus, type EditionSelection } from "#lib/catalog-view.ts";
 
 type LoadStatus = "pending" | "ready" | "error";
 
@@ -51,6 +52,10 @@ function acquiresContents(item: EditionSelection["item"] | undefined) {
   return item?.category === "bundles" || item?.kind === "set";
 }
 
+function restoresCoverage({ covered, source, via }: CoverageStatus) {
+  return covered && !(source === "included" && via.some(({ item }) => acquiresContents(item)));
+}
+
 function ownershipPatch(owned: boolean): EntryState {
   return owned ? { owned: true, wished: false, missing: false } : { owned: false, missing: false };
 }
@@ -82,14 +87,18 @@ export class Collection {
   readonly owned = $derived.by(() =>
     this.catalog.entries.flatMap((item) =>
       reviewEditions(item)
-        .filter((edition) => this.getEdition(item.id, edition.id).owned)
+        .filter((edition) => this.state[collectionKey(item.id, edition.id)]?.owned)
         .map((edition) => ({ item, edition })),
     ),
   );
   readonly ownedCount = $derived(this.owned.filter(({ item, edition }) => item.category !== "bundles" && !edition.includedOnly).length);
   readonly wishlistCount = $derived(
     this.catalog.entries.reduce(
-      (total, item) => total + reviewEditions(item).filter((edition) => this.getEdition(item.id, edition.id).wished).length,
+      (total, item) =>
+        total +
+        reviewEditions(item).filter(
+          (edition) => this.state[collectionKey(item.id, edition.id)]?.wished && !this.coverage.edition(item.id, edition.id).covered,
+        ).length,
       0,
     ),
   );
@@ -206,10 +215,17 @@ export class Collection {
     this.saveError = undefined;
     this.needsRefresh = false;
     return yield* Effect.gen({ self: this }, function* () {
-      const state = yield* store.load().pipe(Effect.mapError(persistenceError()));
+      const load = () =>
+        store.load().pipe(
+          Effect.map((snapshot) => {
+            const merged = mergeSharedAcquisitions(snapshot);
+            return merged === snapshot ? snapshot : normalizeSnapshot(merged);
+          }),
+        );
+      const state = yield* load().pipe(Effect.mapError(persistenceError()));
       if (!this.isCurrent(generation)) return yield* Effect.interrupt;
       this.state = state;
-      const writer = new OptimisticStore(store, state, (next) => {
+      const writer = new OptimisticStore({ load, save: (next) => store.save(next), clear: () => store.clear() }, state, (next) => {
         if (this.writer === writer) this.state = next;
       });
       this.writer = writer;
@@ -287,7 +303,7 @@ export class Collection {
   });
 
   get(key: string): EntryState {
-    return this.state[key] ?? {};
+    return this.state[acquisitionKey(key)] ?? {};
   }
 
   getEdition(contentId: string, editionId: string) {
@@ -352,23 +368,29 @@ export class Collection {
     return this.setOwned(key, owned ?? !this.get(key).owned);
   });
 
-  toggleIncludedOwned = Effect.fn("Collection.toggleIncludedOwned")({ self: this }, function* (key: string, owned?: boolean) {
+  private suppliedCoverage(key: string, itemId: string, editionId: string) {
     const entry = this.get(key);
+    if (!entry.owned && !entry.missing) return this.coverage.edition(itemId, editionId);
+    const restored = { ...this.state, [key]: { ...entry, owned: false, missing: false } };
+    return this.catalog.coverage(restored).edition(itemId, editionId);
+  }
+
+  toggleIncludedOwned = Effect.fn("Collection.toggleIncludedOwned")({ self: this }, function* (key: string, owned?: boolean) {
+    key = acquisitionKey(key);
     const [itemId, editionId] = yield* decodeKey(key);
     const shouldOwn = owned ?? !this.coverage.edition(itemId, editionId).covered;
-    const restored = { ...this.state, [key]: { ...entry, owned: false, missing: false } };
-    const supplied = this.catalog.coverage(restored).edition(itemId, editionId);
-    const acquired = supplied.source === "included" && supplied.via.some(({ item }) => acquiresContents(item));
+    const supplied = this.suppliedCoverage(key, itemId, editionId);
     if (!shouldOwn) {
-      if (this.catalog.includedEditions(itemId, editionId).length) return yield* this.setManyOwned([key], false, supplied.covered);
+      if (this.catalog.includedEditions(itemId, editionId).length)
+        return yield* this.setManyOwned([key], false, { keepMissing: supplied.covered });
       return yield* this.commitMany({ [key]: { owned: false, missing: supplied.covered } });
     }
-    return yield* supplied.covered && !acquired ? this.setMissing(key, false) : this.setOwned(key, true);
+    return yield* restoresCoverage(supplied) ? this.setMissing(key, false) : this.setOwned(key, true);
   });
 
   toggleWish = Effect.fn("Collection.toggleWish")({ self: this }, function (key: string) {
     const entry = this.get(key);
-    return this.commitMany({ [key]: { wished: !entry.owned && !entry.wished } });
+    return this.commitMany({ [acquisitionKey(key)]: { wished: !entry.owned && !entry.wished } });
   });
 
   setCopyNumber = Effect.fn("Collection.setCopyNumber")({ self: this }, function* (key: string, copyNumber: number | undefined) {
@@ -385,20 +407,28 @@ export class Collection {
         ),
       );
     }
-    return yield* this.commitMany({ [key]: { copyNumber } });
+    return yield* this.commitMany({ [acquisitionKey(key)]: { copyNumber } });
   });
 
   setManyOwned = Effect.fn("Collection.setManyOwned")(
     { self: this },
-    function* (keys: readonly string[], owned: boolean, keepMissing = false) {
+    function* (requestedKeys: readonly string[], owned: boolean, { keepMissing = false, useCoverage = false } = {}) {
+      const keys = requestedKeys.map(acquisitionKey);
       const patch: CollectionPatch = Object.fromEntries(keys.map((key) => [key, ownershipPatch(owned)]));
-      const removedContents: Record<string, EditionSelection> = {};
+      const removedContents: Record<string, { itemId: string; editionId: string }> = {};
       for (const key of keys) {
         const [itemId, editionId] = yield* decodeKey(key);
         const item = this.catalog.byId.get(itemId);
         const acquireIncluded = acquiresContents(item);
         const children = this.catalog.includedEditions(itemId, editionId);
         const entry = this.get(key);
+        if (useCoverage) {
+          if (!owned) removedContents[key] = { itemId, editionId };
+          else if (!entry.owned && restoresCoverage(this.suppliedCoverage(key, itemId, editionId))) {
+            patch[key] = { missing: false, wished: false };
+            continue;
+          }
+        }
         // Bundles also record nested contents as owned, so blocking the expansion alone leaves those records active.
         let bundledContents = false;
         if (children.length && (!owned || entry.missing)) {
@@ -410,10 +440,12 @@ export class Collection {
           if (!owned && (bundledContents || keepMissing)) patch[key] = { ...patch[key], missing: true };
         }
         for (const child of children) {
-          const childKey = collectionKey(child.item.id, child.edition.id);
+          const childKey = acquisitionKey(collectionKey(child.item.id, child.edition.id));
           if (!owned) {
+            // Removing another key's included access cannot remove a recorded Digital Dwelling Key purchase.
+            if (childKey === coreSimKey && !acquireIncluded && this.get(childKey).owned) continue;
             patch[childKey] = ownershipPatch(false);
-            removedContents[childKey] = child;
+            removedContents[childKey] = { itemId: child.item.id, editionId: child.edition.id };
           } else if (acquireIncluded || bundledContents) patch[childKey] = ownershipPatch(true);
           else if (owned && this.get(childKey).missing) patch[childKey] = { ...patch[childKey], missing: false };
         }
@@ -423,8 +455,8 @@ export class Collection {
         const projected = { ...this.state };
         for (const [key, fields] of Object.entries(patch)) projected[key] = { ...projected[key], ...fields };
         const coverage = this.catalog.coverage(projected);
-        for (const [key, { item, edition }] of removed) {
-          if (coverage.edition(item.id, edition.id).covered) patch[key] = { ...patch[key], missing: true };
+        for (const [key, { itemId, editionId }] of removed) {
+          if (coverage.edition(itemId, editionId).covered) patch[key] = { ...patch[key], missing: true };
         }
       }
       return yield* this.commitMany(patch);
@@ -434,12 +466,13 @@ export class Collection {
   setEditionsOwned = Effect.fn("Collection.setEditionsOwned")(
     { self: this },
     function (targets: readonly EditionSelection[], owned: boolean) {
-      return this.setManyOwned(this.catalog.ownershipKeys(targets), owned);
+      const keys = this.catalog.ownershipKeys(targets);
+      return this.setManyOwned(keys, owned, { useCoverage: true });
     },
   );
 
   setMissing = Effect.fn("Collection.setMissing")({ self: this }, function (key: string, missing: boolean) {
-    return this.commitMany({ [key]: { missing } });
+    return this.commitMany({ [acquisitionKey(key)]: { missing } });
   });
 
   exportBackup = Effect.fn("Collection.exportBackup")({ self: this }, function* () {
@@ -452,14 +485,14 @@ export class Collection {
   });
 
   restoreBackup = Effect.fn("Collection.restoreBackup")({ self: this }, function* (json: string) {
-    const snapshot = yield* this.guardGeneration(decodeBackup(json, this.catalogData));
+    const snapshot = mergeSharedAcquisitions(yield* this.guardGeneration(decodeBackup(json, this.catalogData)));
     const keys = Object.keys(snapshot);
     const writer = yield* this.requireWriter("save", keys);
     return yield* this.reportSave(writer.replace(snapshot), keys);
   });
 
   previewWorkbook = Effect.fn("Collection.previewWorkbook")({ self: this }, function* (rows: unknown, mapping?: unknown) {
-    const entries = yield* this.guardGeneration(previewWorkbookRows(rows, this.catalogData, mapping));
+    const entries = mergeSharedAcquisitions(yield* this.guardGeneration(previewWorkbookRows(rows, this.catalogData, mapping)));
     const patch: CollectionPatch = {};
     for (const [key, entry] of Object.entries(entries)) {
       patch[key] = {

@@ -20,14 +20,17 @@ function fixture({ attach = true, gutter = "auto" } = {}) {
     querySelector: vi.fn((selector: string) => (selector === "[data-menu-trigger]" ? trigger : null)),
   };
   const properties = new Map<string, string>();
+  const gutterInset = { right: 16, bottom: 0 };
   const placement = {
     style: {
       right: "",
       bottom: "",
       setProperty: (key: string, value: string) => properties.set(key, value),
-      removeProperty: (key: string) => properties.delete(key),
     },
-    getBoundingClientRect: vi.fn(() => ({ right: 984, bottom: 800 })),
+    getBoundingClientRect: vi.fn(() => ({
+      right: window.innerWidth - gutterInset.right - (Number.parseFloat(placement.style.right) || 0),
+      bottom: window.innerHeight - gutterInset.bottom - (Number.parseFloat(placement.style.bottom) || 0),
+    })),
   };
   const dialog = Object.assign(new EventTarget(), {
     ownerDocument: document,
@@ -55,7 +58,23 @@ function fixture({ attach = true, gutter = "auto" } = {}) {
   };
   const mount = () => session.attach(dialog as unknown as HTMLDialogElement, placement as unknown as HTMLElement);
   const detach = attach ? mount() : undefined;
-  return { session, history, onchange, report, dialog, placement, root, window, trigger, previous, properties, synchronize, mount, detach };
+  return {
+    session,
+    history,
+    onchange,
+    report,
+    dialog,
+    placement,
+    gutterInset,
+    root,
+    window,
+    trigger,
+    previous,
+    properties,
+    synchronize,
+    mount,
+    detach,
+  };
 }
 
 function click(overrides: Partial<MouseEvent> = {}) {
@@ -169,8 +188,15 @@ describe("menu session", () => {
     expect(view.properties.get("--viewport-width")).toBe("1000px");
     expect(view.placement.style.right).toBe("-16px");
     view.window.innerWidth = 1200;
+    view.gutterInset.right = 8;
+    view.gutterInset.bottom = 5;
     view.window.dispatchEvent(new Event("resize"));
     expect(view.properties.get("--viewport-width")).toBe("1200px");
+    expect(view.placement.style.right).toBe("-8px");
+    expect(view.placement.style.bottom).toBe("-5px");
+    view.window.dispatchEvent(new Event("resize"));
+    expect(view.placement.style.right).toBe("-8px");
+    expect(view.placement.style.bottom).toBe("-5px");
     detach();
     const calls = view.placement.getBoundingClientRect.mock.calls.length;
     view.window.dispatchEvent(new Event("resize"));

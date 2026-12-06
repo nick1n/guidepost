@@ -2,8 +2,9 @@ export type SwipeDirection = "left" | "right" | "up" | "down";
 
 type SwipeOptions = {
   directions: readonly SwipeDirection[];
-  onSwipe: (direction: SwipeDirection) => void;
-  /** Signed travel along the active axis and whether releasing now will trigger a swipe. Zero resets feedback. */
+  /** Return true when the caller will clear drag feedback after an accepted swipe. */
+  onSwipe: (direction: SwipeDirection) => boolean | void;
+  /** Signed travel along the active axis and whether releasing now will trigger a swipe. Omitting readiness clears feedback. */
   onDrag?: (distance: number, ready?: boolean) => void;
   /** Minimum travel in CSS pixels. Defaults to 50. */
   threshold?: number;
@@ -12,7 +13,7 @@ type SwipeOptions = {
   /** Listen across the whole page instead of just the attached element. */
   scope?: "element" | "page";
 };
-type Gesture = { id: number; x: number; y: number; mouse: boolean; expires: number; directions: Set<SwipeDirection> };
+type Gesture = { id: number; x: number; y: number; mouse: boolean; expires: number; directions: Set<SwipeDirection>; dragged: boolean };
 const touchDuration = 700;
 const gestureSlop = 10;
 const axisRatio = 1.5;
@@ -42,10 +43,14 @@ export function swipe({ directions, onSwipe, onDrag, threshold = 50, duration, s
     let distance = 0;
     let readinessTimer: Timeout;
 
-    function cancel() {
+    function clearGesture() {
       clearTimeout(readinessTimer);
       start = undefined;
       distance = 0;
+    }
+
+    function cancel() {
+      clearGesture();
       onDrag?.(0);
     }
 
@@ -78,7 +83,7 @@ export function swipe({ directions, onSwipe, onDrag, threshold = 50, duration, s
       const allowed = available(target);
       if (!allowed?.size) return;
       const limit = duration ?? (mouse ? Infinity : touchDuration);
-      start = { x, y, id, mouse, expires: time + limit, directions: allowed };
+      start = { x, y, id, mouse, expires: time + limit, directions: allowed, dragged: false };
       if (onDrag && Number.isFinite(limit))
         readinessTimer = setTimeout(() => {
           if (start && distance) onDrag(distance, false);
@@ -88,15 +93,19 @@ export function swipe({ directions, onSwipe, onDrag, threshold = 50, duration, s
     function move(x: number, y: number, time: number, event: Event) {
       if (!start) return;
       const travel = movement(start, x, y);
-      if (Math.abs(travel.distance) <= gestureSlop) return;
+      // Slop delays recognition, but a recognized drag can return all the way to its origin.
+      const withinSlop = Math.abs(travel.distance) <= gestureSlop;
+      if (withinSlop && !start.dragged) return;
+      const allowed = start.directions.has(travel.direction);
       // Once native scrolling or an opposing gesture wins, it cannot become a swipe later.
-      if (!start.directions.has(travel.direction) || (!start.mouse && !event.cancelable)) return cancel();
-      if (!travel.aligned) {
+      if ((!withinSlop && !allowed) || (!start.mouse && !event.cancelable)) return cancel();
+      if (!travel.aligned || !allowed) {
         distance = 0;
-        onDrag?.(0);
+        onDrag?.(0, withinSlop ? false : undefined);
         return;
       }
       if (event.cancelable) event.preventDefault();
+      start.dragged = true;
       distance = travel.distance;
       onDrag?.(distance, Math.abs(distance) >= threshold && time <= start.expires);
     }
@@ -105,10 +114,11 @@ export function swipe({ directions, onSwipe, onDrag, threshold = 50, duration, s
       if (!start) return;
       const { direction, distance: travel, aligned } = movement(start, x, y);
       const complete = aligned && start.directions.has(direction) && Math.abs(travel) >= threshold && time <= start.expires;
-      const dragged = distance !== 0;
-      cancel();
+      const dragged = start.dragged;
+      clearGesture();
       if (complete || dragged) suppressUntil = time + clickSuppressionDuration;
-      if (complete) onSwipe(direction);
+      const keepFeedback = complete && onSwipe(direction) === true;
+      if (!keepFeedback) onDrag?.(0);
     }
 
     function ontouchstart(event: TouchEvent) {

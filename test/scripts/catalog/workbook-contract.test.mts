@@ -48,6 +48,7 @@ it.each([
     true,
   ],
   ["personal cell", { ...metadata, rows: [{ ...row, note: "Private" }] }, false],
+  ["retired source edition label", { ...metadata, rows: [{ ...row, primary: { ...target, sourceEdition: "First Run" } }] }, false],
   ["unknown nested field", { ...metadata, rows: [{ ...row, primary: { ...target, owned: true } }] }, false],
 ] as const)("keeps runtime and generated schema aligned for %s", (_name, map, valid) => {
   expect(validate(map)).toBe(valid);

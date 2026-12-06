@@ -120,12 +120,10 @@
       background: var(--control-selected-background);
       color: var(--foreground);
 
-      &:not(:focus-visible) {
-        outline: var(--border-width) solid var(--control-selected-border);
-        outline-offset: calc(-1 * var(--border-width));
-
-        @media (forced-colors: active) {
-          outline-color: Highlight;
+      @media (forced-colors: active) {
+        &:not(:focus-visible) {
+          outline: var(--border-width) solid Highlight;
+          outline-offset: calc(-1 * var(--border-width));
         }
       }
     }
@@ -136,8 +134,8 @@
   }
   @media (hover: hover) {
     button:where(:enabled:hover:not(.is-dragging)) {
-      background: var(--control-hover-background);
-      color: var(--foreground);
+      background: var(--grey-7);
+      color: var(--contrast-foreground);
 
       &[aria-pressed="true"] {
         background: var(--control-selected-hover-background);

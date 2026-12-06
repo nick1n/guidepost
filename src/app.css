@@ -93,7 +93,7 @@
   --control-selected-background: var(--blue-8);
   --control-selected-hover-background: var(--blue-7);
   --control-primary-background: var(--accent);
-  --control-primary-hover-background: var(--blue-2);
+  --control-primary-hover-background: var(--blue-4);
   --control-primary-foreground: var(--background);
   --control-destructive-border: var(--destructive);
   --control-destructive-background: var(--red-8);

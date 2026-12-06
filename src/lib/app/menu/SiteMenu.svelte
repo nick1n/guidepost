@@ -248,8 +248,8 @@
     >
       <div
         class="sheet"
-        data-dragging={dismissal.distance > 0}
-        style:translate={dismissal.distance > 0 ? `0 ${dismissal.distance}px` : undefined}
+        data-dragging={dismissal.distance !== undefined}
+        style:translate={dismissal.distance !== undefined ? `0 ${dismissal.distance}px` : undefined}
       >
         <DragHandle />
         <header data-drag-handle>

@@ -32,26 +32,6 @@ if (!coreEdition) throw new Error("Core 1.6 edition is missing from the catalog"
 const core = collectionKey("core", coreEdition.id);
 const resin = collectionKey("core", "test-resin-edition-id");
 
-it.effect("loads a former bundle key and persists it under the current edition on the next save", () =>
-  Effect.gen(function* () {
-    const f = fixture();
-    const store = yield* f.make();
-    const db = yield* f.inspect();
-    const former = entryId("guest", "naked-forbidden-bundle", "bundle");
-    const current = entryId("guest", "naked-future-bundle", "2019");
-    const state = { owned: true, copyNumber: 12 };
-    yield* Effect.promise(() =>
-      db.entries.add({ id: former, ownerId: "guest", contentId: "naked-forbidden-bundle", editionId: "bundle", state }),
-    );
-    const snapshot = yield* store.load();
-    expect(snapshot).toEqual({ [collectionKey("naked-future-bundle", "2019")]: state });
-    expect(yield* Effect.promise(() => db.entries.get(former))).toBeDefined();
-    yield* store.save(snapshot);
-    expect(yield* Effect.promise(() => db.entries.get(former))).toBeUndefined();
-    expect(yield* Effect.promise(() => db.entries.get(current))).toMatchObject({ state });
-  }),
-);
-
 it.effect("writes only changed entries and removes only entries absent from the next snapshot", () =>
   Effect.gen(function* () {
     const f = fixture();

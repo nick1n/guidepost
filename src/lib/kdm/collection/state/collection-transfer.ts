@@ -22,7 +22,7 @@ import {
   type CollectionWorkbookRow,
 } from "#lib/types/workbook.ts";
 import { normalizeSnapshot } from "#lib/types/collection.ts";
-import { resolveCollectionEditionAliases } from "./collection-edition-aliases";
+import { acquisitionKey, mergeSharedAcquisitions } from "./collection-identity.ts";
 export type { WorkbookMap, WorkbookRow } from "#lib/types/workbook.ts";
 
 export class TransferError extends Schema.TaggedError<TransferError>()("TransferError", {
@@ -103,7 +103,7 @@ export const decodeBackup = Effect.fn("CollectionTransfer.decodeBackup")(functio
   const backup = yield* Schema.decodeUnknownEffect(BackupJsonSchema, { onExcessProperty: "error" })(json).pipe(
     Effect.mapError(() => invalid("import", "Backup format or collection entries are invalid.")),
   );
-  return normalizeSnapshot(yield* validateSnapshot(resolveCollectionEditionAliases(backup.entries), catalog, "import"));
+  return normalizeSnapshot(yield* validateSnapshot(backup.entries, catalog, "import"));
 });
 
 export const previewWorkbookRows = Effect.fn("CollectionTransfer.previewWorkbookRows")(function* (
@@ -212,7 +212,7 @@ const resolveWorkbookRows = Effect.fn("CollectionTransfer.resolveWorkbookRows")(
       entries[key] = { ...previous, ...entry };
     }
   }
-  return yield* validateSnapshot(resolveCollectionEditionAliases(entries), catalog, operation);
+  return yield* validateSnapshot(entries, catalog, operation);
 });
 
 // These rows contain only collection fields and product locators. The XLSX adapter owns cell handling.
@@ -225,7 +225,7 @@ export const exportWorkbookRows = Effect.fn("CollectionTransfer.exportWorkbookRo
     Effect.mapError(() => invalid("export", "Collection data is invalid.")),
   );
   yield* validateSnapshot(validated, catalog, "export");
-  const entries = normalizeSnapshot(validated);
+  const entries = normalizeSnapshot(mergeSharedAcquisitions(validated));
   const map = yield* decodeMapping("export", mapping);
   const rows: MappedWorkbookRow[] = [];
   const represented = new Set<string>();
@@ -237,12 +237,12 @@ export const exportWorkbookRows = Effect.fn("CollectionTransfer.exportWorkbookRo
       ),
     ];
     for (const { target, releaseColumn } of selections) {
-      const key = collectionKey(target.contentId, target.editionId);
+      const key = acquisitionKey(collectionKey(target.contentId, target.editionId));
       const entry = entries[key];
       if (!entry || represented.has(key)) continue;
       if (source.ownershipScope === "source-row") {
         for (const related of source.related ?? []) {
-          const relatedKey = collectionKey(related.contentId, related.editionId);
+          const relatedKey = acquisitionKey(collectionKey(related.contentId, related.editionId));
           const relatedEntry = entries[relatedKey];
           if (
             !relatedEntry ||
@@ -280,7 +280,7 @@ export const exportWorkbookRows = Effect.fn("CollectionTransfer.exportWorkbookRo
       });
   }
   // Revalidate the chosen row identities so exports cannot silently change collection values.
-  const roundtrip = yield* resolveWorkbookRows(rows, catalog, map, "export");
+  const roundtrip = mergeSharedAcquisitions(yield* resolveWorkbookRows(rows, catalog, map, "export"));
   if (
     Object.keys(roundtrip).length !== Object.keys(entries).length ||
     Object.entries(entries).some(

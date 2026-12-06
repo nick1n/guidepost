@@ -29,26 +29,34 @@ await runBrowser(
     const screenshot = async (name: string) => {
       await saveScreenshot(`menu-${name}.png`);
     };
-    const gesture = async (selector: string, dy: number, input: "mouse" | "touch" = "mouse") => {
+    const gesture = async (selector: string, offsets: number | number[], input: "mouse" | "touch" = "mouse") => {
       const point = await evaluate<{ x: number; y: number }>(
         `(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+Math.min(r.height/2,20)}})()`,
       );
       if (input === "touch") await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...point, id: 1 }] });
       else await send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
       const samples: number[] = [];
-      for (const fraction of [0.05, 0.1, 0.25, 0.5, 0.75, 1]) {
-        const position = { x: point.x, y: point.y + dy * fraction };
+      const moves = typeof offsets === "number" ? [0.05, 0.1, 0.25, 0.5, 0.75, 1].map((fraction) => offsets * fraction) : offsets;
+      for (const offset of moves) {
+        const position = { x: point.x, y: point.y + offset };
         if (input === "touch") await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...position, id: 1 }] });
         else await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...position, button: "left", buttons: 1 });
         await evaluate("new Promise(requestAnimationFrame)");
         samples.push(
           await evaluate(
-            "parseFloat(getComputedStyle(document.querySelector('dialog[data-swipe-ignore] .sheet')).translate.split(' ')[1])",
+            "parseFloat(getComputedStyle(document.querySelector('dialog[data-swipe-ignore] .sheet')).translate.split(' ')[1] ?? '0')",
           ),
         );
       }
       if (input === "touch") await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      else await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: point.x, y: point.y + dy, button: "left", clickCount: 1 });
+      else
+        await send("Input.dispatchMouseEvent", {
+          type: "mouseReleased",
+          x: point.x,
+          y: point.y + moves.at(-1)!,
+          button: "left",
+          clickCount: 1,
+        });
       return samples;
     };
 
@@ -277,6 +285,36 @@ await runBrowser(
     await gesture("dialog[data-swipe-ignore] header", 110, "touch");
     await closed();
     assert(true, "Touch header swipe dismisses the menu");
+    await send("Page.navigate", { url: base.href });
+    await waitFor("document.querySelector('.glow .reveal') && document.documentElement.hasAttribute('data-glass')");
+    await evaluate("document.documentElement.dataset.glass = 'false'");
+    await open();
+    const offsets = [40, 5, 35, 0];
+    const reversingDrag = await gesture("dialog[data-swipe-ignore] [data-drag-handle]", offsets, "touch");
+    assert(
+      reversingDrag.every((distance, index) => Math.abs(distance - offsets[index]) < 1),
+      `With glass disabled on the homepage, the handle follows the finger back to its starting point (sampled ${reversingDrag.join(", ")})`,
+    );
+    await evaluate(`(() => {
+      const back = history.back.bind(history);
+      history.back = () => {
+        window.finishMenuBack = () => {
+          delete history.back;
+          back();
+        };
+      };
+    })()`);
+    await gesture("dialog[data-swipe-ignore] [data-drag-handle]", 110, "touch");
+    await waitFor("typeof window.finishMenuBack === 'function'");
+    await evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+    assert(
+      await evaluate(
+        "document.querySelector('dialog[data-swipe-ignore]').open && Math.abs(parseFloat(getComputedStyle(document.querySelector('dialog[data-swipe-ignore] .sheet')).translate.split(' ')[1]) - 110) < 1",
+      ),
+      "A released swipe holds its position until browser Back closes the drawer",
+    );
+    await evaluate("window.finishMenuBack()");
+    await closed();
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await open();
     await gesture("dialog[data-swipe-ignore] .row", 110, "touch");

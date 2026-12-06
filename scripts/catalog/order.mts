@@ -80,6 +80,8 @@ export function orderItemFields<T extends Item | AppItem>(item: T) {
   return item;
 }
 
+const accessoryOrder = new Map(["other", "comic", "dice", "shirt"].map((type, index) => [type, index]));
+
 export function organizeCatalog<T extends Catalog | AppCatalog>(catalog: T) {
   sortCatalogTags(catalog);
   for (const category of categories) {
@@ -89,8 +91,14 @@ export function organizeCatalog<T extends Catalog | AppCatalog>(catalog: T) {
       if (category === "homebrew" && item.tags.includes("ccg")) return 0;
       return category === "content" ? (item.kind === "core" ? 0 : item.kind === "expansion" ? 1 : 2) : 2;
     };
-    // Keep core and expansions first in content, and CCG first in homebrew; otherwise sort by the optional sort key, falling back to ID.
     entries.sort(([leftId, left], [rightId, right]) => {
+      if (category === "accessories") {
+        return (
+          (accessoryOrder.get(left.accessoryType) ?? 0) - (accessoryOrder.get(right.accessoryType) ?? 0) ||
+          left.name.localeCompare(right.name, "en") ||
+          leftId.localeCompare(rightId, "en")
+        );
+      }
       const a = rank(left);
       const b = rank(right);
       if (a !== b) return a - b;

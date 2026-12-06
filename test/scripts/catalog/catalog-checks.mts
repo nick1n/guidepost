@@ -1811,3 +1811,16 @@ test("sort keys group items without changing identities and master tags follow c
   organizeCatalog(catalog);
   assert.deepEqual(Object.keys(catalog.content), expected);
 });
+
+test("accessories group by type and sort alphabetically by display name", () => {
+  const catalog = empty();
+  catalog.accessories = {
+    "shirt-example": { name: "A Shirt", accessoryType: "shirt", tags: ["shirt"] },
+    "dice-example": { name: "A Die", accessoryType: "dice", tags: ["dice"] },
+    "first-comic": { name: "Z Comic", accessoryType: "comic", tags: ["comic"] },
+    "last-comic": { name: "B Comic", accessoryType: "comic", tags: ["comic"] },
+    board: { name: "Game Board", accessoryType: "other", tags: ["board"] },
+  };
+  organizeCatalog(catalog);
+  assert.deepEqual(Object.keys(catalog.accessories), ["board", "last-comic", "first-comic", "dice-example", "shirt-example"]);
+});

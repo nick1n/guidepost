@@ -1,6 +1,7 @@
 import { editionGameplay, editionMaterials } from "./kdm-data.ts";
 import { catalogCategories, type Catalog, type Edition, type Item } from "#lib/types/index.ts";
 import { collectionKey, type CollectionSnapshot } from "#lib/types/collection.ts";
+import { acquisitionKey } from "#lib/kdm/collection/state/collection-identity.ts";
 
 export type CatalogEntry = ReturnType<typeof reviewEntries>[number];
 export type CatalogIndex = ReturnType<typeof reviewIndex>;
@@ -15,7 +16,7 @@ type CoverageNode = {
   recipes: string[][];
 };
 
-type CoverageStatus = {
+export type CoverageStatus = {
   covered: boolean;
   source: "owned" | "included" | "equivalent" | "upgrade" | "missing";
   via: EditionSelection[];
@@ -32,8 +33,17 @@ export function reviewRequirements(item: Item, byId: ReadonlyMap<string, Catalog
   });
 }
 
-export function reviewIncludedEditionLabel(parent: Pick<CatalogEntry, "category">, edition: Edition) {
-  return parent.category === "bundles" ? edition.label : editionMaterials(edition).join(", ") || edition.label;
+export function reviewEditionDisplayLabel(item: Pick<Item, "editions">, edition: Edition) {
+  if (edition.label !== "Original") return edition.label;
+  if ((item.editions?.length ?? 0) > 1) {
+    const year = edition.releaseDate?.slice(0, 4) ?? edition.releaseWindow;
+    return year ? `${year} Release` : "Edition";
+  }
+}
+
+export function reviewIncludedEditionLabel(parent: Pick<CatalogEntry, "category">, child: Pick<Item, "editions">, edition: Edition) {
+  const label = reviewEditionDisplayLabel(child, edition);
+  return parent.category === "bundles" ? label : editionMaterials(edition).join(", ") || label;
 }
 
 export function reviewEntries(catalog: Catalog) {
@@ -81,7 +91,7 @@ export function reviewEditions(item: Item & { category?: string }): Edition[] {
   let label: Edition["label"] = "Item";
   if (item.category === "bundles") label = "Bundle";
   else if (item.accessoryType === "dice") label = "Dice";
-  else if (item.accessoryType === "shirt") label = "Shirt";
+  else if (item.accessoryType === "shirt") label = "Shirts";
 
   return [
     {
@@ -132,13 +142,17 @@ export function reviewEditionReleased(edition: Edition, today = new Date().toISO
 }
 
 export function reviewGameplayFirst(items: readonly CatalogEntry[]) {
-  const gameplay: CatalogEntry[] = [];
-  const models: CatalogEntry[] = [];
+  const first: CatalogEntry[] = [];
+  const remaining: CatalogEntry[] = [];
   for (const item of items) {
-    if (reviewEditions(item).some((edition) => editionGameplay(item, edition))) gameplay.push(item);
-    else models.push(item);
+    // Keep the Pinups of Death volumes together in their existing catalog order.
+    if (item.id.startsWith("set-pinups-of-death-series-") || reviewEditions(item).some((edition) => editionGameplay(item, edition))) {
+      first.push(item);
+    } else {
+      remaining.push(item);
+    }
   }
-  return [...gameplay, ...models];
+  return [...first, ...remaining];
 }
 
 export function reviewBadges(item: Item) {
@@ -323,12 +337,59 @@ function indexRelationships(entries: readonly CatalogEntry[], byId: ReadonlyMap<
   }
 
   let coverageGraph: ReturnType<typeof indexCoverage> | undefined;
+  function getCoverageGraph() {
+    return (coverageGraph ??= indexCoverage(entries, includedEditions));
+  }
+
+  const directParents = new Map<string, Set<string>>();
+  let indexedParents = false;
+  const includedOnlyDetailsCache = new Map<string, string>();
+  function includedOnlyDetails(id: string, editionId: string) {
+    const key = collectionKey(id, editionId);
+    const cached = includedOnlyDetailsCache.get(key);
+    if (cached) return cached;
+
+    const graph = getCoverageGraph();
+    if (!indexedParents) {
+      for (const [parent, { children }] of graph)
+        for (const child of children) {
+          const parents = directParents.get(child.key) ?? new Set<string>();
+          parents.add(parent);
+          directParents.set(child.key, parents);
+        }
+      indexedParents = true;
+    }
+
+    const included = directParents.get(key);
+    const componentParents = new Set<string>();
+    if (!included) {
+      for (const [first, ...rest] of graph.get(key)?.recipes ?? []) {
+        if (!first) continue;
+        for (const parent of directParents.get(first) ?? [])
+          if (parent !== key && rest.every((child) => directParents.get(child)?.has(parent))) componentParents.add(parent);
+      }
+    }
+    const names = new Set(
+      [...(included ?? componentParents)].map((parent) => {
+        const { item, edition } = graph.get(parent)!.selection;
+        return [item.name, reviewEditionDisplayLabel(item, edition)].filter(Boolean).join(", ");
+      }),
+    );
+    const details = [
+      "Only available as part of another product.",
+      names.size && [included ? "Included in:" : "All components included in:", ...names].join("\n"),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    includedOnlyDetailsCache.set(key, details);
+    return details;
+  }
+
   const coverageCache = new WeakMap<CollectionSnapshot, ReturnType<typeof resolveCoverage>>();
   function coverage(snapshot: CollectionSnapshot) {
     let resolved = coverageCache.get(snapshot);
     if (!resolved) {
-      coverageGraph ??= indexCoverage(entries, includedEditions);
-      resolved = resolveCoverage(coverageGraph, snapshot);
+      resolved = resolveCoverage(getCoverageGraph(), snapshot);
       coverageCache.set(snapshot, resolved);
     }
     return resolved;
@@ -337,6 +398,7 @@ function indexRelationships(entries: readonly CatalogEntry[], byId: ReadonlyMap<
   return {
     inclusions,
     includedEditions,
+    includedOnlyDetails,
     bundlePricing,
     ownershipKeys,
     coverage,
@@ -390,6 +452,8 @@ function resolveCoverage(nodes: ReadonlyMap<string, CoverageNode>, snapshot: Col
   const cache = new Map<string, CoverageStatus>();
   const visiting = new Set<string>();
   function status(key: string): CoverageStatus {
+    const canonical = acquisitionKey(key);
+    if (canonical !== key && nodes.has(canonical)) key = canonical;
     const cached = cache.get(key);
     if (cached) return cached;
     const node = nodes.get(key);
