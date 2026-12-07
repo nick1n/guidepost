@@ -12,11 +12,12 @@ import { validateCatalog } from "../validate.mts";
 import { publishFiles } from "../publication.mts";
 import { availabilityFromUrls } from "../availability.mts";
 import { catalogData } from "../paths.mts";
-import { reviewPath, type Review } from "./apply.mts";
+import { reviewPath, reviewShopListingsPath, type Review } from "./apply.mts";
 import { CatalogInputError, hash } from "./schema.mts";
 import { captureInputs, digest } from "../inputs.mts";
 import { itemDifferences, listingDetails, resolutionDetails, type Difference, type Listing } from "./details.mts";
 import type { Evidence } from "../types.mts";
+import { buildShopListings } from "../shop-listings.mts";
 
 const importsSchema = Schema.Record(Schema.String, hash);
 
@@ -65,6 +66,8 @@ export async function prepareUpdate(options: Options = {}) {
   const client =
     options.client ?? new ShopClient({ cache: options.cache, refresh: options.fetch, offline: !options.fetch, signal: options.signal });
   const snapshot = await readSnapshot({ catalog: sources.catalog.path, offline: !options.fetch, signal: options.signal, client });
+  const listingSources = snapshot.products.map(({ handle, title, description }) => ({ handle, title, description }));
+  const shopListingsRevision = buildShopListings(listingSources, snapshot.checkedAt).revision;
   const evidence = new Map<string, Evidence>();
   const excluded: { handle: string; reason: string }[] = [];
   for (const product of snapshot.products) {
@@ -96,7 +99,7 @@ export async function prepareUpdate(options: Options = {}) {
   }
   const plan = planUpdate(before, [...evidence.values()], mappings, news.links, master.tags);
   const preview = plan.catalog;
-  const availability = availabilityFromUrls(preview, snapshot.products, snapshot.checkedAt.slice(0, 10));
+  const availability = availabilityFromUrls(preview, snapshot.products, snapshot.checkedAt.slice(0, 10), mappings);
   organizeCatalog(preview);
   const validation = await validateCatalog(preview, sources.schema.path);
   const changes = catalogChanges(before, preview);
@@ -140,18 +143,22 @@ export async function prepareUpdate(options: Options = {}) {
       availability: { ...availability, unmatched: availability.unmatched.length },
       importsHash: importsText === undefined ? null : digest(importsText),
       checkedAt: snapshot.checkedAt,
+      shopListingsRevision,
     },
   } satisfies Review;
   const target = reviewPath(root);
-  await publishFiles([...snapshot.files, { path: target, json: review }], {
-    signal: options.signal,
-    baselines: [
-      ...baselines,
-      { path: newsPath, text: newsText, message: "News changed during preparation; rerun catalog:update." },
-      { path: importsPath, text: importsText, message: "Import history changed during preparation; rerun catalog:update." },
-      ...snapshot.baselines,
-    ],
-  });
+  await publishFiles(
+    [...snapshot.files, { path: reviewShopListingsPath(root, shopListingsRevision), json: listingSources }, { path: target, json: review }],
+    {
+      signal: options.signal,
+      baselines: [
+        ...baselines,
+        { path: newsPath, text: newsText, message: "News changed during preparation; rerun catalog:update." },
+        { path: importsPath, text: importsText, message: "Import history changed during preparation; rerun catalog:update." },
+        ...snapshot.baselines,
+      ],
+    },
+  );
   return { review, path: target, announcements: pending.size };
 }
 

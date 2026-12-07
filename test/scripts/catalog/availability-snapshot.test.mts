@@ -2,7 +2,7 @@ import { readSnapshot } from "#scripts/catalog/snapshot.mts";
 import { normalizeItem } from "#scripts/catalog/normalize.mts";
 import { organizeCatalog } from "#scripts/catalog/order.mts";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, unlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, unlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
@@ -87,6 +87,115 @@ it("defaults to both saved pages and ignores all individual product caches", asy
   });
 });
 
+it("uses reviewed variant IDs for stock when cover labels differ from Shopify titles", async () => {
+  await fixture(async ({ root, catalog, folder, original }) => {
+    const data = JSON.parse(original);
+    data.accessories.phobia = {
+      accessoryType: "comic",
+      kind: "accessory",
+      name: "Phobia",
+      handle: "phobia",
+      tags: ["comic"],
+      editions: [
+        { id: "original", label: "Original Cover", format: "physical" },
+        { id: "blue", label: "Dark Blue Cover", format: "physical" },
+        { id: "tan", label: "Tan Cover", format: "physical" },
+      ],
+    };
+    await writeFile(catalog, JSON.stringify(data), "utf8");
+    const dataRoot = join(root, "scripts/catalog/data");
+    await mkdir(dataRoot, { recursive: true });
+    await writeFile(
+      join(dataRoot, "shop-mappings.json"),
+      JSON.stringify({
+        phobia: { category: "accessories", itemId: "phobia", variantEditionIds: { 11: "original", 12: "blue", 13: "tan" } },
+      }),
+      "utf8",
+    );
+    const comic = {
+      ...product,
+      handle: "phobia",
+      variants: [
+        { ...product.variants[0], id: 11, title: "Original cover", available: false },
+        { ...product.variants[1], id: 12, title: "Ein Lee variant cover", available: true },
+        { ...product.variants[1], id: 14, title: "Unmapped variant", available: true },
+      ],
+    };
+    await writeFile(join(folder, "products-page-1.json"), JSON.stringify({ products: [comic] }), "utf8");
+    await refreshAvailability({ catalog, client: noNetwork });
+    const saved = JSON.parse(await readFile(catalog, "utf8"));
+    expect(saved.accessories.phobia.editions).toMatchObject([
+      { id: "original", shop: "out-of-stock" },
+      { id: "blue", shop: "in-stock", available: true },
+      { id: "tan", shop: "missing" },
+    ]);
+  });
+});
+
+it("retains all dated descriptions through removal, empty responses, and a return to older copy", async () => {
+  await fixture(async ({ root, catalog, folder, original }) => {
+    const data = JSON.parse(original);
+    data.content.example.handle = "preorder-example";
+    data.content.example.editions = [{ id: "box", label: "Preorder", format: "physical" }];
+    await writeFile(catalog, JSON.stringify(data), "utf8");
+
+    const preorder = { ...product, handle: "preorder-example", title: "Preorder Example", description: "<p>Preorder copy</p>" };
+    const removed = { ...preorder, handle: "unlinked", title: "Unlinked product" };
+    const page = join(folder, "products-page-2.json");
+    const descriptionPath = join(dirname(catalog), "shop-listing-descriptions.json");
+    async function refresh(products: (typeof product)[], capturedOn: string) {
+      await writeFile(page, JSON.stringify({ products }), "utf8");
+      await utimes(page, new Date(capturedOn), new Date(capturedOn));
+      const firstPage = join(folder, "products-page-1.json");
+      await utimes(firstPage, new Date(capturedOn), new Date(capturedOn));
+      await refreshAvailability({ catalog, client: noNetwork });
+      return JSON.parse(await readFile(descriptionPath, "utf8"));
+    }
+
+    const first = await refresh([product, preorder, removed], "2026-10-06");
+    expect(first.listings.unlinked).toBeUndefined();
+    const unused = {
+      title: removed.title,
+      html: removed.description,
+      history: [{ title: removed.title, html: "<p>First version</p>", capturedOn: "2026-10-01" }],
+    };
+    first.listings.unlinked = unused;
+    await writeFile(descriptionPath, JSON.stringify(first), "utf8");
+    const missing = await refresh([product], "2026-10-07");
+    const earlierCopy = { title: "Preorder Example", html: "<p>Preorder copy</p>", capturedOn: "2026-10-06" };
+    expect(missing.capturedOn).toBe("2026-10-07");
+    expect(missing.listings["preorder-example"]).toEqual(earlierCopy);
+    expect(missing.listings.unlinked).toBeUndefined();
+    const archives = join(root, "local-data/kdm-catalog/archives");
+    const archived = (await readdir(archives)).find((file) => file.startsWith("unlinked-shop-listings-"));
+    expect(archived).toBeDefined();
+    expect(JSON.parse(await readFile(join(archives, archived!), "utf8"))).toEqual({
+      capturedOn: "2026-10-06",
+      listings: { unlinked: unused },
+    });
+    const saved = JSON.parse(await readFile(catalog, "utf8")).content.example;
+    expect(saved.hasShopDescription).toBe(true);
+    expect(saved.editions[0]).toMatchObject({ shop: "missing" });
+    expect(saved.editions[0]).not.toHaveProperty("hasShopDescription");
+
+    const returned = await refresh([product, { ...preorder, description: "<p>Updated preorder copy</p>" }], "2026-10-08");
+    expect(returned.listings["preorder-example"]).toEqual({
+      title: "Preorder Example",
+      html: "<p>Updated preorder copy</p>",
+      history: [earlierCopy],
+    });
+    const blank = await refresh([product, { ...preorder, description: "" }], "2026-10-09");
+    const updatedCopy = { title: "Preorder Example", html: "<p>Updated preorder copy</p>", capturedOn: "2026-10-08" };
+    expect(blank.listings["preorder-example"]).toEqual({ ...updatedCopy, history: [earlierCopy] });
+    const reverted = await refresh([product, preorder], "2026-10-10");
+    expect(reverted.listings["preorder-example"]).toEqual({
+      title: preorder.title,
+      html: preorder.description,
+      history: [updatedCopy, earlierCopy],
+    });
+  });
+});
+
 it("explicit fetch requests only pages one and two and refreshes those caches", async () => {
   await fixture(async ({ catalog, folder }) => {
     const urls: string[] = [];
@@ -108,6 +217,52 @@ it("explicit fetch requests only pages one and two and refreshes those caches", 
     expect(JSON.parse(await readFile(join(folder, "products-page-1.json"), "utf8")).products).toEqual([soldOut]);
     expect(JSON.parse(await readFile(join(folder, "products-page-2.json"), "utf8")).products).toEqual([]);
     expect(JSON.parse(await readFile(catalog, "utf8")).content.example.editions[1].shop).toBe("out-of-stock");
+  });
+});
+
+it("preserves each version when shop copy and handles change on the same day", async () => {
+  await fixture(async ({ catalog, folder }) => {
+    const root = dirname(catalog);
+    const listingPath = join(root, "shop-listing-descriptions.json");
+    const pagePath = join(folder, "products-page-2.json");
+    const previous = { ...product, handle: "previous", title: "Previous" };
+    const original = { ...product, description: "<p>Earlier details</p>" };
+    await writeFile(pagePath, JSON.stringify({ products: [original, previous] }), "utf8");
+    await utimes(pagePath, pageDate, pageDate);
+    await refreshAvailability({ catalog, client: noNetwork });
+    const first = JSON.parse(await readFile(listingPath, "utf8"));
+    expect(first.listings.example).toEqual({ title: "Example", html: "<p>Earlier details</p>" });
+
+    const updated = { ...product, description: "<h6>Current details</h6>" };
+    await writeFile(pagePath, JSON.stringify({ products: [updated, previous] }), "utf8");
+    await utimes(pagePath, pageDate, pageDate);
+    const result = await refreshAvailability({ catalog, client: noNetwork });
+    expect(result.shopChanged).toBe(0);
+    const second = JSON.parse(await readFile(listingPath, "utf8"));
+    expect(second.listings.example).toEqual({
+      title: "Example",
+      html: "<h3>Current details</h3>",
+      history: [{ title: "Example", html: "<p>Earlier details</p>", capturedOn: "2026-10-06" }],
+    });
+
+    const added = { ...product, handle: "added", title: "Added" };
+    const latest = { ...product, description: "<p>Latest details</p>" };
+    await writeFile(pagePath, JSON.stringify({ products: [latest, added] }), "utf8");
+    await utimes(pagePath, pageDate, pageDate);
+    await refreshAvailability({ catalog, client: noNetwork });
+    expect(JSON.parse(await readFile(listingPath, "utf8"))).toEqual({
+      capturedOn: "2026-10-06",
+      listings: {
+        example: {
+          title: "Example",
+          html: "<p>Latest details</p>",
+          history: [
+            { title: "Example", html: "<h3>Current details</h3>", capturedOn: "2026-10-06" },
+            { title: "Example", html: "<p>Earlier details</p>", capturedOn: "2026-10-06" },
+          ],
+        },
+      },
+    });
   });
 });
 

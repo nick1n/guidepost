@@ -44,7 +44,9 @@ pnpm catalog:update --fetch
 ```
 
 This monthly update refreshes news and the shop snapshot, includes simulator discovery, and stages all unimported announcements.
-Inspect `temp/kdm-catalog/reports/kdm-update-review.json` and resolve unknown or ambiguous products before applying.
+Run `pnpm catalog:review` to render `temp/kdm-catalog/reports/kdm-update-review.html` from the staged JSON. The HTML highlights decisions
+and consequential changes and summarizes routine stock and ordering updates. The staged JSON contains the full details. Resolve unknown
+or ambiguous products before applying.
 Each changed or added item includes field-level `differences` with previous values or list additions/removals, the full proposed item in
 `after`, and related `listings` with media removed and HTML descriptions converted to readable text.
 Identical cleaned descriptions appear once. Listing prices are integer cents; shipping, tax, vendor, option definitions, and position metadata
@@ -111,9 +113,10 @@ Catalog tags sort by frequency, with alphabetical ties; master tag arrays stay a
 | `pnpm catalog:editions`             | Fill missing editions from caches               |
 | `pnpm catalog:editions --fetch`     | Fetch variants to fill missing editions         |
 
-Availability resolves shop listings and release variants conservatively: a matching warehouse in stock makes an edition available;
-unmatched or ambiguous editions are unavailable. Homebrew availability is preserved.
-The weekly availability refresh validates before publishing stock and availability updates for existing catalog editions. It uses only
+Availability checks the current shop listing for each edition. Reviewed `variantEditionIds` on that listing take precedence over
+matching by label. A matching warehouse in stock makes an edition available. Unmatched or ambiguous editions are unavailable.
+Homebrew availability is preserved.
+The weekly availability refresh validates before publishing stock, availability, and shop descriptions. It uses only
 shop `products.json?limit=250&page=1` and `page=2`, plus `page=3` when page two contains 250 products.
 A full third page stops publication because the snapshot may be incomplete.
 The default reads `.cache/kdm-catalog/shopify-products/products-page-1.json` and `products-page-2.json`, plus `products-page-3.json` when needed.
@@ -122,6 +125,30 @@ Individual product responses are never used for stock or availability.
 Edition retrieval groups warehouses by release and leaves failed listings unchanged. Run `catalog:availability` after importing new editions.
 Both commands reject concurrent catalog edits and write reports to `temp/kdm-catalog/reports/` as
 `availability-refresh.json` and `edition-retrieval.json`.
+
+## Publish shop descriptions
+
+Availability refreshes and applied monthly reviews publish shop descriptions from the same complete paginated snapshot they use
+for stock. The public description file includes handles used by the collection and the historical listings linked to them.
+It preserves their saved versions when a later shop snapshot omits them. Publication archives previously saved copy for
+unlinked handles in `local-data/kdm-catalog/archives/unlinked-shop-listings-*.json` before removing it from the public file.
+Raw snapshot pages remain available as catalog evidence. Monthly reviews stage the listing copy under
+`temp/kdm-catalog/reports/shop-listings/` so application can publish the captured descriptions offline. Resync the descriptions with
+`node scripts/catalog/commands/generate-shop-listings.mts`,
+which reads the saved snapshot offline. Commit [the descriptions](../static/kdm/catalog/shop-listing-descriptions.json)
+and [catalog data](../static/kdm/catalog/data.json) together.
+
+The export keeps every observed change to a listing's title or description with its capture date. An unchanged or empty response
+adds no version to an existing description. Publication links plain HTTPS and `www.` URLs and removes VAT, international tax,
+customs, and standard Simulator purchase notices from all versions.
+Publication sets `hasShopDescription` beside each shop handle in the catalog using the merged descriptions. The collection uses
+that flag to show the icon and requests the descriptions only when a reader hovers over or activates it. The request uses the
+application's build version for caching. Readers can select any saved version in the dialog.
+
+Publication also links historical `preorder-` and `kickstarter-` descriptions to current shop handles. Reviewed mappings take
+precedence, with an exact handle match after removing the prefix as the fallback. A `-preorder` suffix qualifies when a reviewed
+mapping marks the handle as retired. Current preorder listings keep their regular description. The version dropdown labels
+historical options separately and shows each version's capture date.
 
 ## Workbook map
 

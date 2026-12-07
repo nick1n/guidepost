@@ -214,6 +214,33 @@ function wrapFooterLine(ctx: CanvasRenderingContext2D, text: string, alignment: 
   return ends.map((end, index) => lineOf(ends[index - 1] ?? 0, end));
 }
 
+function drawFooterLine(ctx: CanvasRenderingContext2D, { text, x, y }: { text: string; x: number; y: number }) {
+  const runs = text.split(/((?:[Uu](?!\p{M}))+)/u);
+  if (runs.length === 1 || /\p{Bidi_Control}/u.test(text)) {
+    ctx.fillText(text, x, y, footerTextWidth);
+    return;
+  }
+
+  const width = ctx.measureText(text).width;
+  const fittedWidth = Math.min(width, footerTextWidth);
+  ctx.save();
+  ctx.translate(ctx.textAlign === "center" ? x - fittedWidth / 2 : x, 0);
+  if (width > fittedWidth) ctx.scale(fittedWidth / width, 1);
+  ctx.textAlign = "left";
+
+  let prefix = "";
+  for (const [index, run] of runs.entries()) {
+    if (!run) continue;
+    // Include the next glyph when measuring the prefix so pair kerning crosses the split.
+    const first = run.match(/^.\p{M}*/su)![0];
+    const left = prefix ? ctx.measureText(prefix + first).width - ctx.measureText(first).width : 0;
+    // Silverado's U and u extend one pixel below the baseline at the footer size.
+    ctx.fillText(run, left, y - (index % 2));
+    prefix += run;
+  }
+  ctx.restore();
+}
+
 function drawFooter(ctx: CanvasRenderingContext2D, footer: ReturnType<typeof layoutCard>["footer"]) {
   const { top, lines, align } = footer;
   ctx.fillStyle = "#e8eded";
@@ -229,7 +256,7 @@ function drawFooter(ctx: CanvasRenderingContext2D, footer: ReturnType<typeof lay
   ctx.textAlign = align;
   ctx.textBaseline = "middle";
   for (const line of lines) {
-    ctx.fillText(line.text, line.x, line.y, footerTextWidth);
+    drawFooterLine(ctx, line);
   }
 }
 

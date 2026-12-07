@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { prepareUpdate, summarizeReview } from "#scripts/catalog/review/prepare.mts";
-import { applyReview, type Review } from "#scripts/catalog/review/apply.mts";
+import { applyReview, reviewShopListingsPath, type Review } from "#scripts/catalog/review/apply.mts";
 import { parseReview } from "#scripts/catalog/review/schema.mts";
 import { itemDifferences } from "#scripts/catalog/review/details.mts";
 import { shopProduct } from "#scripts/catalog/shop.mts";
@@ -140,7 +140,27 @@ it("stages announcement dates and dollar prices, applies captured stock, and ack
   expect(published.at(-1)).toBe(f.imports);
   const saved = JSON.parse(await readFile(join(f.catalog, "data.json"), "utf8"));
   expect(saved.content.example.editions[0].available).toBe(true);
+  expect(saved.content.example.hasShopDescription).toBe(false);
   expect(Object.keys(JSON.parse(await readFile(f.imports, "utf8")))).toHaveLength(2);
+  const descriptions = JSON.parse(await readFile(join(f.catalog, "shop-listing-descriptions.json"), "utf8"));
+  expect(descriptions).toEqual({
+    capturedOn: prepared.review.monthly.checkedAt.slice(0, 10),
+    listings: { example: { title: "Example", html: "" } },
+  });
+});
+
+it("requires a fresh monthly review if the staged listing copy changes before publication", async () => {
+  const f = await fixture();
+  const { review } = await prepareUpdate(f.options);
+  const staged = reviewShopListingsPath(f.catalog, review.monthly.shopListingsRevision);
+  await writeFile(
+    staged,
+    JSON.stringify([{ handle: "example", title: "Example", description: "<p>Changed since the review</p>" }]),
+    "utf8",
+  );
+  await expect(applyReview(review, f.catalog, join(f.news, "shop-links.json"))).rejects.toThrow("Prepared shop listings changed");
+  expect(await readFile(join(f.catalog, "data.json"), "utf8")).toBe(f.original);
+  await expect(readFile(join(f.catalog, "shop-listing-descriptions.json"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
 });
 
 it("keeps warning output bounded and deduplicated without changing the review", async () => {

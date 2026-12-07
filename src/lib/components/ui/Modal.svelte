@@ -221,7 +221,7 @@
     overscroll-behavior-y: contain;
   }
   footer {
-    padding: 0.5rem 1rem 1rem;
+    padding: var(--modal-footer-padding, 0.5rem 1rem 1rem);
   }
   .content {
     display: grid;

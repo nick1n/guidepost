@@ -8,11 +8,14 @@ import { runBrowser } from "../support/harness.mts";
 const root = resolve("build");
 const prefix = process.env.BASE_PATH ?? "";
 const requests: Array<{ headers: object; status: number }> = [];
+const listingRequests: URL[] = [];
+const buildVersion = JSON.parse(await readFile(resolve(root, "_app/version.json"), "utf8")).version;
 let responseStatus = 200;
 let mismatch = false;
 let catalogGate: Promise<void> | undefined;
 let scriptGate: Promise<void> | undefined;
 let documentGate: Promise<void> | undefined;
+let listingGate: Promise<void> | undefined;
 const shellReady = "document.documentElement?.hasAttribute('data-glass') && document.querySelector('.startup') !== null";
 const types: Record<string, string> = {
   ".html": "text/html",
@@ -26,7 +29,8 @@ const types: Record<string, string> = {
 };
 const server = createServer(async (request, response) => {
   try {
-    const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    const url = new URL(request.url ?? "/", "http://localhost");
+    const path = url.pathname;
     if (prefix && !path.startsWith(`${prefix}/`)) {
       response.writeHead(404).end();
       return;
@@ -50,6 +54,10 @@ const server = createServer(async (request, response) => {
     if (isCatalog) {
       requests.push({ headers: request.headers, status });
       await catalogGate;
+    }
+    if (local === "/kdm/catalog/shop-listing-descriptions.json") {
+      listingRequests.push(url);
+      await listingGate;
     }
     // Hold only the two bootstrap entries, leaving connections available for the JSON preload.
     if (local.includes("/_app/immutable/entry/")) await scriptGate;
@@ -85,7 +93,7 @@ try {
       diagnostics: "JSON.stringify({text:document.body?.innerText.slice(0,1000),seen:window.startupCards})",
       base: origin,
     },
-    async ({ send, evaluate, waitFor, assert, saveScreenshot, frames, viewport, details }) => {
+    async ({ send, evaluate, waitFor, assert, saveScreenshot, frames, viewport, details, key, settle }) => {
       details.requests = requests;
       await send("Network.enable");
       await send("Page.addScriptToEvaluateOnNewDocument", {
@@ -191,6 +199,120 @@ try {
           `Client re-entry initializes the fresh category at ${width}px`,
         );
         assert(requests.length === 0, `Installed-catalog revisit skips both preload and consumer at ${width}px`);
+      }
+
+      const shop = 'a.shop[href$="/kingdom-death-monster-1-5"]';
+      const listing = `document.querySelector(${JSON.stringify(`${shop} + .shop-listing`)})`;
+      const openListing = "dialog:modal .listing";
+      const moveTo = async (selector: string) => {
+        const point = await evaluate<{ x: number; y: number }>(`(() => {
+          const element = document.querySelector(${JSON.stringify(selector)});
+          element.scrollIntoView({ block: 'center', behavior: 'instant' });
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return { x: x + width / 2, y: y + height / 2 };
+        })()`);
+        await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+        await frames();
+      };
+      await navigate("/kdm/collection/#/content/core");
+      await only("core");
+      await waitFor(listing);
+      await moveTo(shop);
+      await evaluate(`${listing}.focus({ preventScroll: true })`);
+      await frames();
+      assert(
+        listingRequests.length === 0,
+        "Loading the collection, hovering Shop, and focusing the listing icon leave descriptions deferred",
+      );
+
+      let releaseListings: () => void = () => {};
+      listingGate = new Promise<void>((done) => {
+        releaseListings = done;
+      });
+      try {
+        await moveTo(`${shop} + .shop-listing`);
+        await waitFor(async () => listingRequests.length > 0);
+        assert(
+          !(await evaluate(`document.querySelector('${openListing}')`)),
+          "Hovering the listing icon starts the request without opening the dialog",
+        );
+        await key("Enter");
+        await waitFor(`document.querySelector('${openListing} [role=status]')`);
+        assert(listingRequests.length === 1, "Opening during a hover request reuses the pending download");
+        assert(listingRequests[0]?.searchParams.get("v") === buildVersion, "The description request uses the application build version");
+      } finally {
+        releaseListings();
+        listingGate = undefined;
+      }
+      await waitFor(`document.querySelector('${openListing} .description')`);
+      await key("Escape");
+      await settle("dialog:has(.listing)");
+      await evaluate(`${listing}.click()`);
+      await waitFor(`document.querySelector('${openListing} .description')`);
+      assert(listingRequests.length === 1, "Reopening a loaded listing needs no further request");
+      await key("Escape");
+
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+      await viewport(390, 900);
+      await navigate("/kdm/collection/#/content/core");
+      await only("core");
+      await waitFor(listing);
+      assert(listingRequests.length === 1, "A fresh mobile page keeps the listing request deferred");
+      await evaluate(`${listing}.click()`);
+      await waitFor(`document.querySelector('${openListing} .description')`);
+      assert(listingRequests.length === 2, "Activating the mobile icon without a hover downloads the snapshot");
+
+      const redWitches = 'a.shop[href$="/red-witches-expansion"] + .shop-listing';
+      const versionMenu = 'document.querySelector("dialog:modal .description-version select")';
+      for (const width of [320, 390, 1280]) {
+        await viewport(width, 900);
+        await navigate("/kdm/collection/#/content/expansion-red-witches");
+        await only("expansion-red-witches");
+        await waitFor(`document.querySelector(${JSON.stringify(redWitches)})`);
+        await evaluate(`document.querySelector(${JSON.stringify(redWitches)}).click()`);
+        await waitFor(versionMenu);
+        const labels = await evaluate<string[]>(`Array.from(${versionMenu}.options, option => option.text.trim())`);
+        const latest = await evaluate(`document.querySelector('${openListing} .description').innerHTML`);
+        const selectVersion = async (label: string) => {
+          const index = labels.findIndex((option) => option.startsWith(label));
+          assert(index > 0, `Red Witches shows ${label} as a separate version`);
+          await evaluate(`{
+            const select = ${versionMenu};
+            select.selectedIndex = ${index};
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+          }`);
+          await frames();
+          return evaluate(`document.querySelector('${openListing} .description').innerHTML`);
+        };
+        assert(labels[0]?.startsWith("Latest ("), "The current Red Witches description opens first");
+        assert((await selectVersion("Kickstarter (")) !== latest, "Selecting Kickstarter displays the archived copy");
+        assert((await selectVersion("Preorder (")) === latest, "The preorder stays selectable when its copy matches the current listing");
+        assert(
+          await evaluate(`document.querySelector('dialog:modal a[href$="/red-witches-expansion"]') !== null`),
+          "The purchase link still opens the current listing when viewing history",
+        );
+        assert(await evaluate(`${versionMenu}.getBoundingClientRect().right <= innerWidth`), `The version menu fits at ${width}px`);
+        await saveScreenshot(`red-witches-history-${width}.png`);
+        await key("Escape");
+        await settle("dialog:has(.listing)");
+      }
+
+      const missingListing = 'a.shop[data-state="missing"][href$="/manhunter-expansion-1-6"] + .shop-listing';
+      for (const width of [390, 1280]) {
+        await viewport(width, 900);
+        await navigate("/kdm/collection/#/content/expansion-manhunter");
+        await only("expansion-manhunter");
+        await waitFor(`document.querySelector(${JSON.stringify(missingListing)})`);
+        await evaluate(`document.querySelector(${JSON.stringify(missingListing)}).click()`);
+        await waitFor(`document.querySelector('${openListing} .description')`);
+        assert(
+          await evaluate(`document.querySelector('dialog:modal footer a') === null`),
+          "A missing shop listing still shows its saved description without an Open in shop button",
+        );
+        await settle("dialog:modal");
+        await saveScreenshot(`missing-shop-listing-${width}.png`);
+        await key("Escape");
+        await settle("dialog:has(.listing)");
       }
 
       requests.length = 0;

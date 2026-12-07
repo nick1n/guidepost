@@ -14,6 +14,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { Effect, Fiber } from "effect";
   import CollectionCard from "#lib/kdm/collection/ui/CollectionCard.svelte";
+  import ShopListingDialog from "#lib/kdm/collection/ui/ShopListingDialog.svelte";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
   import { reviewTagLabel } from "#lib/catalog-view.ts";
   import { pluralize } from "#lib/helpers.ts";
@@ -33,6 +34,13 @@
     return collection.hasStore ? "Retry loading" : "Reload page";
   });
   const actions = getActions();
+  let shopListingDialog: ShopListingDialog;
+  function openShopListing(handle: string, url?: string) {
+    shopListingDialog.show(handle, url);
+  }
+  function preloadShopListings() {
+    shopListingDialog.preload();
+  }
   const money = getCurrencyPreferences();
   const totalReady = $derived(money.ready && collection.loadStatus !== "pending");
   let rateRequest: Fiber.Fiber<unknown, unknown> | undefined;
@@ -385,6 +393,8 @@
                   onToggle={() => cards.toggle(item.id)}
                   onHold={() => cards.toggleAll(item.id)}
                   onTagClick={browsing.toggleTag}
+                  onShopListing={openShopListing}
+                  onShopListingHover={preloadShopListings}
                 />
               {/each}
             </div>
@@ -425,6 +435,7 @@
   </div>
 </div>
 
+<ShopListingDialog bind:this={shopListingDialog} />
 <BackToTop />
 
 {#snippet categoryButtons()}

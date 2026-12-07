@@ -10,27 +10,44 @@ import { catalogTemp } from "../paths.mts";
 import { readSnapshot, type SnapshotOptions } from "../snapshot.mts";
 import { validateCatalog } from "../validate.mts";
 import type { Catalog } from "../types.mts";
-import { captureWorkbookInputs } from "../inputs.mts";
+import { captureMappings, captureWorkbookInputs } from "../inputs.mts";
+import {
+  buildShopListings,
+  captureShopListingOutput,
+  collectionShopListings,
+  mergeShopListings,
+  shopListingFiles,
+  syncShopDescriptionFlags,
+} from "../shop-listings.mts";
 
 export async function refreshAvailability(options: SnapshotOptions = {}) {
   options.signal?.throwIfAborted();
   const path = resolve(options.catalog ?? "static/kdm/catalog/data.json");
+  const root = dirname(path);
   const original = await readFile(path, "utf8");
-  const schemaPath = join(dirname(path), "data.schema.json");
+  const schemaPath = join(root, "data.schema.json");
   const schemaText = await readFile(schemaPath, "utf8");
-  const workbookInputs = await captureWorkbookInputs(dirname(path));
+  const [mappingInput, workbookInputs, listingOutput] = await Promise.all([
+    captureMappings(root),
+    captureWorkbookInputs(root),
+    captureShopListingOutput(root),
+  ]);
   const catalog: Catalog = JSON.parse(original);
   const previousShopUpdated = catalog.shopUpdated;
   const offline = options.offline !== false;
   const { products, checkedAt, files, baselines, pages, folder } = await readSnapshot(options);
-  const result = availabilityFromUrls(catalog, products, checkedAt.slice(0, 10));
+  const result = availabilityFromUrls(catalog, products, checkedAt.slice(0, 10), mappingInput.mappings);
+  const merged = mergeShopListings(buildShopListings(products, checkedAt), listingOutput.published);
+  const listings = collectionShopListings(merged, catalog, mappingInput.mappings);
+  const flagsChanged = syncShopDescriptionFlags(catalog, listings);
   const organizedCatalog = organizeCatalog(catalog);
   await validateCatalog(organizedCatalog, schemaPath);
-  const reportPath = join(catalogTemp(dirname(path)), "reports/availability-refresh.json");
+  const reportPath = join(catalogTemp(root), "reports/availability-refresh.json");
   await publishFiles(
     [
       ...files,
-      ...(result.changed || result.shopChanged || result.tagsChanged || catalog.shopUpdated !== previousShopUpdated
+      ...shopListingFiles(root, listings, listingOutput.published),
+      ...(result.changed || result.shopChanged || result.tagsChanged || flagsChanged || catalog.shopUpdated !== previousShopUpdated
         ? [{ path, json: organizedCatalog }]
         : []),
       {
@@ -48,8 +65,10 @@ export async function refreshAvailability(options: SnapshotOptions = {}) {
       baselines: [
         { path, text: original, message: "Catalog changed during refresh; rerun to preserve those edits." },
         { path: schemaPath, text: schemaText, message: "Schema changed during refresh; rerun to preserve those edits." },
+        { path: mappingInput.path, text: mappingInput.text, message: "Mappings changed during refresh; rerun to preserve those edits." },
         ...baselines,
         ...workbookInputs,
+        listingOutput.baseline,
       ],
       signal: options.signal,
     },

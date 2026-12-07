@@ -7,14 +7,26 @@ import { publishFiles } from "../publication.mts";
 import { releaseGaps } from "../update.mts";
 import { validateCatalog } from "../validate.mts";
 import { categories } from "../types.mts";
-import type { Review } from "./schema.mts";
+import { parseShopListingSources, type Review } from "./schema.mts";
 export type { Review } from "./schema.mts";
 import { checkTags, organizeTags, sortCatalogTags } from "../tags.mts";
 import { organizeCatalog } from "../order.mts";
 import { captureInputs, digest } from "../inputs.mts";
+import {
+  buildShopListings,
+  captureShopListingOutput,
+  collectionShopListings,
+  mergeShopListings,
+  shopListingFiles,
+  syncShopDescriptionFlags,
+} from "../shop-listings.mts";
 
 export function reviewPath(root: string) {
   return join(catalogTemp(root), "reports/kdm-update-review.json");
+}
+
+export function reviewShopListingsPath(root: string, revision: string) {
+  return join(catalogTemp(root), "reports/shop-listings", `${revision}.json`);
 }
 
 export async function applyReview(review: Review, root: string, newsPath: string, options: { signal?: AbortSignal } = {}) {
@@ -32,8 +44,31 @@ export async function applyReview(review: Review, root: string, newsPath: string
   if (sources.mappings.hash !== review.mappingsHash)
     throw new Error("Mappings changed after this review was created; regenerate the review");
   checkTags(catalog, master.tags, mappings);
-  const availability = review.monthly?.availability;
-  if (review.monthly) catalog.shopUpdated = review.monthly.checkedAt.slice(0, 10);
+  const monthly = review.monthly;
+  const availability = monthly?.availability;
+  if (monthly) catalog.shopUpdated = monthly.checkedAt.slice(0, 10);
+  const listingOutput = await captureShopListingOutput(root);
+  let savedListings = listingOutput.published;
+  if (monthly?.shopListingsRevision) {
+    const listingPath = reviewShopListingsPath(root, monthly.shopListingsRevision);
+    const listingText = await readOptional(listingPath);
+    if (listingText === undefined) throw new Error("Prepared shop listings are missing; rerun catalog:update.");
+    const listings = buildShopListings(parseShopListingSources(listingText), monthly.checkedAt);
+    if (listings.revision !== monthly.shopListingsRevision) {
+      throw new Error("Prepared shop listings changed after this review was created; rerun catalog:update.");
+    }
+    baselines.push({ path: listingPath, text: listingText, message: "Prepared shop listings changed; rerun catalog:update." });
+    savedListings = mergeShopListings(listings, savedListings);
+  }
+  let listingFiles: ReturnType<typeof shopListingFiles> = [];
+  if (savedListings) {
+    const linked = collectionShopListings(savedListings, catalog, mappings);
+    syncShopDescriptionFlags(catalog, linked);
+    if (monthly?.shopListingsRevision || JSON.stringify(savedListings) !== JSON.stringify(linked)) {
+      listingFiles = shopListingFiles(root, linked, listingOutput.published);
+    }
+  }
+  baselines.push(listingOutput.baseline);
   sortCatalogTags(catalog);
   organizeCatalog(catalog);
   const validation = await validateCatalog(catalog, sources.schema.path);
@@ -45,7 +80,12 @@ export async function applyReview(review: Review, root: string, newsPath: string
       ? [{ path: sources.tags.path, json: orderedTags }]
       : [];
   // A review can change only object-key order, which is absent from the item fact diff.
-  if (!review.monthly && !review.changes.length && JSON.stringify(catalog) === JSON.stringify(JSON.parse(original))) {
+  if (
+    !listingFiles.length &&
+    !review.monthly &&
+    !review.changes.length &&
+    JSON.stringify(catalog) === JSON.stringify(JSON.parse(original))
+  ) {
     await publishFiles(tagFiles, { baselines, signal: options.signal });
     return validation;
   }
@@ -93,6 +133,7 @@ export async function applyReview(review: Review, root: string, newsPath: string
     [
       { path: archivePath, bytes: archiveBytes },
       ...tagFiles,
+      ...listingFiles,
       { path, json: catalog },
       { path: reportPath, json: report },
       ...(review.monthly ? [{ path: importsPath, json: { ...JSON.parse(importsText ?? "{}"), ...review.monthly.posts } }] : []),

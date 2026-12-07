@@ -3119,6 +3119,36 @@
     "editionId": "painters",
     "retired": "Released as /products/painters-scale-black-cat; historical preorder listing."
   },
+  "kickstarter-false-messengers-copy": {
+    "category": "content",
+    "itemId": "pillar-percival",
+    "editionId": "box",
+    "retired": "The listing title and description identify Pillar - Percival."
+  },
+  "kickstarter-false-messengers-copy-1": {
+    "category": "content",
+    "itemId": "philosophies-of-death-gatherism",
+    "editionId": "box",
+    "retired": "The listing title and description identify Philosophy of Death - Gatherism."
+  },
+  "kickstarter-frogdog-expansion-copy": {
+    "category": "content",
+    "itemId": "expansion-pariah",
+    "editionId": "box",
+    "retired": "The listing title and description identify the Pariah Expansion."
+  },
+  "kickstarter-wanderer-aeneas-1": {
+    "category": "content",
+    "itemId": "wanderer-aeneas",
+    "editionId": "box",
+    "retired": "Historical Kickstarter listing for Wanderer - Aeneas."
+  },
+  "kickstarter-wanderer-death-drifter-1": {
+    "category": "content",
+    "itemId": "wanderer-death-drifter",
+    "editionId": "box",
+    "retired": "Historical Kickstarter listing for Wanderer - Death Drifter."
+  },
   "white-speaker-bloodmage-preorder": {
     "category": "content",
     "itemId": "white-speaker-bloodmage",

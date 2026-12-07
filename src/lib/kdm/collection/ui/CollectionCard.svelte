@@ -27,6 +27,8 @@
     onToggle: () => void;
     onHold: () => string;
     onTagClick: (tag: string) => void;
+    onShopListing: (handle: string, url?: string) => void;
+    onShopListingHover: () => void;
   };
 </script>
 
@@ -57,10 +59,14 @@
   import { getCopyNumberEdits } from "#lib/kdm/collection/state/copy-number-edits.svelte.ts";
   import { collectionKey, copyNumberMaximum } from "#lib/types/collection.ts";
 
-  let { item, ready, collapsed, selectedTags, observe, onToggle, onHold, onTagClick }: Props = $props();
+  let { item, ready, collapsed, selectedTags, observe, onToggle, onHold, onTagClick, onShopListing, onShopListingHover }: Props = $props();
 
   const collection = getCollection();
   const dates = getDatePreferences();
+
+  function onpointerenter(event: PointerEvent) {
+    if (event.pointerType !== "touch" && event.buttons === 0) onShopListingHover();
+  }
 
   function release(edition: Edition) {
     return edition.releaseDate ? dates.formatDate(edition.releaseDate) : (edition.releaseWindow ?? "date unknown");
@@ -439,14 +445,31 @@
 {#snippet shopLink(edition: Edition)}
   {@const shop = reviewShopLink(item, edition)}
   {@const label = reviewEditionDisplayLabel(item, edition)}
+  {@const handle = edition.handle ?? item.handle}
+  {@const hasShopDescription = edition.handle ? edition.hasShopDescription : item.hasShopDescription}
   {#if shop}
-    <a class="shop" data-state={shop.state} href={shop.url} target="_blank" rel="noreferrer" title={shopStates[shop.state].description}>
-      {shop.url.startsWith("https://docs.google.com/spreadsheets/") ? "Link" : "Shop"}<span
-        class={["external-icon", shopStates[shop.state].icon]}
-        aria-hidden="true"
-      ></span>
-      <span class="visually-hidden">{[item.name, label, shopStates[shop.state].description].filter(Boolean).join(", ")}</span>
-    </a>
+    <div class="shop-actions">
+      <a class="shop" data-state={shop.state} href={shop.url} target="_blank" rel="noreferrer" title={shopStates[shop.state].description}>
+        {shop.url.startsWith("https://docs.google.com/spreadsheets/") ? "Link" : "Shop"}<span
+          class={["external-icon", shopStates[shop.state].icon]}
+          aria-hidden="true"
+        ></span>
+        <span class="visually-hidden">{[item.name, label, shopStates[shop.state].description].filter(Boolean).join(", ")}</span>
+      </a>
+      {#if handle && hasShopDescription}
+        <button
+          class="shop-listing"
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={`View shop listing for ${[item.name, label].filter(Boolean).join(", ")}`}
+          title="View shop listing"
+          {onpointerenter}
+          onclick={() => onShopListing(handle, shop.state === "missing" ? undefined : shop.url)}
+        >
+          <span class="i-material-symbols:list-alt-outline" aria-hidden="true"></span>
+        </button>
+      {/if}
+    </div>
   {/if}
 {/snippet}
 
@@ -760,21 +783,24 @@
       color: var(--accent-green);
     }
   }
-  .shop,
   .wish {
     /* Extend padded hit areas into the gap without moving their visible contents. */
     margin-inline-start: calc(-1 * var(--space-edition-control));
     padding-inline: var(--space-edition-control);
   }
+  .shop-actions {
+    display: flex;
+    grid-column: 3;
+    align-self: stretch;
+    justify-self: start;
+    margin-inline: calc(-1 * var(--space-edition-control));
+  }
   .shop {
     --accent: var(--accent-blue);
 
     display: inline-flex;
-    grid-column: 3;
     align-items: center;
-    align-self: stretch;
-    justify-self: center;
-    margin-inline-end: calc(-1 * var(--space-edition-control));
+    padding-inline: var(--space-edition-control);
     font-size: var(--text-md);
     line-height: var(--size-edition-control);
     white-space: nowrap;
@@ -788,6 +814,18 @@
 
     &[data-state="missing"] {
       --accent: var(--red-3);
+    }
+  }
+  .shop-listing {
+    display: grid;
+    place-items: center;
+    min-inline-size: 1.75rem;
+    border-radius: var(--radius-control);
+    color: var(--muted-foreground);
+    cursor: pointer;
+
+    span {
+      --size-icon: 1.125rem;
     }
   }
   .shop:is([data-state="out-of-stock"], [data-state="missing"]) .external-icon {
@@ -813,7 +851,7 @@
       background-color: var(--panel);
     }
   }
-  .edition > :is(.edition-label, .shop, .gameplay-icon, .edition-price) {
+  .edition > :is(.edition-label, .shop-actions, .gameplay-icon, .edition-price) {
     grid-row: 1;
   }
   .edition.contents-progress {
@@ -832,7 +870,7 @@
   .edition:not(:has(.run)) > .edition-label {
     grid-row: 1 / -1;
   }
-  :is(.edition, .included-row) > :is(.own, .shop, .wish) {
+  :is(.edition, .included-row) > :is(.own, .shop-actions, .wish) {
     /* Keep the independent controls above the edition button's row-wide hit area. */
     z-index: 1;
   }
@@ -1041,6 +1079,10 @@
       text-decoration: underline;
       text-underline-offset: 0.2em;
     }
+    .shop-listing:hover {
+      background: var(--control-hover-background);
+      color: var(--foreground);
+    }
   }
   @container (min-width: 31.5rem) {
     .card-body {
@@ -1076,7 +1118,7 @@
     .run {
       grid-column: 3;
     }
-    .shop {
+    .shop-actions {
       grid-column: 4;
     }
     .gameplay-icon {

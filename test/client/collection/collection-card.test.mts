@@ -65,6 +65,8 @@ it("checks only the physical edition supplied by an owned product", () => {
       onToggle: () => {},
       onHold: () => "",
       onTagClick: () => {},
+      onShopListing: () => {},
+      onShopListingHover: () => {},
     },
   });
   const controls = new Map<string, Record<string, string>>();
@@ -103,6 +105,8 @@ it("checks the Core Sim edition when a physical Simulator key supplies it", () =
       onToggle: () => {},
       onHold: () => "",
       onTagClick: () => {},
+      onShopListing: () => {},
+      onShopListingHover: () => {},
     },
   });
   const controls = new Map<string, Record<string, string>>();
@@ -116,4 +120,7 @@ it("checks the Core Sim edition when a physical Simulator key supplies it", () =
   expect(controls.get("View Kingdom Death: Monster, Sim, includes gameplay")?.["aria-pressed"]).toBe("true");
   expect(controls.get("Wishlist Kingdom Death: Monster, Sim")).toHaveProperty("disabled");
   expect(controls.get("Have Kingdom Death: Monster, 1.6")).not.toHaveProperty("checked");
+  expect(controls.get("View shop listing for Kingdom Death: Monster, 1.6")?.["aria-haspopup"]).toBe("dialog");
+  expect(controls.get("View shop listing for Kingdom Death: Monster, Sim")?.["aria-haspopup"]).toBe("dialog");
+  expect(controls.has("View shop listing for Kingdom Death: Monster, 1.5")).toBe(false);
 });

@@ -2,7 +2,7 @@ import { recordStock, type StockState } from "./stock.mts";
 import { sortCatalogTags } from "./tags.mts";
 import { catalogListing, productUrl } from "./shop.mts";
 import { availabilityReleases } from "./releases.mts";
-import { categories, type Catalog, type Edition, type Item, type Product } from "./types.mts";
+import { categories, type Catalog, type Edition, type Item, type Mapping, type Product } from "./types.mts";
 
 function handle(url: string) {
   try {
@@ -12,7 +12,12 @@ function handle(url: string) {
   }
 }
 
-export function availabilityFromUrls(catalog: Catalog, products: Product[], shopUpdated = new Date().toISOString().slice(0, 10)) {
+export function availabilityFromUrls(
+  catalog: Catalog,
+  products: Product[],
+  shopUpdated = new Date().toISOString().slice(0, 10),
+  mappings: Record<string, Mapping> = {},
+) {
   const listings = new Map(products.map((product) => [product.handle, product]));
   const unmatched: { category: string; itemId: string; edition: string; url?: string; reason: string }[] = [];
   let shopChanged = 0;
@@ -51,7 +56,9 @@ export function availabilityFromUrls(catalog: Catalog, products: Product[], shop
       const resolved = new Map(
         [...groups].flatMap(([key, editions]) => {
           const product = listings.get(key);
-          return product ? [...availabilityReleases(product, editions)] : [];
+          const mapping = mappings[key];
+          const selector = mapping?.category === category && mapping.itemId === itemId && !mapping.retired ? mapping : undefined;
+          return product ? [...availabilityReleases(product, editions, selector)] : [];
         }),
       );
       for (const edition of item.editions ?? []) {

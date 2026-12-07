@@ -83,8 +83,9 @@ Current data rules:
   Do not combine `prices` with `priceFrom`. This reference does not establish content equivalence or product ownership and does not
   supply a price to the edition's own card or collection value. Without an explicit reference, missing prices stay unknown;
   matching labels, materials, and `equivalentTo` never provide a price. Item-level `price` applies only to synthetic item/bundle editions.
-- Shared shop handles live on the item; resolve external URLs with `edition.url ?? item.url`. Omit variant selectors and temporary
-  preorder URLs. Physical sizes may inherit the item default; Sim has no model size.
+- Shared shop handles live on the item; resolve external URLs with `edition.url ?? item.url`. Omit variant selectors. Use a reviewed
+  preorder handle when it is the edition's current shop listing. Temporary preorder URLs belong in the announcement evidence.
+  Physical sizes may inherit the item default; Sim has no model size.
 - Exact dates remain edition `releaseDate`, formatted YYYY-MM-DD. Imprecise dates use `releaseWindow`; future quarters use YYYY Qn. Unknown run counts are omitted. Released expansion dates use the public shop launch announcement when only a month was documented.
 - Every explicit edition records `format: "physical"` or `format: "digital"`. Sim entitlements also record `simulator: true`; digital 3D Files do not grant simulator access. Known `materials` and `numbered: true` are explicit facts. A release-specific `name` can supply alternate display wording.
 - `includes` remains on the item. Child `editionId` selects a stable release ID on the referenced child item, and `parentEditionIds` selects releases on the containing item. IDs can repeat across different items. Sim references require explicit parent editions, which can include physical keys that grant digital access. Physical expansion contents are scoped to physical editions. Reverse membership is derived. Satan Pledge inclusions reference specific editions.

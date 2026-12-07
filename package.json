@@ -15,6 +15,7 @@
     "check:shop-links": "node scripts/catalog/commands/check-shop-links.mts",
     "scrape:news": "node scripts/news/scrape-shop-links.mts",
     "catalog:update": "node scripts/catalog/commands/update-catalog.mts",
+    "catalog:review": "node scripts/catalog/commands/render-catalog-review.mts",
     "catalog:apply": "node scripts/catalog/commands/apply-catalog.mts",
     "catalog:availability": "node scripts/catalog/commands/refresh-catalog-availability.mts",
     "catalog:editions": "node scripts/catalog/commands/fill-catalog-editions.mts",

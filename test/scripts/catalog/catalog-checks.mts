@@ -429,7 +429,7 @@ test("availability refresh downloads all pages, preserves raw snapshots, and cha
   Reflect.deleteProperty(saved.content.aya.editions[0], "available");
   assert.deepEqual(saved.content.aya.tags, ["aya", "in-stock"]);
   saved.content.aya.tags = saved.content.aya.tags.filter((tag: string) => tag !== "in-stock");
-  assert.deepEqual(saved, catalog);
+  assert.deepEqual(saved, { ...catalog, content: { aya: { ...catalog.content.aya, hasShopDescription: true } } });
   const page = JSON.parse(await readFile(join(result.folder, "products-page-1.json"), "utf8"));
   assert.equal(page.products[0].variants[0].price, "7.00");
   const cachedAt = new Date("2020-01-02T03:04:05Z");

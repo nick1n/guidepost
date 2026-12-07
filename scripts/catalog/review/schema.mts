@@ -39,6 +39,7 @@ export type Review = Common &
           availability: Omit<ReturnType<typeof availabilityFromUrls>, "unmatched"> & { unmatched: number };
           importsHash: string | null;
           checkedAt: string;
+          shopListingsRevision?: string;
         };
         requests?: never;
       }
@@ -46,6 +47,10 @@ export type Review = Common &
   );
 
 export const hash = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
+const shopListingSources = Schema.Array(
+  Schema.Struct({ handle: Schema.NonEmptyString, title: Schema.NonEmptyString, description: Schema.String }),
+);
+export const parseShopListingSources = Schema.decodeUnknownSync(Schema.fromJsonString(shopListingSources));
 
 export class CatalogInputError extends Schema.TaggedError<CatalogInputError>()("CatalogInputError", {
   message: Schema.String,
@@ -138,6 +143,7 @@ const review = Schema.Union([
       availability,
       importsHash: Schema.NullOr(hash),
       checkedAt,
+      shopListingsRevision: Schema.optionalKey(hash),
     }),
   }),
   Schema.Struct({ ...fields, date: Schema.Literal("tags-only") }),

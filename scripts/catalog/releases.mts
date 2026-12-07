@@ -225,9 +225,22 @@ export function resolveReleases(item: Item, product: Product, options: ReleaseOp
 }
 
 /** Match a complete availability snapshot conservatively, rejecting ambiguous shared listings. */
-export function availabilityReleases(product: Product, editions: Edition[]) {
+export function availabilityReleases(product: Product, editions: Edition[], mapping?: Mapping) {
   const candidates = editions.filter((edition) => !edition.includedOnly);
-  return new Map(editions.map((edition) => [edition, edition.includedOnly ? [] : variantsFor(edition, product, candidates)]));
+  const selectors = mapping?.variantEditionIds ?? {};
+  const explicitEditions = new Set(Object.values(selectors));
+  const variantIds = mapping?.variantIds && new Set(mapping.variantIds);
+  const variants = variantIds ? product.variants.filter((variant) => variantIds.has(variant.id)) : product.variants;
+  const unmatched = { ...product, variants: variants.filter((variant) => !selectors[String(variant.id)]) };
+  return new Map(
+    editions.map((edition) => {
+      if (edition.includedOnly) return [edition, []];
+      if (edition.id && explicitEditions.has(edition.id)) {
+        return [edition, variants.filter((variant) => selectors[String(variant.id)] === edition.id)];
+      }
+      return [edition, variantsFor(edition, unmatched, candidates)];
+    }),
+  );
 }
 
 /** Build missing editions, assigning permanent IDs only at creation. */

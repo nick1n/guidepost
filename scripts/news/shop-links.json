@@ -1,8 +1,8 @@
 {
   "source": "https://kingdomdeath.com/news",
-  "startedAt": "2026-12-03T05:57:00.770Z",
+  "startedAt": "2026-12-07T04:41:34.377Z",
   "complete": true,
-  "discoveredPosts": 137,
+  "discoveredPosts": 138,
   "posts": [
     {
       "date": "2026-08-31",
@@ -962,6 +962,13 @@
       "postUrl": "https://kingdomdeath.com/news/mc-bd22e58d06",
       "status": "read",
       "linkCount": 0
+    },
+    {
+      "date": "2026-11-30",
+      "title": "Black Friday Darkest Discounts end at midnight",
+      "postUrl": "https://kingdomdeath.com/news/mc-84786d81a5",
+      "status": "read",
+      "linkCount": 1
     }
   ],
   "links": [
@@ -8664,14 +8671,21 @@
       "postUrl": "https://kingdomdeath.com/news/mc-2ae375cc14",
       "itemName": "kingdom death simulator 1",
       "shopUrl": "https://shop.kingdomdeath.com/collections/kingdom-death-simulator/products/kingdom-death-simulator-1"
+    },
+    {
+      "date": "2026-11-30",
+      "title": "Black Friday Darkest Discounts end at midnight",
+      "postUrl": "https://kingdomdeath.com/news/mc-84786d81a5",
+      "itemName": "Simulator's gallery",
+      "shopUrl": "https://shop.kingdomdeath.com/collections/kingdom-death-simulator/products/kingdom-death-simulator-1"
     }
   ],
   "errors": [],
   "requestsThisRun": 0,
-  "skippedPostsThisRun": 137,
+  "skippedPostsThisRun": 138,
   "processedPostsThisRun": 0,
   "removedLinksThisRun": 0,
   "linkHistoryVersion": 3,
   "historyRecovery": { "postsRecovered": 133, "postsMissingCache": 0 },
-  "finishedAt": "2026-12-03T05:57:00.984Z"
+  "finishedAt": "2026-12-07T04:41:34.678Z"
 }

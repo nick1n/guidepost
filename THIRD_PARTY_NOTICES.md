@@ -13,6 +13,10 @@ Guidepost refers to games and related material owned by their respective publish
 
 These names and associated trademarks remain the property of their owners. References are descriptive and do not imply affiliation, endorsement, or sponsorship. No third-party game content is relicensed under the Guidepost license.
 
+## Shop listings
+
+The collection displays cached product descriptions from the official Kingdom Death shop. Adam Poots Games LLC retains its rights in this copy.
+
 ## Guidepost logo
 
 The Guidepost logo and derived application icons are original project assets. They are covered by the repository's GNU Affero General Public License v3.0 unless a source file states otherwise.

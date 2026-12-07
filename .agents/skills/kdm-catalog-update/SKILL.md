@@ -82,10 +82,17 @@ Draft complete proposed records, mappings, and tag changes under `temp/kdm-catal
 live catalog records, reviewed mappings/tags, schemas, or the import ledger to make an unconfirmed proposal appear resolved.
 Use existing catalog helpers for normalization and ordering when preparing drafts; no new import pipeline is needed.
 
-For each listing, show a compact decision table with its handle, proposed action, category/item ID, edition IDs and labels, and brief
-matching evidence. Include proposed tags and relevant release facts: materials, gameplay/Beta, date or window, prices, and inclusions.
-For tag-only changes, show the item, proposed additions/removals, and supporting evidence without repeating unchanged release facts.
-Link the draft when the full records are too large for chat. Separate supported facts from unknowns and decisions needing the user.
+Keep complete release facts, tag proposals, and matching evidence in the draft. In the approval view, show the decisions the user
+needs to make, consequential changes, and places where evidence disagrees with the staged result. For example, verify proposed
+missing stock when a shop page still lists the tracked variants. Give a recommendation and the evidence for each flagged decision.
+Summarize routine stock and ordering changes so the user can see the scope of approval at a glance.
+
+Run `pnpm catalog:review` after staging the review and before asking for approval. It produces
+`temp/kdm-catalog/reports/kdm-update-review.html` alongside the JSON used by `catalog:apply`. To include manually researched proposals,
+or specific uncertainties, save an array of objects with `item`, `proposal`, and `evidence` text under `temp/kdm-catalog/`, then
+pass it as `--proposals <path>`.
+Use `--review <path>` for a different staged JSON review. Present the HTML and link to the file. Summarize the decisions in chat and
+state the exact scope of the approval request, especially when unrelated stock or price changes appear in the staged review.
 
 Apply the catalog guide to the proposal, especially these common matching decisions:
 
@@ -126,6 +133,11 @@ For a list limited to selected items, apply only those approved source changes. 
 unresolved entries, or acknowledge a whole news post after importing only part of it. Leave the remaining monthly work staged and the
 news ledger unacknowledged. Refresh stock for approved items only from the complete shop snapshot using existing stock/availability helpers;
 run a catalog-wide availability refresh only when that broader change is authorized.
+
+When adding or updating shop descriptions on the site, use the [shop description publication workflow](../../../docs/catalog-workflows.md#publish-shop-descriptions).
+For a description-only update, run `node scripts/catalog/commands/generate-shop-listings.mts` from the saved shop snapshot.
+Verify that the published current and previous descriptions omit VAT, tax, import duty, and customs notices while preserving product copy and history.
+Keep the raw cached descriptions for evidence.
 
 Run the required checks in AGENTS.md, including catalog validation and project checks; format touched files with project Prettier.
 Run the catalog encoding regression test when rewriting catalog text. If tooling needs a Node equivalent because `pnpm` is unavailable,

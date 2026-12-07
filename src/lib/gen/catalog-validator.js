@@ -116,6 +116,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             description: "Shared Kingdom Death shop product handle. Applies to every edition; omit edition handles when present.",
           },
+          hasShopDescription: { $ref: "#/$defs/hasShopDescription" },
           includes: {
             type: "array",
             items: { $ref: "#/$defs/inclusion" },
@@ -302,6 +303,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             description: "Kingdom Death shop product handle. Used only when the item has no shared handle.",
           },
+          hasShopDescription: { $ref: "#/$defs/hasShopDescription" },
           includedOnly: {
             type: "boolean",
             const: !0,
@@ -983,6 +985,16 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             };
             (c === null ? (c = [e]) : c.push(e), l++);
           }
+        }
+        if (e.hasShopDescription !== void 0 && typeof e.hasShopDescription != "boolean") {
+          let e = {
+            instancePath: t + "/hasShopDescription",
+            schemaPath: "#/$defs/hasShopDescription/type",
+            keyword: "type",
+            params: { type: "boolean" },
+            message: "must be boolean",
+          };
+          (c === null ? (c = [e]) : c.push(e), l++);
         }
         if (e.includedOnly !== void 0) {
           let n = e.includedOnly;
@@ -2082,6 +2094,16 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             };
             (c === null ? (c = [e]) : c.push(e), l++);
           }
+        }
+        if (e.hasShopDescription !== void 0 && typeof e.hasShopDescription != "boolean") {
+          let e = {
+            instancePath: t + "/hasShopDescription",
+            schemaPath: "#/$defs/hasShopDescription/type",
+            keyword: "type",
+            params: { type: "boolean" },
+            message: "must be boolean",
+          };
+          (c === null ? (c = [e]) : c.push(e), l++);
         }
         if (e.includes !== void 0) {
           let n = e.includes;

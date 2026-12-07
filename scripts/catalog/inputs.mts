@@ -9,9 +9,14 @@ import type { Catalog } from "./types.mts";
 
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
-export async function loadMappings(root: string) {
+export async function captureMappings(root: string) {
   const path = join(catalogData(root), "shop-mappings.json");
-  return parseMappings(await readOptional(path), path);
+  const text = await readOptional(path);
+  return { path, text, mappings: parseMappings(text, path) };
+}
+
+export async function loadMappings(root: string) {
+  return (await captureMappings(root)).mappings;
 }
 
 export async function captureWorkbookInputs(root: string) {
@@ -32,14 +37,13 @@ export async function captureInputs(root: string) {
   const paths = {
     catalog: join(root, "data.json"),
     schema: join(root, "data.schema.json"),
-    mappings: join(catalogData(root), "shop-mappings.json"),
     tags: join(catalogData(root), "tags.json"),
     tagSchema: join(catalogData(root), "tags.schema.json"),
   };
-  const [catalogText, schemaText, mappingText, tagText, tagSchemaText, workbookInputs] = await Promise.all([
+  const [catalogText, schemaText, mappingInput, tagText, tagSchemaText, workbookInputs] = await Promise.all([
     readFile(paths.catalog, "utf8"),
     readFile(paths.schema, "utf8"),
-    readOptional(paths.mappings),
+    captureMappings(root),
     readOptional(paths.tags),
     readOptional(paths.tagSchema),
     captureWorkbookInputs(root),
@@ -48,12 +52,12 @@ export async function captureInputs(root: string) {
   const sources = {
     catalog: { path: paths.catalog, text: catalogText, hash: digest(catalogText) },
     schema: { path: paths.schema, text: schemaText, hash: digest(schemaText) },
-    mappings: { ...source(paths.mappings, mappingText), hash: digest(mappingText ?? "") },
+    mappings: { ...source(mappingInput.path, mappingInput.text), hash: digest(mappingInput.text ?? "") },
     tags: source(paths.tags, tagText),
     tagSchema: source(paths.tagSchema, tagSchemaText),
   };
   const catalog: Catalog = JSON.parse(catalogText);
-  const mappings = parseMappings(mappingText, paths.mappings);
+  const { mappings } = mappingInput;
   const master = await loadTags(root, { catalog, text: tagText, schemaText: tagSchemaText });
   const labels = { catalog: "Catalog", schema: "Schema", mappings: "Mappings", tags: "Master tags", tagSchema: "Tag schema" };
   const baselines = Object.entries(sources).map(([key, value]) => ({
