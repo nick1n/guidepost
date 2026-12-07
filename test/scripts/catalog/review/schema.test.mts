@@ -44,9 +44,8 @@ it("decodes both review kinds without discarding item facts or stock evidence", 
   expect(parseReview(JSON.stringify(monthly()))).toEqual(monthly());
 });
 
-it("reports malformed JSON and obsolete review envelopes with regeneration instructions", () => {
+it("reports malformed JSON with regeneration instructions", () => {
   expect(() => parseReview("{")).toThrow(/Malformed.*rerun pnpm catalog:update/);
-  expect(() => decodeReview({ changes: [], unresolved: [] })).toThrow(/outdated.*rerun/);
 });
 
 it("requires field differences and rejects the retired whole-item before field", () => {

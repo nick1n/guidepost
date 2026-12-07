@@ -71,8 +71,9 @@ export const canvasSetup = `
   const fillText = ctx.fillText;
   ctx.fillText = function(text, x, y, ...args) {
     if (y < 209) headerLines.push({ text, x, y, align: this.textAlign });
-    if (this.font.startsWith("39px") && this.font.includes("Card Silverado Medium")) {
-      footerLines.push({ text, x, y, width: this.measureText(text).width, align: this.textAlign });
+    else if (this.font.includes("Card Silverado Medium")) {
+      const width = Math.min(this.measureText(text).width, args[0] ?? Infinity);
+      footerLines.push({ text, x, y, width, align: this.textAlign });
     }
     fillText.call(this, text, x, y, ...args);
   };

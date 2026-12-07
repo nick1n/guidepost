@@ -40,6 +40,7 @@ export type Review = Common &
           importsHash: string | null;
           checkedAt: string;
           shopListingsRevision?: string;
+          shopDescriptions?: typeof shopDescriptions.Type;
         };
         requests?: never;
       }
@@ -133,6 +134,20 @@ const availability = Schema.Struct({
   tagsChanged: count,
   unmatched: count,
 });
+const descriptionCopy = Schema.Struct({ title: Schema.NonEmptyString, text: Schema.String });
+const descriptionChange = Schema.Struct({
+  handle: Schema.NonEmptyString,
+  copy: Schema.optionalKey(
+    Schema.Struct({
+      version: Schema.Literals(["latest", "history"]),
+      before: Schema.optionalKey(descriptionCopy),
+      after: Schema.optionalKey(descriptionCopy),
+    }),
+  ),
+  links: Schema.optionalKey(Schema.Struct({ before: strings, after: strings })),
+});
+export type ShopDescriptionChange = typeof descriptionChange.Type;
+const shopDescriptions = Schema.Struct({ baselineHash: Schema.NullOr(hash), changes: array(descriptionChange) });
 const review = Schema.Union([
   Schema.Struct({
     ...fields,
@@ -144,6 +159,7 @@ const review = Schema.Union([
       importsHash: Schema.NullOr(hash),
       checkedAt,
       shopListingsRevision: Schema.optionalKey(hash),
+      shopDescriptions: Schema.optionalKey(shopDescriptions),
     }),
   }),
   Schema.Struct({ ...fields, date: Schema.Literal("tags-only") }),

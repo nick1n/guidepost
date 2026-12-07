@@ -520,6 +520,28 @@ it.effect("workbook ownership records a bundle directly and cannot wish an owned
   }).pipe(Effect.provideService(FetchHttpClient.Fetch, workbookFetch)),
 );
 
+it.effect("owning only the 2025 Ultimate Starting Survivor Set counts its price once", () =>
+  Effect.gen(function* () {
+    const collection = new Collection(data);
+    yield* collection.setStore(makeStore());
+    const bundle = collectionKey("starting-survivor-set-kingdom-death-monster-1-6-and-gamblers-chest", "2025");
+    yield* collection.toggleOwned(bundle, true);
+
+    expect(collection.totals).toEqual({ USD: 333000 });
+
+    const reloaded = new Collection(data);
+    const store = makeStore(collection.state);
+    yield* reloaded.setStore(store);
+    expect(reloaded.totals).toEqual({ USD: 333000 });
+    expect(store.writes).toBe(0);
+
+    yield* reloaded.toggleOwned(collectionKey("core", "1-5"), true);
+    expect(reloaded.totals).toEqual({ USD: 358000 });
+    yield* reloaded.toggleOwned(bundle, false);
+    expect(reloaded.totals).toEqual({ USD: 25000 });
+  }),
+);
+
 it.effect("bundle commands own included editions and clear their wishes in one save", () =>
   Effect.gen(function* () {
     const collection = new Collection(bundleCatalog());
@@ -576,6 +598,7 @@ it.effect("bundle ownership clears included product wishes and removal clears th
     expect(collection.get(childKey)).toEqual({ owned: true });
     expect(collection.wishlistCount).toBe(0);
     expect(collection.ownedCount).toBe(1);
+    expect(collection.totals).toEqual({ USD: 2000 });
 
     yield* collection.setEditionsOwned([{ item: set, edition }], false);
     expect(collection.get(childKey)).toEqual({});
@@ -587,7 +610,7 @@ it.effect("bundle ownership clears included product wishes and removal clears th
 it.effect("failed bundle saves restore selections, totals, and coverage together", () =>
   Effect.gen(function* () {
     const collection = new Collection(bundleCatalog());
-    const initial = { [collectionKey("model", "plastic")]: { wished: true, copyNumber: 9 } };
+    const initial = { [collectionKey("model", "plastic")]: { wished: true, missing: true, copyNumber: 9 } };
     const f = makeStore(initial);
     yield* collection.setStore(f);
     const item = collection.catalog.byId.get("set");
@@ -812,6 +835,43 @@ it.effect("included checkboxes mark supplied contents missing and restore them w
   }),
 );
 
+it.effect("unchecking an included product only marks descendants missing when independent coverage remains", () =>
+  Effect.gen(function* () {
+    const collection = new Collection({
+      content: {
+        outer: { name: "Outer box", tags: [], includes: ["inner"] },
+        inner: { name: "Inner box", tags: [], includes: ["part", "shared"] },
+        spare: { name: "Spare box", tags: [], includes: ["shared"] },
+        part: { name: "Part", tags: [] },
+        shared: { name: "Shared part", tags: [] },
+      },
+      accessories: {},
+      bundles: {},
+      homebrew: {},
+      "included-only": {},
+    });
+    const outer = collectionKey("outer", "item");
+    const inner = collectionKey("inner", "item");
+    const spare = collectionKey("spare", "item");
+    const part = collectionKey("part", "item");
+    const shared = collectionKey("shared", "item");
+    const store = makeStore({ [outer]: { owned: true }, [spare]: { owned: true }, [part]: { wished: true, copyNumber: 42 } });
+    yield* collection.setStore(store);
+
+    yield* collection.toggleIncludedOwned(inner, false);
+    expect(store.writes).toBe(1);
+    expect(store.state).toEqual({
+      [outer]: { owned: true },
+      [spare]: { owned: true },
+      [inner]: { missing: true },
+      [part]: { wished: true, copyNumber: 42 },
+      [shared]: { missing: true },
+    });
+    expect(collection.coverage.edition("part", "item").covered).toBe(false);
+    expect(collection.coverage.edition("shared", "item").covered).toBe(false);
+  }),
+);
+
 it.effect("bundle checkboxes restore included contents and clear included acquisitions on removal", () =>
   Effect.gen(function* () {
     const collection = new Collection(bundleCatalog());
@@ -958,22 +1018,6 @@ it.effect("ordinary product ownership restores included coverage without acquiri
     expect(collection.coverage.edition("part", "item").covered).toBe(true);
     expect(f.writes).toBe(1);
     expect(f.state).toEqual(collection.state);
-  }),
-);
-
-it.effect("a failed bundle acquisition rolls back its ownership and included missing overrides together", () =>
-  Effect.gen(function* () {
-    const collection = new Collection(bundleCatalog());
-    const parent = collectionKey("set", "bundle");
-    const child = collectionKey("model", "plastic");
-    const initial = { [child]: { missing: true } };
-    const f = makeStore(initial);
-    yield* collection.setStore(f);
-    f.failNextSave("unavailable");
-    yield* Effect.flip(collection.toggleOwned(parent, true));
-    expect(f.writes).toBe(1);
-    expect(collection.state).toEqual(initial);
-    expect(f.state).toEqual(initial);
   }),
 );
 

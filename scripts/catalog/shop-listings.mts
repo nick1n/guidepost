@@ -129,7 +129,7 @@ export function collectionShopListings(
   };
 }
 
-export function shopListingFiles(root: string, snapshot: ShopListingsSnapshot, previous?: ShopListingsSnapshot) {
+function shopListingFiles(root: string, snapshot: ShopListingsSnapshot, previous?: ShopListingsSnapshot) {
   const file = { path: listingPath(root), json: snapshot };
   if (!previous) return [file];
   const removed = Object.entries(previous.listings).filter(([handle]) => !Object.hasOwn(snapshot.listings, handle));
@@ -168,13 +168,34 @@ export function syncShopDescriptionFlags(catalog: Catalog, snapshot: ShopListing
   return changed;
 }
 
+/** Plan the public files and sync description flags on the catalog being prepared for publication. */
+export function planShopListingPublication(
+  root: string,
+  catalog: Catalog,
+  mappings: Readonly<Record<string, Mapping>>,
+  previous: ShopListingsSnapshot | undefined,
+  observed?: ReturnType<typeof buildShopListings>,
+) {
+  const saved = observed ? mergeShopListings(observed, previous) : previous;
+  if (!saved) return { snapshot: undefined, files: [], flagsChanged: false };
+  const snapshot = collectionShopListings(saved, catalog, mappings);
+  const flagsChanged = syncShopDescriptionFlags(catalog, snapshot);
+  const files = observed || JSON.stringify(saved) !== JSON.stringify(snapshot) ? shopListingFiles(root, snapshot, previous) : [];
+  return { snapshot, files, flagsChanged };
+}
+
 const parseShopListings = Schema.decodeUnknownSync(Schema.fromJsonString(ShopListingsSnapshot));
 
-export async function captureShopListingOutput(root: string) {
+export async function captureShopListingOutput(root: string, expectedHash?: string | null) {
   const path = listingPath(root);
   const text = await readOptional(path);
+  const hash = text === undefined ? null : digest(text);
+  if (expectedHash !== undefined && hash !== expectedHash) {
+    throw new Error("Published shop listings changed after this review was created; regenerate the review.");
+  }
   return {
     baseline: { path, text, message: "Published shop listings changed during the update; rerun to preserve those edits." },
+    hash,
     published: text === undefined ? undefined : parseShopListings(text),
   };
 }

@@ -1,6 +1,6 @@
 import { pluralize } from "#lib/helpers.ts";
 import type { Difference, Listing } from "./details.mts";
-import type { Review } from "./schema.mts";
+import type { Review, ShopDescriptionChange } from "./schema.mts";
 
 export type ReviewProposal = { item: string; proposal: string; evidence: string };
 type Change = Review["changes"][number];
@@ -84,6 +84,26 @@ function renderListing(listing: Listing) {
   return `<li>${link(listing.url, title)}</li>`;
 }
 
+function renderDescriptionChange({ handle, copy, links }: ShopDescriptionChange) {
+  function renderCopy(value: NonNullable<typeof copy>["before"]) {
+    if (!value) return "None";
+    return `<strong>${escapeHtml(value.title)}</strong><p class="copy">${escapeHtml(value.text)}</p>`;
+  }
+
+  let description = "";
+  if (copy) {
+    const noun = copy.version === "history" ? "Description history" : "Description";
+    let action = "changed";
+    if (!copy.before) action = "added";
+    else if (!copy.after) action = "removed";
+    description = `<h4>${noun} ${action}</h4><dl class="values"><div><dt>Before</dt><dd>${renderCopy(copy.before)}</dd></div><div><dt>Proposed</dt><dd>${renderCopy(copy.after)}</dd></div></dl>`;
+  }
+  const historical = links
+    ? `<h4>Historical links changed</h4><dl class="values"><div><dt>Before</dt><dd>${escapeHtml(links.before.join(", ") || "None")}</dd></div><div><dt>Proposed</dt><dd>${escapeHtml(links.after.join(", ") || "None")}</dd></div></dl>`
+    : "";
+  return `<article class="change"><h3>${escapeHtml(handle)}</h3>${description}${historical}</article>`;
+}
+
 function renderChange(change: Change) {
   const byField = new Map(change.differences.map((difference) => [difference.field, difference]));
   const differences = change.differences.filter((difference) => {
@@ -113,6 +133,7 @@ export function renderReviewHtml(review: Review, proposals: readonly ReviewPropo
     (change) => change.differences.some(stockOnly) && change.differences.every((d) => stockOnly(d) || orderOnly(d)),
   );
   const other = review.changes.filter((change) => !ordering.includes(change) && !stock.includes(change));
+  const descriptions = review.monthly?.shopDescriptions?.changes ?? [];
   const warnings = [...new Set(review.warnings)];
   const date = dateFormatter.format(new Date(review.monthly?.checkedAt ?? review.preparedAt));
   const routine = [
@@ -140,8 +161,9 @@ export function renderReviewHtml(review: Review, proposals: readonly ReviewPropo
   ${warnings.length ? `<section aria-labelledby="warnings"><h2 id="warnings">Review warnings</h2><ul>${warnings.map((warning) => `<li>${escapeHtml(warning)}</li>`).join("")}</ul></section>` : ""}
   ${proposals.length ? `<section aria-labelledby="proposals"><h2 id="proposals">Double-check</h2>${proposalsHtml}</section>` : ""}
   ${review.unresolved.length ? `<section aria-labelledby="unresolved"><h2 id="unresolved">Unresolved listings</h2>${unresolved}</section>` : ""}
+  ${descriptions.length ? `<section aria-labelledby="descriptions"><h2 id="descriptions">Shop description changes</h2>${descriptions.map(renderDescriptionChange).join("")}</section>` : ""}
   ${other.length ? `<section aria-labelledby="changes"><h2 id="changes">Other changes for approval</h2>${other.map(renderChange).join("")}</section>` : ""}
-  ${!other.length && !proposals.length && !review.unresolved.length && !warnings.length ? "<section><p>No individual decisions need review.</p></section>" : ""}
+  ${!other.length && !descriptions.length && !proposals.length && !review.unresolved.length && !warnings.length ? "<section><p>No individual decisions need review.</p></section>" : ""}
   ${routine.length ? `<footer><p>The full review includes ${routine.join(" and ")}.</p></footer>` : ""}
 </main></body></html>`;
 }

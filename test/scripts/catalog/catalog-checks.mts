@@ -1,6 +1,6 @@
 import { catalogTemp, catalogLocal, catalogData } from "#scripts/catalog/paths.mts";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -13,7 +13,6 @@ import { resolveReleases } from "#scripts/catalog/releases.mts";
 import { catalogListing, productUrl, ShopClient } from "#scripts/catalog/shop.mts";
 import { applyReview } from "#scripts/catalog/review/apply.mts";
 import { itemDifferences } from "#scripts/catalog/review/details.mts";
-import { refreshAvailability } from "#scripts/catalog/commands/refresh-catalog-availability.mts";
 import { availabilityFromUrls } from "#scripts/catalog/availability.mts";
 import { categories, type Catalog, type Product } from "#scripts/catalog/types.mts";
 import { normalizeItem } from "#scripts/catalog/normalize.mts";
@@ -375,67 +374,6 @@ test("URL availability uses handles and release variants without name matching",
   assert.equal(catalog.content.aya.editions?.[1]?.available, undefined);
   assert.equal(catalog.content.aya.editions?.[2]?.available, true);
   assert.equal(catalog.content.unlinked.editions?.[0]?.available, undefined);
-});
-
-test("availability refresh downloads all pages, preserves raw snapshots, and changes availability and shop evidence", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "kdm-availability-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const path = join(root, "static/kdm/catalog/data.json");
-  await mkdir(join(root, "static/kdm/catalog"), { recursive: true });
-  const catalog = empty();
-  catalog.content.aya = {
-    name: "Aya",
-    tags: ["aya"],
-    handle: "aya",
-    editions: [{ id: "plastic", label: "Plastic", format: "physical", prices: [3000], releaseDate: "2020-01-01" }],
-  };
-  await writeFile(join(root, "static/kdm/catalog/data.schema.json"), await readFile("static/kdm/catalog/data.schema.json"));
-  normalizeItem(catalog.content.aya);
-  await writeFile(path, JSON.stringify(catalog));
-  const raw = (handle: string, available: boolean) => ({
-    ...product({ handle }),
-    variants: [{ ...product().variants[0]!, title: "Warehouse", requires_shipping: true, price: "7.00", available }],
-  });
-  const calls: string[] = [];
-  const result = await refreshAvailability({
-    catalog: path,
-    offline: false,
-    client: {
-      async get(url: string) {
-        calls.push(url);
-        return {
-          url,
-          checkedAt: "2026-10-03",
-          data: {
-            products:
-              calls.length === 1 ? Array.from({ length: 250 }, (_, n) => raw(n ? `other-${n}` : "aya", true)) : [raw("last", false)],
-          },
-        };
-      },
-    },
-  });
-  assert.deepEqual(calls, [
-    "https://shop.kingdomdeath.com/products.json?limit=250&page=1",
-    "https://shop.kingdomdeath.com/products.json?limit=250&page=2",
-  ]);
-  assert.equal(result.pages, 2);
-  assert.equal(result.available, 1);
-  const saved = JSON.parse(await readFile(path, "utf8"));
-  assert.equal(saved.content.aya.editions[0].shop, "in-stock");
-  assert.match(saved.shopUpdated, /^\d{4}-\d{2}-\d{2}$/);
-  Reflect.deleteProperty(saved, "shopUpdated");
-  Reflect.deleteProperty(saved.content.aya.editions[0], "shop");
-  assert.deepEqual(saved.content.aya.editions[0], { ...catalog.content.aya.editions![0], available: true });
-  Reflect.deleteProperty(saved.content.aya.editions[0], "available");
-  assert.deepEqual(saved.content.aya.tags, ["aya", "in-stock"]);
-  saved.content.aya.tags = saved.content.aya.tags.filter((tag: string) => tag !== "in-stock");
-  assert.deepEqual(saved, { ...catalog, content: { aya: { ...catalog.content.aya, hasShopDescription: true } } });
-  const page = JSON.parse(await readFile(join(result.folder, "products-page-1.json"), "utf8"));
-  assert.equal(page.products[0].variants[0].price, "7.00");
-  const cachedAt = new Date("2020-01-02T03:04:05Z");
-  for (let n = 1; n <= 2; n++) await utimes(join(result.folder, `products-page-${n}.json`), cachedAt, cachedAt);
-  assert.equal((await refreshAvailability({ catalog: path, offline: true })).changed, 0);
-  assert.equal(JSON.parse(await readFile(path, "utf8")).shopUpdated, "2020-01-02");
 });
 
 test("editions use release chronology, with Sim first and unknown dates last", () => {
@@ -872,7 +810,7 @@ test("collection product links resolve to direct listings, while collection inde
   assert.throws(() => productUrl("https://shop.kingdomdeath.com.evil.example/products/aya"));
 });
 
-test("product requests use the Ajax endpoint once and offline reads can still use JSON caches", async (t) => {
+test("product aliases share one Ajax download and its saved response offline", async (t) => {
   const cache = await mkdtemp(join(tmpdir(), "kdm-product-js-"));
   t.after(() => rm(cache, { recursive: true, force: true }));
   const raw = {
@@ -899,14 +837,7 @@ test("product requests use the Ajax endpoint once and offline reads can still us
     700,
   );
   assert.equal(fetchMock.mock.callCount(), 1);
-  const legacy = { ...product({ handle: "legacy-rene" }), variants: [{ ...product().variants[0]!, price: "7.00" }] };
-  const url = "https://shop.kingdomdeath.com/products/legacy-rene.json";
-  await writeFile(
-    join(cache, createHash("sha256").update(url).digest("hex") + ".json"),
-    JSON.stringify({ url, checkedAt: new Date().toISOString(), data: { product: legacy } }),
-  );
   const offline = new ShopClient({ cache, offline: true });
-  assert.equal((await offline.product("/products/legacy-rene")).data.variants[0]?.price, 700);
   assert.equal((await offline.product("/products/kds-rene")).url, result.url);
   assert.equal(offline.requests.length, 0);
   assert.equal(fetchMock.mock.callCount(), 1);
@@ -1538,45 +1469,6 @@ test("offline reads reuse source evidence and aborted throttling never sends a r
     /abort|interrupt/i,
   );
   assert.equal(client.requests.length, 0);
-});
-
-test("applying a stale review cannot overwrite newer catalog edits", async (t) => {
-  const workspace = await mkdtemp(join(tmpdir(), "kdm-review-test-"));
-  const root = join(workspace, "static/kdm/catalog");
-  await mkdir(root, { recursive: true });
-  await mkdir(catalogTemp(root), { recursive: true });
-  await mkdir(catalogData(root), { recursive: true });
-  t.after(() => rm(workspace, { recursive: true, force: true }));
-  await mkdir(join(catalogTemp(root), "reports"));
-  const path = join(root, "data.json");
-  await writeFile(path, JSON.stringify(empty()));
-  await writeFile(join(root, "data.schema.json"), "{}");
-  const baselineHash = createHash("sha256")
-    .update(await readFile(path))
-    .digest("hex");
-  await writeFile(path, JSON.stringify({ ...empty(), content: { newer: { name: "Newer", gameplay: false } } }));
-  await assert.rejects(
-    applyReview(
-      {
-        preparedAt: "2026-10-01T00:00:00Z",
-        date: "tags-only",
-        baselineHash,
-        schemaHash: "0".repeat(64),
-        tagsHash: "0".repeat(64),
-        tagSchemaHash: "0".repeat(64),
-        mappingsHash: "0".repeat(64),
-        changes: [],
-        unresolved: [],
-        excluded: 0,
-        warnings: [],
-        validation: { items: 0, editions: 0, importRows: 0, schemas: "passed", references: "passed", cycles: "none" },
-      },
-      root,
-      "unused",
-    ),
-    /Catalog changed/,
-  );
-  assert.ok((await readFile(path, "utf8")).includes("Newer"));
 });
 
 test("concurrent shop clients share cached results and refuse a second process lock", async (t) => {

@@ -17,21 +17,29 @@ const requestCache = Effect.acquireRelease(
   (cache) => Effect.promise(() => rm(cache, { recursive: true, force: true })),
 );
 
-it.effect("prints expected shop failures as readable CLI errors while retaining unexpected defect details", () =>
-  Effect.gen(function* () {
-    const directory = yield* Effect.acquireRelease(
-      Effect.promise(() => mkdtemp(join(tmpdir(), "guidepost-cli-errors-"))),
-      (path) => Effect.promise(() => rm(path, { recursive: true, force: true })),
-    );
-    const entry = join(directory, "error.mts");
-    const moduleUrl = (path: string) => JSON.stringify(pathToFileURL(resolve(path)).href);
-    const execute = promisify(execFile);
-    for (const failure of [
-      'new ShopError(404, "https://shop.kingdomdeath.com/products/example.js")',
-      'new ShopError(429, "https://shop.kingdomdeath.com/products/example.js")',
-      'new ShopRequestError({ url: "https://shop.kingdomdeath.com", message: "Shop request failed" })',
-      'new Error("Unexpected defect")',
-    ]) {
+it.effect.each([
+  { failure: 'new ShopError(404, "https://shop.kingdomdeath.com/products/example.js")', message: "Shop HTTP 404" },
+  {
+    failure: 'new ShopError(429, "https://shop.kingdomdeath.com/products/example.js")',
+    message: "Shop HTTP 429",
+    retryMessage: "Stopped without retrying",
+  },
+  {
+    failure: 'new ShopRequestError({ url: "https://shop.kingdomdeath.com", message: "Shop request failed" })',
+    message: "Shop request failed",
+  },
+  { failure: 'new Error("Unexpected defect")', message: "Unexpected defect", defect: true },
+])(
+  "reports $message at the CLI boundary",
+  ({ failure, message, retryMessage, defect }) =>
+    Effect.gen(function* () {
+      const directory = yield* Effect.acquireRelease(
+        Effect.promise(() => mkdtemp(join(tmpdir(), "guidepost-cli-errors-"))),
+        (path) => Effect.promise(() => rm(path, { recursive: true, force: true })),
+      );
+      const entry = join(directory, "error.mts");
+      const moduleUrl = (path: string) => JSON.stringify(pathToFileURL(resolve(path)).href);
+      const execute = promisify(execFile);
       yield* Effect.promise(() =>
         writeFile(
           entry,
@@ -50,18 +58,16 @@ it.effect("prints expected shop failures as readable CLI errors while retaining 
         ),
       );
       expect(result.code).toBe(1);
-      if (failure.includes("Unexpected defect")) {
-        expect(result.output).toContain("Unexpected defect");
+      expect(result.output).toContain(message);
+      if (retryMessage) expect(result.output).toContain(retryMessage);
+      if (defect) {
         expect(result.output).toContain("CatalogCommandError");
       } else {
-        if (failure.includes("ShopError")) expect(result.output).toContain(`Shop HTTP ${failure.includes("429") ? 429 : 404}`);
-        else expect(result.output).toContain("Shop request failed");
-        if (failure.includes("429")) expect(result.output).toContain("Stopped without retrying");
         expect(result.output).not.toContain("CatalogCommandError");
         expect(result.output).not.toContain("at file:");
       }
-    }
-  }).pipe(Effect.scoped),
+    }).pipe(Effect.scoped),
+  { timeout: 12_000 },
 );
 
 it.effect("interruption waits for the promise workflow's cleanup", () =>

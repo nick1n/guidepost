@@ -133,7 +133,10 @@ for stock. The public description file includes handles used by the collection a
 It preserves their saved versions when a later shop snapshot omits them. Publication archives previously saved copy for
 unlinked handles in `local-data/kdm-catalog/archives/unlinked-shop-listings-*.json` before removing it from the public file.
 Raw snapshot pages remain available as catalog evidence. Monthly reviews stage the listing copy under
-`temp/kdm-catalog/reports/shop-listings/` so application can publish the captured descriptions offline. Resync the descriptions with
+`temp/kdm-catalog/reports/shop-listings/` so application can publish the captured descriptions offline. The HTML review shows added, changed,
+removed, and relinked descriptions, including copy changes without a catalog item edit. The HTML omits this section when only the capture date
+changes. If the published description file changes before application, rerun `pnpm catalog:update` to review against the new baseline.
+Resync the descriptions with
 `node scripts/catalog/commands/generate-shop-listings.mts`,
 which reads the saved snapshot offline. Commit [the descriptions](../static/kdm/catalog/shop-listing-descriptions.json)
 and [catalog data](../static/kdm/catalog/data.json) together.

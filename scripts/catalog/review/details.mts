@@ -1,7 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
 import { dirname, resolve } from "node:path";
 import { parseDocument } from "htmlparser2";
+import type { ShopListingCopy, ShopListingsSnapshot } from "#lib/types/shop-listings.ts";
 import { categories, type Catalog, type Evidence, type Item, type Mapping } from "../types.mts";
+import type { ShopDescriptionChange } from "./schema.mts";
 
 export type Difference = {
   field: string;
@@ -145,6 +147,61 @@ function descriptionText(html: string) {
     .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+function publishedCopies(snapshot: ShopListingsSnapshot | undefined, handle: string) {
+  if (!snapshot || !Object.hasOwn(snapshot.listings, handle)) return [];
+  const listing = snapshot.listings[handle];
+  if (!listing) return [];
+  return [listing, ...(listing.history ?? (listing.previous ? [listing.previous] : []))]
+    .filter(({ html }) => html.trim())
+    .map(({ title, html }) => ({ title, html }));
+}
+
+function historicalTargets(snapshot: ShopListingsSnapshot | undefined) {
+  const targets = new Map<string, string[]>();
+  for (const [target, handles] of Object.entries(snapshot?.historical ?? {}).sort()) {
+    for (const handle of handles) {
+      const existing = targets.get(handle);
+      if (existing) existing.push(target);
+      else targets.set(handle, [target]);
+    }
+  }
+  return targets;
+}
+
+export function shopDescriptionChanges(previous: ShopListingsSnapshot | undefined, proposed: ShopListingsSnapshot) {
+  const previousTargets = historicalTargets(previous);
+  const proposedTargets = historicalTargets(proposed);
+  const handles = new Set([
+    ...Object.keys(previous?.listings ?? {}),
+    ...Object.keys(proposed.listings),
+    ...previousTargets.keys(),
+    ...proposedTargets.keys(),
+  ]);
+  const summarize = ({ title, html }: ShopListingCopy) => ({ title, text: descriptionText(html) });
+  const changes: ShopDescriptionChange[] = [];
+  for (const handle of [...handles].sort()) {
+    const before = publishedCopies(previous, handle);
+    const after = publishedCopies(proposed, handle);
+    const linksBefore = previousTargets.get(handle) ?? [];
+    const linksAfter = proposedTargets.get(handle) ?? [];
+    let copy: ShopDescriptionChange["copy"];
+    if (!isDeepStrictEqual(before, after)) {
+      const mismatch = before.findIndex((copy, index) => !isDeepStrictEqual(copy, after[index]));
+      const index = mismatch === -1 ? before.length : mismatch;
+      const oldCopy = before[index];
+      const newCopy = after[index];
+      copy = {
+        version: index === 0 ? "latest" : "history",
+        ...(oldCopy ? { before: summarize(oldCopy) } : {}),
+        ...(newCopy ? { after: summarize(newCopy) } : {}),
+      };
+    }
+    const links = isDeepStrictEqual(linksBefore, linksAfter) ? undefined : { before: linksBefore, after: linksAfter };
+    if (copy || links) changes.push({ handle, ...(copy ? { copy } : {}), ...(links ? { links } : {}) });
+  }
+  return changes;
 }
 
 const metadataFields = new Set(["requires_shipping", "option1", "option2", "option3", "taxable", "position", "vendor", "options"]);

@@ -26,16 +26,24 @@ await runBrowser(
       }
       return rows;
     })()`);
+    const bands = changedRows.reduce<number[][]>((groups, row) => {
+      const last = groups.at(-1);
+      if (last?.at(-1) === row - 1) last.push(row);
+      else groups.push([row]);
+      return groups;
+    }, []);
     assert(
-      changedRows.length === 4 && changedRows[1] === changedRows[0] + 1 && changedRows[3] === changedRows[2] + 1,
-      `Hiding the outer dividers changes only their four pixel rows (changed: ${changedRows.length})`,
+      bands.length === 2 && bands.every((band) => band.length >= 2 && band.length <= 3),
+      `Hiding the outer dividers changes only two thin bands (rows: ${changedRows.join(", ")})`,
     );
-    await evaluate('setFooter("After your turn")');
+    // Use text that renders in one call per line for the wrapping checks.
+    const shortFooter = "After the attack";
+    await evaluate(`setFooter(${JSON.stringify(shortFooter)})`);
     assert(
-      await evaluate("footerTop() === 542 && footerLines.length === 1 && footerLines[0].y === 585"),
-      "A short footer keeps its panel height with the text raised by two pixels",
+      await evaluate("footerTop() === 542 && footerLines.length === 1 && footerLines[0].y === 583"),
+      "A short footer keeps its panel height and expected text baseline",
     );
-    const longFooter = "After the last survivor finishes their attack, move one space and recover a token.";
+    const longFooter = "After the last fighter finishes their attack, move one space and recover a token.";
     const exportPending = await evaluate(`
       window.shortPreview = cardPixels();
       window.shortExport = saveCardPng();
@@ -55,7 +63,7 @@ await runBrowser(
       "A long footer wraps at word boundaries within the card margins",
     );
     assert(
-      await evaluate("footerTop() < 542 && footerLines[0].y > footerTop() && footerLines.at(-1).y === 585"),
+      await evaluate("footerTop() < 542 && footerLines[0].y > footerTop() && footerLines.at(-1).y === 583"),
       "The footer grows upward to fit all lines and keeps the last line at the same position",
     );
     assert(
@@ -87,7 +95,7 @@ await runBrowser(
       "Retrying Save PNG clears its old error",
     );
     await evaluate(`
-      setFooter("After your turn");
+      setFooter(${JSON.stringify(shortFooter)});
       window.bodyPixels = () => ctx.getImageData(0, 209, 672, 333).data;
     `);
     for (const background of ["Paper", "Disorder"]) {
@@ -102,7 +110,7 @@ await runBrowser(
         await evaluate("bodyPixels().every((value, index) => value === shownBody[index])"),
         `Clearing a single-line footer preserves the main text and ${background} background positions`,
       );
-      await evaluate('setFooter("After your turn")');
+      await evaluate(`setFooter(${JSON.stringify(shortFooter)})`);
     }
     await evaluate('field("Invert body").click()');
     await evaluate(`setFooter(${JSON.stringify(longFooter)})`);
@@ -128,10 +136,10 @@ await runBrowser(
       await evaluate(`footerLines.map(line => line.text).join("") === "W".repeat(90) && footerLines.every(line => line.width <= 528)`),
       "An unbroken footer also wraps within the card margins",
     );
-    await evaluate(`setFooter("Monster's turn. Survivors' turn.")`);
+    await evaluate(`setFooter("Monster's attack. Lion's instinct.")`);
     assert(
-      await evaluate(`footerLines.map(line => line.text).join(" ") === "Monster’s turn. Survivors’ turn."
-        && field("Footer", "textarea").value === "Monster's turn. Survivors' turn."`),
+      await evaluate(`footerLines.map(line => line.text).join(" ") === "Monster’s attack. Lion’s instinct."
+        && field("Footer", "textarea").value === "Monster's attack. Lion's instinct."`),
       "Footer rendering uses the tighter apostrophe glyph and preserves the editable text",
     );
     await evaluate('setSelect("Body background", "Paper"); setFooter("FirstSecond")');

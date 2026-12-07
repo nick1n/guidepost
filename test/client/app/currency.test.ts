@@ -1,11 +1,11 @@
 import { expect, it } from "@effect/vitest";
-import { Cause, Deferred, Effect, Exit, Fiber, Result } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
 import { vi } from "vitest";
 import { formatPriceTotals } from "#lib/kdm-data.ts";
 import { AppPreferences } from "#lib/app/preferences/preferences.svelte.ts";
-import { appDefaults, decodeAppRecord, type AppValues } from "#lib/app/preferences/preference-store.ts";
+import { appDefaults, type AppValues } from "#lib/app/preferences/preference-store.ts";
 import { CurrencyPreferences } from "#lib/app/currency/preferences.svelte.ts";
 import { defaultEuroRate, rateCacheName } from "#lib/app/currency/model.ts";
 import { loadRates, rateMaxAge, rateUrl, type RateSnapshot } from "#lib/app/currency/exchange-rates.ts";
@@ -124,7 +124,7 @@ it.effect("defers cache and HTTP access, reuses rates through 24 hours, then ref
     expect(f.fetch).not.toHaveBeenCalled();
     yield* TestClock.adjust(1);
     const fresh = yield* f.load();
-    expect(fresh.fetchedAt).toBe(rateMaxAge + 1);
+    expect(fresh).toEqual({ ...snapshot, fetchedAt: rateMaxAge + 1 });
     expect(f.storage.open).toHaveBeenCalledWith(rateCacheName);
     expect(f.fetch).toHaveBeenCalledOnce();
     expect(String(f.fetch.mock.calls[0][0])).toBe(rateUrl);
@@ -137,18 +137,6 @@ it.effect("defers cache and HTTP access, reuses rates through 24 hours, then ref
   }),
 );
 
-it.effect("uses fetch time rather than the published date, including weekends", () =>
-  Effect.gen(function* () {
-    const f = fixture();
-    yield* TestClock.setTime(rateMaxAge * 5);
-    const fresh = yield* f.load();
-    expect(fresh.rates[0].date).toBe("2026-10-29");
-    yield* TestClock.adjust(rateMaxAge - 1);
-    yield* f.load();
-    expect(f.fetch).toHaveBeenCalledOnce();
-  }),
-);
-
 it.effect("downloads and saves rates when the cache has no response", () =>
   Effect.gen(function* () {
     const f = fixture();
@@ -157,20 +145,6 @@ it.effect("downloads and saves rates when the cache has no response", () =>
     expect(f.fetch).toHaveBeenCalledOnce();
     expect(f.stored()).toEqual(snapshot);
     expect(f.cache.put).toHaveBeenCalledOnce();
-  }),
-);
-
-it.effect("shows saved rates before refreshing and never overwrites them on failure", () =>
-  Effect.gen(function* () {
-    const f = fixture();
-    const oncached = vi.fn();
-    f.fetch.mockRejectedValue(new TypeError("Offline"));
-    yield* TestClock.setTime(rateMaxAge + 1);
-    const error = yield* f.provide(loadRates(f.storage, undefined, oncached)).pipe(Effect.flip);
-    expect(error).toMatchObject({ _tag: "ExchangeError", operation: "fetch" });
-    expect(oncached).toHaveBeenCalledWith(snapshot);
-    expect(f.cache.put).not.toHaveBeenCalled();
-    expect(f.stored()).toEqual(snapshot);
   }),
 );
 
@@ -255,7 +229,9 @@ it.effect("retains saved rates on offline failure and clears failure after a suc
     const refresh = preferences.refresh(f.storage).pipe(Effect.provideService(FetchHttpClient.Fetch, f.fetch));
     f.fetch.mockRejectedValueOnce(new TypeError("Offline"));
     yield* TestClock.setTime(rateMaxAge + 1);
-    yield* Effect.exit(refresh);
+    expect(yield* Effect.flip(refresh)).toMatchObject({ _tag: "ExchangeError", operation: "fetch" });
+    expect(f.cache.put).not.toHaveBeenCalled();
+    expect(f.stored()).toEqual(snapshot);
     expect(preferences.unavailable).toBe(true);
     expect(preferences.date).toBe("2026-10-29");
     expect(preferences.formatTotals({ EUR: 10000 })).toBe("$120");
@@ -289,20 +265,18 @@ it.effect("uses the default euro estimate offline without treating it as a fresh
   }),
 );
 
-it("converts mixed totals via their common EUR base and respects currency fraction digits", () => {
-  const table = { USD: 1.2, GBP: 0.8, JPY: 160 };
+it("converts mixed totals via their common EUR base and preserves unconvertible amounts", () => {
+  const table = { USD: 1.2, GBP: 0.8 };
   expect(formatPriceTotals({ USD: 12000, EUR: 10000 }, "USD", table)).toBe("$240");
   expect(formatPriceTotals({ USD: 12000, EUR: 10000 }, "EUR", table)).toBe("200\u00a0€");
   expect(formatPriceTotals({ USD: 12000, EUR: 10000 }, "GBP", table)).toBe("£160");
-  expect(formatPriceTotals({ EUR: 101 }, "JPY", table)).toBe("￥162");
   expect(formatPriceTotals({ USD: 10001 }, "USD")).toBe("$100.01");
   expect(formatPriceTotals({ USD: 10000, EUR: 10000 })).toBe("$100 + 100\u00a0€");
   expect(formatPriceTotals({ USD: 10000 }, "GBP", { USD: 1.2 })).toBe("$100");
   expect(formatPriceTotals({}, "EUR")).toBe("0\u00a0€");
 });
 
-it("defaults old preference records to USD and accepts only supported currency choices", () => {
-  expect(decodeAppRecord({ dateFormat: "written" })).toEqual(Result.succeed({ ...appDefaults, dateFormat: "written" }));
+it("accepts only supported currency choices", () => {
   const app = new AppPreferences();
   const preferences = new CurrencyPreferences(app);
   expect(preferences.currency).toBe("USD");

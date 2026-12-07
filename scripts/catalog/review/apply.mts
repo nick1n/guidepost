@@ -12,14 +12,7 @@ export type { Review } from "./schema.mts";
 import { checkTags, organizeTags, sortCatalogTags } from "../tags.mts";
 import { organizeCatalog } from "../order.mts";
 import { captureInputs, digest } from "../inputs.mts";
-import {
-  buildShopListings,
-  captureShopListingOutput,
-  collectionShopListings,
-  mergeShopListings,
-  shopListingFiles,
-  syncShopDescriptionFlags,
-} from "../shop-listings.mts";
+import { buildShopListings, captureShopListingOutput, planShopListingPublication } from "../shop-listings.mts";
 
 export function reviewPath(root: string) {
   return join(catalogTemp(root), "reports/kdm-update-review.json");
@@ -47,27 +40,19 @@ export async function applyReview(review: Review, root: string, newsPath: string
   const monthly = review.monthly;
   const availability = monthly?.availability;
   if (monthly) catalog.shopUpdated = monthly.checkedAt.slice(0, 10);
-  const listingOutput = await captureShopListingOutput(root);
-  let savedListings = listingOutput.published;
+  const listingOutput = await captureShopListingOutput(root, monthly?.shopDescriptions?.baselineHash);
+  let observed: ReturnType<typeof buildShopListings> | undefined;
   if (monthly?.shopListingsRevision) {
     const listingPath = reviewShopListingsPath(root, monthly.shopListingsRevision);
     const listingText = await readOptional(listingPath);
     if (listingText === undefined) throw new Error("Prepared shop listings are missing; rerun catalog:update.");
-    const listings = buildShopListings(parseShopListingSources(listingText), monthly.checkedAt);
-    if (listings.revision !== monthly.shopListingsRevision) {
+    observed = buildShopListings(parseShopListingSources(listingText), monthly.checkedAt);
+    if (observed.revision !== monthly.shopListingsRevision) {
       throw new Error("Prepared shop listings changed after this review was created; rerun catalog:update.");
     }
     baselines.push({ path: listingPath, text: listingText, message: "Prepared shop listings changed; rerun catalog:update." });
-    savedListings = mergeShopListings(listings, savedListings);
   }
-  let listingFiles: ReturnType<typeof shopListingFiles> = [];
-  if (savedListings) {
-    const linked = collectionShopListings(savedListings, catalog, mappings);
-    syncShopDescriptionFlags(catalog, linked);
-    if (monthly?.shopListingsRevision || JSON.stringify(savedListings) !== JSON.stringify(linked)) {
-      listingFiles = shopListingFiles(root, linked, listingOutput.published);
-    }
-  }
+  const { files: listingFiles } = planShopListingPublication(root, catalog, mappings, listingOutput.published, observed);
   baselines.push(listingOutput.baseline);
   sortCatalogTags(catalog);
   organizeCatalog(catalog);

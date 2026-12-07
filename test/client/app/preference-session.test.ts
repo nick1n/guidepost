@@ -46,6 +46,7 @@ it.effect("keeps load and save errors distinct and only clears failed app fields
     yield* Effect.yieldNow;
     expect(preferences.dateFormat).toBe("written");
     expect(preferences.saveError).toBe(saveError.message);
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ kind: "error", message: saveError.message }));
     expect(preferences.hasPendingChanges).toBe(false);
     expect(yield* Queue.size(attempts)).toBe(0);
 

@@ -94,23 +94,23 @@ try {
           assert((await geometry()) === idle, `Successful retry clears feedback without moving controls at ${scenario}`);
           assert(await evaluate("window.retryTest.notices.length === 1"), `Successful retry does not announce a save at ${scenario}`);
           await saveScreenshot(`completed-${scenario}.png`);
-
-          // Test both outcomes after teardown. An interrupted adapter promise can settle either way.
-          for (const outcome of ["success", "failure"]) {
-            if (outcome === "failure") {
-              await send("Page.navigate", { url: origin });
-              await waitFor(`window.retryTest !== undefined && ${button} !== null`);
-            }
-            const notices = await evaluate<number>("window.retryTest.notices.length");
-            await evaluate(`${button}.click()`);
-            await waitFor(`${button}.disabled`);
-            await evaluate("window.retryTest.unmount()");
-            await waitFor("document.querySelector('main') === null");
-            await evaluate(`window.retryTest.finish('${outcome}')`);
-            await frames();
-            assert(await evaluate(`window.retryTest.notices.length === ${notices}`), `Unmount silences late ${outcome} at ${scenario}`);
-          }
         }
+      }
+
+      // An interrupted retry can settle either way, regardless of layout.
+      for (const outcome of ["success", "failure"]) {
+        if (outcome === "failure") {
+          await send("Page.navigate", { url: origin });
+          await waitFor(`window.retryTest !== undefined && ${button} !== null`);
+        }
+        const notices = await evaluate<number>("window.retryTest.notices.length");
+        await evaluate(`${button}.click()`);
+        await waitFor(`${button}.disabled`);
+        await evaluate("window.retryTest.unmount()");
+        await waitFor("document.querySelector('main') === null");
+        await evaluate(`window.retryTest.finish('${outcome}')`);
+        await frames();
+        assert(await evaluate(`window.retryTest.notices.length === ${notices}`), `Unmount silences late ${outcome}`);
       }
 
       for (const path of ["/kdm/collections", "/unknown-page"]) {

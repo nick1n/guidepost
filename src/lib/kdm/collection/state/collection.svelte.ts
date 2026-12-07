@@ -4,11 +4,12 @@ import { SvelteSet } from "svelte/reactivity";
 import { CollectionError } from "./collection-errors.ts";
 import { StoreError, type CollectionStore } from "./collection-store.ts";
 import { OptimisticStore } from "./optimistic-store.ts";
-import { acquisitionKey, coreSimKey, mergeSharedAcquisitions } from "./collection-identity.ts";
+import { acquisitionKey, mergeSharedAcquisitions } from "./collection-identity.ts";
 import { decodeBackup, encodeBackup, previewWorkbookRows, exportWorkbookRows, exportCollectionRows } from "./collection-transfer.ts";
-import type { Catalog, CollectionPatch, CollectionSnapshot, Currency, EntryState } from "#lib/types/index.ts";
+import { ownershipPatch, planOwnership } from "./ownership.ts";
+import type { Catalog, CollectionPatch, CollectionSnapshot, EntryState } from "#lib/types/index.ts";
 import { collectionKey, copyNumberMaximum, CopyNumberSchema, normalizeSnapshot, parseCollectionKey } from "#lib/types/collection.ts";
-import { reviewIndex, reviewEditions, reviewPrice, type CoverageStatus, type EditionSelection } from "#lib/catalog-view.ts";
+import { reviewIndex, reviewEditions, type EditionSelection } from "#lib/catalog-view.ts";
 
 type LoadStatus = "pending" | "ready" | "error";
 
@@ -48,18 +49,6 @@ function collectionNotReadyError(operation: CollectionError["operation"], itemId
   });
 }
 
-function acquiresContents(item: EditionSelection["item"] | undefined) {
-  return item?.category === "bundles" || item?.kind === "set";
-}
-
-function restoresCoverage({ covered, source, via }: CoverageStatus) {
-  return covered && !(source === "included" && via.some(({ item }) => acquiresContents(item)));
-}
-
-function ownershipPatch(owned: boolean): EntryState {
-  return owned ? { owned: true, wished: false, missing: false } : { owned: false, missing: false };
-}
-
 function decodeKey(key: string) {
   return Effect.fromResult(parseCollectionKey(key)).pipe(
     Effect.mapError(
@@ -72,6 +61,11 @@ function decodeKey(key: string) {
         }),
     ),
   );
+}
+
+function decodeOwnershipTarget(requestedKey: string) {
+  const key = acquisitionKey(requestedKey);
+  return Effect.map(decodeKey(key), ([itemId, editionId]) => ({ key, itemId, editionId }));
 }
 
 export class Collection {
@@ -102,15 +96,7 @@ export class Collection {
       0,
     ),
   );
-  readonly totals = $derived.by(() => {
-    const totals: Partial<Record<Currency, number>> = {};
-    for (const { item, edition } of this.owned) {
-      if (edition.includedOnly) continue;
-      const currency = item.currency ?? "USD";
-      totals[currency] = (totals[currency] ?? 0) + (reviewPrice(item, edition) ?? 0);
-    }
-    return totals;
-  });
+  readonly totals = $derived(this.catalog.collectionTotals(this.owned));
   readonly coverage = $derived(this.catalog.coverage(this.state));
   private catalogSource = $state.raw<Catalog>();
   private readonly catalogData: Catalog = $derived(
@@ -368,24 +354,9 @@ export class Collection {
     return this.setOwned(key, owned ?? !this.get(key).owned);
   });
 
-  private suppliedCoverage(key: string, itemId: string, editionId: string) {
-    const entry = this.get(key);
-    if (!entry.owned && !entry.missing) return this.coverage.edition(itemId, editionId);
-    const restored = { ...this.state, [key]: { ...entry, owned: false, missing: false } };
-    return this.catalog.coverage(restored).edition(itemId, editionId);
-  }
-
   toggleIncludedOwned = Effect.fn("Collection.toggleIncludedOwned")({ self: this }, function* (key: string, owned?: boolean) {
-    key = acquisitionKey(key);
-    const [itemId, editionId] = yield* decodeKey(key);
-    const shouldOwn = owned ?? !this.coverage.edition(itemId, editionId).covered;
-    const supplied = this.suppliedCoverage(key, itemId, editionId);
-    if (!shouldOwn) {
-      if (this.catalog.includedEditions(itemId, editionId).length)
-        return yield* this.setManyOwned([key], false, { keepMissing: supplied.covered });
-      return yield* this.commitMany({ [key]: { owned: false, missing: supplied.covered } });
-    }
-    return yield* restoresCoverage(supplied) ? this.setMissing(key, false) : this.setOwned(key, true);
+    const target = yield* decodeOwnershipTarget(key);
+    return yield* this.commitMany(planOwnership(this.catalog, this.state, { type: "toggle-included", target, owned }));
   });
 
   toggleWish = Effect.fn("Collection.toggleWish")({ self: this }, function (key: string) {
@@ -410,64 +381,16 @@ export class Collection {
     return yield* this.commitMany({ [acquisitionKey(key)]: { copyNumber } });
   });
 
-  setManyOwned = Effect.fn("Collection.setManyOwned")(
-    { self: this },
-    function* (requestedKeys: readonly string[], owned: boolean, { keepMissing = false, useCoverage = false } = {}) {
-      const keys = requestedKeys.map(acquisitionKey);
-      const patch: CollectionPatch = Object.fromEntries(keys.map((key) => [key, ownershipPatch(owned)]));
-      const removedContents: Record<string, { itemId: string; editionId: string }> = {};
-      for (const key of keys) {
-        const [itemId, editionId] = yield* decodeKey(key);
-        const item = this.catalog.byId.get(itemId);
-        const acquireIncluded = acquiresContents(item);
-        const children = this.catalog.includedEditions(itemId, editionId);
-        const entry = this.get(key);
-        if (useCoverage) {
-          if (!owned) removedContents[key] = { itemId, editionId };
-          else if (!entry.owned && restoresCoverage(this.suppliedCoverage(key, itemId, editionId))) {
-            patch[key] = { missing: false, wished: false };
-            continue;
-          }
-        }
-        // Bundles also record nested contents as owned, so blocking the expansion alone leaves those records active.
-        let bundledContents = false;
-        if (children.length && (!owned || entry.missing)) {
-          const coverage = entry.missing ? this.catalog.coverage({ ...this.state, [key]: { ...entry, missing: false } }) : this.coverage;
-          const source = coverage.edition(itemId, editionId);
-          bundledContents =
-            (source.source === "owned" || source.source === "included") &&
-            source.via.some(({ item, edition }) => acquiresContents(item) && collectionKey(item.id, edition.id) !== key);
-          if (!owned && (bundledContents || keepMissing)) patch[key] = { ...patch[key], missing: true };
-        }
-        for (const child of children) {
-          const childKey = acquisitionKey(collectionKey(child.item.id, child.edition.id));
-          if (!owned) {
-            // Removing another key's included access cannot remove a recorded Digital Dwelling Key purchase.
-            if (childKey === coreSimKey && !acquireIncluded && this.get(childKey).owned) continue;
-            patch[childKey] = ownershipPatch(false);
-            removedContents[childKey] = { itemId: child.item.id, editionId: child.edition.id };
-          } else if (acquireIncluded || bundledContents) patch[childKey] = ownershipPatch(true);
-          else if (owned && this.get(childKey).missing) patch[childKey] = { ...patch[childKey], missing: false };
-        }
-      }
-      const removed = Object.entries(removedContents);
-      if (removed.length) {
-        const projected = { ...this.state };
-        for (const [key, fields] of Object.entries(patch)) projected[key] = { ...projected[key], ...fields };
-        const coverage = this.catalog.coverage(projected);
-        for (const [key, { itemId, editionId }] of removed) {
-          if (coverage.edition(itemId, editionId).covered) patch[key] = { ...patch[key], missing: true };
-        }
-      }
-      return yield* this.commitMany(patch);
-    },
-  );
+  setManyOwned = Effect.fn("Collection.setManyOwned")({ self: this }, function* (requestedKeys: readonly string[], owned: boolean) {
+    const targets = yield* Effect.forEach(requestedKeys, decodeOwnershipTarget);
+    return yield* this.commitMany(planOwnership(this.catalog, this.state, { type: "set-acquisitions", targets, owned }));
+  });
 
   setEditionsOwned = Effect.fn("Collection.setEditionsOwned")(
     { self: this },
-    function (targets: readonly EditionSelection[], owned: boolean) {
-      const keys = this.catalog.ownershipKeys(targets);
-      return this.setManyOwned(keys, owned, { useCoverage: true });
+    function* (selections: readonly EditionSelection[], owned: boolean) {
+      const targets = yield* Effect.forEach(this.catalog.ownershipKeys(selections), decodeOwnershipTarget);
+      return yield* this.commitMany(planOwnership(this.catalog, this.state, { type: "set-edition-coverage", targets, owned }));
     },
   );
 

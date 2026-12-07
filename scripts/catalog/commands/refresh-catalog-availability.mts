@@ -11,14 +11,7 @@ import { readSnapshot, type SnapshotOptions } from "../snapshot.mts";
 import { validateCatalog } from "../validate.mts";
 import type { Catalog } from "../types.mts";
 import { captureMappings, captureWorkbookInputs } from "../inputs.mts";
-import {
-  buildShopListings,
-  captureShopListingOutput,
-  collectionShopListings,
-  mergeShopListings,
-  shopListingFiles,
-  syncShopDescriptionFlags,
-} from "../shop-listings.mts";
+import { buildShopListings, captureShopListingOutput, planShopListingPublication } from "../shop-listings.mts";
 
 export async function refreshAvailability(options: SnapshotOptions = {}) {
   options.signal?.throwIfAborted();
@@ -37,16 +30,20 @@ export async function refreshAvailability(options: SnapshotOptions = {}) {
   const offline = options.offline !== false;
   const { products, checkedAt, files, baselines, pages, folder } = await readSnapshot(options);
   const result = availabilityFromUrls(catalog, products, checkedAt.slice(0, 10), mappingInput.mappings);
-  const merged = mergeShopListings(buildShopListings(products, checkedAt), listingOutput.published);
-  const listings = collectionShopListings(merged, catalog, mappingInput.mappings);
-  const flagsChanged = syncShopDescriptionFlags(catalog, listings);
+  const { files: listingFiles, flagsChanged } = planShopListingPublication(
+    root,
+    catalog,
+    mappingInput.mappings,
+    listingOutput.published,
+    buildShopListings(products, checkedAt),
+  );
   const organizedCatalog = organizeCatalog(catalog);
   await validateCatalog(organizedCatalog, schemaPath);
   const reportPath = join(catalogTemp(root), "reports/availability-refresh.json");
   await publishFiles(
     [
       ...files,
-      ...shopListingFiles(root, listings, listingOutput.published),
+      ...listingFiles,
       ...(result.changed || result.shopChanged || result.tagsChanged || flagsChanged || catalog.shopUpdated !== previousShopUpdated
         ? [{ path, json: organizedCatalog }]
         : []),

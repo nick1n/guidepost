@@ -36,8 +36,10 @@ which restarts monitoring after retry and keeps the subscription active during n
 or another owner's collection.
 
 The root layout provides one `Collection` per app instance through Svelte context. It owns commands, derived totals and coverage,
-load/save errors, and pending-write status. Ownership commands record acquisitions; included content coverage is derived. Collection value sums catalog
-prices of directly owned products, excluding included-only components.
+load/save errors, and pending-write status. Ownership commands record acquisitions; included content coverage is derived. Collection value sums the
+catalog prices of recorded acquisitions, excluding included-only components. A priced bundle or named set also excludes its exact included editions,
+including nested contents, from the sum. The snapshot stores one ownership flag per edition, so the total treats matching ownership records as part of
+the bundle or set. If the parent has no catalog price, recorded contents can contribute their own prices.
 
 The Digital Dwelling Key and Core Sim are two views of one acquisition. Collection commands save that acquisition under
 `core / sim` and show the same state in both cards. Loads and imports accept either key and preserve ownership if either record
@@ -183,6 +185,11 @@ the exact catalog edition. Card ownership buttons and browsing filters use cover
 value use recorded purchases. Coverage comes from acquisitions, inclusions, equivalences, and `completedBy` recipes.
 Each recipe requires all references; alternatives are independent. Inclusion lists may be partial, so progress counts only
 listed contents.
+
+The [ownership planner](../src/lib/kdm/collection/state/ownership.ts) takes validated edition targets, the catalog index,
+and the current optimistic snapshot. It produces one field patch for each acquisition or coverage command. The planner
+checks remaining coverage against the complete patch before adding missing overrides for removed descendants.
+`Collection` runs the planner when the command Effect executes and submits the patch through the optimistic store.
 
 Product ownership commands clear the product's missing override. Checking also clears its wish and exact included
 descendants' missing overrides in one save. For bundles and named sets (`kind: "set"`), checking also records ownership of the exact included editions, including nested

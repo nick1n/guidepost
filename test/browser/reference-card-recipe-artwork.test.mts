@@ -100,6 +100,10 @@ try {
       await waitFor(ready);
       assert((await evaluate(requests)) === 1, "Selecting a recipe background reuses the artwork request");
       assert(await evaluate(previewHasPixels), "The warmed artwork renders the recipe preview");
+
+      await evaluate('setSelect("Body background", "screaming-nukealope")');
+      await frames();
+      assert((await evaluate(requests)) === 1, "Changing recipe backgrounds reuses the loaded atlas");
     },
   );
 } finally {

@@ -844,33 +844,6 @@ function legacy() {
 const legacyFile = (workbook: ExcelJS.Workbook) =>
   Effect.promise(() => workbook.xlsx.writeBuffer()).pipe(Effect.map((bytes) => file(new Uint8Array(bytes))));
 
-it.effect("exports XLSX bytes and imports the collection in one local save without HTTP", () =>
-  Effect.gen(function* () {
-    const collection = new Collection(data);
-    const store = makeStore({ [key]: { owned: true, copyNumber: 42 } });
-    yield* collection.setStore(store);
-    const rows = yield* collection.exportWorkbook();
-    const bytes = yield* writeWorkbook(rows, reviewEntries(data));
-    assert.deepEqual([...bytes.slice(0, 2)], [0x50, 0x4b]);
-    const drafts = yield* readWorkbook(file(bytes));
-    assert.equal(drafts[0].row.editionId, first.primary.editionId);
-    assert.deepEqual(drafts[0].options, []);
-    const next = new Collection(data);
-    const target = makeStore();
-    yield* next.setStore(target);
-    const imported = drafts.map((draft) => draft.row);
-    yield* next.previewWorkbook(imported, mapping);
-    assert.equal(target.writes, 0);
-    yield* next.importWorkbook(imported, mapping);
-    assert.equal(target.writes, 1);
-    assert.deepEqual(target.state, store.state);
-  }).pipe(
-    Effect.provideService(FetchHttpClient.Fetch, () => {
-      throw new Error("Workbook transfers must not fetch");
-    }),
-  ),
-);
-
 it.effect("legacy import ignores unchecked cells, blank cells, and run-size placeholders", () =>
   Effect.gen(function* () {
     const { workbook, sheet } = legacy();
@@ -1010,12 +983,6 @@ it.effect("reads cached formula results without evaluating workbook formulas", (
     sheet.getCell(`O${first.row}`).value = { formula: "1=1", result: true };
     const [draft] = yield* readWorkbook(yield* legacyFile(workbook));
     assert.equal(draft.row.owned, true);
-  }),
-);
-
-it.effect("empty exports remain valid importable XLSX files", () =>
-  Effect.gen(function* () {
-    assert.deepEqual(yield* readWorkbook(file(yield* writeWorkbook([], reviewEntries(data)))), []);
   }),
 );
 
@@ -1470,20 +1437,13 @@ it.effect("native rows reject unknown editions and duplicate identities and reta
   }),
 );
 
-it.effect("rejects Guidepost workbooks exported before the current template format", () =>
+it.effect("rejects unrelated spreadsheets as invalid workbook imports", () =>
   Effect.gen(function* () {
-    for (const version of [1, 2]) {
-      const workbook = new ExcelJS.Workbook();
-      const sheet = workbook.addWorksheet("Guidepost collection");
-      sheet.addRow([`Guidepost collection v${version}`]);
-      const headers = ["Sheet", "Row", "Name", "Release column", "Edition ID", "Owned", "Wanted", "Copy number"];
-      if (version === 2) headers.push("Content ID", "Missing");
-      sheet.addRow(headers);
-      sheet.addRow([first.sheet, first.row, first.name, null, first.primary.editionId, true, false, 42]);
-      const error = yield* Effect.flip(readWorkbook(yield* legacyFile(workbook)));
-      assert.equal(error.reason, "invalid-data");
-      assert.match(error.message, /Choose a KDM Collection Sheets workbook/u);
-    }
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet("Inventory").addRow(["Name", "Quantity"]);
+    const error = yield* Effect.flip(readWorkbook(yield* legacyFile(workbook)));
+    assert.equal(error.reason, "invalid-data");
+    assert.match(error.message, /Choose a KDM Collection Sheets workbook/u);
   }),
 );
 

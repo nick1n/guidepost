@@ -1,10 +1,11 @@
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { prepareUpdate, summarizeReview } from "#scripts/catalog/review/prepare.mts";
 import { applyReview, reviewShopListingsPath, type Review } from "#scripts/catalog/review/apply.mts";
 import { parseReview } from "#scripts/catalog/review/schema.mts";
+import { renderReviewHtml } from "#scripts/catalog/review/html.mts";
 import { itemDifferences } from "#scripts/catalog/review/details.mts";
 import { shopProduct } from "#scripts/catalog/shop.mts";
 import type { Evidence, Item } from "#scripts/catalog/types.mts";
@@ -16,6 +17,7 @@ vi.mock("node:fs/promises", async (original) => {
 const actualFs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
 const roots: string[] = [];
 afterEach(async () => {
+  vi.useRealTimers();
   vi.mocked(rename).mockReset().mockImplementation(actualFs.rename);
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
@@ -163,6 +165,75 @@ it("requires a fresh monthly review if the staged listing copy changes before pu
   await expect(readFile(join(f.catalog, "shop-listing-descriptions.json"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
 });
 
+it("reviews and applies description changes without catalog item changes", async () => {
+  const f = await fixture();
+  const news = join(f.news, "shop-links.json");
+  const descriptions = join(f.catalog, "shop-listing-descriptions.json");
+  let copy = "<p>Original copy</p>";
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-01T00:00:00Z"));
+  f.client.get = async (url) => ({
+    url,
+    checkedAt: new Date().toISOString(),
+    data: { products: url.endsWith("page=1") ? [{ ...product(), body_html: copy }] : [] },
+  });
+  const first = await prepareUpdate(f.options);
+  expect(renderReviewHtml(first.review)).toContain("Description added");
+  await applyReview(first.review, f.catalog, news);
+  const published = JSON.parse(await readFile(descriptions, "utf8"));
+  published.listings.orphan = { title: "Orphan", html: "<p>Unlinked copy</p>" };
+  published.listings["preorder-example"] = { title: "Preorder Example", html: "<p>Saved preorder copy</p>" };
+  published.historical = { "old-target": ["preorder-example"] };
+  const previous = JSON.stringify(published);
+  await writeFile(descriptions, previous, "utf8");
+
+  copy = "<p>New copy &lt;sample&gt;</p>";
+  vi.setSystemTime(new Date("2026-11-01T00:00:00Z"));
+  const staged = await prepareUpdate(f.options);
+  const review = parseReview(await readFile(staged.path, "utf8"));
+  expect(review.changes).toEqual([]);
+  const html = renderReviewHtml(review);
+  expect(html).toContain("Shop description changes");
+  expect(html).toContain("Description changed");
+  expect(html).toContain("Original copy");
+  expect(html).toContain("New copy &lt;sample&gt;");
+  expect(html).toContain("Description removed");
+  expect(html).toContain("Unlinked copy");
+  expect(html).toContain("Historical links changed");
+  expect(html).toContain("old-target");
+  expect(html).not.toContain("No individual decisions need review.");
+  expect(await readFile(descriptions, "utf8")).toBe(previous);
+
+  await applyReview(review, f.catalog, news);
+  const saved = JSON.parse(await readFile(descriptions, "utf8"));
+  expect(saved.listings.example.html).toBe(copy);
+  expect(saved.listings.example.history).toEqual([{ title: "Example", html: "<p>Original copy</p>", capturedOn: "2026-10-01" }]);
+  expect(saved.historical).toEqual({ example: ["preorder-example"] });
+  expect(saved.listings).not.toHaveProperty("orphan");
+  const archiveFolder = join(f.root, "local-data/kdm-catalog/archives");
+  const archive = (await readdir(archiveFolder)).find((name) => name.startsWith("unlinked-shop-listings-"));
+  expect(JSON.parse(await readFile(join(archiveFolder, archive!), "utf8")).listings).toEqual({ orphan: published.listings.orphan });
+
+  vi.setSystemTime(new Date("2026-12-01T00:00:00Z"));
+  const repeated = await prepareUpdate(f.options);
+  expect(repeated.review.monthly.shopDescriptions.changes).toEqual([]);
+  expect(renderReviewHtml(repeated.review)).not.toContain("Shop description changes");
+});
+
+it("rejects a staged review if the published descriptions change afterward", async () => {
+  const f = await fixture();
+  const { review } = await prepareUpdate(f.options);
+  const descriptions = join(f.catalog, "shop-listing-descriptions.json");
+  const changed = JSON.stringify({ capturedOn: "2026-10-01", listings: { example: { title: "Example", html: "Later copy" } } });
+  await writeFile(descriptions, changed, "utf8");
+  await expect(applyReview(review, f.catalog, join(f.news, "shop-links.json"))).rejects.toThrow(
+    "Published shop listings changed after this review was created; regenerate the review.",
+  );
+  expect(await readFile(descriptions, "utf8")).toBe(changed);
+  expect(await readFile(join(f.catalog, "data.json"), "utf8")).toBe(f.original);
+  expect(await readFile(f.imports, "utf8")).toBe("{}");
+});
+
 it("keeps warning output bounded and deduplicated without changing the review", async () => {
   const f = await fixture();
   const { review } = await prepareUpdate(f.options);
@@ -207,10 +278,13 @@ it("keeps only relevant products and applies the reviewed stock changes without 
   await applyReview(review, f.catalog, join(f.news, "shop-links.json"));
   const saved = JSON.parse(await readFile(join(f.catalog, "data.json"), "utf8"));
   expect(saved.content.example).toEqual(review.changes[0]?.after);
+  const imports = await readFile(f.imports, "utf8");
   const repeated = await prepareUpdate(f.options);
+  expect(repeated.announcements).toBe(0);
   expect(repeated.review.changes).toEqual([]);
   expect(repeated.review).not.toHaveProperty("sources");
   expect(repeated.review.monthly.posts).toEqual({});
+  expect(await readFile(f.imports, "utf8")).toBe(imports);
 });
 
 it("includes stock-only changes in the review and applies exactly the reviewed item", async () => {
@@ -237,6 +311,7 @@ it("includes stock-only changes in the review and applies exactly the reviewed i
   });
   expect(change.after.editions?.[0]?.shop).toBe("out-of-stock");
   expect(review.monthly?.availability.changed).toBe(1);
+  expect(renderReviewHtml(review)).not.toContain("Shop description changes");
   await applyReview(review, f.catalog, join(f.news, "shop-links.json"));
   const saved = JSON.parse(await readFile(join(f.catalog, "data.json"), "utf8"));
   expect(saved.content.example).toEqual(change.after);
@@ -343,17 +418,6 @@ it("rejects malformed mapping fields before news or shop requests", async () => 
   expect(download).not.toHaveBeenCalled();
   expect(f.pages).toEqual([]);
   await expect(readFile(join(f.news, "shop-links.json"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
-});
-
-it("preserves valid unchanged ledger hashes and skips their announcements", async () => {
-  const f = await fixture();
-  const first = await prepareUpdate(f.options);
-  const text = JSON.stringify(first.review.monthly.posts);
-  await writeFile(f.imports, text);
-  const repeated = await prepareUpdate(f.options);
-  expect(repeated.announcements).toBe(0);
-  expect(repeated.review.monthly.posts).toEqual({});
-  expect(await readFile(f.imports, "utf8")).toBe(text);
 });
 
 it("discovers snapshot-only unknown physical and Sim listings without individual requests", async () => {
@@ -471,6 +535,7 @@ it.each(["catalog", "news", "mappings", "imports"] as const)("rejects stale %s i
         : (await readFile(path, "utf8")) + " ";
   await writeFile(path, changed);
   await expect(applyReview(review, f.catalog, join(f.news, "shop-links.json"))).rejects.toThrow(/changed/i);
+  expect(await readFile(path, "utf8")).toBe(changed);
   expect(await readFile(f.imports, "utf8")).toBe(input === "imports" ? changed : "{}");
 });
 

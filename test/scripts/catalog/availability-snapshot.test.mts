@@ -196,17 +196,19 @@ it("retains all dated descriptions through removal, empty responses, and a retur
   });
 });
 
-it("explicit fetch requests only pages one and two and refreshes those caches", async () => {
-  await fixture(async ({ catalog, folder }) => {
+it("publishes two raw pages and updates stock when only page one is full", async () => {
+  await fixture(async ({ catalog, folder, original }) => {
     const urls: string[] = [];
     const soldOut = { ...product, variants: product.variants.map((variant) => ({ ...variant, available: false })) };
-    await refreshAvailability({
+    const pageOne = [soldOut, ...Array.from({ length: 249 }, (_, index) => ({ ...product, id: index + 2, handle: "first-" + index }))];
+    const pageTwo = [{ ...product, id: 251, handle: "last" }];
+    const result = await refreshAvailability({
       catalog,
       offline: false,
       client: {
         get: async (url) => {
           urls.push(url);
-          return { url, checkedAt: "2026-10-15T00:00:00.000Z", data: { products: urls.length === 1 ? [soldOut] : [] } };
+          return { url, checkedAt: "2026-10-15T00:00:00.000Z", data: { products: urls.length === 1 ? pageOne : pageTwo } };
         },
       },
     });
@@ -214,9 +216,15 @@ it("explicit fetch requests only pages one and two and refreshes those caches", 
       "https://shop.kingdomdeath.com/products.json?limit=250&page=1",
       "https://shop.kingdomdeath.com/products.json?limit=250&page=2",
     ]);
-    expect(JSON.parse(await readFile(join(folder, "products-page-1.json"), "utf8")).products).toEqual([soldOut]);
-    expect(JSON.parse(await readFile(join(folder, "products-page-2.json"), "utf8")).products).toEqual([]);
-    expect(JSON.parse(await readFile(catalog, "utf8")).content.example.editions[1].shop).toBe("out-of-stock");
+    expect(result.pages).toBe(2);
+    expect(result.available).toBe(0);
+    expect(JSON.parse(await readFile(join(folder, "products-page-1.json"), "utf8")).products).toEqual(pageOne);
+    expect(JSON.parse(await readFile(join(folder, "products-page-2.json"), "utf8")).products).toEqual(pageTwo);
+    const saved = JSON.parse(await readFile(catalog, "utf8"));
+    expect(saved.content.example.editions).toEqual(
+      JSON.parse(original).content.example.editions.map((edition: object) => ({ ...edition, shop: "out-of-stock" })),
+    );
+    expect(saved.shopUpdated).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });
 

@@ -1,4 +1,6 @@
 import data from "#static/kdm/catalog/data.json" with { type: "json" };
+import { reviewIndex } from "#lib/catalog-view.ts";
+import type { Catalog } from "#lib/types/index.ts";
 import { runBrowser } from "../support/harness.mts";
 
 type StoredRow = { contentId: string; state: { owned?: boolean } };
@@ -66,7 +68,6 @@ await runBrowser(
       "parseFloat(document.querySelector('input[aria-label=\"Have Kingdom Death: Monster, 1.3\"]').closest('.edition').style.getPropertyValue('--ownership-progress'))",
     );
     assert(typeof partial === "number" && partial > 0 && partial < 100, "Other editions count only matching contents toward progress");
-    await progress("Have Kingdom Death: Monster, 1.3", partial);
     assert(
       await evaluate("document.querySelector('.edition-detail:not(.inactive) details.contents').open"),
       "Included contents stay open when editions change",
@@ -107,12 +108,12 @@ await runBrowser(
     );
     await send("Emulation.setEmulatedMedia", { features: [] });
     await activate("View Kingdom Death: Monster, 1.6, includes gameplay");
+    const includedCount = reviewIndex(data as Catalog).includedEditions("core", "1-6", false).length;
+    const contentsSummary = "document.querySelector('.edition-detail:not(.inactive) .contents > summary .detail')";
     const butcherWishVisible = `getComputedStyle(document.querySelector('.edition-detail:not(.inactive) .wish[aria-label="Wishlist Butcher, Plastic"]')).visibility === 'visible'`;
     assert(!(await evaluate(butcherWishVisible)), "The wishlist heart is hidden when the core box supplies Butcher");
     await activate("Mark Butcher, Plastic missing");
-    await waitFor(
-      "document.querySelector('.edition-detail:not(.inactive) .contents > summary .detail').textContent.includes('19 of 20 owned')",
-    );
+    await waitFor(`${contentsSummary}?.textContent === '${includedCount - 1} of ${includedCount} owned'`);
     assert(await evaluate(butcherWishVisible), "The wishlist heart returns when Butcher is marked missing");
     assert(
       await evaluate("document.querySelector('input[aria-label=\"Remove ownership of Kingdom Death: Monster, 1.6\"]').checked"),
@@ -122,7 +123,7 @@ await runBrowser(
     await waitFor(`${coreBadge}.classList.contains('partial') && ${coreBadge}.getAttribute('aria-pressed') === 'true'`);
     await activate("Remove ownership of Kingdom Death: Monster, 1.6");
     await activate("Have Kingdom Death: Monster, 1.6");
-    await waitFor("document.querySelector('.edition-detail:not(.inactive) .contents > summary .detail').textContent.includes('20 of 20')");
+    await waitFor(`${contentsSummary}?.textContent === '${includedCount} of ${includedCount} owned'`);
     assert(!(await evaluate(butcherWishVisible)), "The wishlist heart is hidden again when coverage is restored");
     await waitFor(`!${coreBadge}.classList.contains('partial')`);
     let saved = await savedRows((rows) => rows.length === 1 && rows[0].contentId === "core" && rows[0].state.owned);

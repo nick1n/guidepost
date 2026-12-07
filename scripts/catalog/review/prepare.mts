@@ -15,9 +15,9 @@ import { catalogData } from "../paths.mts";
 import { reviewPath, reviewShopListingsPath, type Review } from "./apply.mts";
 import { CatalogInputError, hash } from "./schema.mts";
 import { captureInputs, digest } from "../inputs.mts";
-import { itemDifferences, listingDetails, resolutionDetails, type Difference, type Listing } from "./details.mts";
+import { itemDifferences, listingDetails, resolutionDetails, shopDescriptionChanges, type Difference, type Listing } from "./details.mts";
 import type { Evidence } from "../types.mts";
-import { buildShopListings } from "../shop-listings.mts";
+import { buildShopListings, captureShopListingOutput, planShopListingPublication } from "../shop-listings.mts";
 
 const importsSchema = Schema.Record(Schema.String, hash);
 
@@ -37,7 +37,10 @@ type Options = {
 export async function prepareUpdate(options: Options = {}) {
   options.signal?.throwIfAborted();
   const root = options.catalog ?? "static/kdm/catalog";
-  const { catalog: before, mappings, master, sources, baselines } = await captureInputs(root);
+  const [{ catalog: before, mappings, master, sources, baselines }, listingOutput] = await Promise.all([
+    captureInputs(root),
+    captureShopListingOutput(root),
+  ]);
   const importsPath = join(catalogData(root), "news-imports.json");
   const importsText = await readOptional(importsPath);
   let imported: Record<string, string>;
@@ -67,7 +70,8 @@ export async function prepareUpdate(options: Options = {}) {
     options.client ?? new ShopClient({ cache: options.cache, refresh: options.fetch, offline: !options.fetch, signal: options.signal });
   const snapshot = await readSnapshot({ catalog: sources.catalog.path, offline: !options.fetch, signal: options.signal, client });
   const listingSources = snapshot.products.map(({ handle, title, description }) => ({ handle, title, description }));
-  const shopListingsRevision = buildShopListings(listingSources, snapshot.checkedAt).revision;
+  const observedListings = buildShopListings(listingSources, snapshot.checkedAt);
+  const { revision: shopListingsRevision } = observedListings;
   const evidence = new Map<string, Evidence>();
   const excluded: { handle: string; reason: string }[] = [];
   for (const product of snapshot.products) {
@@ -100,6 +104,7 @@ export async function prepareUpdate(options: Options = {}) {
   const plan = planUpdate(before, [...evidence.values()], mappings, news.links, master.tags);
   const preview = plan.catalog;
   const availability = availabilityFromUrls(preview, snapshot.products, snapshot.checkedAt.slice(0, 10), mappings);
+  const { snapshot: publishedListings } = planShopListingPublication(root, preview, mappings, listingOutput.published, observedListings);
   organizeCatalog(preview);
   const validation = await validateCatalog(preview, sources.schema.path);
   const changes = catalogChanges(before, preview);
@@ -144,6 +149,10 @@ export async function prepareUpdate(options: Options = {}) {
       importsHash: importsText === undefined ? null : digest(importsText),
       checkedAt: snapshot.checkedAt,
       shopListingsRevision,
+      shopDescriptions: {
+        baselineHash: listingOutput.hash,
+        changes: publishedListings ? shopDescriptionChanges(listingOutput.published, publishedListings) : [],
+      },
     },
   } satisfies Review;
   const target = reviewPath(root);
@@ -153,6 +162,7 @@ export async function prepareUpdate(options: Options = {}) {
       signal: options.signal,
       baselines: [
         ...baselines,
+        listingOutput.baseline,
         { path: newsPath, text: newsText, message: "News changed during preparation; rerun catalog:update." },
         { path: importsPath, text: importsText, message: "Import history changed during preparation; rerun catalog:update." },
         ...snapshot.baselines,
@@ -199,6 +209,8 @@ export function summarizeReview(review: Review) {
     const { changed, shopChanged } = review.monthly.availability;
     lines.push(`${changed} availability changes; ${shopChanged} stock changes from the captured snapshot (${review.monthly.checkedAt}).`);
   }
+  const descriptionChanges = review.monthly?.shopDescriptions?.changes.length;
+  if (descriptionChanges) lines.push(`${pluralize(descriptionChanges, "shop description change")}.`);
   for (const change of review.changes) {
     const added = change.differences.some(({ field, change }) => field === "item" && change === "added");
     const detail = added ? "" : changedFields(change.differences);

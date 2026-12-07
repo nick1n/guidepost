@@ -1,5 +1,5 @@
 import { editionGameplay, editionMaterials } from "./kdm-data.ts";
-import { catalogCategories, type Catalog, type Edition, type Item } from "#lib/types/index.ts";
+import { catalogCategories, type Catalog, type Currency, type Edition, type Item } from "#lib/types/index.ts";
 import { collectionKey, type CollectionSnapshot } from "#lib/types/collection.ts";
 import { acquisitionKey } from "#lib/kdm/collection/state/collection-identity.ts";
 
@@ -82,6 +82,10 @@ export function reviewPrice(item: Item, edition: Edition) {
   if (edition.prices?.length) return Math.max(...edition.prices);
   // Item-level prices belong to synthetic editions, not to unpriced selectable releases.
   return ["item", "bundle"].includes(edition.id) ? item.price : undefined;
+}
+
+export function recordsIncludedOwnership(item: CatalogEntry | undefined) {
+  return item?.category === "bundles" || item?.kind === "set";
 }
 
 export function reviewEditions(item: Item & { category?: string }): Edition[] {
@@ -336,6 +340,26 @@ function indexRelationships(entries: readonly CatalogEntry[], byId: ReadonlyMap<
     return [...new Set(targets.map(({ item, edition }) => collectionKey(item.id, edition.id)))];
   }
 
+  function collectionTotals(owned: readonly EditionSelection[]) {
+    const pricedContents = new Set<string>();
+    for (const { item, edition } of owned) {
+      if (!recordsIncludedOwnership(item) || reviewPrice(item, edition) === undefined) continue;
+      const parentKey = acquisitionKey(collectionKey(item.id, edition.id));
+      for (const child of includedEditions(item.id, edition.id)) {
+        const key = acquisitionKey(collectionKey(child.item.id, child.edition.id));
+        if (key !== parentKey) pricedContents.add(key);
+      }
+    }
+
+    const totals: Partial<Record<Currency, number>> = {};
+    for (const { item, edition } of owned) {
+      if (edition.includedOnly || pricedContents.has(collectionKey(item.id, edition.id))) continue;
+      const currency = item.currency ?? "USD";
+      totals[currency] = (totals[currency] ?? 0) + (reviewPrice(item, edition) ?? 0);
+    }
+    return totals;
+  }
+
   let coverageGraph: ReturnType<typeof indexCoverage> | undefined;
   function getCoverageGraph() {
     return (coverageGraph ??= indexCoverage(entries, includedEditions));
@@ -401,6 +425,7 @@ function indexRelationships(entries: readonly CatalogEntry[], byId: ReadonlyMap<
     includedOnlyDetails,
     bundlePricing,
     ownershipKeys,
+    collectionTotals,
     coverage,
   };
 }

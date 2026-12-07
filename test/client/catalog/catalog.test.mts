@@ -1000,34 +1000,6 @@ describe("review catalog facts", () => {
     expect(data.bundles.set.editions).toBeUndefined();
   });
 
-  it("keeps shared shop metadata out of catalog categories and indexes", () => {
-    const data: Catalog = {
-      shopUpdated: "2026-10-06",
-      content: {
-        model: {
-          name: "Model",
-          tags: [],
-          handle: "model",
-          editions: [
-            {
-              id: "plastic",
-              label: "Plastic",
-              format: "physical",
-              shop: "out-of-stock",
-            },
-          ],
-        },
-      },
-      accessories: {},
-      homebrew: {},
-      "included-only": {},
-      bundles: {},
-    };
-    expect(reviewEntries(data).map(({ id, category }) => ({ id, category }))).toEqual([{ id: "model", category: "content" }]);
-    expect([...reviewIndex(data).byCategory.keys()]).toEqual(["content"]);
-    expect(data.shopUpdated).toBe("2026-10-06");
-  });
-
   it("iterates only known categories in the catalog display order", () => {
     const data: Catalog & { futureMetadata: { importedAt: string } } = {
       content: { model: { name: "Model", tags: [] } },
@@ -1045,6 +1017,8 @@ describe("review catalog facts", () => {
       ["component", "included-only"],
       ["shirt", "accessories"],
     ]);
+    expect([...reviewIndex(data).byCategory.keys()]).toEqual(["content", "bundles", "homebrew", "included-only", "accessories"]);
+    expect(data.shopUpdated).toBe("2026-10-06");
   });
 });
 

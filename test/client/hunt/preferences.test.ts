@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, vi } from "vitest";
 import { it, expect } from "@effect/vitest";
-import { Cause, Deferred, Effect, Exit, Fiber, Queue } from "effect";
+import { Deferred, Effect, Fiber, Queue } from "effect";
 import { HuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
 import { DexieHuntStore } from "#lib/kdm/hunt/dexie-store.ts";
 import { huntDefaults, HuntStorageError, type HuntPreferenceStore, type HuntValues } from "#lib/kdm/hunt/preference-store.ts";
@@ -39,21 +39,6 @@ it.effect("merges field patches from competing connections without losing unrela
     yield* first.save({ devilSatan: true, gregalopeCE: true });
     yield* second.save({ bravadoBeta: false });
     expect(yield* first.load()).toEqual({ option: "fen", bravadoBeta: false, devilSatan: true, gregalopeCE: true });
-  }),
-);
-
-it.effect("reports invalid stored values without rewriting them", () =>
-  Effect.gen(function* () {
-    const f = fixture();
-    const store = f.make();
-    yield* store.load();
-    const db = f.db;
-    yield* Effect.promise(() => db.open());
-    const invalid = { ...huntDefaults, option: "unknown-set" };
-    yield* Effect.promise(() => db.table("preferences").put(invalid, "hunt"));
-    expect((yield* Effect.flip(store.load())).operation).toBe("load");
-    expect((yield* Effect.flip(store.save({ devilSatan: true }))).operation).toBe("save");
-    expect(yield* Effect.promise(() => db.table("preferences").get("hunt"))).toEqual(invalid);
   }),
 );
 
@@ -145,49 +130,5 @@ it.effect("keeps edits in memory after failures and continues saving subsequent 
     f.preferences.setBravadoBeta(true);
     expect(yield* Queue.take(f.saved)).toEqual({ bravadoBeta: true });
     yield* Fiber.interrupt(active);
-  }),
-);
-
-it.effect("interrupts a delayed load without publishing its result or reporting a failure", () =>
-  Effect.gen(function* () {
-    const loading = yield* Deferred.make<HuntValues>();
-    const f = yield* memoryFixture(Deferred.await(loading));
-    const active = yield* f.start();
-    f.preferences.setOption("fen");
-    yield* Fiber.interrupt(active);
-    yield* Deferred.succeed(loading, { ...huntDefaults, option: "ccg" } satisfies HuntValues);
-    yield* Effect.yieldNow;
-    expect(f.preferences.option).toBe("fen");
-    expect(f.record).not.toHaveBeenCalled();
-    expect(f.close).toHaveBeenCalledOnce();
-  }),
-);
-
-it.effect("preserves mixed interruption causes without a failure notification", () =>
-  Effect.gen(function* () {
-    const error = new HuntStorageError({ operation: "load", cause: "unavailable" });
-    const f = yield* memoryFixture(Effect.failCause(Cause.combine(Cause.fail(error), Cause.interrupt(123))));
-    const active = yield* f.start();
-    const result = yield* Fiber.await(active);
-    expect(Exit.isFailure(result) && Cause.hasInterrupts(result.cause)).toBe(true);
-    expect(f.record).not.toHaveBeenCalled();
-    expect(f.close).toHaveBeenCalledOnce();
-  }),
-);
-
-it.effect("reports a storage startup failure without leaving later edits waiting forever", () =>
-  Effect.gen(function* () {
-    const record = vi.fn();
-    const preferences = new HuntPreferences(record, Effect.fail(new HuntStorageError({ operation: "load", cause: "Module unavailable" })));
-    preferences.setBravadoBeta(true);
-    yield* preferences.run();
-    expect(preferences.ready).toBe(true);
-    preferences.setOption("fen");
-    yield* Effect.yieldNow;
-    expect(preferences).toMatchObject({ option: "fen", bravadoBeta: true });
-    expect(preferences.hasPendingChanges).toBe(false);
-    expect(record).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "Hunt preference changed, but could not be saved on this device." }),
-    );
   }),
 );

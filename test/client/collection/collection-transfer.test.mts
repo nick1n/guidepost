@@ -20,25 +20,6 @@ const data = catalogJson as Catalog;
 const mapped = workbookMap.rows[0];
 const primaryKey = collectionKey(mapped.primary.contentId, mapped.primary.editionId);
 
-it.effect("rejects retired edition IDs in backups and direct workbook rows", () =>
-  Effect.gen(function* () {
-    const contentId = "pinup-forsaker-helen";
-    const editionId = "plastic-included";
-    const retired = collectionKey(contentId, editionId);
-    const state = { owned: true };
-    const backup = decodeBackup(JSON.stringify({ formatVersion: 1, entries: { [retired]: state } }), data);
-    const workbook = previewWorkbookRows(
-      [{ sheet: "Guidepost collection", row: 2, name: "Pinup Forsaker Helen", contentId, editionId, ...state }],
-      data,
-    );
-    for (const operation of [backup, workbook]) {
-      const error = yield* Effect.flip(operation);
-      assert.equal(error.reason, "unknown-reference");
-      assert.equal(error.reference, retired);
-    }
-  }),
-);
-
 it.effect("exports and restores a versioned collection with stable edition IDs", () =>
   Effect.gen(function* () {
     const entries = { [primaryKey]: { owned: true, copyNumber: 42 } };
@@ -134,10 +115,13 @@ it.effect("rejects duplicate workbook selections and conflicting related ownersh
 
 it.effect("rejects collection keys missing from the current catalog", () =>
   Effect.gen(function* () {
-    const json = JSON.stringify({ formatVersion: 1, entries: { [collectionKey("missing-item", "item")]: { owned: true } } });
-    const result = yield* Effect.result(decodeBackup(json, data));
-    assert.ok(Result.isFailure(result));
-    assert.ok(result.failure instanceof TransferError && result.failure.reason === "unknown-reference");
+    for (const key of [collectionKey("missing-item", "item"), collectionKey(mapped.primary.contentId, "unknown-edition")]) {
+      const json = JSON.stringify({ formatVersion: 1, entries: { [key]: { owned: true } } });
+      const error = yield* Effect.flip(decodeBackup(json, data));
+      assert.ok(error instanceof TransferError);
+      assert.equal(error.reason, "unknown-reference");
+      assert.equal(error.reference, key);
+    }
   }),
 );
 

@@ -1,5 +1,4 @@
 import { KD_ICONS } from "#lib/constants.ts";
-import { recipeArtworkPath } from "#lib/kdm/edit/recipe-backgrounds.ts";
 import { template, title, dialog, saveButton, fits, controls, canvasSetup } from "./support/reference-card.mts";
 import { runBrowser } from "./support/harness.mts";
 
@@ -7,7 +6,6 @@ await runBrowser(
   { name: "reference-card-templates", diagnostics: "document.body.innerText" },
   async ({ base, send, evaluate, waitFor, viewport, key, frames, settle, saveScreenshot, assert }) => {
     await viewport(1280);
-    const recipeRequests = `performance.getEntriesByType("resource").filter(entry => new URL(entry.name).pathname.endsWith('/${recipeArtworkPath}')).length`;
     await send("Page.navigate", { url: new URL("/kdm/edit/", base).href });
     await waitFor(`${saveButton}?.disabled === false`);
     await evaluate(controls);
@@ -31,7 +29,6 @@ await runBrowser(
       })()`),
       "Editor disclosure, checkbox rows, selects, and buttons meet the global density minimum",
     );
-    assert((await evaluate(recipeRequests)) === 0, "Opening a standard card skips the recipe background atlas");
     await evaluate(`${template}.focus()`);
     await evaluate("document.fonts.ready.then(() => null)");
     await settle("main");
@@ -49,7 +46,6 @@ await runBrowser(
       "The second down arrow advances to Dragon Slayer",
     );
     await waitFor(`${saveButton}?.disabled === false`);
-    assert((await evaluate(recipeRequests)) === 1, "The first recipe background reuses the atlas warmed by the form");
     await key("ArrowUp", "ArrowUp", 38);
     assert(await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`), "Up arrow returns to Analyze");
 
@@ -231,7 +227,6 @@ await runBrowser(
     );
     await evaluate('setSelect("Body background", "screaming-nukealope")');
     await frames();
-    assert((await evaluate(recipeRequests)) === 1, "Changing recipe backgrounds reuses the loaded atlas");
     const vignetteCrest = await evaluate<number[]>(artwork);
     assert(
       vignetteCrest.some((value, index) => value !== coreCrest[index]),

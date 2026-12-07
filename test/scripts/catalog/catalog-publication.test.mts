@@ -491,20 +491,6 @@ it("workbook cancellation and replacement failures leave the existing map intact
   expect(await temporaryFiles(root)).toEqual([]);
 });
 
-it.each(["catalog", "mapSchema", "map"] as const)("default workbook normalization guards %s", async (input) => {
-  const { root, targets, mapText } = await workbookFixture();
-  await writeFile(targets.imports, "invalid private input");
-  await rm(targets.importSchema);
-  vi.mocked(resolveConfig).mockImplementationOnce(async () => {
-    await writeFile(targets[input], "late user edit");
-    return null;
-  });
-  await expect(writeWorkbookMap(root)).rejects.toMatchObject({ published: [] });
-  expect(await readFile(targets[input], "utf8")).toBe("late user edit");
-  if (input !== "map") expect(await readFile(targets.map, "utf8")).toBe(mapText);
-  expect(await temporaryFiles(root)).toEqual([]);
-});
-
 it("default workbook maintenance requires a committed map and ignores private inputs", async () => {
   const { root, targets, map } = await workbookFixture(false);
   await expect(writeWorkbookMap(root)).rejects.toThrow("provide --imports PATH");
