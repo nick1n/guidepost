@@ -4,9 +4,14 @@ import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { format, resolveConfig } from "prettier";
 
-type PublicationFile = { path: string } & ({ json: unknown } | { bytes: Uint8Array });
-type Baseline = { path: string; text: string | undefined; message: string };
+export type PublicationFile = { path: string } & ({ json: unknown } | { bytes: Uint8Array });
+export type PublicationBaseline = { path: string; message: string } & ({ text: string | undefined } | { bytes: Uint8Array | undefined });
 type CleanupFailure = { path: string; cause: unknown };
+
+export async function publicationBytes(file: PublicationFile) {
+  if ("bytes" in file) return Buffer.from(file.bytes);
+  return Buffer.from(await format(JSON.stringify(file.json), { ...(await resolveConfig(file.path)), parser: "json" }));
+}
 
 export class PublicationError extends Error {
   readonly published: readonly string[];
@@ -34,16 +39,16 @@ export class PublicationError extends Error {
  */
 export async function publishFiles(
   files: readonly PublicationFile[],
-  options: { baselines?: readonly Baseline[]; signal?: AbortSignal } = {},
+  options: { baselines?: readonly PublicationBaseline[]; signal?: AbortSignal } = {},
 ) {
   const outputs = files.map((file) => ({ ...file, path: resolve(file.path) }));
   const paths = outputs.map(({ path }) => path);
   if (new Set(paths).size !== paths.length) throw new Error("Publication repeats an output path.");
-  const baselines = (options.baselines ?? []).map(({ path, text, message }) => ({
-    path: resolve(path),
-    expected: text === undefined ? undefined : Buffer.from(text),
-    message,
-  }));
+  const baselines = (options.baselines ?? []).map((baseline) => {
+    const contents = "text" in baseline ? baseline.text : baseline.bytes;
+    const expected = typeof contents === "string" ? Buffer.from(contents, "utf8") : contents;
+    return { path: resolve(baseline.path), expected, message: baseline.message };
+  });
   const staged: { path: string; temporary: string; bytes: Uint8Array }[] = [];
   const published: string[] = [];
   let failure: { cause: unknown } | undefined;
@@ -64,10 +69,7 @@ export async function publishFiles(
   try {
     options.signal?.throwIfAborted();
     for (const file of outputs) {
-      const bytes =
-        "json" in file
-          ? Buffer.from(await format(JSON.stringify(file.json), { ...(await resolveConfig(file.path)), parser: "json" }))
-          : Buffer.from(file.bytes);
+      const bytes = await publicationBytes(file);
       options.signal?.throwIfAborted();
       await mkdir(dirname(file.path), { recursive: true });
       const temporary = `${file.path}.${randomUUID()}.tmp`;

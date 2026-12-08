@@ -1,7 +1,6 @@
 # KDM catalog guide
 
-The catalog combines the previous app catalog, workbook, and cached news. See [shared and local data](catalog-workflows.md#shared-and-local-data)
-for maintenance inputs, archives, caches, and reports.
+See [catalog workflows](catalog-workflows.md) for commands, sources, caches, and reports.
 
 | File                                                                                                              | Purpose                                     |
 | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
@@ -9,14 +8,7 @@ for maintenance inputs, archives, caches, and reports.
 | [Workbook map](../static/kdm/catalog/workbook-map.json), [schema](../static/kdm/catalog/workbook-map.schema.json) | Source rows and catalog edition IDs         |
 | [News export](../scripts/news/shop-links.json)                                                                    | Cached announcement dates and product links |
 
-For update, tag, availability, and mapping commands, see [catalog workflows](catalog-workflows.md).
-
-The news scraper collects announcement links. Product `.js` caches retain complete storefront responses, with prices in cents;
-Sim `products.json` prices are dollars and normalize to cents. Source tags are evidence, not reviewed assignments.
-Offline updates prefer `.js` caches and also accept existing `.json` product caches.
-Stock and availability use only the complete shop snapshot. The CLI reads `products.json?limit=250&page=1` and `page=2`,
-and reads `page=3` when page two contains 250 products.
-Individual product responses and HEAD checks never supply stock or availability.
+Product `.js` prices are cents. Sim `products.json` prices are dollars before normalization. Offline updates prefer `.js` caches and also accept older `.json` caches. Use source tags as evidence to review. [Availability](catalog-workflows.md#refresh-availability-or-fill-editions) uses the complete shop snapshot.
 
 Reviewed fallback: undated Encore without a release window inherits First Run's date, or Deathgrey's if First Run has none.
 Known Encore dates stay unchanged.
@@ -35,8 +27,7 @@ Evidence remains in `.cache/kdm-catalog/product-images/` and `temp/kdm-catalog/r
 Use `includes` to reference shared canonical content. A simple product may represent its own contents; do not create
 editions solely to duplicate packaging or suppress prices. Genuine non-sale components use `includedOnly: true` without `prices`.
 
-Inclusions and upgrades provide content coverage, never product ownership. Lists may be partial; reviewed bundle lists remain fixed until
-reviewed again. Runtime rules live in [ownership and coverage](kdm-architecture.md#product-ownership-and-content-coverage).
+Inclusions and upgrades describe coverage. Use explicit ownership commands for acquisitions, including bundle and named-set purchases. Lists may be partial. Change reviewed bundle contents only after another review. See [ownership and coverage](kdm-architecture.md#product-ownership-and-content-coverage) for runtime behavior.
 
 Current data rules:
 
@@ -51,9 +42,8 @@ Current data rules:
 - Edition labels describe the release and may repeat. Use `includedOnly: true` only for confirmed components available as part of another product; the UI derives that distinction. Included-only editions have no `prices` field because they are not separately sold. Shop matching excludes them. Workbook regeneration retains mapped IDs; a new legacy label reference prefers a unique standalone edition, otherwise requires an unambiguous included edition.
 - Retail packaging alone does not establish a `Box` edition or White Box classification. Model-only Pinups keep their material or release labels, including `Plastic`, even when shop descriptions mention a white box. Use the reviewed product classification for gameplay boxes.
 
-- Content IDs are object keys. Explicit edition IDs are permanent lowercase kebab-case, unique within their item. Keep IDs when labels
-  or facts change; never reuse retired IDs. Creation tooling suggests initial IDs and rejects collisions. Reserve `item` and `bundle`
-  for synthetic editions. Beta editions use ordinary IDs and `beta: true`; all-Beta items use `kind: "beta"`, mixed items `kind: "box"`.
+- Item IDs are permanent object keys. Explicit edition IDs are permanent lowercase kebab-case, unique within their item. Keep IDs when labels
+  or facts change. Never reuse retired IDs. Creation tooling suggests initial IDs and rejects collisions. Products without explicit editions use `item`, or `bundle` for bundles. Beta editions use ordinary IDs and `beta: true`. All-Beta items use `kind: "beta"`, mixed items `kind: "box"`.
   Keep established product prefixes. Named boxed collections are sets; couples and grouped expansion miniatures are models.
 - Matching models, busts, and painter's scale releases share an item. Keep model names in titles and format-first qualifiers in edition labels,
   such as `Painters: First Run` or `Remaster: First Run`; busts follow the same convention. Preserve item and edition IDs when renaming.
@@ -94,28 +84,16 @@ Current data rules:
 - Item fields are alphabetical. Edition fields start with `id`, then `label`; inclusion-object fields start with `item`, followed by alphabetical fields. Catalog write commands preserve this property order; array contents and their established ordering remain unchanged.
 
 The schema retains ID-pattern rules and basic field validation without conditional branches. The CLI additionally checks references, cycles, edition labels, real dates, normalization, and ordering.
+`pnpm catalog:validate` also checks that `shopDescriptionIds` resolve to saved descriptions and agree with the catalog's listing associations.
+If a shop handle edit produces a mismatch, [resync the descriptions](catalog-workflows.md#publish-shop-descriptions) and rerun validation.
 
 ## Workbook mapping
 
-The original workbook remains in `local-data/kdm-catalog/imports/KDM Collection Sheets.xlsx`.
-Never infer ownership from ambiguous material or run choices.
-Exported model titles omit the `Box` qualifier. Deathgrey releases use the First Run checkbox column while retaining their Deathgrey edition labels and materials; explicitly labeled Encore releases stay in Encore.
-Included-only and standalone models within the same item share a row when material, scale, and identity match unambiguously.
-Conflicting named variants and ambiguous matches remain separate.
+Share a row between included-only and standalone models within an item when material, scale, and identity match unambiguously. Keep conflicting named variants separate and request a selection for ambiguous material or runs.
 
-Run `pnpm catalog:workbook` to validate and normalize the committed [workbook-map.json](../static/kdm/catalog/workbook-map.json) against the live catalog.
-Private source records are only read with an explicit `--imports` path. The mapped rows retain their sheet, row, and product name as
-source anchors, plus primary, related, and release-column references to stable edition IDs. M, N, and O alternatives remain separate;
-general personal values stay scoped to the source row. The map contains product references only, never owned, wished, copy, comment,
-or raw cell values. Sheet and row numbers locate this workbook snapshot rather than serving as permanent IDs. Regeneration rejects
-changed row identities and unresolved references for review. Validated normalized-row import/export workflows exist in
-[collection-transfer.ts](../src/lib/kdm/collection/state/collection-transfer.ts); XLSX parsing, writing, and controls load on demand in the browser. Exports reject unmapped entries and values
-that a shared row cannot represent. JSON backups preserve a complete collection snapshot.
+Exported model titles omit `Box`. Deathgrey uses the First Run column while keeping its label and material. Explicitly labeled Encore releases use the Encore column. Keep M, N, and O alternatives separate and general personal values scoped to their source row.
 
-Catalog validation checks committed workbook map references by permanent edition ID, independent of private records and mutable edition labels.
-Shop mappings are optional; unresolved products stay in review. Mappings use `editionId` and `variantEditionIds` for existing editions;
-labels are discovery hints for new releases. See [catalog workflows](catalog-workflows.md) for the mapping format.
-See [workbook workflows](catalog-workflows.md#workbook-map) for optional rebuilds and publication safeguards.
+The [workbook workflow](catalog-workflows.md#workbook-map) covers stable references, private inputs, and validation. See the [architecture](kdm-architecture.md#collection-scope-and-existing-behavior) for import, export, and backup behavior.
 
 ## Item notes and review decisions
 

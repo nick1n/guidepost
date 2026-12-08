@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { resolve } from "node:path";
-import { itemDifferences, listingDetails, resolutionDetails } from "#scripts/catalog/review/details.mts";
+import { itemDifferences, listingDetails, resolutionDetails, shopDescriptionChanges } from "#scripts/catalog/review/details.mts";
 import type { Catalog } from "#scripts/catalog/types.mts";
 
 it("shows exact added, removed, and changed fields using permanent edition IDs", () => {
@@ -187,4 +187,70 @@ it("deduplicates descriptions after cleanup recursively without changing raw evi
     ],
   });
   expect(source).toEqual(saved);
+});
+
+it("reports all dated history additions and removals without flagging shifted versions", () => {
+  const current = { title: "Example", html: "Current copy" };
+  const repeat = { title: "Example", html: "Repeated copy", capturedOn: "2026-11-03" };
+  const edited = { ...repeat, html: "Same-day edit" };
+  const recovered = { ...repeat, html: "<p>Recovered &amp; revised</p>", capturedOn: "2026-10-09" };
+  const earlier = { ...repeat, capturedOn: "2026-09-21" };
+  const removed = { ...repeat, html: "Removed copy", capturedOn: "2026-08-01" };
+  const previous = {
+    capturedOn: "2026-12-01",
+    listings: { example: { ...current, history: [repeat, edited, earlier, removed] } },
+  };
+  const proposed = {
+    capturedOn: "2026-12-07",
+    listings: { example: { ...current, history: [repeat, edited, repeat, recovered, earlier] } },
+  };
+  expect(shopDescriptionChanges(previous, proposed)).toEqual([
+    {
+      handle: "example",
+      history: {
+        added: [
+          { title: "Example", text: "Repeated copy", capturedOn: "2026-11-03" },
+          { title: "Example", text: "Recovered & revised", capturedOn: "2026-10-09" },
+        ],
+        removed: [{ title: "Example", text: "Removed copy", capturedOn: "2026-08-01" }],
+      },
+    },
+  ]);
+  expect(shopDescriptionChanges(proposed, previous)).toEqual([
+    {
+      handle: "example",
+      history: {
+        added: [{ title: "Example", text: "Removed copy", capturedOn: "2026-08-01" }],
+        removed: [
+          { title: "Example", text: "Repeated copy", capturedOn: "2026-11-03" },
+          { title: "Example", text: "Recovered & revised", capturedOn: "2026-10-09" },
+        ],
+      },
+    },
+  ]);
+});
+
+it("keeps legacy previous copy as history and compares latest copy independently of capture dates", () => {
+  const latest = { title: "Example", html: "Current copy" };
+  const older = { title: "Example", html: "Older copy", capturedOn: "2026-11-01" };
+  const previous = { capturedOn: "2026-12-01", listings: { example: { ...latest, previous: older } } };
+  const proposed = {
+    capturedOn: "2026-12-07",
+    listings: { example: { ...latest, capturedOn: "2026-12-01", history: [older] } },
+  };
+  expect(shopDescriptionChanges(previous, proposed)).toEqual([]);
+  expect(
+    shopDescriptionChanges(previous, {
+      ...proposed,
+      listings: {
+        example: { title: "Example", html: "New copy", history: [{ ...latest, capturedOn: "2026-12-01" }, older] },
+      },
+    }),
+  ).toEqual([
+    {
+      handle: "example",
+      copy: { version: "latest", before: { title: "Example", text: "Current copy" }, after: { title: "Example", text: "New copy" } },
+      history: { added: [{ title: "Example", text: "Current copy", capturedOn: "2026-12-01" }], removed: [] },
+    },
+  ]);
 });

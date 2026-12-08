@@ -15,6 +15,7 @@
   import { Effect, Fiber } from "effect";
   import CollectionCard from "#lib/kdm/collection/ui/CollectionCard.svelte";
   import ShopListingDialog from "#lib/kdm/collection/ui/ShopListingDialog.svelte";
+  import type { ShopListingSelection } from "#lib/kdm/collection/shop-listings.ts";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
   import { reviewTagLabel } from "#lib/catalog-view.ts";
   import { pluralize } from "#lib/helpers.ts";
@@ -35,8 +36,8 @@
   });
   const actions = getActions();
   let shopListingDialog: ShopListingDialog;
-  function openShopListing(handle: string, url?: string) {
-    shopListingDialog.show(handle, url);
+  function openShopListing(selection: ShopListingSelection) {
+    shopListingDialog.show(selection);
   }
   function preloadShopListings() {
     shopListingDialog.preload();

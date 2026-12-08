@@ -1,7 +1,7 @@
 import { parseDocument } from "htmlparser2";
 import { expect, it } from "vitest";
 import { renderReviewHtml } from "#scripts/catalog/review/html.mts";
-import type { Review } from "#scripts/catalog/review/schema.mts";
+import { parseReview, type Review } from "#scripts/catalog/review/schema.mts";
 
 it("shows decisions and exceptional changes while summarizing routine records", () => {
   const hash = "a".repeat(64);
@@ -65,4 +65,58 @@ it("shows decisions and exceptional changes while summarizing routine records", 
   expect(html).not.toContain("<script>");
   expect(html).not.toContain("<img");
   expect(html).not.toContain('href="javascript:');
+});
+
+it("renders every dated history change, latest copy, and historical links using escaped text", () => {
+  const hash = "a".repeat(64);
+  const review: Review = {
+    date: "monthly",
+    preparedAt: "2026-12-06T00:00:00Z",
+    baselineHash: hash,
+    schemaHash: hash,
+    tagsHash: hash,
+    tagSchemaHash: hash,
+    mappingsHash: hash,
+    excluded: 0,
+    warnings: [],
+    validation: { items: 0, editions: 0, importRows: 0, schemas: "passed", references: "passed", cycles: "none" },
+    unresolved: [],
+    changes: [],
+    newsHash: hash,
+    monthly: {
+      posts: {},
+      importsHash: null,
+      availability: { checked: 0, available: 0, changed: 0, shopChanged: 0, tagsChanged: 0, unmatched: 0 },
+      checkedAt: "2026-12-06T00:00:00Z",
+      shopDescriptions: {
+        baselineHash: hash,
+        changes: [
+          {
+            handle: "example",
+            copy: { version: "latest", before: { title: "Example", text: "Prior copy" }, after: { title: "Example", text: "New copy" } },
+            history: {
+              added: [
+                { title: "Same day", text: "Text with <img src=x>", capturedOn: "2026-12-01" },
+                { title: "Recovery & revision", text: "Earlier\ncopy", capturedOn: "2026-12-01" },
+              ],
+              removed: [{ title: "Discarded <version>", text: "Former copy", capturedOn: "2026-11-01" }],
+            },
+            links: { before: ["old-target"], after: ["new-target"] },
+          },
+          { handle: "legacy", copy: { version: "history", after: { title: "Legacy review", text: "Undated history" } } },
+        ],
+      },
+    },
+  };
+  const html = renderReviewHtml(parseReview(JSON.stringify(review)));
+  expect(html).toMatch(/Description changed[\s\S]*<dt>Before<\/dt>[\s\S]*Prior copy[\s\S]*<dt>Proposed<\/dt>[\s\S]*New copy/);
+  expect(html.match(/Added <time datetime="2026-12-01">2026-12-01<\/time>/g)).toHaveLength(2);
+  expect(html).toContain('Removed <time datetime="2026-11-01">2026-11-01</time>');
+  expect(html).toContain("Text with &lt;img src=x&gt;");
+  expect(html).toContain("Recovery &amp; revision");
+  expect(html).toContain("Earlier\ncopy");
+  expect(html).toContain("Discarded &lt;version&gt;");
+  expect(html).not.toContain("<img");
+  expect(html).toMatch(/Historical links changed[\s\S]*old-target[\s\S]*new-target/);
+  expect(html).toMatch(/Description history added[\s\S]*Legacy review[\s\S]*Undated history/);
 });

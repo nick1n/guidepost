@@ -12,6 +12,8 @@ The window owns scrolling as the link list grows; do not add a navigation scroll
 
 Use Svelte 5 runes and callback props.
 
+Keep `if`, `each`, and `key` blocks inline when they fit on one line. In multiline blocks, put block markers, including `{:else}` and `{:else if ...}`, on their own lines and indent the body.
+
 Use the shared [Select component](../src/lib/components/ui/Select.svelte) for single-choice dropdowns. Supply native options and an associated label. The component provides the settings menu styling and native keyboard and touch behavior.
 Use `variant="dark"` when the dropdown should match the text input background.
 
@@ -25,7 +27,7 @@ Use class arrays for conditional classes, such as `class={["item", active && "is
 
 ## Browser support
 
-Prefer native HTML, CSS, and Web APIs when they simplify code and preserve behavior. Before adopting a feature, verify support in current stable Chrome, Edge, Firefox, and Safari. Keep the existing implementation until all four support it; Chrome-only verification is insufficient. Recheck compatibility before adopting features such as dialog `closedby` or `scrollsnapchange`.
+Verify native features required for behavior in stable Chrome, Edge, Firefox, and Safari. Use progressive enhancement for optional visuals with a working fallback, such as the `border-radius` fallback for [`corner-shape`](../README.md#known-warnings).
 
 ## Accessibility
 
@@ -43,7 +45,7 @@ Verify idle, pending, and completed states at narrow and wide widths.
 
 Never use all-uppercase text in interface designs. Use sentence case for headings, labels, buttons, and navigation; do not apply `text-transform: uppercase` or manually capitalize entire words for visual emphasis.
 
-Use component-scoped `<style>` blocks for layout, spacing, typography, and interaction. Keep UnoCSS for icons; do not add Tailwind-style layout utilities, Tailwind, `clsx`, `tailwind-merge`, or `cn`. Migrate existing utility-heavy components incrementally when touched.
+Use scoped styles for layout, spacing, typography, and interaction. Use UnoCSS for icons. Migrate existing layout utilities when touching those components. Use Svelte class arrays without adding Tailwind, `clsx`, `tailwind-merge`, or `cn`.
 
 Use the shared `.full-width` class in [app.css](../src/app.css) when an element should fill its container's inline size. Scoped styles can override it.
 

@@ -1,6 +1,6 @@
 # Kingdom Death news shop links
 
-Run from the project root with Node.js 22.18 or newer and installed dependencies:
+Run from the project root after [setting up Guidepost](../README.md#run-locally).
 
 ```powershell
 pnpm scrape:news          # Use cached pages

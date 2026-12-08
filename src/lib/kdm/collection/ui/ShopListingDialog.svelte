@@ -10,30 +10,23 @@
   import Modal from "#lib/components/ui/Modal.svelte";
   import Select from "#lib/components/ui/Select.svelte";
   import type { ShopListingsSnapshot } from "#lib/types/shop-listings.ts";
-  import { historicalShopDescriptions, readShopDescriptions } from "../shop-listings.ts";
+  import { readShopDescriptions, shopDescriptionVersions, type ShopListingSelection } from "../shop-listings.ts";
 
   const actions = getActions();
   const dates = getDatePreferences();
   let modal: Modal;
   let body: HTMLDivElement;
   let request: Fiber.Fiber<unknown, unknown> | undefined;
-  let listing = $state<{ handle: string; url?: string }>();
+  let listing = $state.raw<ShopListingSelection>();
   let versionIndex = $state(0);
   let content = $state.raw<{ status: "idle" | "loading" | "failed" } | { status: "ready"; snapshot: ShopListingsSnapshot }>({
     status: "idle",
   });
-  const savedListing = $derived(content.status === "ready" && listing ? content.snapshot.listings[listing.handle] : undefined);
-  const versions = $derived.by(() => {
-    if (content.status !== "ready" || !listing) return [];
-    const { snapshot } = content;
-    const historical = historicalShopDescriptions(snapshot, listing.handle);
-    if (!savedListing?.html) return historical;
-    const history = savedListing.history ?? (savedListing.previous ? [savedListing.previous] : []);
-    return [
-      { ...savedListing, capturedOn: savedListing.capturedOn ?? snapshot.capturedOn, label: "Latest" },
-      ...history.map((copy, index) => ({ ...copy, label: history.length === 1 ? "Previous" : `Version ${history.length - index}` })),
-      ...historical,
-    ];
+  const versions = $derived(content.status === "ready" && listing ? shopDescriptionVersions(content.snapshot, listing) : []);
+  const hasSavedListing = $derived.by(() => {
+    if (content.status !== "ready" || !listing) return false;
+    const { listings } = content.snapshot;
+    return listing.descriptionIds.some((id) => Object.hasOwn(listings, id));
   });
   const selectedListing = $derived(versions[versionIndex]);
 
@@ -41,9 +34,9 @@
     if (request) actions.run(Fiber.interrupt(request));
   });
 
-  export function show(handle: string, url?: string) {
+  export function show(selection: ShopListingSelection) {
     const previous = listing;
-    listing = { handle, url };
+    listing = selection;
     if (!modal.show()) {
       listing = previous;
       return;
@@ -92,7 +85,7 @@
     {:else if selectedListing?.html}
       <!-- This HTML comes only from the catalog's allowlisted, build-time export. -->
       <div class="description" data-swipe-ignore>{@html selectedListing.html}</div>
-    {:else if content.status === "ready" && !savedListing}
+    {:else if content.status === "ready" && !hasSavedListing}
       <p class="status">This listing isn’t in the saved shop snapshot.</p>
     {:else if content.status === "ready"}
       <p class="status">The shop snapshot didn’t include a description for this listing.</p>
@@ -101,8 +94,8 @@
   {#snippet footer()}
     <div class="listing-footer">
       {#if content.status === "ready"}
-        {@const date = savedListing?.capturedOn ?? content.snapshot.capturedOn}
-        {#if versions.length > 1 || (versions.length && !savedListing?.html)}
+        {@const date = selectedListing?.capturedOn ?? content.snapshot.capturedOn}
+        {#if versions.length > 1 || (selectedListing && selectedListing.label !== "Latest")}
           <label class="description-version">
             <span class="visually-hidden">Description version</span>
             <Select value={String(versionIndex)} {onchange}>

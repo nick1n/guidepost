@@ -3,7 +3,6 @@ import { catalogTemp, catalogLocal, catalogData } from "../paths.mts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { publishFiles } from "../publication.mts";
 import { releaseGaps } from "../update.mts";
 import { validateCatalog } from "../validate.mts";
 import { categories } from "../types.mts";
@@ -13,6 +12,7 @@ import { checkTags, organizeTags, sortCatalogTags } from "../tags.mts";
 import { organizeCatalog } from "../order.mts";
 import { captureInputs, digest } from "../inputs.mts";
 import { buildShopListings, captureShopListingOutput, planShopListingPublication } from "../shop-listings.mts";
+import { publishReview, reviewFingerprint } from "./publication.mts";
 
 export function reviewPath(root: string) {
   return join(catalogTemp(root), "reports/kdm-update-review.json");
@@ -25,6 +25,17 @@ export function reviewShopListingsPath(root: string, revision: string) {
 export async function applyReview(review: Review, root: string, newsPath: string, options: { signal?: AbortSignal } = {}) {
   options.signal?.throwIfAborted();
   if (review.unresolved.length) throw new Error("Resolve the unmatched or ambiguous products in the review before applying it");
+  const reviewHash = reviewFingerprint(review);
+  return publishReview(
+    root,
+    review.newsHash ? newsPath : undefined,
+    reviewHash,
+    () => preparePublication(review, root, newsPath, reviewHash),
+    options.signal,
+  );
+}
+
+async function preparePublication(review: Review, root: string, newsPath: string, reviewHash: string) {
   const { catalog, mappings, master, sources, baselines } = await captureInputs(root);
   const { path, text: original } = sources.catalog;
   if (sources.catalog.hash !== review.baselineHash) throw new Error("Catalog changed after this review was created; regenerate the review");
@@ -52,8 +63,12 @@ export async function applyReview(review: Review, root: string, newsPath: string
     }
     baselines.push({ path: listingPath, text: listingText, message: "Prepared shop listings changed; rerun catalog:update." });
   }
-  const { files: listingFiles } = planShopListingPublication(root, catalog, mappings, listingOutput.published, observed);
-  baselines.push(listingOutput.baseline);
+  const descriptions = await planShopListingPublication(root, catalog, mappings, listingOutput.published, observed);
+  if (monthly?.shopDescriptions?.publicationRevision && monthly.shopDescriptions.publicationRevision !== descriptions.revision) {
+    throw new Error("Recovered shop descriptions changed after this review was created; regenerate the review.");
+  }
+  const { files: listingFiles } = descriptions;
+  baselines.push(listingOutput.baseline, ...descriptions.baselines);
   sortCatalogTags(catalog);
   organizeCatalog(catalog);
   const validation = await validateCatalog(catalog, sources.schema.path);
@@ -71,8 +86,7 @@ export async function applyReview(review: Review, root: string, newsPath: string
     !review.changes.length &&
     JSON.stringify(catalog) === JSON.stringify(JSON.parse(original))
   ) {
-    await publishFiles(tagFiles, { baselines, signal: options.signal });
-    return validation;
+    return { files: tagFiles, baselines, validation };
   }
   const reportPath = join(catalogTemp(root), "reports/kdm-merge-report.json");
   const reportText = await readOptional(reportPath);
@@ -93,7 +107,7 @@ export async function applyReview(review: Review, root: string, newsPath: string
     message: "Merge report changed during review application; rerun to preserve its updates.",
   });
   const appliedAt = new Date().toISOString();
-  const archive = `archives/catalog-update-${digest(JSON.stringify(review)).slice(0, 16)}.json.gz`;
+  const archive = `archives/catalog-update-${reviewHash.slice(0, 16)}.json.gz`;
   const archivePath = join(catalogLocal(root), archive);
   const archiveBytes = gzipSync(JSON.stringify({ ...review, appliedAt, validation }), { level: 9 });
   report.catalogUpdates ??= [];
@@ -114,8 +128,8 @@ export async function applyReview(review: Review, root: string, newsPath: string
     currentCatalogSchema: "passed",
     currentCatalogReferences: "passed",
   });
-  await publishFiles(
-    [
+  return {
+    files: [
       { path: archivePath, bytes: archiveBytes },
       ...tagFiles,
       ...listingFiles,
@@ -123,7 +137,7 @@ export async function applyReview(review: Review, root: string, newsPath: string
       { path: reportPath, json: report },
       ...(review.monthly ? [{ path: importsPath, json: { ...JSON.parse(importsText ?? "{}"), ...review.monthly.posts } }] : []),
     ],
-    { baselines, signal: options.signal },
-  );
-  return validation;
+    baselines,
+    validation,
+  };
 }

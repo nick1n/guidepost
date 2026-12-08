@@ -32,7 +32,7 @@ function tagReviewDetails() {
     mappingsHash: createHash("sha256").update("").digest("hex"),
     excluded: 0,
     warnings: [],
-    validation: { items: 0, editions: 0, importRows: 0, schemas: "passed", references: "passed", cycles: "none" },
+    validation: { items: 0, editions: 0, importRows: 0, schemas: "passed", references: "passed", cycles: "none" } as const,
   };
 }
 

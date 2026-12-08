@@ -5,6 +5,7 @@ import { runCommand, workflow } from "../cli.mts";
 import { validateCatalog } from "../validate.mts";
 import { loadTags, checkTags } from "../tags.mts";
 import { loadMappings } from "../inputs.mts";
+import { validateShopListings } from "../validate-shop-listings.mts";
 
 runCommand(
   Command.make(
@@ -16,7 +17,9 @@ runCommand(
         const master = await loadTags(dirname(path));
         const mappings = await loadMappings(dirname(path));
         checkTags(catalog, master.tags, mappings);
-        console.log(JSON.stringify(await validateCatalog(catalog, join(dirname(path), "data.schema.json")), null, 2));
+        const result = await validateCatalog(catalog, join(dirname(path), "data.schema.json"));
+        await validateShopListings(path, catalog, mappings);
+        console.log(JSON.stringify(result, null, 2));
       }),
   ),
 );

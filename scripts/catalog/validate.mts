@@ -172,5 +172,5 @@ export async function validateCatalog(catalog: Catalog, schemaPath = "static/kdm
     schemas: "passed",
     references: "passed",
     cycles: "none",
-  };
+  } as const;
 }

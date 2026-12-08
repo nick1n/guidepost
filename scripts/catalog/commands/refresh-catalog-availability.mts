@@ -30,7 +30,11 @@ export async function refreshAvailability(options: SnapshotOptions = {}) {
   const offline = options.offline !== false;
   const { products, checkedAt, files, baselines, pages, folder } = await readSnapshot(options);
   const result = availabilityFromUrls(catalog, products, checkedAt.slice(0, 10), mappingInput.mappings);
-  const { files: listingFiles, flagsChanged } = planShopListingPublication(
+  const {
+    files: listingFiles,
+    referencesChanged,
+    baselines: archives,
+  } = await planShopListingPublication(
     root,
     catalog,
     mappingInput.mappings,
@@ -44,7 +48,7 @@ export async function refreshAvailability(options: SnapshotOptions = {}) {
     [
       ...files,
       ...listingFiles,
-      ...(result.changed || result.shopChanged || result.tagsChanged || flagsChanged || catalog.shopUpdated !== previousShopUpdated
+      ...(result.changed || result.shopChanged || result.tagsChanged || referencesChanged || catalog.shopUpdated !== previousShopUpdated
         ? [{ path, json: organizedCatalog }]
         : []),
       {
@@ -64,6 +68,7 @@ export async function refreshAvailability(options: SnapshotOptions = {}) {
         { path: schemaPath, text: schemaText, message: "Schema changed during refresh; rerun to preserve those edits." },
         { path: mappingInput.path, text: mappingInput.text, message: "Mappings changed during refresh; rerun to preserve those edits." },
         ...baselines,
+        ...archives,
         ...workbookInputs,
         listingOutput.baseline,
       ],

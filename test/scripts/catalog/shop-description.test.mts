@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { linkShopDescriptionUrls, shopDescription, withoutShopBoilerplate } from "#scripts/catalog/shop-description.mts";
-import { buildShopListings, collectionShopListings, mergeShopListings, syncShopDescriptionFlags } from "#scripts/catalog/shop-listings.mts";
+import {
+  buildShopListings,
+  collectionShopListings,
+  mergeShopListings,
+  syncShopDescriptionReferences,
+} from "#scripts/catalog/shop-listings.mts";
 import type { Catalog } from "#scripts/catalog/types.mts";
 
 const taxHeading = "<b>VAT &amp; INTERNATIONAL TAX</b>";
@@ -226,7 +231,7 @@ it("links historical copies to current shop handles while preserving active preo
       "empty-preorder": { title: "Unmapped preorder", html: "<p>Unmapped preorder copy</p>" },
     },
   };
-  const linked = collectionShopListings(snapshot, catalog, {
+  const mappings = {
     "kickstarter-clone": { category: "content", itemId: "example", editionId: "box" },
     "shared-preorder": {
       category: "content",
@@ -234,13 +239,89 @@ it("links historical copies to current shop handles while preserving active preo
       retired: "Historical preorder listing",
       variantEditionIds: { "1": "first-run", "2": "encore" },
     },
-  });
+  } as const;
+  const linked = collectionShopListings(snapshot, catalog, mappings);
 
   expect(linked.historical).toEqual({ example: ["kickstarter-clone", "preorder-example"], shared: ["shared-preorder"] });
   expect(Object.keys(linked.listings)).toEqual(["kickstarter-clone", "preorder-example", "preorder-active", "shared-preorder"]);
-  syncShopDescriptionFlags(catalog, linked);
-  expect(catalog.content.example?.editions?.map((edition) => edition.hasShopDescription)).toEqual([true, false]);
-  expect(catalog.content.active?.hasShopDescription).toBe(true);
-  expect(catalog.content.empty?.hasShopDescription).toBe(false);
-  expect(catalog.content.shared?.hasShopDescription).toBe(true);
+  syncShopDescriptionReferences(catalog, linked, mappings);
+  expect(catalog.content.example?.editions?.map((edition) => edition.shopDescriptionIds)).toEqual([
+    ["preorder-example", "kickstarter-clone"],
+    undefined,
+  ]);
+  expect(catalog.content.active?.shopDescriptionIds).toEqual(["preorder-active"]);
+  expect(catalog.content.empty).not.toHaveProperty("shopDescriptionIds");
+  expect(catalog.content.shared?.shopDescriptionIds).toEqual(["shared-preorder"]);
+});
+
+it("keeps saved description IDs on their stable release when its shop handle changes", () => {
+  const catalog: Catalog = {
+    content: {
+      example: {
+        name: "Example",
+        tags: [],
+        handle: "shared",
+        editions: [
+          { id: "box", label: "Box", handle: "original-listing" },
+          { id: "first-run", label: "First Run" },
+          { id: "encore", label: "Encore", shopDescriptionIds: [] },
+          { id: "component", label: "Plastic", includedOnly: true },
+        ],
+      },
+    },
+    accessories: {},
+    bundles: {},
+    homebrew: {},
+    "included-only": {},
+  };
+  const copy = { title: "Example", html: "<p>Known copy</p>" };
+  const snapshot = {
+    capturedOn: "2026-12-06",
+    listings: { shared: copy, "original-listing": copy, "previous-listing": copy },
+  };
+  const mappings = {
+    "previous-listing": { category: "content", itemId: "example", editionId: "box", retired: "Original archived shop entry." },
+  } as const;
+  const item = catalog.content.example!;
+  const [box, firstRun, encore, component] = item.editions!;
+  expect(syncShopDescriptionReferences(catalog, snapshot, mappings)).toBe(true);
+  expect(item.shopDescriptionIds).toEqual(["shared"]);
+  expect(box?.shopDescriptionIds).toEqual(["original-listing", "previous-listing"]);
+  expect(firstRun).not.toHaveProperty("shopDescriptionIds");
+  expect(encore?.shopDescriptionIds).toEqual([]);
+  expect(component).not.toHaveProperty("shopDescriptionIds");
+
+  box!.handle = "new-listing";
+  expect(syncShopDescriptionReferences(catalog, snapshot, mappings)).toBe(false);
+  expect(box?.shopDescriptionIds).toEqual(["original-listing", "previous-listing"]);
+  const refreshed = { ...snapshot, listings: { ...snapshot.listings, "new-listing": { ...copy, html: "<p>New copy</p>" } } };
+  expect(syncShopDescriptionReferences(catalog, refreshed, mappings)).toBe(true);
+  expect(box?.shopDescriptionIds).toEqual(["new-listing", "original-listing", "previous-listing"]);
+  expect(syncShopDescriptionReferences(catalog, refreshed, mappings)).toBe(false);
+});
+
+it.each(["item", "edition"])("keeps a preorder selectable when the retail handle goes on the %s", (target) => {
+  const item = {
+    name: "Campaigns of Death",
+    tags: [],
+    handle: "preorder-campaigns-of-death",
+    editions: [{ id: "box", label: "Preorder" }],
+  } satisfies Catalog["content"][string];
+  const catalog: Catalog = { content: { example: item }, accessories: {}, bundles: {}, homebrew: {}, "included-only": {} };
+  const record = catalog.content.example!;
+  const box = record.editions![0]!;
+  const preorder = { title: "Campaigns of Death preorder", html: "<p>Preorder copy</p>", capturedOn: "2026-12-06" };
+  const published = { capturedOn: preorder.capturedOn, listings: { "preorder-campaigns-of-death": preorder } };
+  syncShopDescriptionReferences(catalog, published, {});
+  expect(record.shopDescriptionIds).toEqual(["preorder-campaigns-of-death"]);
+  expect(box.shopDescriptionIds).toBeUndefined();
+
+  (target === "item" ? record : box).handle = "campaigns-of-death";
+  const released = {
+    capturedOn: "2027-01-01",
+    listings: { ...published.listings, "campaigns-of-death": { title: "Campaigns of Death", html: "<p>Retail copy</p>" } },
+  };
+  syncShopDescriptionReferences(catalog, released, {});
+  expect(box.shopDescriptionIds ?? record.shopDescriptionIds).toEqual(["campaigns-of-death", "preorder-campaigns-of-death"]);
+  expect(syncShopDescriptionReferences(catalog, released, {})).toBe(false);
 });

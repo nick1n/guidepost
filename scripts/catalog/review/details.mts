@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { dirname, resolve } from "node:path";
 import { parseDocument } from "htmlparser2";
-import type { ShopListingCopy, ShopListingsSnapshot } from "#lib/types/shop-listings.ts";
+import type { ShopListingCopy, ShopListingsSnapshot, ShopListingVersion } from "#lib/types/shop-listings.ts";
 import { categories, type Catalog, type Evidence, type Item, type Mapping } from "../types.mts";
 import type { ShopDescriptionChange } from "./schema.mts";
 
@@ -149,13 +149,29 @@ function descriptionText(html: string) {
     .trim();
 }
 
-function publishedCopies(snapshot: ShopListingsSnapshot | undefined, handle: string) {
-  if (!snapshot || !Object.hasOwn(snapshot.listings, handle)) return [];
-  const listing = snapshot.listings[handle];
-  if (!listing) return [];
-  return [listing, ...(listing.history ?? (listing.previous ? [listing.previous] : []))]
-    .filter(({ html }) => html.trim())
-    .map(({ title, html }) => ({ title, html }));
+function publishedListing(snapshot: ShopListingsSnapshot | undefined, handle: string) {
+  if (snapshot && Object.hasOwn(snapshot.listings, handle)) return snapshot.listings[handle];
+}
+
+function publishedHistory(listing: ReturnType<typeof publishedListing>) {
+  return (listing?.history ?? (listing?.previous ? [listing.previous] : [])).filter(({ html }) => html.trim());
+}
+
+function versionsMissingFrom(versions: readonly ShopListingVersion[], reference: readonly ShopListingVersion[]) {
+  const key = ({ capturedOn, title, html }: ShopListingVersion) => JSON.stringify([capturedOn, title, html]);
+  // Match each occurrence once, including identical copies captured on the same day.
+  const counts = new Map<string, number>();
+  for (const version of reference) {
+    const identity = key(version);
+    counts.set(identity, (counts.get(identity) ?? 0) + 1);
+  }
+  return versions.filter((version) => {
+    const identity = key(version);
+    const remaining = counts.get(identity);
+    if (!remaining) return true;
+    counts.set(identity, remaining - 1);
+    return false;
+  });
 }
 
 function historicalTargets(snapshot: ShopListingsSnapshot | undefined) {
@@ -180,26 +196,31 @@ export function shopDescriptionChanges(previous: ShopListingsSnapshot | undefine
     ...proposedTargets.keys(),
   ]);
   const summarize = ({ title, html }: ShopListingCopy) => ({ title, text: descriptionText(html) });
+  const summarizeVersion = (version: ShopListingVersion) => ({ ...summarize(version), capturedOn: version.capturedOn });
   const changes: ShopDescriptionChange[] = [];
   for (const handle of [...handles].sort()) {
-    const before = publishedCopies(previous, handle);
-    const after = publishedCopies(proposed, handle);
+    const before = publishedListing(previous, handle);
+    const after = publishedListing(proposed, handle);
+    const oldCopy = before?.html.trim() ? before : undefined;
+    const newCopy = after?.html.trim() ? after : undefined;
     const linksBefore = previousTargets.get(handle) ?? [];
     const linksAfter = proposedTargets.get(handle) ?? [];
     let copy: ShopDescriptionChange["copy"];
-    if (!isDeepStrictEqual(before, after)) {
-      const mismatch = before.findIndex((copy, index) => !isDeepStrictEqual(copy, after[index]));
-      const index = mismatch === -1 ? before.length : mismatch;
-      const oldCopy = before[index];
-      const newCopy = after[index];
+    if (oldCopy?.title !== newCopy?.title || oldCopy?.html !== newCopy?.html) {
       copy = {
-        version: index === 0 ? "latest" : "history",
+        version: "latest",
         ...(oldCopy ? { before: summarize(oldCopy) } : {}),
         ...(newCopy ? { after: summarize(newCopy) } : {}),
       };
     }
+    const oldHistory = publishedHistory(before);
+    const newHistory = publishedHistory(after);
+    const added = versionsMissingFrom(newHistory, oldHistory).map(summarizeVersion);
+    const removed = versionsMissingFrom(oldHistory, newHistory).map(summarizeVersion);
+    const history = added.length || removed.length ? { added, removed } : undefined;
     const links = isDeepStrictEqual(linksBefore, linksAfter) ? undefined : { before: linksBefore, after: linksAfter };
-    if (copy || links) changes.push({ handle, ...(copy ? { copy } : {}), ...(links ? { links } : {}) });
+    if (copy || history || links)
+      changes.push({ handle, ...(copy ? { copy } : {}), ...(history ? { history } : {}), ...(links ? { links } : {}) });
   }
   return changes;
 }

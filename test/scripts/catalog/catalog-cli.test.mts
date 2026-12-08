@@ -10,6 +10,8 @@ import { Cause, Deferred, Effect, Exit, Fiber, Logger } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { offlineMode, workflow } from "#scripts/catalog/cli.mts";
 import { checkListing } from "#scripts/catalog/commands/check-shop-links.mts";
+import { validateShopListings } from "#scripts/catalog/validate-shop-listings.mts";
+import type { Catalog, Mapping } from "#scripts/catalog/types.mts";
 import { downloadNewsPage } from "#scripts/news/scrape-shop-links.mts";
 
 const requestCache = Effect.acquireRelease(
@@ -205,6 +207,138 @@ it.effect(
         });
         expect(yield* Effect.promise(() => readFile(join(root, filename), "utf8"))).toBe(catalog);
         yield* Effect.promise(() => rm(root, { recursive: true }));
+      }
+    }).pipe(Effect.scoped),
+  { timeout: 20_000 },
+);
+
+it.effect(
+  "catalog validation checks saved descriptions next to the selected catalog without changing either file",
+  () =>
+    Effect.gen(function* () {
+      const directory = yield* Effect.acquireRelease(
+        Effect.promise(() => mkdtemp(join(tmpdir(), "guidepost-description-validation-"))),
+        (path) => Effect.promise(() => rm(path, { recursive: true, force: true })),
+      );
+      const root = join(directory, "custom/kdm/catalog");
+      const catalogPath = join(root, "example.json");
+      const descriptionPath = join(root, "shop-listing-descriptions.json");
+      const mappingsRoot = join(directory, "scripts/catalog/data");
+      const figure = {
+        name: "Figure",
+        tags: ["resin"],
+        handle: "figure",
+        shopDescriptionIds: ["figure"],
+        editions: [
+          { id: "first-run", label: "First Run", format: "physical", numbered: true },
+          { id: "encore", label: "Encore", format: "physical", handle: "figure-encore", shopDescriptionIds: ["preorder-figure"] },
+        ],
+      } satisfies Catalog["content"][string];
+      const catalog = {
+        content: {
+          figure,
+          "retired-figure": {
+            name: "Retired Figure",
+            tags: ["resin"],
+            handle: "retired-listing",
+            editions: [
+              {
+                id: "first-run",
+                label: "First Run",
+                format: "physical",
+                numbered: true,
+                handle: "first-listing",
+              },
+              { id: "encore", label: "Encore", format: "physical", handle: "new-listing" },
+            ],
+          },
+        },
+        "included-only": {},
+        bundles: {},
+        accessories: {},
+        homebrew: {},
+      } satisfies Catalog;
+      const draft = { ...catalog, content: { ...catalog.content, figure: { ...figure, shopDescriptionIds: [] } } };
+      const copy = { title: "Figure", html: "<p>Saved copy.</p>" };
+      const listings = { figure: copy, "preorder-figure": copy, "retired-listing": copy };
+      const historical = { "figure-encore": ["preorder-figure"] };
+      const published = { capturedOn: "2026-01-02", historical, listings };
+      const mappings = { "preorder-figure": { category: "content", itemId: "figure", editionId: "encore" } } satisfies Record<
+        string,
+        Mapping
+      >;
+      yield* Effect.promise(async () => {
+        await mkdir(root, { recursive: true });
+        await mkdir(mappingsRoot, { recursive: true });
+        await copyFile(resolve("static/kdm/catalog/data.schema.json"), join(root, "data.schema.json"));
+        await writeFile(join(root, "data.json"), JSON.stringify(catalog), "utf8");
+        await writeFile(join(mappingsRoot, "shop-mappings.json"), JSON.stringify(mappings), "utf8");
+      });
+      const execute = promisify(execFile);
+      const validate = () =>
+        execute(process.execPath, [resolve("scripts/catalog/commands/validate.mts"), catalogPath], {
+          cwd: directory,
+          timeout: 10_000,
+        }).then(
+          ({ stdout, stderr }) => ({ code: 0, stdout, stderr }),
+          (error: Error & { code: number; stdout: string; stderr: string }) => ({
+            code: error.code,
+            stdout: error.stdout,
+            stderr: error.stderr,
+          }),
+        );
+      const failures = [
+        { snapshot: undefined, details: "is missing." },
+        { snapshot: "{", details: "Invalid saved shop descriptions" },
+        { snapshot: JSON.stringify({ ...published, listings: [] }), details: "Invalid saved shop descriptions" },
+        { snapshot: JSON.stringify(published), source: draft, details: 'Expected ["figure"]' },
+        {
+          snapshot: JSON.stringify({ ...published, historical: undefined, listings: { figure: copy } }),
+          details: '"preorder-figure" has no saved listing',
+        },
+        {
+          snapshot: JSON.stringify({ ...published, historical: { "figure-encore": ["preorder-missing"] } }),
+          details: '"figure-encore" -> "preorder-missing" has no saved listing',
+        },
+        {
+          snapshot: JSON.stringify({ ...published, listings: { ...listings, "preorder-figure": { ...copy, html: " " } } }),
+          details: '"figure-encore" -> "preorder-figure" has a blank saved description',
+        },
+        {
+          snapshot: JSON.stringify({ ...published, historical: { figure: ["preorder-figure"] } }),
+          details: '"figure" -> "preorder-figure" does not resolve to this current handle',
+        },
+        {
+          snapshot: JSON.stringify({ ...published, historical: { "invalid-target": ["preorder-figure"] } }),
+          details: '"invalid-target" -> "preorder-figure" does not resolve to this current handle',
+        },
+      ];
+      for (const { snapshot, source = catalog, details } of [...failures, { snapshot: JSON.stringify(published) }]) {
+        const original = JSON.stringify(source);
+        yield* Effect.promise(async () => {
+          await writeFile(catalogPath, original, "utf8");
+          if (snapshot !== undefined) await writeFile(descriptionPath, snapshot, "utf8");
+        });
+        if (snapshot !== undefined && details) {
+          const input = structuredClone(source);
+          yield* Effect.promise(() => expect(validateShopListings(catalogPath, input, mappings)).rejects.toThrow(details));
+          expect(input).toEqual(source);
+        } else {
+          const { code, stdout, stderr } = yield* Effect.promise(validate);
+          if (details) {
+            expect(code, details).toBe(1);
+            expect(stderr, stdout).toContain(descriptionPath);
+            expect(stderr).toContain(details);
+            expect(stdout).toBe("");
+          } else {
+            expect(code, stderr).toBe(0);
+            expect(stderr).toBe("");
+            expect(JSON.parse(stdout).editions).toBe(4);
+          }
+        }
+        expect(yield* Effect.promise(() => readFile(catalogPath, "utf8"))).toBe(original);
+        if (snapshot === undefined) expect(yield* Effect.promise(() => readdir(root))).not.toContain("shop-listing-descriptions.json");
+        else expect(yield* Effect.promise(() => readFile(descriptionPath, "utf8"))).toBe(snapshot);
       }
     }).pipe(Effect.scoped),
   { timeout: 20_000 },

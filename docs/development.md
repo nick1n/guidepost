@@ -19,36 +19,24 @@ See [AGENTS.md](../AGENTS.md) for required checks and [UI conventions](ui-conven
 
 Use `pnpm test` for watch mode.
 
-`pnpm format` also sorts CSS declarations in stylesheets and Svelte `<style>` blocks using
-`prettier-plugin-css-order` with SMACSS ordering (box properties, borders, backgrounds, then text).
-Shorthand and longhand overrides retain their relative order to preserve behavior.
-`pnpm format:check` checks the same ordering.
-Both commands skip `.cache/` and `local-data/` before scanning files.
-The `css-declaration-sorter` patch adds `corner-shape` beside the radius properties in SMACSS order.
-Remove the patch when the upstream SMACSS list includes it, and verify both CSS and Svelte formatting after upgrading.
+Prettier skips `.cache/` and `local-data/`. The CSS order plugin uses SMACSS and preserves shorthand and longhand override order. Keep the `css-declaration-sorter` patch until upstream sorts `corner-shape` beside the radius properties. Verify CSS and Svelte formatting after upgrading.
 
 ## Agent skills
 
-Track project skills only under `.agents/skills/`. Local aliases under `.claude/skills/` are ignored by Git.
-To expose the Effect skill to Claude on Windows, create a junction from the repository root in PowerShell:
+Keep tracked skills under `.agents/skills/`. For a local Claude alias on Windows, create a junction from the repository root. Git ignores `.claude/skills/`.
 
 ```powershell
 New-Item -ItemType Directory -Force .claude/skills
 New-Item -ItemType Junction -Path .claude/skills/effect -Target (Resolve-Path .agents/skills/effect).Path
 ```
 
-Skip creation if the junction already exists. Edit skills through `.agents/skills/`; do not force-add the aliases to Git.
-
 ## Deployment and dependencies
 
-Pull requests run the shared site build workflow with `/guidepost` as the base path, including build and catalog script tests.
-Pushes to `main` and manual runs on `main`
-validate, build, check the artifact, and run the production collection startup browser test before deploying to GitHub Pages.
-Pushes changing only the Dependabot configuration or Markdown files skip deployment.
-The `github-pages` environment must allow only the `main` branch. GitHub Actions use major version tags.
-Dependabot groups package and action version updates into one monthly PR. TypeScript major upgrades remain manual until SvelteKit
-and svelte-check support the new compiler API; UnoCSS packages remain manual while the scoped integration patch is required.
-Automatic rebasing is disabled for new dependency PRs; update their branches manually when needed, then review and merge after CI passes.
+The [shared build](../.github/workflows/build-site.yml) checks types, client tests, the catalog, built artifacts, and production collection startup. [Pull requests](../.github/workflows/ci.yml) also run script tests and build under `/guidepost`. [Deployment](../.github/workflows/deploy-pages.yml) runs on `main` after a push or manual dispatch. Pushes limited to Markdown and Dependabot configuration skip deployment. Restrict the `github-pages` environment to `main`.
+
+[Dependabot](../.github/dependabot.yml) groups package and action updates monthly with automatic rebasing disabled. Upgrade TypeScript majors manually because SvelteKit and svelte-check require the JavaScript compiler API. Upgrade UnoCSS packages together and review the scoped integration patch.
+
+After SvelteKit or UnoCSS integration upgrades, run `pnpm build` and `pnpm check:build` to verify stylesheet links and catch `%unocss-svelte-scoped.global%` in generated HTML. Check that production CSS still contains safelisted icon rules.
 
 ## Browser tests
 
@@ -69,10 +57,7 @@ pnpm test:browser test/browser/collection/interactions.test.mts --url http://loc
 pnpm test:browser --list
 ```
 
-Suites run sequentially and stop at the first failure. Most use a running app server, defaulting to `http://127.0.0.1:5173`;
-`--url` overrides that address. Production preview avoids development-server reloads during a test. Startup, error-page, and recipe-artwork suites require a production build and start their own servers.
-Screenshots and reports go to `temp/browser-verification/<suite>/`. Each run writes `report.json`; failures also capture page diagnostics
-and a screenshot when the browser is available.
+Suites stop at the first failure. Most use `http://127.0.0.1:5173` by default or the local `--url` you provide. Startup, error-page, and recipe-artwork suites require a build and start their own servers. Find reports, screenshots, and available failure diagnostics in `temp/browser-verification/<suite>/`.
 
 ## Project layout
 
@@ -94,26 +79,19 @@ and a screenshot when the browser is available.
 | `.cache/`                           | Downloaded evidence and request coordination                    |
 | `temp/`                             | Reports, browser verification, and scratch output               |
 
-Shared catalog calculations stay in [kdm-data.ts](../src/lib/kdm-data.ts) and [catalog-view.ts](../src/lib/catalog-view.ts).
-Pages share [hash navigation](../src/lib/app/navigation/hash-route.svelte.ts) through `createHashRoute`, which handles URL changes and Back/Forward.
-See [design notes](kdm-design-notes.md) for UI decisions.
-
-## Generated catalog files
-
-See [catalog workflows](catalog-workflows.md#generated-files) for sources, generation, and private inputs.
+Keep shared catalog calculations in [kdm-data.ts](../src/lib/kdm-data.ts) or [catalog-view.ts](../src/lib/catalog-view.ts). Use [createHashRoute](../src/lib/app/navigation/hash-route.svelte.ts) for hash navigation and Back/Forward. See [generated files](catalog-workflows.md#generated-files) for catalog source contracts.
 
 ## Service worker
 
-Use SvelteKit 3 APIs:
+Use SvelteKit 3 APIs.
 
 - `immutable`, `assets`, `prerendered` from `$app/manifest`
 - `version` from `$app/env`
 - `resolve` from `$app/paths`
 - `self` from `$app/service-worker`
 
-Do not use the removed `$service-worker` module. Precache assets individually so one missing asset does not reject installation. The service worker caches the app shell/assets; `DexieStore` owns collection persistence.
+Precache assets individually so one missing asset cannot reject installation. The worker caches the app shell and assets, and Dexie owns collection persistence.
 
-The reference card editor loads the recipe background atlas in the background on the first interaction with the editor fields,
-or immediately if the current card needs it. The service worker caches the atlas on demand.
+The editor loads the recipe background atlas on first field interaction or immediately for a card that needs it. The worker caches it on demand.
 
-The app checks the existing service-worker registration every five minutes while visible. A replacement worker precaches the new shell and waits for the menu's **Update Guidepost** action or for all controlled tabs to close. The menu reloads its own tab after activation and checks for pending collection and preference writes before reloading.
+The app checks for updates every five minutes while online and visible. A replacement worker precaches the shell and waits for the menu's **New version available** action or for all controlled tabs to close. The menu checks for pending writes before activation and again before reloading its tab.

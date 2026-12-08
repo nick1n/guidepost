@@ -1,19 +1,9 @@
 # Effect conventions
 
-Use Effect v4. Before changing Effect code, read all of `node_modules/effect/AGENTS.md` and relevant linked references. Inspect installed source and types for uncovered behavior. If guidance is unavailable, report it and consult version-matched official documentation; do not upgrade Effect to obtain guidance.
+Before changing Effect v4 code, read all of `node_modules/effect/AGENTS.md` and the relevant linked references. Check the installed source and types when guidance is incomplete. If the package guidance is missing, report that and use official documentation for the installed version.
 
-Use Effect `HttpClient` for new application HTTP requests and asset downloads, including small browser loaders. Use the installed
-`effect/http` exports with `FetchHttpClient.layer`, validate JSON with Schema, and map transport, status, and decoding failures to
-feature-owned errors. Inject HTTP services or `FetchHttpClient.Fetch` in tests instead of replacing global `fetch`. In SvelteKit load
-functions, inject the provided `event.fetch` through `FetchHttpClient.Fetch` to preserve framework behavior.
-
-Use feature-owned `Schema.TaggedError` classes and unions at action boundaries. Use named `Effect.fn` for significant effectful operations, preserving deferred execution and instance binding. Keep pure helpers and UI callbacks ordinary functions. Library guidance does not override the [collection architecture](kdm-architecture.md) and [UI conventions](ui-conventions.md).
-
-Implement asynchronous application storage and lifecycle workflows in Effect, including settings resets, database deletion,
-session shutdown, and reload sequencing. Keep Promise and callback APIs inside adapters using `Effect.tryPromise` or
-`Effect.callback`, with feature-owned typed errors and callback cleanup. UI handlers compose and run Effects through the
-existing action boundary; do not orchestrate these workflows with `async`/`await`, `Promise.all`, or local `try`/`catch`.
-Before finishing, review new asynchronous paths for this boundary and test deferred execution, failure, and interruption
-where they affect persistence or resource cleanup.
-
-At action boundaries, inspect the full cause before extracting typed errors. Any interruption remains interrupted and produces no failure notification, including mixed causes. Log the full cause for defects. Keep simple operations direct; generators should express sequencing.
+- Run asynchronous application storage and lifecycle workflows through the [action runner](../src/lib/app/actions.ts). Keep Promise and callback integration in adapters using `Effect.tryPromise` or `Effect.callback` with typed failures and cleanup.
+- Use feature-owned `Schema.TaggedError` classes and unions at action boundaries. Use named `Effect.fn` for significant operations while preserving deferred execution and instance binding. Use generators for sequencing and ordinary functions for pure helpers and UI callbacks.
+- Inspect the full cause before extracting typed errors. Interrupt superseded operations before they publish state or notifications. Any interruption suppresses failure notifications, including in mixed causes. Log the full cause for defects.
+- Use `effect/http` with `FetchHttpClient.layer` for new application requests and asset downloads. Validate JSON with Schema and map transport, status, and decoding failures to feature errors. Inject SvelteKit's `event.fetch` through `FetchHttpClient.Fetch` in load functions. In tests, inject that service or an HTTP client.
+- Test deferred execution, failures, and interruption when they affect persistence or cleanup. Follow the [collection architecture](kdm-architecture.md) and [UI conventions](ui-conventions.md).

@@ -2,7 +2,7 @@
 
 ### Updates
 
-Open the menu and choose **Check for updates** to check manually. When a new version is ready, Guidepost marks the menu and adds a notification to the log. Choose **Update Guidepost** in the menu to reload with the new version.
+Use **Check for updates** in the menu to check manually. When Guidepost marks the menu and logs an update notification, choose the row showing **New version available** to reload.
 
 ### Reference card editor
 

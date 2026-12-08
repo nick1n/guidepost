@@ -84,7 +84,7 @@ function renderListing(listing: Listing) {
   return `<li>${link(listing.url, title)}</li>`;
 }
 
-function renderDescriptionChange({ handle, copy, links }: ShopDescriptionChange) {
+function renderDescriptionChange({ handle, copy, history, links }: ShopDescriptionChange) {
   function renderCopy(value: NonNullable<typeof copy>["before"]) {
     if (!value) return "None";
     return `<strong>${escapeHtml(value.title)}</strong><p class="copy">${escapeHtml(value.text)}</p>`;
@@ -98,10 +98,17 @@ function renderDescriptionChange({ handle, copy, links }: ShopDescriptionChange)
     else if (!copy.after) action = "removed";
     description = `<h4>${noun} ${action}</h4><dl class="values"><div><dt>Before</dt><dd>${renderCopy(copy.before)}</dd></div><div><dt>Proposed</dt><dd>${renderCopy(copy.after)}</dd></div></dl>`;
   }
-  const historical = links
+  const historyEntries = (["added", "removed"] as const).flatMap((action) =>
+    (history?.[action] ?? []).map((version) => {
+      const capturedOn = escapeHtml(version.capturedOn);
+      return `<li><p>${label(action)} <time datetime="${capturedOn}">${capturedOn}</time></p>${renderCopy(version)}</li>`;
+    }),
+  );
+  const historyDetails = historyEntries.length ? `<h4>Description history</h4><ul class="differences">${historyEntries.join("")}</ul>` : "";
+  const historicalLinks = links
     ? `<h4>Historical links changed</h4><dl class="values"><div><dt>Before</dt><dd>${escapeHtml(links.before.join(", ") || "None")}</dd></div><div><dt>Proposed</dt><dd>${escapeHtml(links.after.join(", ") || "None")}</dd></div></dl>`
     : "";
-  return `<article class="change"><h3>${escapeHtml(handle)}</h3>${description}${historical}</article>`;
+  return `<article class="change"><h3>${escapeHtml(handle)}</h3>${description}${historyDetails}${historicalLinks}</article>`;
 }
 
 function renderChange(change: Change) {

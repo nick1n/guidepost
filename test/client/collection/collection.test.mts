@@ -147,6 +147,91 @@ it.effect("bulk ownership shares the included state of the exact physical editio
   }),
 );
 
+it.effect.each([
+  { order: "set first", targets: ["set", "part", "other"] },
+  { order: "set last", targets: ["other", "part", "set"] },
+])("bulk ownership records the acquisition over coverage restoration with the $order", ({ targets }) =>
+  Effect.gen(function* () {
+    const collection = new Collection({
+      content: {
+        box: { name: "Box", tags: [], includes: ["part", "other"] },
+        set: { name: "Set", tags: [], kind: "set", includes: ["part"] },
+        part: { name: "Part", tags: [], includes: ["nested"] },
+        nested: { name: "Nested part", tags: [] },
+        other: { name: "Other part", tags: [] },
+      },
+      accessories: {},
+      bundles: {},
+      homebrew: {},
+      "included-only": {},
+    });
+    const key = (itemId: string) => collectionKey(itemId, "item");
+    const store = makeStore({
+      [key("box")]: { owned: true },
+      [key("part")]: { wished: true, missing: true, copyNumber: 42 },
+      [key("other")]: { wished: true, missing: true, copyNumber: 7 },
+    });
+    yield* collection.setStore(store);
+    const selections = targets.map((id) => {
+      const item = collection.catalog.byId.get(id)!;
+      return { item, edition: item.editions![0] };
+    });
+
+    expect(yield* collection.setEditionsOwned(selections, true)).toBe(true);
+    expect(store.writes).toBe(1);
+    expect(store.state).toEqual({
+      [key("box")]: { owned: true },
+      [key("set")]: { owned: true },
+      [key("part")]: { owned: true, copyNumber: 42 },
+      [key("nested")]: { owned: true },
+      [key("other")]: { copyNumber: 7 },
+    });
+    expect(collection.state).toEqual(store.state);
+    expect(collection.coverage.edition("other", "item")).toMatchObject({ covered: true, source: "included" });
+  }),
+);
+
+it.effect.each([
+  { order: "bundle first", targets: ["set", "model"] },
+  { order: "bundle last", targets: ["model", "set"] },
+])("bulk removal blocks an included product only if a source remains with the $order", ({ targets }) =>
+  Effect.gen(function* () {
+    const catalog = bundleCatalog();
+    catalog.content.model.includes = [{ item: "part", parentEditionIds: ["plastic"] }];
+    catalog["included-only"].part = { name: "Part", tags: [] };
+    catalog.bundles.spare = { name: "Spare bundle", tags: [], includes: [{ item: "model", editionId: "plastic" }] };
+    const box = collectionKey("set", "bundle");
+    const model = collectionKey("model", "plastic");
+    const part = collectionKey("part", "item");
+    const spare = collectionKey("spare", "bundle");
+
+    for (const spareOwned of [false, true]) {
+      const collection = new Collection(catalog);
+      const store = makeStore({
+        [box]: { owned: true },
+        [model]: { owned: true, copyNumber: 42 },
+        [part]: { owned: true, wished: true },
+        ...(spareOwned ? { [spare]: { owned: true } } : {}),
+      });
+      yield* collection.setStore(store);
+      const selections = targets.map((id) => {
+        const item = collection.catalog.byId.get(id)!;
+        return { item, edition: item.editions![0] };
+      });
+
+      expect(yield* collection.setEditionsOwned(selections, false)).toBe(true);
+      expect(store.writes).toBe(1);
+      expect(store.state).toEqual({
+        [model]: { copyNumber: 42, ...(spareOwned ? { missing: true } : {}) },
+        [part]: { wished: true },
+        ...(spareOwned ? { [spare]: { owned: true } } : {}),
+      });
+      expect(collection.coverage.edition("model", "plastic").covered).toBe(false);
+      expect(collection.coverage.edition("part", "item").covered).toBe(false);
+    }
+  }),
+);
+
 it.effect("marking a product owned signals the menu activity pulse after saving", () =>
   Effect.gen(function* () {
     const collection = new Collection(data);

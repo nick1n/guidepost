@@ -15,16 +15,15 @@ const [output, { products, checkedAt, baselines }, original, mappingInput] = awa
   captureMappings(root),
 ]);
 const catalog: Catalog = JSON.parse(original);
-const { files, flagsChanged } = planShopListingPublication(
-  root,
-  catalog,
-  mappingInput.mappings,
-  output.published,
-  buildShopListings(products, checkedAt),
-);
-await publishFiles([...files, ...(flagsChanged ? [{ path: catalogPath, json: catalog }] : [])], {
+const {
+  files,
+  referencesChanged,
+  baselines: archives,
+} = await planShopListingPublication(root, catalog, mappingInput.mappings, output.published, buildShopListings(products, checkedAt));
+await publishFiles([...files, ...(referencesChanged ? [{ path: catalogPath, json: catalog }] : [])], {
   baselines: [
     ...baselines,
+    ...archives,
     output.baseline,
     { path: mappingInput.path, text: mappingInput.text, message: "Mappings changed during publication; rerun to preserve those edits." },
     { path: catalogPath, text: original, message: "Catalog changed during publication; rerun to preserve those edits." },

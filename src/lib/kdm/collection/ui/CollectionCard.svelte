@@ -2,6 +2,7 @@
   import type { reviewEntries } from "#lib/catalog-view.ts";
   import type { Edition } from "#lib/types/index.ts";
   import type { Attachment } from "svelte/attachments";
+  import type { ShopListingSelection } from "#lib/kdm/collection/shop-listings.ts";
 
   type Entry = ReturnType<typeof reviewEntries>[number];
   const ownershipMessages = {
@@ -27,7 +28,7 @@
     onToggle: () => void;
     onHold: () => string;
     onTagClick: (tag: string) => void;
-    onShopListing: (handle: string, url?: string) => void;
+    onShopListing: (selection: ShopListingSelection) => void;
     onShopListingHover: () => void;
   };
 </script>
@@ -448,17 +449,19 @@
   {@const shop = reviewShopLink(item, edition)}
   {@const label = reviewEditionDisplayLabel(item, edition)}
   {@const handle = edition.handle ?? item.handle}
-  {@const hasShopDescription = edition.handle ? edition.hasShopDescription : item.hasShopDescription}
-  {#if shop}
+  {@const descriptionIds = edition.includedOnly ? undefined : (edition.shopDescriptionIds ?? item.shopDescriptionIds)}
+  {#if shop || descriptionIds?.length}
     <div class="shop-actions">
-      <a class="shop" data-state={shop.state} href={shop.url} target="_blank" rel="noreferrer" title={shopStates[shop.state].description}>
-        {shop.url.startsWith("https://docs.google.com/spreadsheets/") ? "Link" : "Shop"}<span
-          class={["external-icon", shopStates[shop.state].icon]}
-          aria-hidden="true"
-        ></span>
-        <span class="visually-hidden">{[item.name, label, shopStates[shop.state].description].filter(Boolean).join(", ")}</span>
-      </a>
-      {#if handle && hasShopDescription}
+      {#if shop}
+        <a class="shop" data-state={shop.state} href={shop.url} target="_blank" rel="noreferrer" title={shopStates[shop.state].description}>
+          {shop.url.startsWith("https://docs.google.com/spreadsheets/") ? "Link" : "Shop"}<span
+            class={["external-icon", shopStates[shop.state].icon]}
+            aria-hidden="true"
+          ></span>
+          <span class="visually-hidden">{[item.name, label, shopStates[shop.state].description].filter(Boolean).join(", ")}</span>
+        </a>
+      {/if}
+      {#if descriptionIds?.length}
         <button
           class="shop-listing"
           type="button"
@@ -466,7 +469,7 @@
           aria-label={`View shop listing for ${[item.name, label].filter(Boolean).join(", ")}`}
           title="View shop listing"
           {onpointerenter}
-          onclick={() => onShopListing(handle, shop.state === "missing" ? undefined : shop.url)}
+          onclick={() => onShopListing({ descriptionIds, handle, url: shop?.state === "missing" ? undefined : shop?.url })}
         >
           <span class="i-material-symbols:list-alt-outline" aria-hidden="true"></span>
         </button>

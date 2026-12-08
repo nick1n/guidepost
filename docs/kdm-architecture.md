@@ -1,15 +1,10 @@
 # Local-first KDM architecture
 
-This document covers implemented app behavior. See [proposed campaign design](kdm-campaign-design.md) for campaign and synchronization plans.
+See the [campaign proposal](kdm-campaign-design.md) for campaign and sync plans.
 
 ## Collection scope and existing behavior
 
-The collection supports guest use and offline saves, without gameplay undo.
-
-The `/kdm/collection/` page saves owned, wished, component missing overrides, and numeric `copyNumber` values locally. Copy numbers are integers from 0 to 9999,
-independent of a known run size. Entries use compound content/edition keys. Explicit edition IDs are permanent lowercase kebab-case,
-unique within each item, and independent of labels or other mutable facts. Edition-less items use `item`, or `bundle` for bundles.
-See the [catalog guide](kdm-catalog.md) for authoring rules.
+The guest collection saves ownership, wishes, missing overrides, and copy numbers offline. Copy numbers are integers from 0 to 9999 regardless of run size. Entries use compound item and edition keys. See the [catalog guide](kdm-catalog.md) for identity rules.
 
 ```text
 Collection -> OptimisticStore -> DexieStore (CollectionStore)
@@ -46,8 +41,7 @@ The Digital Dwelling Key and Core Sim are two views of one acquisition. Collecti
 is owned. Loading a saved collection leaves storage untouched until the next write. Original workbook exports can represent
 the acquisition on the Dwelling Key row. The Illusionist and Master Dwelling keys supply Core Sim coverage through their inclusions.
 
-The root initializes an empty catalog. Quick Start imports generated [core-editions.json](../src/lib/gen/core-editions.json): playable core IDs and labels
-in catalog order, excluding Resin. The collection route loads the full catalog without replacing ownership or pending saves.
+The root initializes an empty catalog. Quick Start imports playable core IDs and labels from [core-editions.json](../src/lib/gen/core-editions.json), in catalog order without Resin. Load the full catalog only through the collection route, preserving ownership and pending saves.
 Helpers receive catalog data explicitly. Collection links disable hover data preloading; the service worker caches catalog and collection
 HTML after a visit.
 
@@ -61,10 +55,7 @@ It reports notifications through injected Effect logging and accepts feature-own
 Run startup actions with `{ success: false }` to suppress save announcements. Keep reactive state out of the action runner and preserve feature-owned errors until reporting.
 Collection success messages stay in [messages.ts](../src/lib/kdm/collection/messages.ts).
 
-Actions inspect the full Effect cause. Any interruption suppresses failure notifications, even when the cause also contains a typed failure.
-Expected failures report their typed messages; defects report a generic message and
-log the full cause. A database load or monitoring failure offers retry; a failed storage-module download requires a page reload
-because no persistence adapter exists yet.
+The [Effect conventions](effect-conventions.md) define how the runner handles causes. Expected failures display their typed messages, and defects display a generic message. The UI offers retry for database load or monitoring failures. A failed storage-module download requires a page reload before an adapter can initialize.
 
 Validated JSON backups replace the snapshot through the optimistic queue. Exports wait for preceding writes and copy confirmed data.
 Workbook workflows validate normalized rows against the product-only map, require explicit selections for ambiguous releases, and
@@ -190,6 +181,8 @@ The [ownership planner](../src/lib/kdm/collection/state/ownership.ts) takes vali
 and the current optimistic snapshot. It produces one field patch for each acquisition or coverage command. The planner
 checks remaining coverage against the complete patch before adding missing overrides for removed descendants.
 `Collection` runs the planner when the command Effect executes and submits the patch through the optimistic store.
+When a bulk selection restores coverage and records an acquisition for the same edition, the acquisition takes precedence regardless of selection order.
+Bulk removals check whether a selected product still has a source before blocking its coverage and checking its descendants.
 
 Product ownership commands clear the product's missing override. Checking also clears its wish and exact included
 descendants' missing overrides in one save. For bundles and named sets (`kind: "set"`), checking also records ownership of the exact included editions, including nested

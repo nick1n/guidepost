@@ -45,7 +45,7 @@ export type Edition = {
    * Kingdom Death shop product handle. Used only when the item has no shared handle.
    */
   handle?: string;
-  hasShopDescription?: HasShopDescription;
+  shopDescriptionIds?: ShopDescriptionIds;
   /**
    * True when this edition is available only as part of another product. Omit for other or unconfirmed releases. Collection views may hide these editions.
    */
@@ -108,9 +108,9 @@ export type Edition = {
  */
 export type EditionId = string;
 /**
- * Whether saved description text exists for this record's shop handle.
+ * Ordered stable IDs of saved shop descriptions. An edition without this field inherits the item list. An empty list overrides that default.
  */
-export type HasShopDescription = boolean;
+export type ShopDescriptionIds = string[];
 /**
  * Cached shop state for this listing. Clear it when the listing handle or external URL changes.
  */
@@ -199,7 +199,7 @@ export interface Item {
    * Shared Kingdom Death shop product handle. Applies to every edition; omit edition handles when present.
    */
   handle?: string;
-  hasShopDescription?: HasShopDescription;
+  shopDescriptionIds?: ShopDescriptionIds;
   /**
    * Known included items, optionally qualified by their editions/materials and the containing release. Partial list; unspecified editions are not automatically owned.
    *

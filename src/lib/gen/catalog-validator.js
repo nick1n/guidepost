@@ -116,7 +116,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             description: "Shared Kingdom Death shop product handle. Applies to every edition; omit edition handles when present.",
           },
-          hasShopDescription: { $ref: "#/$defs/hasShopDescription" },
+          shopDescriptionIds: { $ref: "#/$defs/shopDescriptionIds" },
           includes: {
             type: "array",
             items: { $ref: "#/$defs/inclusion" },
@@ -303,7 +303,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             description: "Kingdom Death shop product handle. Used only when the item has no shared handle.",
           },
-          hasShopDescription: { $ref: "#/$defs/hasShopDescription" },
+          shopDescriptionIds: { $ref: "#/$defs/shopDescriptionIds" },
           includedOnly: {
             type: "boolean",
             const: !0,
@@ -986,15 +986,70 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             (c === null ? (c = [e]) : c.push(e), l++);
           }
         }
-        if (e.hasShopDescription !== void 0 && typeof e.hasShopDescription != "boolean") {
-          let e = {
-            instancePath: t + "/hasShopDescription",
-            schemaPath: "#/$defs/hasShopDescription/type",
-            keyword: "type",
-            params: { type: "boolean" },
-            message: "must be boolean",
-          };
-          (c === null ? (c = [e]) : c.push(e), l++);
+        if (e.shopDescriptionIds !== void 0) {
+          let n = e.shopDescriptionIds;
+          if (Array.isArray(n)) {
+            let e = n.length;
+            for (let r = 0; r < e; r++) {
+              let e = n[r];
+              if (typeof e == "string") {
+                if (!h.test(e)) {
+                  let e = {
+                    instancePath: t + "/shopDescriptionIds/" + r,
+                    schemaPath: "#/$defs/shopDescriptionIds/items/pattern",
+                    keyword: "pattern",
+                    params: { pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+                    message: 'must match pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$"',
+                  };
+                  (c === null ? (c = [e]) : c.push(e), l++);
+                }
+              } else {
+                let e = {
+                  instancePath: t + "/shopDescriptionIds/" + r,
+                  schemaPath: "#/$defs/shopDescriptionIds/items/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                (c === null ? (c = [e]) : c.push(e), l++);
+              }
+            }
+            let r = n.length,
+              i;
+            if (r > 1) {
+              let e = {};
+              for (; r--;) {
+                let a = n[r];
+                if (typeof a == "string") {
+                  if (typeof e[a] == "number") {
+                    i = e[a];
+                    let n = {
+                      instancePath: t + "/shopDescriptionIds",
+                      schemaPath: "#/$defs/shopDescriptionIds/uniqueItems",
+                      keyword: "uniqueItems",
+                      params: {
+                        i: r,
+                        j: i,
+                      },
+                      message: "must NOT have duplicate items (items ## " + i + " and " + r + " are identical)",
+                    };
+                    (c === null ? (c = [n]) : c.push(n), l++);
+                    break;
+                  }
+                  e[a] = r;
+                }
+              }
+            }
+          } else {
+            let e = {
+              instancePath: t + "/shopDescriptionIds",
+              schemaPath: "#/$defs/shopDescriptionIds/type",
+              keyword: "type",
+              params: { type: "array" },
+              message: "must be array",
+            };
+            (c === null ? (c = [e]) : c.push(e), l++);
+          }
         }
         if (e.includedOnly !== void 0) {
           let n = e.includedOnly;
@@ -2095,15 +2150,70 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             (c === null ? (c = [e]) : c.push(e), l++);
           }
         }
-        if (e.hasShopDescription !== void 0 && typeof e.hasShopDescription != "boolean") {
-          let e = {
-            instancePath: t + "/hasShopDescription",
-            schemaPath: "#/$defs/hasShopDescription/type",
-            keyword: "type",
-            params: { type: "boolean" },
-            message: "must be boolean",
-          };
-          (c === null ? (c = [e]) : c.push(e), l++);
+        if (e.shopDescriptionIds !== void 0) {
+          let n = e.shopDescriptionIds;
+          if (Array.isArray(n)) {
+            let e = n.length;
+            for (let r = 0; r < e; r++) {
+              let e = n[r];
+              if (typeof e == "string") {
+                if (!h.test(e)) {
+                  let e = {
+                    instancePath: t + "/shopDescriptionIds/" + r,
+                    schemaPath: "#/$defs/shopDescriptionIds/items/pattern",
+                    keyword: "pattern",
+                    params: { pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+                    message: 'must match pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$"',
+                  };
+                  (c === null ? (c = [e]) : c.push(e), l++);
+                }
+              } else {
+                let e = {
+                  instancePath: t + "/shopDescriptionIds/" + r,
+                  schemaPath: "#/$defs/shopDescriptionIds/items/type",
+                  keyword: "type",
+                  params: { type: "string" },
+                  message: "must be string",
+                };
+                (c === null ? (c = [e]) : c.push(e), l++);
+              }
+            }
+            let r = n.length,
+              i;
+            if (r > 1) {
+              let e = {};
+              for (; r--;) {
+                let a = n[r];
+                if (typeof a == "string") {
+                  if (typeof e[a] == "number") {
+                    i = e[a];
+                    let n = {
+                      instancePath: t + "/shopDescriptionIds",
+                      schemaPath: "#/$defs/shopDescriptionIds/uniqueItems",
+                      keyword: "uniqueItems",
+                      params: {
+                        i: r,
+                        j: i,
+                      },
+                      message: "must NOT have duplicate items (items ## " + i + " and " + r + " are identical)",
+                    };
+                    (c === null ? (c = [n]) : c.push(n), l++);
+                    break;
+                  }
+                  e[a] = r;
+                }
+              }
+            }
+          } else {
+            let e = {
+              instancePath: t + "/shopDescriptionIds",
+              schemaPath: "#/$defs/shopDescriptionIds/type",
+              keyword: "type",
+              params: { type: "array" },
+              message: "must be array",
+            };
+            (c === null ? (c = [e]) : c.push(e), l++);
+          }
         }
         if (e.includes !== void 0) {
           let n = e.includes;

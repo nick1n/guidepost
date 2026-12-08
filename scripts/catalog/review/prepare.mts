@@ -104,7 +104,7 @@ export async function prepareUpdate(options: Options = {}) {
   const plan = planUpdate(before, [...evidence.values()], mappings, news.links, master.tags);
   const preview = plan.catalog;
   const availability = availabilityFromUrls(preview, snapshot.products, snapshot.checkedAt.slice(0, 10), mappings);
-  const { snapshot: publishedListings } = planShopListingPublication(root, preview, mappings, listingOutput.published, observedListings);
+  const descriptions = await planShopListingPublication(root, preview, mappings, listingOutput.published, observedListings);
   organizeCatalog(preview);
   const validation = await validateCatalog(preview, sources.schema.path);
   const changes = catalogChanges(before, preview);
@@ -151,7 +151,8 @@ export async function prepareUpdate(options: Options = {}) {
       shopListingsRevision,
       shopDescriptions: {
         baselineHash: listingOutput.hash,
-        changes: publishedListings ? shopDescriptionChanges(listingOutput.published, publishedListings) : [],
+        ...(descriptions.revision ? { publicationRevision: descriptions.revision } : {}),
+        changes: descriptions.snapshot ? shopDescriptionChanges(listingOutput.published, descriptions.snapshot) : [],
       },
     },
   } satisfies Review;
@@ -162,6 +163,7 @@ export async function prepareUpdate(options: Options = {}) {
       signal: options.signal,
       baselines: [
         ...baselines,
+        ...descriptions.baselines,
         listingOutput.baseline,
         { path: newsPath, text: newsText, message: "News changed during preparation; rerun catalog:update." },
         { path: importsPath, text: importsText, message: "Import history changed during preparation; rerun catalog:update." },

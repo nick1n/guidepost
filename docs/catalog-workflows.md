@@ -1,15 +1,8 @@
 # Catalog workflows
 
-This guide covers catalog commands and local operational data. For catalog facts and authoring decisions, see the [catalog guide](kdm-catalog.md).
+See the [catalog guide](kdm-catalog.md) for authoring rules and the [architecture](kdm-architecture.md) for runtime loading. In `scripts/catalog/`, `commands/` holds the CLI, `review/` handles update staging and publication, and `workbook/` handles import references and map generation.
 
-In `scripts/catalog/`, `commands/` contains CLI entry points, `review/` owns update preparation and application, and `workbook/` owns retained
-import references and map generation. Shared catalog rules and file handling stay at the catalog root.
-
-The live app reads [static/kdm/catalog/data.json](../static/kdm/catalog/data.json).
-Run `pnpm exec prettier --write static/kdm/catalog/data.json` after direct edits; its override keeps short records compact.
-See [generated files](#generated-files) for source contracts and regeneration commands.
-
-Runtime loading and caching are described in the [architecture](kdm-architecture.md).
+After editing [catalog data](../static/kdm/catalog/data.json) directly, run `pnpm exec prettier --write static/kdm/catalog/data.json` to keep short records compact.
 
 Shop mappings in `scripts/catalog/data/shop-mappings.json` select an item with `category` and `itemId`.
 `editionId` selects the listing's default edition; `variantEditionIds` maps Shopify variant IDs to edition IDs and overrides that default.
@@ -24,37 +17,18 @@ See [shared and local data](#shared-and-local-data) for tracked inputs, private 
 
 ## Review new listings with Codex
 
-Invoke [$kdm-catalog-update](../.agents/skills/kdm-catalog-update/SKILL.md) in a new thread for this repository to review saved evidence,
-find existing matches, and check products in the update's news articles for missing tags, including already matched items and restocks.
-Confirm proposed matches, new items, and tag updates before applying them. Append `Refresh the shop first` to request current store
-evidence, or supply handles with decisions such as `new beta` or `matches item-id / edition-id`. Supplied decisions carry through without
-repeated confirmation; a supplied list limits the review to those products unless a broader review is requested.
-
-Reconcile gameplay/Beta tags with `kind`, item `gameplay`, and every edition's `gameplay` and `beta` flags in the same review.
-Check physical, Sim, painter's scale, and bust releases separately. A tag-only update does not classify their contents.
-`catalog:validate` rejects gameplay tags without a gameplay-bearing content release and gameplay-bearing Beta-tagged items without a Beta edition.
-`catalog:update` also stages a decision when listed gameplay contents lack a corresponding physical release flag, including unchanged listings.
-Explicit model-only decisions and cosmetic replacement-card artwork are preserved. These checks flag evidence for review; they do not infer
-new facts or replace release-specific confirmation. Resolve classification decisions in the catalog, then regenerate the review.
+Use [$kdm-catalog-update](../.agents/skills/kdm-catalog-update/SKILL.md) for matches, new items, and tag reviews. The skill covers scope, confirmation, and using saved or fresh evidence.
 
 ## Prepare an update
 
 ```bash
-pnpm catalog:update --fetch
+pnpm catalog:update
+pnpm catalog:review
 ```
 
-This monthly update refreshes news and the shop snapshot, includes simulator discovery, and stages all unimported announcements.
-Run `pnpm catalog:review` to render `temp/kdm-catalog/reports/kdm-update-review.html` from the staged JSON. The HTML highlights decisions
-and consequential changes and summarizes routine stock and ordering updates. The staged JSON contains the full details. Resolve unknown
-or ambiguous products before applying.
-Each changed or added item includes field-level `differences` with previous values or list additions/removals, the full proposed item in
-`after`, and related `listings` with media removed and HTML descriptions converted to readable text.
-Identical cleaned descriptions appear once. Listing prices are integer cents; shipping, tax, vendor, option definitions, and position metadata
-are omitted from the review. Raw shop caches retain those fields for matching.
-Unresolved entries include their listing, current catalog choices, and `resolution` instructions with the catalog and mapping file paths.
-For an existing release, save its handle on the sale edition in the live catalog. Use edition ID mappings when variants need explicit selection.
-For a distinct release, confirm its label, material, and release date/window. Save edits and rerun `pnpm catalog:update` to regenerate the review.
-Applying writes the reviewed `after` values; listing details and differences are reference information. Unchanged shop products are omitted.
+The update stages unimported announcements and simulator discoveries. Add `--fetch` to refresh news and the shop snapshot first. The HTML report in `temp/kdm-catalog/reports/kdm-update-review.html` highlights decisions and summarizes routine stock and ordering changes. The staged JSON includes full `after` records, field differences, readable listing descriptions, and resolution instructions. Listing prices are integer cents. Use the raw caches for omitted storefront metadata.
+
+Resolve unknown or ambiguous products before applying. Attach existing releases to their sale edition and map variants by edition ID where needed. Confirm a distinct release's label, material, and release date or window. Review any gameplay evidence that conflicts with the physical edition's flags, including on unchanged listings. Save reviewed decisions and regenerate the review.
 
 Apply the reviewed changes:
 
@@ -63,29 +37,16 @@ pnpm catalog:apply
 pnpm catalog:validate
 ```
 
-Applying uses the captured data offline, updates stock, and archives changes. Changed inputs invalidate the review;
-rerun `pnpm catalog:update` after editing mappings or tags. Commit `scripts/catalog/data/news-imports.json` with the applied catalog changes:
-without this ledger, all saved announcements count as unimported, including older posts.
-Catalog publication also rejects workbook map or schema changes made during a run, including creation or deletion of those files.
+Applying publishes the reviewed `after` records, updates stock, and archives changes using captured data offline. Regenerate if review inputs changed. Publication guards against concurrent changes, including creation or deletion of workbook map and schema files. Commit the news ledger with the catalog so later runs can distinguish imported posts.
 
 Commands use local files and caches by default. `--fetch` permits downloads; `--offline` cannot accompany it.
-News fetching downloads new or failed articles. Use `--refresh-posts` to reprocess historical articles, adding `--fetch` to download them again.
-All catalog CLI network requests start at least 61 seconds apart, including news, shop downloads, link checks to any host,
-and each redirect hop. They share persisted timing in `.cache/kdm-shop/`; cached reads require no wait. Shop responses cache for 24 hours.
-Fetch progress shows the active URL, HTTP status, and any wait before the next request. Interactive terminals also show a spinner
-and a wait countdown; redirected output uses plain log lines. HTTP 429 stops the command without retrying or fetching later listings.
-Shop downloads retain `Retry-After` as reported cooldown information, which also applies to later explicit runs using the same request cache;
-it does not guarantee that a subsequent request will succeed. Other HTTP failures stop downloads with a readable error.
+See [news scraping](scrape-news-shop-links.md) for processing new, failed, or historical posts. Requests, including link-check redirects, share a persisted 61-second minimum interval in `.cache/kdm-shop/`. Cached reads require no wait. Shop responses cache for 24 hours. Shop downloads stop on HTTP errors, with no automatic retry on 429. The reported `Retry-After` cooldown also applies to later explicit runs using that cache.
 
-Both `catalog:update --fetch` and `catalog:availability --fetch` use the shared shop client with a Chrome 157 User-Agent.
-The client generates a random `cart` cookie value for each request when `KDM_SHOP_CART_COOKIE` is unset or empty.
-To override it, set `KDM_SHOP_CART_COOKIE` in the invoking process environment to the browser's `cart` cookie value
-(the value only, without `cart=`). The client sends only that cookie, only to `https://shop.kingdomdeath.com`, and does not
-save it in reports or caches. Shop HTTP errors explain how to supply a valid browser value and rerun with `--fetch`;
-the hint does not establish that the cookie caused the error. A 429 still stops the command without retries.
-Use `--help` for command options.
+The shared shop client sends a Chrome User-Agent and a random `cart` value. If the shop rejects requests, it can use a browser's `cart` value from the invoking environment's `KDM_SHOP_CART_COOKIE`, without the `cart=` prefix. The client sends the cookie only to `https://shop.kingdomdeath.com` and keeps it out of reports and caches. Use `--help` for command options.
 
-Multi-file publication is not transactional. After a partial failure, inspect the reported published and pending paths before rerunning.
+If applying a review stops partway through, rerun `pnpm catalog:apply` with the same staged review. Keep its publication plan under
+`temp/kdm-catalog/reports/review-publications/`. The retry skips files that already match the planned bytes and stops if it finds
+unexpected edits. The news import ledger is published last.
 Ctrl+C waits for publication or checkpoint cleanup; edition retrieval checkpoints remain incomplete until final publication.
 
 ## Edit tags
@@ -116,7 +77,7 @@ Catalog tags sort by frequency, with alphabetical ties; master tag arrays stay a
 Availability checks the current shop listing for each edition. Reviewed `variantEditionIds` on that listing take precedence over
 matching by label. A matching warehouse in stock makes an edition available. Unmatched or ambiguous editions are unavailable.
 Homebrew availability is preserved.
-The weekly availability refresh validates before publishing stock, availability, and shop descriptions. It uses only
+The availability refresh validates before publishing stock, availability, and shop descriptions. It uses only
 shop `products.json?limit=250&page=1` and `page=2`, plus `page=3` when page two contains 250 products.
 A full third page stops publication because the snapshot may be incomplete.
 The default reads `.cache/kdm-catalog/shopify-products/products-page-1.json` and `products-page-2.json`, plus `products-page-3.json` when needed.
@@ -128,14 +89,16 @@ Both commands reject concurrent catalog edits and write reports to `temp/kdm-cat
 
 ## Publish shop descriptions
 
-Availability refreshes and applied monthly reviews publish shop descriptions from the same complete paginated snapshot they use
-for stock. The public description file includes handles used by the collection and the historical listings linked to them.
-It preserves their saved versions when a later shop snapshot omits them. Publication archives previously saved copy for
-unlinked handles in `local-data/kdm-catalog/archives/unlinked-shop-listings-*.json` before removing it from the public file.
+Availability refreshes and applied monthly reviews publish shop descriptions from the same complete paginated snapshot they use for stock.
+New copy is published for current catalog handles and historical listings tied to catalog items or editions. Each listing keeps its
+original key in the description file. Its saved copies stay there when the listing leaves the shop or the catalog changes its purchase URL.
+Publication can also restore eligible copies from older `local-data/kdm-catalog/archives/unlinked-shop-listings-*.json` files using local evidence.
+
 Raw snapshot pages remain available as catalog evidence. Monthly reviews stage the listing copy under
-`temp/kdm-catalog/reports/shop-listings/` so application can publish the captured descriptions offline. The HTML review shows added, changed,
-removed, and relinked descriptions, including copy changes without a catalog item edit. The HTML omits this section when only the capture date
-changes. If the published description file changes before application, rerun `pnpm catalog:update` to review against the new baseline.
+`temp/kdm-catalog/reports/shop-listings/` so application can publish the captured descriptions offline. The HTML review shows
+latest copy changes, dated history additions and removals, and changed listing associations. The HTML omits this section when only
+the snapshot date changes. If the published description file changes or archive edits alter the proposed descriptions
+before application, rerun `pnpm catalog:update` to review the new proposal.
 Resync the descriptions with
 `node scripts/catalog/commands/generate-shop-listings.mts`,
 which reads the saved snapshot offline. Commit [the descriptions](../static/kdm/catalog/shop-listing-descriptions.json)
@@ -144,14 +107,14 @@ and [catalog data](../static/kdm/catalog/data.json) together.
 The export keeps every observed change to a listing's title or description with its capture date. An unchanged or empty response
 adds no version to an existing description. Publication links plain HTTPS and `www.` URLs and removes VAT, international tax,
 customs, and standard Simulator purchase notices from all versions.
-Publication sets `hasShopDescription` beside each shop handle in the catalog using the merged descriptions. The collection uses
-that flag to show the icon and requests the descriptions only when a reader hovers over or activates it. The request uses the
-application's build version for caching. Readers can select any saved version in the dialog.
+Publication sets `shopDescriptionIds` in the catalog. Each ID points to a listing in the saved descriptions file and can be shared by
+multiple editions. An item supplies the default. An edition's array replaces that default, and an empty edition array suppresses
+inheritance. The collection requests descriptions only when a reader hovers over or activates the icon. The request uses the
+application's build version for caching.
 
-Publication also links historical `preorder-` and `kickstarter-` descriptions to current shop handles. Reviewed mappings take
-precedence, with an exact handle match after removing the prefix as the fallback. A `-preorder` suffix qualifies when a reviewed
-mapping marks the handle as retired. Current preorder listings keep their regular description. The version dropdown labels
-historical options separately and shows each version's capture date.
+Reviewed mappings tie historical `preorder-`, `kickstarter-`, and retired listings to stable catalog items or editions. An exact
+handle match after removing a historical prefix can supply the association when there is no mapping. The dialog opens the current
+listing first when a copy is available, and the dropdown includes earlier listings and versions with their capture dates.
 
 ## Workbook map
 
@@ -180,7 +143,7 @@ validating mapped names and removing personal data. Keep the source Git-ignored 
 
 `pnpm check:shop-links` displays the saved summary. Add `--fetch` to check catalog listings and write
 `temp/kdm-catalog/reports/shop-links.json`. Link checks leave the catalog unchanged.
-HEAD requests follow redirects with a 10-second timeout per hop. Every hop uses the shared 61-second request gate, including external hosts.
+HEAD requests follow redirects with a 10-second timeout per hop.
 News, shop downloads, and link checks share `.cache/kdm-shop/request.lock` and the persisted request start time, preventing overlapping
 requests across commands. Catalog `--cache path` also coordinates the news phase of monthly updates. Standalone news scraping uses
 `--request-cache path` to select the same custom request cache; its `--cache` option selects cached HTML instead.
@@ -214,8 +177,7 @@ playable core edition IDs and labels in catalog order, excluding Resin.
 
 ## Shared and local data
 
-Commit the maintenance files under `scripts/catalog/data/`: `shop-mappings.json`, `tags.json`, `tags.schema.json`, `news-imports.json`, and
-`import-records.schema.json`. Commit applied catalog and ledger changes together so another maintainer can continue without replaying imported news.
+Track `shop-mappings.json`, `tags.json`, `tags.schema.json`, `news-imports.json`, and `import-records.schema.json` in `scripts/catalog/data/`.
 The committed workbook map contains product references only. Normal maintenance does not read private workbook records.
 
 Keep these directories Git-ignored. Back up private inputs and archives separately if needed. Custom workspaces use the same layout.
@@ -228,8 +190,6 @@ Keep these directories Git-ignored. Back up private inputs and archives separate
 | `.cache/kingdom-death-news/`           | News pages                                                              |
 | `.cache/kdm-shop/`                     | Request timing and coordination                                         |
 | `temp/kdm-catalog/reports/`            | Generated reviews and reports                                           |
-
-Use `--fetch` for every network path; missing local inputs should be reported with instructions rather than downloaded automatically.
 
 ### Existing checkout migration
 

@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { ShopListingsSnapshot } from "#lib/types/shop-listings.ts";
 import { ShopResponse } from "../shop-schema.mts";
 import { categories } from "../types.mts";
 import type { planUpdate } from "../update.mts";
@@ -58,6 +59,14 @@ export class CatalogInputError extends Schema.TaggedError<CatalogInputError>()("
   cause: Schema.Defect(),
 }) {}
 const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(Number.MAX_SAFE_INTEGER));
+export const catalogValidation = Schema.Struct({
+  items: count,
+  editions: count,
+  importRows: count,
+  schemas: Schema.Literal("passed"),
+  references: Schema.Literal("passed"),
+  cycles: Schema.Literal("none"),
+});
 const checkedAt = ShopResponse.fields.checkedAt;
 const category = Schema.Literals(categories);
 const array = <S extends Schema.Constraint>(schema: S) => Schema.mutable(Schema.Array(schema));
@@ -117,14 +126,7 @@ const fields = {
   ),
   excluded: count,
   warnings: strings,
-  validation: Schema.Struct({
-    items: count,
-    editions: count,
-    importRows: count,
-    schemas: Schema.Literal("passed"),
-    references: Schema.Literal("passed"),
-    cycles: Schema.Literal("none"),
-  }),
+  validation: catalogValidation,
 };
 const availability = Schema.Struct({
   checked: count,
@@ -135,6 +137,7 @@ const availability = Schema.Struct({
   unmatched: count,
 });
 const descriptionCopy = Schema.Struct({ title: Schema.NonEmptyString, text: Schema.String });
+const descriptionVersion = Schema.Struct({ ...descriptionCopy.fields, capturedOn: ShopListingsSnapshot.fields.capturedOn });
 const descriptionChange = Schema.Struct({
   handle: Schema.NonEmptyString,
   copy: Schema.optionalKey(
@@ -144,10 +147,15 @@ const descriptionChange = Schema.Struct({
       after: Schema.optionalKey(descriptionCopy),
     }),
   ),
+  history: Schema.optionalKey(Schema.Struct({ added: array(descriptionVersion), removed: array(descriptionVersion) })),
   links: Schema.optionalKey(Schema.Struct({ before: strings, after: strings })),
 });
 export type ShopDescriptionChange = typeof descriptionChange.Type;
-const shopDescriptions = Schema.Struct({ baselineHash: Schema.NullOr(hash), changes: array(descriptionChange) });
+const shopDescriptions = Schema.Struct({
+  baselineHash: Schema.NullOr(hash),
+  publicationRevision: Schema.optionalKey(hash),
+  changes: array(descriptionChange),
+});
 const review = Schema.Union([
   Schema.Struct({
     ...fields,

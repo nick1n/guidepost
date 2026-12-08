@@ -39,8 +39,13 @@ export function planOwnership(catalog: CatalogIndex, snapshot: CollectionSnapsho
     ({ targets, owned } = command);
   }
 
-  const patch: CollectionPatch = Object.fromEntries(targets.map(({ key }) => [key, ownershipPatch(owned)]));
+  const checkingCoverage = command.type === "set-edition-coverage" && owned;
+  // Start coverage checks with a field clear so an acquisition of the same edition can take precedence.
+  const patch: CollectionPatch = Object.fromEntries(
+    targets.map(({ key }) => [key, checkingCoverage ? { missing: false, wished: false } : ownershipPatch(owned)]),
+  );
   const removedContents = new Map<string, Pick<OwnershipTarget, "itemId" | "editionId">>();
+  const parentsToBlock = new Map<string, OwnershipTarget>();
   for (const target of targets) {
     const { key, itemId, editionId } = target;
     const entry = snapshot[key];
@@ -48,10 +53,8 @@ export function planOwnership(catalog: CatalogIndex, snapshot: CollectionSnapsho
     const children = catalog.includedEditions(itemId, editionId);
     if (command.type === "set-edition-coverage") {
       if (!owned) removedContents.set(key, target);
-      else if (!entry?.owned && restoresCoverage(suppliedCoverage(catalog, snapshot, target))) {
-        patch[key] = { missing: false, wished: false };
-        continue;
-      }
+      else if (!entry?.owned && restoresCoverage(suppliedCoverage(catalog, snapshot, target))) continue;
+      else patch[key] = ownershipPatch(true);
     }
 
     // Bundles also record nested contents as owned, so blocking the expansion alone leaves those records active.
@@ -62,7 +65,10 @@ export function planOwnership(catalog: CatalogIndex, snapshot: CollectionSnapsho
       bundledContents =
         (source.source === "owned" || source.source === "included") &&
         source.via.some(({ item, edition }) => recordsIncludedOwnership(item) && collectionKey(item.id, edition.id) !== key);
-      if (!owned && (bundledContents || includedStillSupplied)) patch[key] = { ...patch[key], missing: true };
+      if (!owned && (bundledContents || includedStillSupplied)) {
+        if (targets.length > 1) parentsToBlock.set(key, target);
+        else patch[key] = { ...patch[key], missing: true };
+      }
     }
     for (const child of children) {
       const childKey = acquisitionKey(collectionKey(child.item.id, child.edition.id));
@@ -76,11 +82,19 @@ export function planOwnership(catalog: CatalogIndex, snapshot: CollectionSnapsho
     }
   }
 
-  if (removedContents.size) {
-    // Check remaining coverage against the whole command, including any newly blocked parents.
+  if (removedContents.size || parentsToBlock.size) {
     const projected = { ...snapshot };
     for (const [key, fields] of Object.entries(patch)) projected[key] = { ...projected[key], ...fields };
-    const coverage = catalog.coverage(projected);
+    let coverage = catalog.coverage(projected);
+    // The batch may remove a parent's source too. Block only parents that still have coverage, then check their descendants.
+    let blocked: typeof projected | undefined;
+    for (const [key, { itemId, editionId }] of parentsToBlock) {
+      if (!coverage.edition(itemId, editionId).covered) continue;
+      patch[key] = { ...patch[key], missing: true };
+      blocked ??= { ...projected };
+      blocked[key] = { ...projected[key], missing: true };
+    }
+    if (blocked) coverage = catalog.coverage(blocked);
     for (const [key, { itemId, editionId }] of removedContents) {
       if (coverage.edition(itemId, editionId).covered) patch[key] = { ...patch[key], missing: true };
     }

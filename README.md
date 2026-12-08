@@ -1,22 +1,23 @@
 # Guidepost
 
-A personal hub for board game companion tools. Currently focused on Kingdom Death: Monster, with a collection tracker, hunt event cards, and a first-story showdown aid.
+Guidepost is a personal hub for board game companion tools.
 
-[Open Guidepost](https://guidepost.gg/) | [Using the tools](docs/using-guidepost.md) | [Report a bug or suggest a feature](https://github.com/nick1n/guidepost/issues)
+[Open Guidepost](https://guidepost.gg/) in your browser and pick a tool from the home page.
 
-## What's here
+## Kingdom Death: Monster tools
 
-- **Collection:** search the catalog, compare editions, record what you own or want, and see which contents your products provide. Import and export collection workbooks in your browser.
-- **Hunt:** draw event cards, choose artwork, and share a link to a particular card.
-- **Showdown:** a first-story showdown aid for the table.
+- In **Collection**, look up products, compare editions, and mark what you own or want. See which game contents come with the products you own, and import or export your collection as a spreadsheet.
+- In **Hunt**, draw event cards, choose the artwork, and share a link to a card.
+- **Showdown** is still a work in progress. Try it to track survivor turns during the first story's showdown.
+- In the **Reference card editor**, make your own card and save it as an image.
 
-Your collection saves on this device. Visit the collection while online before using its cached catalog offline. Campaign management and account sync are [planned](docs/kdm-campaign-design.md), not available yet.
-
-Built with SvelteKit 3, Svelte 5, TypeScript, Effect, and Dexie. Styles live with components; UnoCSS supplies icons.
+Guidepost saves your collection and card draft in your browser. Visit the collection once while online to make the catalog available offline. For more tips, see [Using Guidepost](docs/using-guidepost.md).
 
 ## Run locally
 
-Use Node.js 26, matching [CI](.github/workflows/build-site.yml), and pnpm 12. The exact pnpm version is pinned in [package.json](package.json).
+You'll need Git, Node.js 26, and pnpm 12. If you have Node.js but still need pnpm, run `npm install --global pnpm@12` in a terminal. The exact pnpm version is in [package.json](package.json).
+
+Clone the repo, install the dependencies, and start the app.
 
 ```bash
 git clone https://github.com/nick1n/guidepost.git
@@ -25,44 +26,23 @@ pnpm install
 pnpm dev
 ```
 
-Open the local URL printed by Vite. On Windows, if pnpm is missing, install it with `npm.cmd install --global pnpm@12`.
+If you've already cloned the repo, open a terminal in that folder and run `pnpm install` and `pnpm dev`. Open the address printed by `pnpm dev` in your browser.
 
-## Development
+If PowerShell blocks `npm` or `pnpm`, use `npm.cmd` or `pnpm.cmd` in the same commands.
 
-| Command             | Purpose                            |
-| ------------------- | ---------------------------------- |
-| `pnpm check`        | Check Svelte and TypeScript        |
-| `pnpm test:run`     | Run Vitest tests once              |
-| `pnpm build`        | Build the static site              |
-| `pnpm preview`      | Serve the production build locally |
-| `pnpm format:check` | Check formatting                   |
+## Contribute
 
-Read [AGENTS.md](AGENTS.md) before contributing. The [development guide](docs/development.md) covers the project layout, browser tests, deployment, and other commands.
+The site uses SvelteKit, Svelte, and TypeScript, with Effect for workflows and Dexie for browser storage. Start with the [development guide](docs/development.md#project-layout) to find your way around the code. Use [AGENTS.md](AGENTS.md) for project conventions and required checks.
 
-## Catalog
+- Run `pnpm check` to check types and Svelte components, or `pnpm test:run` to run the Vitest suite once. See [common commands](docs/development.md#commands) for more.
+- The [Kingdom Death catalog](static/kdm/catalog/data.json) is the source for products and editions. See the [glossary](GLOSSARY.md) for terms and the [catalog workflows](docs/catalog-workflows.md) for how to make updates.
+- The [campaign proposal](docs/kdm-campaign-design.md) describes the planned Kingdom Death campaign tools and account sync.
 
-The app reads [data.json](static/kdm/catalog/data.json). Catalog maintenance uses saved evidence by default; downloading requires `--fetch`.
-
-Start with the [catalog workflows](docs/catalog-workflows.md) for updates, tags, availability, workbook mappings, and generated files.
-The [catalog guide](docs/kdm-catalog.md) records product rules and reviewed decisions. For an assisted store review, use the [catalog update skill](.agents/skills/kdm-catalog-update/SKILL.md).
-
-## Documentation
-
-| Guide                                            | What you'll find                                             |
-| ------------------------------------------------ | ------------------------------------------------------------ |
-| [Using Guidepost](docs/using-guidepost.md)       | Collection links, totals currency, workbooks, and hunt links |
-| [Development](docs/development.md)               | Commands, tests, deployment, and source layout               |
-| [Glossary](GLOSSARY.md)                          | Product, edition, ownership, coverage, and campaign terms    |
-| [Architecture](docs/kdm-architecture.md)         | Implemented state, storage, and app boundaries               |
-| [UI conventions](docs/ui-conventions.md)         | Styling, accessibility, tokens, and interaction constraints  |
-| [Effect conventions](docs/effect-conventions.md) | Async workflows, HTTP, errors, and action boundaries         |
-| [Campaign design](docs/kdm-campaign-design.md)   | Proposed campaign history and synchronization                |
-| [Design notes](docs/kdm-design-notes.md)         | Gameplay notes and ideas still under consideration           |
+[Report a bug or suggest a feature](https://github.com/nick1n/guidepost/issues).
 
 ## Known warnings
 
-Keep the `@unocss/svelte-scoped` patch until upstream fixes source maps, SvelteKit hook registration, and streamed HTML checks.
-After integration upgrades, verify stylesheet links, safelisted icons, and absence of `%unocss-svelte-scoped.global%` in generated HTML.
+Keep the `@unocss/svelte-scoped` patch until upstream fixes source maps, SvelteKit hook registration, and streamed HTML checks. See [artifact checks](docs/development.md#deployment-and-dependencies) for integration upgrades.
 
 The CSS validator may report `Unknown property: 'corner-shape'` in [AttackProfile.svelte](src/lib/kdm/showdown/ui/AttackProfile.svelte).
 Supporting browsers use `corner-shape: squircle`; others keep the `border-radius` fallback. Investigate other warnings separately.

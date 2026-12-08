@@ -132,7 +132,7 @@ it("uses reviewed variant IDs for stock when cover labels differ from Shopify ti
   });
 });
 
-it("retains all dated descriptions through removal, empty responses, and a return to older copy", async () => {
+it("keeps dated descriptions through unlinking, empty responses, and a return to older copy", async () => {
   await fixture(async ({ root, catalog, folder, original }) => {
     const data = JSON.parse(original);
     data.content.example.handle = "preorder-example";
@@ -154,29 +154,23 @@ it("retains all dated descriptions through removal, empty responses, and a retur
 
     const first = await refresh([product, preorder, removed], "2026-10-06");
     expect(first.listings.unlinked).toBeUndefined();
-    const unused = {
-      title: removed.title,
-      html: removed.description,
-      history: [{ title: removed.title, html: "<p>First version</p>", capturedOn: "2026-10-01" }],
-    };
-    first.listings.unlinked = unused;
-    await writeFile(descriptionPath, JSON.stringify(first), "utf8");
-    const missing = await refresh([product], "2026-10-07");
     const earlierCopy = { title: "Preorder Example", html: "<p>Preorder copy</p>", capturedOn: "2026-10-06" };
-    expect(missing.capturedOn).toBe("2026-10-07");
-    expect(missing.listings["preorder-example"]).toEqual(earlierCopy);
-    expect(missing.listings.unlinked).toBeUndefined();
-    const archives = join(root, "local-data/kdm-catalog/archives");
-    const archived = (await readdir(archives)).find((file) => file.startsWith("unlinked-shop-listings-"));
-    expect(archived).toBeDefined();
-    expect(JSON.parse(await readFile(join(archives, archived!), "utf8"))).toEqual({
-      capturedOn: "2026-10-06",
-      listings: { unlinked: unused },
-    });
+    data.content.example.handle = "replacement";
+    await writeFile(catalog, JSON.stringify(data), "utf8");
+    const unlinked = await refresh([product, { ...preorder, description: "<p>Unlinked update</p>" }], "2026-10-07");
+    expect(unlinked.capturedOn).toBe("2026-10-07");
+    expect(unlinked.listings["preorder-example"]).toEqual(earlierCopy);
+    expect(unlinked.historical).toBeUndefined();
+    await expect(readdir(join(root, "local-data/kdm-catalog/archives"))).rejects.toMatchObject({ code: "ENOENT" });
+
+    data.content.example.handle = preorder.handle;
+    await writeFile(catalog, JSON.stringify(data), "utf8");
+    const relinked = await refresh([product], "2026-10-07");
+    expect(relinked.listings["preorder-example"]).toEqual(earlierCopy);
     const saved = JSON.parse(await readFile(catalog, "utf8")).content.example;
-    expect(saved.hasShopDescription).toBe(true);
+    expect(saved.shopDescriptionIds).toEqual(["preorder-example"]);
     expect(saved.editions[0]).toMatchObject({ shop: "missing" });
-    expect(saved.editions[0]).not.toHaveProperty("hasShopDescription");
+    expect(saved.editions[0]).not.toHaveProperty("shopDescriptionIds");
 
     const returned = await refresh([product, { ...preorder, description: "<p>Updated preorder copy</p>" }], "2026-10-08");
     expect(returned.listings["preorder-example"]).toEqual({
@@ -229,17 +223,25 @@ it("publishes two raw pages and updates stock when only page one is full", async
 });
 
 it("preserves each version when shop copy and handles change on the same day", async () => {
-  await fixture(async ({ catalog, folder }) => {
+  await fixture(async ({ root: workspace, catalog, folder }) => {
     const root = dirname(catalog);
     const listingPath = join(root, "shop-listing-descriptions.json");
     const pagePath = join(folder, "products-page-2.json");
     const previous = { ...product, handle: "previous", title: "Previous" };
+    const archived = { title: "Example", html: "<p>Archived details</p>", capturedOn: "2026-10-06" };
+    const archiveFolder = join(workspace, "local-data/kdm-catalog/archives");
+    await mkdir(archiveFolder, { recursive: true });
+    await writeFile(
+      join(archiveFolder, "unlinked-shop-listings-prior.json"),
+      JSON.stringify({ capturedOn: archived.capturedOn, listings: { example: archived } }),
+      "utf8",
+    );
     const original = { ...product, description: "<p>Earlier details</p>" };
     await writeFile(pagePath, JSON.stringify({ products: [original, previous] }), "utf8");
     await utimes(pagePath, pageDate, pageDate);
     await refreshAvailability({ catalog, client: noNetwork });
     const first = JSON.parse(await readFile(listingPath, "utf8"));
-    expect(first.listings.example).toEqual({ title: "Example", html: "<p>Earlier details</p>" });
+    expect(first.listings.example).toEqual({ title: "Example", html: "<p>Earlier details</p>", history: [archived] });
 
     const updated = { ...product, description: "<h6>Current details</h6>" };
     await writeFile(pagePath, JSON.stringify({ products: [updated, previous] }), "utf8");
@@ -250,7 +252,7 @@ it("preserves each version when shop copy and handles change on the same day", a
     expect(second.listings.example).toEqual({
       title: "Example",
       html: "<h3>Current details</h3>",
-      history: [{ title: "Example", html: "<p>Earlier details</p>", capturedOn: "2026-10-06" }],
+      history: [{ title: "Example", html: "<p>Earlier details</p>", capturedOn: "2026-10-06" }, archived],
     });
 
     const added = { ...product, handle: "added", title: "Added" };
@@ -267,10 +269,23 @@ it("preserves each version when shop copy and handles change on the same day", a
           history: [
             { title: "Example", html: "<h3>Current details</h3>", capturedOn: "2026-10-06" },
             { title: "Example", html: "<p>Earlier details</p>", capturedOn: "2026-10-06" },
+            archived,
           ],
         },
       },
     });
+  });
+});
+
+it("reports a malformed legacy shop archive before publishing", async () => {
+  await fixture(async ({ root, catalog, original }) => {
+    const archiveFolder = join(root, "local-data/kdm-catalog/archives");
+    const archive = join(archiveFolder, "unlinked-shop-listings-broken.json");
+    await mkdir(archiveFolder, { recursive: true });
+    await writeFile(archive, "{", "utf8");
+    await expect(refreshAvailability({ catalog, client: noNetwork })).rejects.toThrow(`Invalid shop listing archive at ${archive}`);
+    await expect(readFile(join(dirname(catalog), "shop-listing-descriptions.json"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await readFile(catalog, "utf8")).toBe(original);
   });
 });
 
