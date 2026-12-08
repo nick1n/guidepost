@@ -44,9 +44,10 @@ See [news scraping](scrape-news-shop-links.md) for processing new, failed, or hi
 
 The shared shop client sends a Chrome User-Agent and a random `cart` value. If the shop rejects requests, it can use a browser's `cart` value from the invoking environment's `KDM_SHOP_CART_COOKIE`, without the `cart=` prefix. The client sends the cookie only to `https://shop.kingdomdeath.com` and keeps it out of reports and caches. Use `--help` for command options.
 
-If applying a review stops partway through, rerun `pnpm catalog:apply` with the same staged review. Keep its publication plan under
-`temp/kdm-catalog/reports/review-publications/`. The retry skips files that already match the planned bytes and stops if it finds
-unexpected edits. The news import ledger is published last.
+If applying a review stops partway through, run the `pnpm catalog:apply --review …` command printed in the error. It points to the
+approved review saved beside the publication plan under `temp/kdm-catalog/reports/review-publications/`. You can still use that
+command after staging a newer review. The retry skips files that already match the planned bytes and stops if it finds unexpected
+edits. The news import ledger is published last.
 Ctrl+C waits for publication or checkpoint cleanup; edition retrieval checkpoints remain incomplete until final publication.
 
 ## Edit tags
@@ -61,8 +62,8 @@ pnpm catalog:apply
 pnpm catalog:validate
 ```
 
-Tag staging needs no news or shop data and replaces tag arrays. `pnpm catalog:apply` applies the staged review; alternatively,
-`pnpm catalog:tags --apply` stages and applies immediately, syncing the shared master file. Commit reviewed tag edits with the applied catalog.
+`pnpm catalog:apply` applies the staged tag changes and normalizes catalog ordering. `pnpm catalog:tags --apply` stages and applies
+immediately, syncing the shared master file. Commit reviewed tag edits with the applied catalog.
 Catalog tags sort by frequency, with alphabetical ties; master tag arrays stay alphabetical.
 
 ## Refresh availability or fill editions
@@ -96,7 +97,7 @@ Publication can also restore eligible copies from older `local-data/kdm-catalog/
 
 Raw snapshot pages remain available as catalog evidence. Monthly reviews stage the listing copy under
 `temp/kdm-catalog/reports/shop-listings/` so application can publish the captured descriptions offline. The HTML review shows
-latest copy changes, dated history additions and removals, and changed listing associations. The HTML omits this section when only
+latest copy changes, dated history additions and removals, and changes to which catalog editions can open each description. The HTML omits this section when only
 the snapshot date changes. If the published description file changes or archive edits alter the proposed descriptions
 before application, rerun `pnpm catalog:update` to review the new proposal.
 Resync the descriptions with
@@ -113,8 +114,10 @@ inheritance. The collection requests descriptions only when a reader hovers over
 application's build version for caching.
 
 Reviewed mappings tie historical `preorder-`, `kickstarter-`, and retired listings to stable catalog items or editions. An exact
-handle match after removing a historical prefix can supply the association when there is no mapping. The dialog opens the current
-listing first when a copy is available, and the dropdown includes earlier listings and versions with their capture dates.
+handle match after removing a historical prefix can supply the association when there is no mapping. When a reviewed update gives
+an existing edition its own handle, publication keeps the descriptions it previously inherited from the item. For a manual edit
+with several possible editions, use a reviewed `editionId` mapping to identify which edition should keep the earlier listing.
+The dialog opens the current listing first when a copy is available. The dropdown includes earlier listings and versions with their capture dates.
 
 ## Workbook map
 

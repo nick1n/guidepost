@@ -104,7 +104,7 @@ export async function prepareUpdate(options: Options = {}) {
   const plan = planUpdate(before, [...evidence.values()], mappings, news.links, master.tags);
   const preview = plan.catalog;
   const availability = availabilityFromUrls(preview, snapshot.products, snapshot.checkedAt.slice(0, 10), mappings);
-  const descriptions = await planShopListingPublication(root, preview, mappings, listingOutput.published, observedListings);
+  const descriptions = await planShopListingPublication(root, preview, mappings, listingOutput.published, observedListings, before);
   organizeCatalog(preview);
   const validation = await validateCatalog(preview, sources.schema.path);
   const changes = catalogChanges(before, preview);
@@ -152,7 +152,7 @@ export async function prepareUpdate(options: Options = {}) {
       shopDescriptions: {
         baselineHash: listingOutput.hash,
         ...(descriptions.revision ? { publicationRevision: descriptions.revision } : {}),
-        changes: descriptions.snapshot ? shopDescriptionChanges(listingOutput.published, descriptions.snapshot) : [],
+        changes: descriptions.snapshot ? shopDescriptionChanges(listingOutput.published, descriptions.snapshot, before, preview) : [],
       },
     },
   } satisfies Review;

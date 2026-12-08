@@ -1067,7 +1067,7 @@ test("family IDs distinguish boxes, sculpt formats, singular Pinups and confirme
   );
 });
 
-test("applying a review persists ordering even when no item facts changed", async (t) => {
+test("an ordering-only tag review applies without restoring archived shop descriptions", async (t) => {
   const workspace = await mkdtemp(join(tmpdir(), "kdm-order-only-"));
   const root = join(workspace, "static/kdm/catalog");
   await mkdir(root, { recursive: true });
@@ -1083,9 +1083,10 @@ test("applying a review persists ordering even when no item facts changed", asyn
     editions: [{ id: "plastic", label: "Plastic", releaseDate, format: "physical" as const, materials: ["Plastic"] }],
   });
   before.content.neko = item("Neko", ["death-high", "neko"], "2020-01-01");
-  before.content.aya = item("Aya", ["aya"], "2019-01-01");
+  before.content.aya = { ...item("Aya", ["aya"], "2019-01-01"), handle: "aya" };
   const tags = tagFile({ aya: ["aya"], neko: ["neko", "death-high"] });
   const schema = await readFile("static/kdm/catalog/data.schema.json", "utf8");
+  const descriptions = JSON.stringify({ capturedOn: "2026-09-01", listings: {} });
   const files = {
     "data.json": JSON.stringify(before),
     "data.schema.json": schema,
@@ -1093,8 +1094,17 @@ test("applying a review persists ordering even when no item facts changed", asyn
     "tags.schema.json": JSON.stringify(tagSchema(["aya", "neko", "death-high"])),
     "news.json": "{}",
     "reports/kdm-merge-report.json": JSON.stringify({ validation: {} }),
+    "shop-listing-descriptions.json": descriptions,
   };
   for (const [path, text] of Object.entries(files)) await writeFile(fixturePath(root, path), text);
+  const archiveDirectory = join(catalogLocal(root), "archives");
+  const archivePath = join(archiveDirectory, "unlinked-shop-listings-aya.json");
+  await mkdir(archiveDirectory, { recursive: true });
+  const archive = JSON.stringify({
+    capturedOn: "2026-08-01",
+    listings: { "preorder-aya": { title: "Aya Preorder", html: "<p>Archived copy.</p>" } },
+  });
+  await writeFile(archivePath, archive, "utf8");
   const plan = prepareUpdate(before, [], {}, [], tags);
   assert.equal(plan.changes.length, 0);
   const hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -1116,6 +1126,8 @@ test("applying a review persists ordering even when no item facts changed", asyn
   assert.deepEqual(Object.keys(after.content), ["aya", "neko"]);
   const master = JSON.parse(await readFile(join(catalogData(root), "tags.json"), "utf8"));
   assert.deepEqual(Object.keys(master.content), Object.keys(after.content));
+  assert.equal(await readFile(join(root, "shop-listing-descriptions.json"), "utf8"), descriptions);
+  assert.equal(await readFile(archivePath, "utf8"), archive);
 });
 
 test("accessories and homebrew sort alphabetically by ID without changing item facts", () => {

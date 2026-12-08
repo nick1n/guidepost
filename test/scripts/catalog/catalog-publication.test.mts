@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
 import { resolveConfig } from "prettier";
 import { afterEach, expect, it, vi } from "vitest";
 import { publishFiles, PublicationError } from "#scripts/catalog/publication.mts";
-import { applyReview } from "#scripts/catalog/review/apply.mts";
+import { applyReview, reviewPath, type Review } from "#scripts/catalog/review/apply.mts";
+import { reviewFingerprint } from "#scripts/catalog/review/publication.mts";
 import { refreshAvailability } from "#scripts/catalog/commands/refresh-catalog-availability.mts";
 import { writeWorkbookMap } from "#scripts/catalog/workbook/map.mts";
 import { fillEditions } from "#scripts/catalog/commands/fill-catalog-editions.mts";
@@ -277,12 +280,131 @@ async function catalogFixture(editions = true) {
   return { root, folder, path, catalog, original, newsPath };
 }
 
+async function monthlyReview({ folder, catalog, original, newsPath }: Awaited<ReturnType<typeof catalogFixture>>) {
+  const master = await loadTags(folder);
+  const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+  return {
+    preparedAt: "2026-10-01T00:00:00Z",
+    date: "monthly",
+    baselineHash: hash(original),
+    schemaHash: hash(await readFile(join(folder, "data.schema.json"), "utf8")),
+    newsHash: hash(await readFile(newsPath, "utf8")),
+    tagsHash: hash(master.text),
+    tagSchemaHash: hash(master.schemaText),
+    mappingsHash: hash(""),
+    excluded: 0,
+    warnings: [],
+    validation: { items: 1, editions: 1, importRows: 0, schemas: "passed", references: "passed", cycles: "none" },
+    monthly: {
+      posts: { "reviewed-post": hash("Reviewed post") },
+      importsHash: null,
+      checkedAt: "2026-10-01T00:00:00Z",
+      availability: { checked: 0, available: 0, changed: 0, shopChanged: 0, tagsChanged: 0, unmatched: 0 },
+    },
+    changes: [
+      {
+        category: "content",
+        itemId: "example",
+        differences: [{ field: "description", change: "added", after: "Reviewed" }],
+        after: { ...catalog.content.example, description: "Reviewed" },
+      },
+    ],
+    unresolved: [],
+  } satisfies Review;
+}
+
+it.each(["monthly", "tags-only"] as const)("handles version 1 %s publication plans", async (date) => {
+  const fixture = await catalogFixture();
+  const { folder, path, newsPath, original } = fixture;
+  const approved = await monthlyReview(fixture);
+  const { monthly, newsHash, ...common } = approved;
+  const review = date === "monthly" ? { ...common, monthly, newsHash } : { ...common, date };
+  const reviewHash = reviewFingerprint(review);
+  const directory = join(catalogTemp(folder), "reports/review-publications");
+  const intended = original + "\n";
+  const content = JSON.stringify({
+    version: 1,
+    catalogPath: folder,
+    newsPath: date === "monthly" ? newsPath : null,
+    reviewHash,
+    guards: [{ path, baseline: review.baselineHash, message: "Catalog changed" }],
+    outputs: [{ path, bytes: Buffer.from(intended, "utf8").toString("base64") }],
+    validation: review.validation,
+  });
+  await mkdir(directory, { recursive: true });
+  await writeFile(
+    join(directory, `${reviewHash}.json`),
+    JSON.stringify({ content, checksum: createHash("sha256").update(content).digest("hex") }),
+    "utf8",
+  );
+  const snapshot = join(directory, `${reviewHash}.review.json`);
+
+  if (date === "monthly") {
+    await expect(applyReview(review, folder, newsPath)).resolves.toEqual(review.validation);
+    expect(JSON.parse(await readFile(snapshot, "utf8"))).toEqual(review);
+    expect(await readFile(path, "utf8")).toBe(intended);
+  } else {
+    await expect(applyReview(review, folder, newsPath)).rejects.toThrow("Prepare a fresh review with pnpm catalog:tags");
+    await expect(readFile(snapshot)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await readFile(path, "utf8")).toBe(original);
+  }
+});
+
+it("prints a CLI resume command that still works after the default staged review is replaced", async () => {
+  const fixture = await catalogFixture();
+  const { folder, path, newsPath } = fixture;
+  const review = await monthlyReview(fixture);
+  const approved = JSON.stringify(review);
+  const stagedPath = reviewPath(folder);
+  const ledgerPath = join(catalogData(folder), "news-imports.json");
+  await mkdir(dirname(stagedPath), { recursive: true });
+  await writeFile(stagedPath, approved, "utf8");
+
+  const fault = new Error("Ledger write failed");
+  vi.mocked(rename).mockImplementation(async (source, target) => {
+    if (target === ledgerPath) throw fault;
+    return actualFs.rename(source, target);
+  });
+  const failure = await applyReview(review, folder, newsPath).catch((cause: unknown) => cause);
+  expect(failure).toBeInstanceOf(PublicationError);
+  if (!(failure instanceof PublicationError)) throw new Error("Expected review publication to stop at the ledger.");
+  expect(failure.cause).toBe(fault);
+  expect(failure.published).toContain(path);
+  expect(failure.pending).toEqual([ledgerPath]);
+
+  const command = failure.message.match(/^pnpm catalog:apply --review '([^']+)' --catalog '([^']+)' --news '([^']+)'$/m);
+  expect(command?.slice(2)).toEqual([folder, dirname(newsPath)]);
+  const snapshotPath = command?.[1];
+  if (!command || !snapshotPath) throw new Error("Expected a saved review path in the resume command.");
+  expect(snapshotPath).not.toBe(stagedPath);
+  const replacement = JSON.stringify({ ...review, changes: [] });
+  await writeFile(stagedPath, replacement, "utf8");
+  expect(JSON.parse(await readFile(snapshotPath, "utf8"))).toEqual(JSON.parse(approved));
+  await expect(readFile(ledgerPath)).rejects.toMatchObject({ code: "ENOENT" });
+
+  const args = ["scripts/catalog/commands/apply-catalog.mts", "--review", snapshotPath, "--catalog", folder, "--news", dirname(newsPath)];
+  const execute = promisify(execFile);
+  const published = await readFile(path, "utf8");
+  await writeFile(path, published + "\n", "utf8");
+  await expect(execute(process.execPath, args)).rejects.toMatchObject({
+    code: 1,
+    stdout: expect.stringContaining(command[0]),
+  });
+  await expect(readFile(ledgerPath)).rejects.toMatchObject({ code: "ENOENT" });
+  await writeFile(path, published, "utf8");
+
+  const { stdout } = await execute(process.execPath, args);
+  expect(stdout).toContain("Applied review: 1 items, 1 editions validated.");
+  expect(JSON.parse(await readFile(ledgerPath, "utf8"))).toEqual(review.monthly.posts);
+  expect(await readFile(stagedPath, "utf8")).toBe(replacement);
+});
+
 it.each(["catalog", "schema", "news", "mappings", "tags", "tag schema", "merge report", "workbook map", "workbook schema"])(
   "review application preserves a late edit to %s and publishes nothing",
   async (input) => {
-    const { root, folder, path, catalog, original, newsPath } = await catalogFixture();
-    const master = await loadTags(folder);
-    const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+    const fixture = await catalogFixture();
+    const { root, folder, path, original, newsPath } = fixture;
+    const review = await monthlyReview(fixture);
     const targets = {
       catalog: path,
       schema: join(folder, "data.schema.json"),
@@ -300,40 +422,7 @@ it.each(["catalog", "schema", "news", "mappings", "tags", "tag schema", "merge r
       await writeFile(target, "late user edit");
       return null;
     });
-    await expect(
-      applyReview(
-        {
-          preparedAt: "2026-10-01T00:00:00Z",
-          date: "monthly",
-          baselineHash: hash(original),
-          schemaHash: hash(await readFile(targets.schema, "utf8")),
-          newsHash: hash(await readFile(newsPath, "utf8")),
-          tagsHash: hash(master.text),
-          tagSchemaHash: hash(master.schemaText),
-          mappingsHash: hash(""),
-          excluded: 0,
-          warnings: [],
-          validation: { items: 1, editions: 1, importRows: 0, schemas: "passed", references: "passed", cycles: "none" },
-          monthly: {
-            posts: {},
-            importsHash: null,
-            checkedAt: "2026-10-01T00:00:00Z",
-            availability: { checked: 0, available: 0, changed: 0, shopChanged: 0, tagsChanged: 0, unmatched: 0 },
-          },
-          changes: [
-            {
-              category: "content",
-              itemId: "example",
-              differences: [{ field: "description", change: "added", after: "Reviewed" }],
-              after: { ...catalog.content.example, description: "Reviewed" },
-            },
-          ],
-          unresolved: [],
-        },
-        folder,
-        newsPath,
-      ),
-    ).rejects.toMatchObject({ published: [] });
+    await expect(applyReview(review, folder, newsPath)).rejects.toMatchObject({ published: [] });
     expect(await readFile(target, "utf8")).toBe("late user edit");
     if (input !== "catalog") expect(await readFile(path, "utf8")).toBe(original);
     expect(await temporaryFiles(root)).toEqual([]);

@@ -105,10 +105,10 @@ function renderDescriptionChange({ handle, copy, history, links }: ShopDescripti
     }),
   );
   const historyDetails = historyEntries.length ? `<h4>Description history</h4><ul class="differences">${historyEntries.join("")}</ul>` : "";
-  const historicalLinks = links
-    ? `<h4>Historical links changed</h4><dl class="values"><div><dt>Before</dt><dd>${escapeHtml(links.before.join(", ") || "None")}</dd></div><div><dt>Proposed</dt><dd>${escapeHtml(links.after.join(", ") || "None")}</dd></div></dl>`
+  const descriptionLinks = links
+    ? `<h4>Description links changed</h4><dl class="values"><div><dt>Before</dt><dd>${escapeHtml(links.before.join(", ") || "None")}</dd></div><div><dt>Proposed</dt><dd>${escapeHtml(links.after.join(", ") || "None")}</dd></div></dl>`
     : "";
-  return `<article class="change"><h3>${escapeHtml(handle)}</h3>${description}${historyDetails}${historicalLinks}</article>`;
+  return `<article class="change"><h3>${escapeHtml(handle)}</h3>${description}${historyDetails}${descriptionLinks}</article>`;
 }
 
 function renderChange(change: Change) {

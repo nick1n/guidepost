@@ -9,7 +9,6 @@ export type ShopListingVersion = typeof ListingVersion.Type;
 
 export const ShopListingsSnapshot = Schema.Struct({
   capturedOn: CapturedOn,
-  historical: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
   listings: Schema.Record(
     Schema.String,
     Schema.Struct({

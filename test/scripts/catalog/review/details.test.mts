@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 import { itemDifferences, listingDetails, resolutionDetails, shopDescriptionChanges } from "#scripts/catalog/review/details.mts";
 import type { Catalog } from "#scripts/catalog/types.mts";
 
+const emptyCatalog: Catalog = { content: {}, "included-only": {}, accessories: {}, bundles: {}, homebrew: {} };
+
 it("shows exact added, removed, and changed fields using permanent edition IDs", () => {
   const before = {
     name: "Example",
@@ -204,7 +206,7 @@ it("reports all dated history additions and removals without flagging shifted ve
     capturedOn: "2026-12-07",
     listings: { example: { ...current, history: [repeat, edited, repeat, recovered, earlier] } },
   };
-  expect(shopDescriptionChanges(previous, proposed)).toEqual([
+  expect(shopDescriptionChanges(previous, proposed, emptyCatalog, emptyCatalog)).toEqual([
     {
       handle: "example",
       history: {
@@ -216,7 +218,7 @@ it("reports all dated history additions and removals without flagging shifted ve
       },
     },
   ]);
-  expect(shopDescriptionChanges(proposed, previous)).toEqual([
+  expect(shopDescriptionChanges(proposed, previous, emptyCatalog, emptyCatalog)).toEqual([
     {
       handle: "example",
       history: {
@@ -238,19 +240,92 @@ it("keeps legacy previous copy as history and compares latest copy independently
     capturedOn: "2026-12-07",
     listings: { example: { ...latest, capturedOn: "2026-12-01", history: [older] } },
   };
-  expect(shopDescriptionChanges(previous, proposed)).toEqual([]);
+  expect(shopDescriptionChanges(previous, proposed, emptyCatalog, emptyCatalog)).toEqual([]);
   expect(
-    shopDescriptionChanges(previous, {
-      ...proposed,
-      listings: {
-        example: { title: "Example", html: "New copy", history: [{ ...latest, capturedOn: "2026-12-01" }, older] },
+    shopDescriptionChanges(
+      previous,
+      {
+        ...proposed,
+        listings: {
+          example: { title: "Example", html: "New copy", history: [{ ...latest, capturedOn: "2026-12-01" }, older] },
+        },
       },
-    }),
+      emptyCatalog,
+      emptyCatalog,
+    ),
   ).toEqual([
     {
       handle: "example",
       copy: { version: "latest", before: { title: "Example", text: "Current copy" }, after: { title: "Example", text: "New copy" } },
       history: { added: [{ title: "Example", text: "Current copy", capturedOn: "2026-12-01" }], removed: [] },
     },
+  ]);
+});
+
+it("keeps effective description links when a purchase handle and edition label change", () => {
+  const before: Catalog = {
+    ...emptyCatalog,
+    content: {
+      example: {
+        name: "Example",
+        tags: [],
+        handle: "original",
+        shopDescriptionIds: ["preorder-original"],
+        editions: [{ id: "resin", label: "First Run" }],
+      },
+    },
+  };
+  const after = structuredClone(before);
+  after.content.example!.handle = "updated";
+  after.content.example!.editions![0]!.label = "Remaster: First Run";
+  const previous = {
+    capturedOn: "2026-12-01",
+    historical: { original: ["preorder-original"] },
+    listings: { "preorder-original": { title: "Preorder", html: "Saved copy" } },
+  };
+  const proposed = { capturedOn: "2026-12-07", listings: previous.listings };
+  expect(shopDescriptionChanges(previous, proposed, before, after)).toEqual([]);
+});
+
+it("reports changed links by stable edition ID after resolving defaults and overrides", () => {
+  const before: Catalog = {
+    ...emptyCatalog,
+    content: {
+      example: {
+        name: "Example",
+        tags: [],
+        shopDescriptionIds: ["preorder"],
+        editions: [
+          { id: "first", label: "First Run" },
+          { id: "encore", label: "Encore", shopDescriptionIds: [] },
+          { id: "included", label: "Plastic", includedOnly: true },
+        ],
+      },
+    },
+    "included-only": {
+      component: { name: "Component", tags: [], shopDescriptionIds: ["preorder"], editions: [{ id: "piece", label: "Plastic" }] },
+    },
+    bundles: { set: { name: "Set", tags: [], shopDescriptionIds: ["preorder"] } },
+    accessories: { shirt: { name: "Shirt", tags: [], shopDescriptionIds: ["preorder"] } },
+  };
+  const after = structuredClone(before);
+  after.content.example!.editions![0]!.shopDescriptionIds = ["resin"];
+  delete after.content.example!.editions![1]!.shopDescriptionIds;
+  const snapshot = {
+    capturedOn: "2026-12-01",
+    listings: {
+      preorder: { title: "Preorder", html: "Saved copy" },
+      resin: { title: "Resin", html: "Resin release" },
+    },
+  };
+  expect(shopDescriptionChanges(snapshot, snapshot, before, after)).toEqual([
+    {
+      handle: "preorder",
+      links: {
+        before: ["accessories/shirt/item", "bundles/set/bundle", "content/example/first"],
+        after: ["accessories/shirt/item", "bundles/set/bundle", "content/example/encore"],
+      },
+    },
+    { handle: "resin", links: { before: [], after: ["content/example/first"] } },
   ]);
 });

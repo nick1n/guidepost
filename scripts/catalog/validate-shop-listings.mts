@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path";
 import { Schema } from "effect";
 import { CatalogInputError } from "./review/schema.mts";
-import { captureShopListingOutput, collectionShopListings, syncShopDescriptionReferences } from "./shop-listings.mts";
+import { captureShopListingOutput, syncShopDescriptionReferences } from "./shop-listings.mts";
 import { categories, type Catalog, type Edition, type Item, type Mapping } from "./types.mts";
 
 export async function validateShopListings(path: string, catalog: Catalog, mappings: Readonly<Record<string, Mapping>>) {
@@ -15,30 +15,7 @@ export async function validateShopListings(path: string, catalog: Catalog, mappi
   });
   const descriptionPath = baseline.path;
   const expected = structuredClone(catalog);
-  if (published) {
-    const projected = collectionShopListings(published, catalog, mappings);
-    for (const [target, aliases] of Object.entries(published.historical ?? {})) {
-      const expectedAliases = projected.historical?.[target];
-      if (!aliases.length)
-        throw new CatalogInputError({ message: `${descriptionPath} has an empty historical list for "${target}".`, cause: undefined });
-      const seen = new Set<string>();
-      for (const alias of aliases) {
-        let problem: string | undefined;
-        if (!Object.hasOwn(published.listings, alias)) problem = "has no saved listing";
-        else if (!published.listings[alias]?.html.trim()) problem = "has a blank saved description";
-        else if (!expectedAliases?.includes(alias)) problem = "does not resolve to this current handle";
-        else if (seen.has(alias)) problem = "appears more than once";
-        if (problem) {
-          throw new CatalogInputError({
-            message: `${descriptionPath} historical reference "${target}" -> "${alias}" ${problem}.`,
-            cause: undefined,
-          });
-        }
-        seen.add(alias);
-      }
-    }
-    syncShopDescriptionReferences(expected, published, mappings);
-  }
+  if (published) syncShopDescriptionReferences(expected, published, mappings);
 
   function checkReferences(record: Item | Edition, expectedRecord: Item | Edition, id: string) {
     const location = record.handle ? `${id} (handle "${record.handle}")` : id;

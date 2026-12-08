@@ -160,7 +160,6 @@ it("keeps dated descriptions through unlinking, empty responses, and a return to
     const unlinked = await refresh([product, { ...preorder, description: "<p>Unlinked update</p>" }], "2026-10-07");
     expect(unlinked.capturedOn).toBe("2026-10-07");
     expect(unlinked.listings["preorder-example"]).toEqual(earlierCopy);
-    expect(unlinked.historical).toBeUndefined();
     await expect(readdir(join(root, "local-data/kdm-catalog/archives"))).rejects.toMatchObject({ code: "ENOENT" });
 
     data.content.example.handle = preorder.handle;

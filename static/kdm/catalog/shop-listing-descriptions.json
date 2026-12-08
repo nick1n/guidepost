@@ -1,21 +1,5 @@
 {
   "capturedOn": "2026-12-06",
-  "historical": {
-    "false-messengers": ["kickstarter-false-messengers", "preorder-false-messengers"],
-    "pillar-percival": ["kickstarter-false-messengers-copy", "preorder-pillar-percival"],
-    "philosophy-of-death-gatherism": ["kickstarter-false-messengers-copy-1", "preorder-philosophy-of-death-gatherism"],
-    "frogdog-expansion": ["kickstarter-frogdog-expansion"],
-    "pariah-expansion": ["kickstarter-frogdog-expansion-copy", "preorder-pariah-expansion"],
-    "painters-scale-black-cat": ["kickstarter-preorder-black-cat"],
-    "red-witches-expansion": ["kickstarter-red-witches-expansion", "preorder-red-witches-expansion"],
-    "screaming-god-expansion": ["kickstarter-screaming-god-expansion", "preorder-screaming-god-expansion"],
-    "wanderer-aeneas": ["kickstarter-wanderer-aeneas-1", "preorder-wanderer-aeneas"],
-    "wanderer-candy": ["kickstarter-wanderer-candy", "preorder-wanderer-candy"],
-    "wanderer-death-drifter": ["kickstarter-wanderer-death-drifter-1", "preorder-wanderer-death-drifter"],
-    "wanderer-goth": ["kickstarter-wanderer-goth", "preorder-wanderer-goth"],
-    "wanderer-preacher": ["preorder-wanderer-preacher"],
-    "white-speaker-bloodmage": ["white-speaker-bloodmage-preorder"]
-  },
   "listings": {
     "10th-anniversary-survivors": {
       "title": "10th Anniversary Survivors",

@@ -174,21 +174,41 @@ function versionsMissingFrom(versions: readonly ShopListingVersion[], reference:
   });
 }
 
-function historicalTargets(snapshot: ShopListingsSnapshot | undefined) {
+function descriptionTargets(catalog: Catalog) {
   const targets = new Map<string, string[]>();
-  for (const [target, handles] of Object.entries(snapshot?.historical ?? {}).sort()) {
-    for (const handle of handles) {
-      const existing = targets.get(handle);
+  function addTarget(target: string, ids: readonly string[] | undefined) {
+    for (const id of ids ?? []) {
+      const existing = targets.get(id);
       if (existing) existing.push(target);
-      else targets.set(handle, [target]);
+      else targets.set(id, [target]);
+    }
+  }
+  for (const category of categories) {
+    if (category === "included-only") continue;
+    for (const [itemId, item] of Object.entries(catalog[category])) {
+      const itemTarget = `${category}/${itemId}`;
+      if (!item.editions?.length) {
+        const editionId = category === "bundles" ? "bundle" : "item";
+        addTarget(`${itemTarget}/${editionId}`, item.shopDescriptionIds);
+        continue;
+      }
+      for (const edition of item.editions) {
+        if (edition.id && !edition.includedOnly)
+          addTarget(`${itemTarget}/${edition.id}`, edition.shopDescriptionIds ?? item.shopDescriptionIds);
+      }
     }
   }
   return targets;
 }
 
-export function shopDescriptionChanges(previous: ShopListingsSnapshot | undefined, proposed: ShopListingsSnapshot) {
-  const previousTargets = historicalTargets(previous);
-  const proposedTargets = historicalTargets(proposed);
+export function shopDescriptionChanges(
+  previous: ShopListingsSnapshot | undefined,
+  proposed: ShopListingsSnapshot,
+  previousCatalog: Catalog,
+  proposedCatalog: Catalog,
+) {
+  const previousTargets = descriptionTargets(previousCatalog);
+  const proposedTargets = descriptionTargets(proposedCatalog);
   const handles = new Set([
     ...Object.keys(previous?.listings ?? {}),
     ...Object.keys(proposed.listings),
@@ -203,8 +223,8 @@ export function shopDescriptionChanges(previous: ShopListingsSnapshot | undefine
     const after = publishedListing(proposed, handle);
     const oldCopy = before?.html.trim() ? before : undefined;
     const newCopy = after?.html.trim() ? after : undefined;
-    const linksBefore = previousTargets.get(handle) ?? [];
-    const linksAfter = proposedTargets.get(handle) ?? [];
+    const linksBefore = previousTargets.get(handle)?.sort() ?? [];
+    const linksAfter = proposedTargets.get(handle)?.sort() ?? [];
     let copy: ShopDescriptionChange["copy"];
     if (oldCopy?.title !== newCopy?.title || oldCopy?.html !== newCopy?.html) {
       copy = {

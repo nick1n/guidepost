@@ -261,8 +261,7 @@ it.effect(
       const draft = { ...catalog, content: { ...catalog.content, figure: { ...figure, shopDescriptionIds: [] } } };
       const copy = { title: "Figure", html: "<p>Saved copy.</p>" };
       const listings = { figure: copy, "preorder-figure": copy, "retired-listing": copy };
-      const historical = { "figure-encore": ["preorder-figure"] };
-      const published = { capturedOn: "2026-01-02", historical, listings };
+      const published = { capturedOn: "2026-01-02", listings };
       const mappings = { "preorder-figure": { category: "content", itemId: "figure", editionId: "encore" } } satisfies Record<
         string,
         Mapping
@@ -293,24 +292,12 @@ it.effect(
         { snapshot: JSON.stringify({ ...published, listings: [] }), details: "Invalid saved shop descriptions" },
         { snapshot: JSON.stringify(published), source: draft, details: 'Expected ["figure"]' },
         {
-          snapshot: JSON.stringify({ ...published, historical: undefined, listings: { figure: copy } }),
+          snapshot: JSON.stringify({ ...published, listings: { figure: copy } }),
           details: '"preorder-figure" has no saved listing',
         },
         {
-          snapshot: JSON.stringify({ ...published, historical: { "figure-encore": ["preorder-missing"] } }),
-          details: '"figure-encore" -> "preorder-missing" has no saved listing',
-        },
-        {
           snapshot: JSON.stringify({ ...published, listings: { ...listings, "preorder-figure": { ...copy, html: " " } } }),
-          details: '"figure-encore" -> "preorder-figure" has a blank saved description',
-        },
-        {
-          snapshot: JSON.stringify({ ...published, historical: { figure: ["preorder-figure"] } }),
-          details: '"figure" -> "preorder-figure" does not resolve to this current handle',
-        },
-        {
-          snapshot: JSON.stringify({ ...published, historical: { "invalid-target": ["preorder-figure"] } }),
-          details: '"invalid-target" -> "preorder-figure" does not resolve to this current handle',
+          details: '"preorder-figure" has a blank saved description',
         },
       ];
       for (const { snapshot, source = catalog, details } of [...failures, { snapshot: JSON.stringify(published) }]) {

@@ -67,7 +67,7 @@ it("shows decisions and exceptional changes while summarizing routine records", 
   expect(html).not.toContain('href="javascript:');
 });
 
-it("renders every dated history change, latest copy, and historical links using escaped text", () => {
+it("renders every dated history change, latest copy, and description links using escaped text", () => {
   const hash = "a".repeat(64);
   const review: Review = {
     date: "monthly",
@@ -101,7 +101,7 @@ it("renders every dated history change, latest copy, and historical links using 
               ],
               removed: [{ title: "Discarded <version>", text: "Former copy", capturedOn: "2026-11-01" }],
             },
-            links: { before: ["old-target"], after: ["new-target"] },
+            links: { before: ["content/example/first"], after: ["content/example/encore"] },
           },
           { handle: "legacy", copy: { version: "history", after: { title: "Legacy review", text: "Undated history" } } },
         ],
@@ -117,6 +117,6 @@ it("renders every dated history change, latest copy, and historical links using 
   expect(html).toContain("Earlier\ncopy");
   expect(html).toContain("Discarded &lt;version&gt;");
   expect(html).not.toContain("<img");
-  expect(html).toMatch(/Historical links changed[\s\S]*old-target[\s\S]*new-target/);
+  expect(html).toMatch(/Description links changed[\s\S]*content\/example\/first[\s\S]*content\/example\/encore/);
   expect(html).toMatch(/Description history added[\s\S]*Legacy review[\s\S]*Undated history/);
 });

@@ -133,8 +133,7 @@ function collectionShopLinks(catalog: Catalog, mappings: Readonly<Record<string,
       const item = catalog[mapping.category][mapping.itemId];
       const edition = item?.editions?.find((edition) => edition.id === mapping.editionId);
       if (item && (!mapping.editionId || edition) && !edition?.includedOnly) {
-        const target = edition?.handle ?? item.handle;
-        return { record: edition ?? item, ...(target && current.has(target) ? { target } : {}) };
+        return { record: edition ?? item };
       }
     }
     if (prefix && !mapping) {
@@ -145,36 +144,11 @@ function collectionShopLinks(catalog: Catalog, mappings: Readonly<Record<string,
   };
 }
 
-export function collectionShopListings(
-  snapshot: ShopListingsSnapshot,
-  catalog: Catalog,
-  mappings: Readonly<Record<string, Mapping>>,
-): ShopListingsSnapshot {
-  const link = collectionShopLinks(catalog, mappings);
-  const historical = new Map<string, string[]>();
-  const visible = new Set<string>();
-  for (const [handle, listing] of Object.entries(snapshot.listings)) {
-    const association = link(handle);
-    if (!association || (association.target !== handle && !listing.html.trim())) continue;
-    visible.add(handle);
-    const { target } = association;
-    if (!target || target === handle) continue;
-    const handles = historical.get(target);
-    if (handles) handles.push(handle);
-    else historical.set(target, [handle]);
-  }
-
-  return {
-    capturedOn: snapshot.capturedOn,
-    ...(historical.size ? { historical: Object.fromEntries(historical) } : {}),
-    listings: Object.fromEntries(Object.entries(snapshot.listings).filter(([handle]) => visible.has(handle))),
-  };
-}
-
 export function syncShopDescriptionReferences(
   catalog: Catalog,
   snapshot: ShopListingsSnapshot,
   mappings: Readonly<Record<string, Mapping>>,
+  beforeCatalog?: Catalog,
 ) {
   const link = collectionShopLinks(catalog, mappings);
   const captureDates = new Map<string, string>();
@@ -218,19 +192,31 @@ export function syncShopDescriptionReferences(
   }
   let changed = false;
   for (const category of categories) {
-    for (const item of Object.values(catalog[category])) {
+    for (const [itemId, item] of Object.entries(catalog[category])) {
       const included = category === "included-only";
       const saleEditions = item.editions?.filter((edition) => !edition.includedOnly);
       const sharesItemHandle = !item.editions?.length || saleEditions?.some((edition) => !edition.handle);
       const savedItemIds = item.shopDescriptionIds;
+      const previouslyInherited = new Map<string, readonly string[]>();
+      const before = beforeCatalog?.[category][itemId];
+      if (before?.shopDescriptionIds?.length) {
+        for (const edition of before.editions ?? []) {
+          if (edition.id && !edition.includedOnly && !edition.shopDescriptionIds)
+            previouslyInherited.set(edition.id, before.shopDescriptionIds);
+        }
+      }
+      // A direct catalog edit can move the old default onto its sole remaining consumer.
+      const consumers = !beforeCatalog && savedItemIds?.length ? saleEditions?.filter((edition) => !edition.shopDescriptionIds) : undefined;
+      const soleConsumer = consumers?.length === 1 ? consumers[0] : undefined;
       const itemIds = references(item, sharesItemHandle ? item.handle : undefined);
       let edited = sync(item, !included && itemIds.length ? itemIds : undefined);
       for (const edition of item.editions ?? []) {
         let ids: string[] | undefined;
         if (!included && !edition.includedOnly) {
           if (edition.handle) {
-            // A single sale edition may gain its own handle after sharing the item's listing.
-            const inherited = !edition.shopDescriptionIds && saleEditions?.length === 1 ? savedItemIds : undefined;
+            const inherited = edition.shopDescriptionIds
+              ? undefined
+              : ((edition.id ? previouslyInherited.get(edition.id) : undefined) ?? (edition === soleConsumer ? savedItemIds : undefined));
             const ownIds = references(edition, edition.handle, inherited);
             if (ownIds.length || itemIds.length || edition.shopDescriptionIds) ids = ownIds;
           } else if (edition.shopDescriptionIds) {
@@ -258,23 +244,27 @@ export async function planShopListingPublication(
   mappings: Readonly<Record<string, Mapping>>,
   previous: ShopListingsSnapshot | undefined,
   observed?: ReturnType<typeof buildShopListings>,
+  beforeCatalog?: Catalog,
 ) {
-  const { archived, baselines } = await captureShopListingArchives(root, collectionShopLinks(catalog, mappings));
+  const link = collectionShopLinks(catalog, mappings);
+  const { archived, baselines } = await captureShopListingArchives(root, link);
   const saved = observed || archived.size ? mergeShopListings(observed, previous, archived) : previous;
   if (!saved) return { snapshot: undefined, files: [], referencesChanged: false, baselines, revision: undefined };
-  const linked = collectionShopListings(saved, catalog, mappings);
-  const retained = previous
-    ? Object.entries(previous.listings)
-        .filter(([handle]) => !Object.hasOwn(linked.listings, handle))
-        .map(([handle, listing]) => {
-          // An implicit date belonged to the previously published snapshot.
-          const capturedOn = listing.capturedOn ?? previous.capturedOn;
-          return [handle, capturedOn === linked.capturedOn ? listing : { ...listing, capturedOn }] as const;
-        })
-    : [];
-  const listings = Object.fromEntries([...Object.entries(linked.listings), ...retained].sort(([a], [b]) => a.localeCompare(b, "en")));
-  const snapshot = { ...linked, listings };
-  const referencesChanged = syncShopDescriptionReferences(catalog, snapshot, mappings);
+  const { capturedOn } = saved;
+  const entries = Object.entries(saved.listings).sort(([a], [b]) => a.localeCompare(b, "en"));
+  const listings = Object.fromEntries(
+    entries.flatMap(([handle, listing]) => {
+      const association = link(handle);
+      if (association && (association.target === handle || listing.html.trim())) return [[handle, listing] as const];
+      if (!previous || !Object.hasOwn(previous.listings, handle)) return [];
+      const retained = previous.listings[handle]!;
+      // An implicit date belonged to the previously published snapshot.
+      const date = retained.capturedOn ?? previous.capturedOn;
+      return [[handle, date === capturedOn ? retained : { ...retained, capturedOn: date }] as const];
+    }),
+  );
+  const snapshot = { capturedOn, listings };
+  const referencesChanged = syncShopDescriptionReferences(catalog, snapshot, mappings, beforeCatalog);
   const text = JSON.stringify(snapshot);
   const files = observed || JSON.stringify(previous) !== text ? [{ path: listingPath(root), json: snapshot }] : [];
   return { snapshot, files, referencesChanged, baselines, revision: digest(text) };

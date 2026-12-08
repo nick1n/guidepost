@@ -6,11 +6,11 @@ import { readOptional } from "#scripts/read-optional.mts";
 import { digest } from "../inputs.mts";
 import { catalogTemp } from "../paths.mts";
 import { publicationBytes, PublicationError, publishFiles, type PublicationBaseline, type PublicationFile } from "../publication.mts";
-import { catalogValidation, hash, type Review } from "./schema.mts";
+import { catalogValidation, hash, parseReview, type Review } from "./schema.mts";
 
 const planSchema = Schema.fromJsonString(
   Schema.Struct({
-    version: Schema.Literal(1),
+    version: Schema.Literals([1, 2]),
     catalogPath: Schema.NonEmptyString,
     newsPath: Schema.NullOr(Schema.NonEmptyString),
     reviewHash: hash,
@@ -45,9 +45,7 @@ export function reviewFingerprint(review: Review) {
   );
 }
 
-async function provisionPlan(path: string, plan: Plan, signal?: AbortSignal) {
-  const content = encodePlan(plan);
-  const text = JSON.stringify({ content, checksum: digest(content) });
+async function provisionText(path: string, text: string, signal?: AbortSignal) {
   const temporary = `${path}.${randomUUID()}.tmp`;
   await mkdir(dirname(path), { recursive: true });
   try {
@@ -55,7 +53,7 @@ async function provisionPlan(path: string, plan: Plan, signal?: AbortSignal) {
     await writeFile(temporary, text, { encoding: "utf8", flag: "wx", flush: true });
     signal?.throwIfAborted();
     try {
-      // Install only a complete journal. A competing invocation must use the winner's bytes.
+      // Install only a complete file. A competing invocation must use the winner's bytes.
       await link(temporary, path);
       return text;
     } catch (cause) {
@@ -67,6 +65,13 @@ async function provisionPlan(path: string, plan: Plan, signal?: AbortSignal) {
       if (cause.code !== "ENOENT") throw cause;
     });
   }
+}
+
+function resumeCommand(reviewPath: string, { catalogPath, newsPath }: Plan) {
+  const quote = (value: string) => `'${value.replaceAll("'", process.platform === "win32" ? "''" : "'\\''")}'`;
+  return `pnpm catalog:apply --review ${quote(reviewPath)} --catalog ${quote(catalogPath)}${
+    newsPath === null ? "" : ` --news ${quote(dirname(newsPath))}`
+  }`;
 }
 
 function readPlan(text: string, path: string, context: Pick<Plan, "catalogPath" | "newsPath" | "reviewHash">) {
@@ -112,15 +117,19 @@ async function publishPlan(plan: Plan, journal: { path: string; text: string }, 
 export async function publishReview(
   root: string,
   newsPath: string | undefined,
-  reviewHash: string,
-  prepare: () => Promise<ReviewPublication>,
+  review: Review,
+  prepare: (reviewHash: string) => Promise<ReviewPublication>,
   signal?: AbortSignal,
 ) {
-  const path = join(catalogTemp(root), "reports/review-publications", `${reviewHash}.json`);
+  const reviewHash = reviewFingerprint(review);
+  const directory = join(catalogTemp(root), "reports/review-publications");
+  const path = join(directory, `${reviewHash}.json`);
+  const snapshotPath = join(directory, `${reviewHash}.review.json`);
+  const snapshot = JSON.stringify(review, null, 2) + "\n";
   const context = { catalogPath: resolve(root), newsPath: newsPath === undefined ? null : resolve(newsPath), reviewHash };
   let text = await readOptional(path);
   if (text === undefined) {
-    const prepared = await prepare();
+    const prepared = await prepare(reviewHash);
     if (!prepared.files.length) {
       await publishFiles([], { baselines: prepared.baselines, signal });
       return prepared.validation;
@@ -142,10 +151,32 @@ export async function publishReview(
         outputs.push({ path, bytes: await publicationBytes({ ...file, path }) });
         if (!guarded.has(path)) guards.push({ path, baseline: null, message: `Publication destination already exists at ${path}.` });
       }
-      text = await provisionPlan(path, { ...context, version: 1, guards, outputs, validation: prepared.validation }, signal);
+      const content = encodePlan({ ...context, version: 2, guards, outputs, validation: prepared.validation });
+      text = await provisionText(path, JSON.stringify({ content, checksum: digest(content) }), signal);
     } catch (cause) {
       throw new PublicationError(cause, [], paths, []);
     }
   }
-  return publishPlan(readPlan(text, path, context), { path, text }, signal);
+  const plan = readPlan(text, path, context);
+  if (plan.version === 1 && review.date === "tags-only") {
+    throw new Error(
+      "This older tag review publication plan may include shop description changes. Prepare a fresh review with pnpm catalog:tags.",
+    );
+  }
+
+  try {
+    const saved = (await readOptional(snapshotPath)) ?? (await provisionText(snapshotPath, snapshot, signal));
+    if (reviewFingerprint(parseReview(saved)) !== reviewHash)
+      throw new Error("Saved review fingerprint does not match its publication plan.");
+  } catch (cause) {
+    throw new Error(`Could not verify the saved catalog review at ${snapshotPath}.`, { cause });
+  }
+
+  try {
+    return await publishPlan(plan, { path, text }, signal);
+  } catch (cause) {
+    if (cause instanceof PublicationError)
+      cause.message += `\nTo resume after resolving the failure, run:\n${resumeCommand(snapshotPath, plan)}`;
+    throw cause;
+  }
 }
