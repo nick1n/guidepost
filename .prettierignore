@@ -2,5 +2,6 @@
 pnpm-lock.yaml
 src/app.html
 
-# Retained local catalog inputs and archives
+# Local cache, catalog inputs, and archives
+/.cache/
 /local-data/

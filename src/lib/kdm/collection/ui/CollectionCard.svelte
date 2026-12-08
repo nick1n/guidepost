@@ -325,7 +325,9 @@
             </div>
           {/each}
         </div>
-      {:else}<p class="included-note">No selectable editions are recorded yet.</p>{/if}
+      {:else}
+        <p class="included-note">No selectable editions are recorded yet.</p>
+      {/if}
       <TagRail
         tagLabel={reviewTagLabel}
         tags={item.tags}

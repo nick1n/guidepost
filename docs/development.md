@@ -23,6 +23,7 @@ Use `pnpm test` for watch mode.
 `prettier-plugin-css-order` with SMACSS ordering (box properties, borders, backgrounds, then text).
 Shorthand and longhand overrides retain their relative order to preserve behavior.
 `pnpm format:check` checks the same ordering.
+Both commands skip `.cache/` and `local-data/` before scanning files.
 The `css-declaration-sorter` patch adds `corner-shape` beside the radius properties in SMACSS order.
 Remove the patch when the upstream SMACSS list includes it, and verify both CSS and Svelte formatting after upgrading.
 

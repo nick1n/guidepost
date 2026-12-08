@@ -36,6 +36,8 @@ See the [project layout](docs/development.md#project-layout) for data and test d
 - Infer types unless annotations clarify a contract or prevent incorrect widening. Avoid redundant names and nested ternaries.
 - Keep single-component constants local and shared constants with their consumers; check `src/lib/constants.ts` before adding a constants module.
 - Use Svelte 5 runes, callback props, class arrays, and scoped CSS. UnoCSS is for icons; do not add utility layout systems.
+- Keep Svelte `if`, `each`, and `key` blocks inline when the whole block fits on one line. For multiline blocks, put the opening and
+  closing tags on their own lines and indent the body. Put `{:else}` and `{:else if ...}` on their own lines in multiline blocks.
 - Use both [svelte-code-writer](.agents/skills/svelte-code-writer/SKILL.md) and [svelte-core-bestpractices](.agents/skills/svelte-core-bestpractices/SKILL.md) for any `.svelte`, `.svelte.ts`, or `.svelte.js` work.
 - Use the [UI refactor skill](.agents/skills/ui-refactor/SKILL.md) before UI-affecting refactors.
 - Keep asynchronous application storage and lifecycle workflows in Effect, run through `src/lib/app/actions.ts`. Promises and callbacks belong inside adapters.

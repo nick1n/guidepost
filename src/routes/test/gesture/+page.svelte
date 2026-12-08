@@ -186,8 +186,8 @@
           <button class="size" aria-pressed={size === "comfy"} onclick={() => (size = "comfy")}>Comfy</button>
         </div>
       </fieldset>
-      <label class="timing" for="hold-duration"
-        >Hold <output for="hold-duration">{holdDuration}ms</output>
+      <label class="timing" for="hold-duration">
+        Hold <output for="hold-duration">{holdDuration}ms</output>
         <input id="hold-duration" type="range" min="300" max="900" step="50" bind:value={holdDuration} />
       </label>
       <button class="setting" aria-pressed={!notes} onclick={() => (notes = !notes)}>
@@ -197,9 +197,9 @@
         ></span>
         {notes ? "Hide notes" : "Show notes"}
       </button>
-      <button class="reset" aria-label="Reset all gesture examples" onclick={reset}
-        ><span class="small-icon i-material-symbols:restart-alt" aria-hidden="true"></span></button
-      >
+      <button class="reset" aria-label="Reset all gesture examples" onclick={reset}>
+        <span class="small-icon i-material-symbols:restart-alt" aria-hidden="true"></span>
+      </button>
     </div>
   </div>
   <div class="studies">

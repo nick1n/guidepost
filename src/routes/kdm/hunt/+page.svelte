@@ -359,7 +359,9 @@
         <p>Could not load this hunt card. Check your connection and try again.</p>
         <Button class="retry" onclick={retryImages}>Retry images</Button>
       </div>
-    {:else if busy}<p class="load-status" role="status">Drawing...</p>{/if}
+    {:else if busy}
+      <p class="load-status" role="status">Drawing...</p>
+    {/if}
   </div>
   <footer>
     <button

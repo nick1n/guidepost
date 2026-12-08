@@ -30,8 +30,8 @@
     "preview": "vite preview",
     "check": "pnpm generate:types && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc --project src/service-worker/tsconfig.json --noEmit",
     "check:build": "node scripts/check-build.mts",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format": "prettier --write --ignore-unknown \"**/*\" \"!.cache/**\" \"!local-data/**\"",
+    "format:check": "prettier --check --ignore-unknown \"**/*\" \"!.cache/**\" \"!local-data/**\""
   },
   "dependencies": {
     "@unocss/reset": "^66.13.0",

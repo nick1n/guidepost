@@ -457,9 +457,13 @@
 <svelte:document onvisibilitychange={cancelGesture} onpointerdown={dismissMenu} />
 
 {#snippet menuContent(item: Direction)}
-  {#if item === "up" || item === "down"}<span>{menuLabels[item]}</span>
-  {:else if item === "right"}<span class="small-icon i-material-symbols:edit-outline" aria-hidden="true"></span>
-  {:else}<span class="small-icon i-material-symbols:restart-alt" aria-hidden="true"></span>{/if}
+  {#if item === "up" || item === "down"}
+    <span>{menuLabels[item]}</span>
+  {:else if item === "right"}
+    <span class="small-icon i-material-symbols:edit-outline" aria-hidden="true"></span>
+  {:else}
+    <span class="small-icon i-material-symbols:restart-alt" aria-hidden="true"></span>
+  {/if}
 {/snippet}
 
 <div
@@ -480,14 +484,14 @@
           <div class="arena" style:--distance-loop={`${index === active ? loopDistance : 0}%`} style:--delay-preview={`${index * 100}ms`}>
             {#if numeric}
               <div class="rails" aria-hidden="true">
-                <span class="rail up"><span class="tiny-icon i-material-symbols:keyboard-arrow-up"></span></span><span class="rail down"
-                  ><span class="tiny-icon i-material-symbols:keyboard-arrow-down"></span></span
-                >
+                <span class="rail up"><span class="tiny-icon i-material-symbols:keyboard-arrow-up"></span></span><span class="rail down">
+                  <span class="tiny-icon i-material-symbols:keyboard-arrow-down"></span>
+                </span>
               </div>
               <div class="compass" aria-hidden="true">
-                <span class="cue up">+1</span><span class="cue down">−1</span><span class="cue left">−5</span><span class="cue right"
-                  >+5</span
-                >
+                <span class="cue up">+1</span><span class="cue down">−1</span><span class="cue left">−5</span><span class="cue right">
+                  +5
+                </span>
               </div>
             {/if}
             <button
@@ -512,43 +516,57 @@
               {oncontextmenu}
               {onblur}
             >
-              {#if numeric}<span class="value">{index === active ? previewValue : values[index]}</span>
-              {:else}<span class={["control-icon", panelIcon(index)]} aria-hidden="true"></span>{/if}
-              {#if variant === "corner"}<span class="corner" aria-hidden="true"
-                  ><span class="tiny-icon i-material-symbols:more-horiz"></span></span
-                >{/if}
+              {#if numeric}
+                <span class="value">{index === active ? previewValue : values[index]}</span>
+              {:else}
+                <span class={["control-icon", panelIcon(index)]} aria-hidden="true"></span>
+              {/if}
+              {#if variant === "corner"}
+                <span class="corner" aria-hidden="true">
+                  <span class="tiny-icon i-material-symbols:more-horiz"></span>
+                </span>
+              {/if}
               {#if variant === "grip"}<span class="grip" aria-hidden="true"></span>{/if}
               {#if variant === "fan"}<span class="fold" aria-hidden="true"></span>{/if}
-              {#if canHold && variant !== "perimeter" && variant !== "track"}<svg class="progress" viewBox="0 0 100 100" aria-hidden="true"
-                  ><circle class="track" cx="50" cy="50" r="46" pathLength="100" /><circle
+              {#if canHold && variant !== "perimeter" && variant !== "track"}
+                <svg class="progress" viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="track" cx="50" cy="50" r="46" pathLength="100" /><circle
                     class="fill"
                     cx="50"
                     cy="50"
                     r="46"
                     pathLength="100"
-                  /></svg
-                >{/if}
+                  />
+                </svg>
+              {/if}
             </button>
-            {#if variant === "perimeter"}<div class="path-stage" aria-hidden="true">
+            {#if variant === "perimeter"}
+              <div class="path-stage" aria-hidden="true">
                 <span class="comet"></span><span class="comet reverse"></span>
               </div>
-            {:else if variant === "track"}<div class="loop-stage" aria-hidden="true">
-                <svg class="loop" viewBox="0 0 44 76"
-                  ><path d="M 42 38 C 48 20 36 6 22 6 C 8 6 -4 20 2 38 C -4 56 8 70 22 70 C 36 70 48 56 42 38" /></svg
-                ><span class="bead"></span>
-              </div>{/if}
+            {:else if variant === "track"}
+              <div class="loop-stage" aria-hidden="true">
+                <svg class="loop" viewBox="0 0 44 76">
+                  <path d="M 42 38 C 48 20 36 6 22 6 C 8 6 -4 20 2 38 C -4 56 8 70 22 70 C 36 70 48 56 42 38" />
+                </svg><span class="bead"></span>
+              </div>
+            {/if}
             {#if preview && variant !== "courier"}<span class="demo-touch" aria-hidden="true"></span>{/if}
           </div>
         </div>
       {/each}
     </div>
   {/key}
-  {#if variant === "courier" && courierPath}{#key courierVersion}<div class="courier" aria-hidden="true">
+  {#if variant === "courier" && courierPath}
+    {#key courierVersion}
+      <div class="courier" aria-hidden="true">
         <span class="spark" style:offset-path={`path("${courierPath}")`}></span><span
           class="spark tail"
           style:offset-path={`path("${courierPath}")`}
         ></span>
-      </div>{/key}{/if}
+      </div>
+    {/key}
+  {/if}
   {#if editing}
     <form class="editor" {onsubmit}>
       <label class="menu-label" for={`${id}-value`}>Edit {labels[active]}</label>
@@ -563,12 +581,12 @@
         {onkeydown}
         required
       />
-      <button class="save" aria-label={`Save ${labels[active]} value`}
-        ><span class="small-icon i-material-symbols:check" aria-hidden="true"></span></button
-      >
-      <button class="cancel" type="button" aria-label="Cancel editing" onclick={cancelEdit}
-        ><span class="small-icon i-material-symbols:close" aria-hidden="true"></span></button
-      >
+      <button class="save" aria-label={`Save ${labels[active]} value`}>
+        <span class="small-icon i-material-symbols:check" aria-hidden="true"></span>
+      </button>
+      <button class="cancel" type="button" aria-label="Cancel editing" onclick={cancelEdit}>
+        <span class="small-icon i-material-symbols:close" aria-hidden="true"></span>
+      </button>
     </form>
   {:else if menuOpen || previewMenu}
     <div
@@ -581,32 +599,48 @@
       style:--size-choice={`${choiceWidth}px`}
     >
       <span class="menu-label">{labels[active]}<span class="menu-note">Quick actions</span></span>
-      {#each directions as item (item)}<div class="slot" data-slot={item}>
-          {#if menuOpen}<button
+      {#each directions as item (item)}
+        <div class="slot" data-slot={item}>
+          {#if menuOpen}
+            <button
               class="choice"
               data-direction={item}
               data-selected={direction === item}
               aria-label={`${menuLabels[item]} ${labels[active]}`}
               onclick={() => selectMenu(item)}
-              style:offset-path={menuPaths[item] ? `path("${menuPaths[item]}")` : undefined}>{@render menuContent(item)}</button
+              style:offset-path={menuPaths[item] ? `path("${menuPaths[item]}")` : undefined}
             >
-          {:else}<span class="choice" style:offset-path={menuPaths[item] ? `path("${menuPaths[item]}")` : undefined}
-              >{@render menuContent(item)}</span
-            >{/if}
-        </div>{/each}
+              {@render menuContent(item)}
+            </button>
+          {:else}
+            <span class="choice" style:offset-path={menuPaths[item] ? `path("${menuPaths[item]}")` : undefined}>
+              {@render menuContent(item)}
+            </span>
+          {/if}
+        </div>
+      {/each}
     </div>
   {/if}
   <p class="result" aria-live="polite">{result}</p>
-  <button class="preview-button" aria-label={`Preview ${name} gesture cues`} onclick={showPreview}
-    ><span class="small-icon i-material-symbols:touch-app-outline" aria-hidden="true"></span></button
-  >
+  <button class="preview-button" aria-label={`Preview ${name} gesture cues`} onclick={showPreview}>
+    <span class="small-icon i-material-symbols:touch-app-outline" aria-hidden="true"></span>
+  </button>
   <p class="visually-hidden" id={`${id}-help`}>
-    {#if !numeric}Tap or press Enter to toggle this dashboard. {#if canHold}Hold and release to toggle all six dashboards. Hold Space or
-        Shift and click for the same action.{/if}
-    {:else}Tap to decrease. Swipe up to increase and down to decrease. {#if mode !== "vertical"}Swipe left to decrease by five and right to
-        increase by five.{/if} Arrow keys do the same. Press F2 for exact entry. {#if canHold}Hold to open quick actions, then slide up for
-        plus five, down for minus five, right to edit, or left to reset. You can also release and tap an action.{/if} Right click opens quick
-      actions. Escape cancels.{/if}
+    {#if !numeric}
+      Tap or press Enter to toggle this dashboard.
+      {#if canHold}
+        Hold and release to toggle all six dashboards. Hold Space or Shift and click for the same action.
+      {/if}
+    {:else}
+      Tap to decrease. Swipe up to increase and down to decrease.
+      {#if mode !== "vertical"}Swipe left to decrease by five and right to increase by five.{/if}
+      Arrow keys do the same. Press F2 for exact entry.
+      {#if canHold}
+        Hold to open quick actions, then slide up for plus five, down for minus five, right to edit, or left to reset. You can also release
+        and tap an action.
+      {/if}
+      Right click opens quick actions. Escape cancels.
+    {/if}
   </p>
 </div>
 

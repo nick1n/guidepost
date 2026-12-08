@@ -458,8 +458,10 @@
           type="button"
           onclick={removeTrinketRow}
           disabled={trinketRows === 1 || lastTrinketRowOccupied}
-          aria-describedby={lastTrinketRowOccupied ? `${id}-trinket-rows` : undefined}>Remove row</button
+          aria-describedby={lastTrinketRowOccupied ? `${id}-trinket-rows` : undefined}
         >
+          Remove row
+        </button>
         <span class="row-count">{trinketRows} / 3 rows</span>
         <button class="condition" type="button" onclick={addTrinketRow} disabled={trinketRows === 3}>Add row</button>
       </div>
@@ -725,9 +727,9 @@
           {sheet.statuses.includes("status:act") ? "Undo acted" : "Mark acted"}
         </button>
       {:else}
-        <button class="turn-action" disabled={!availableActions(sheet)} onclick={dodge}
-          >{availableActions(sheet) ? "Dodge" : "Dodge unavailable"}</button
-        >
+        <button class="turn-action" disabled={!availableActions(sheet)} onclick={dodge}>
+          {availableActions(sheet) ? "Dodge" : "Dodge unavailable"}
+        </button>
       {/if}
     </div>
   {/if}

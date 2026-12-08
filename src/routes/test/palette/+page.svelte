@@ -89,12 +89,12 @@
   <section class="study" aria-labelledby={palette.id + "-title"}>
     <div class="section-heading">
       <h2 id={palette.id + "-title"}>{palette.name}</h2>
-      <span
-        >{palette.rows
+      <span>
+        {palette.rows
           .filter((row) => row.family !== "grey")
           .map((row) => row.hue + "°")
-          .join(" / ")}</span
-      >
+          .join(" / ")}
+      </span>
     </div>
 
     <div class={["matrix", surface === "light" && "paper"]}>
@@ -111,9 +111,9 @@
         <tbody>
           {#each palette.rows as row (row.family)}
             <tr>
-              <th scope="row"
-                >{row.name}{#if row.family !== "grey"}<small>{row.hue}°</small>{/if}</th
-              >
+              <th scope="row">
+                {row.name}{#if row.family !== "grey"}<small>{row.hue}°</small>{/if}
+              </th>
               {#each row.shades as shade (shade.level)}
                 <td>
                   <button
@@ -151,8 +151,10 @@
               <span
                 class="filled-type"
                 style:background={chosen.css}
-                style:color={face.id === "light" ? "var(--lab-light)" : "var(--lab-dark)"}>Aa</span
+                style:color={face.id === "light" ? "var(--lab-light)" : "var(--lab-dark)"}
               >
+                Aa
+              </span>
             </div>
             <span>{(face.id === "light" ? chosen.lightContrast : chosen.darkContrast).toFixed(1)}:1 in both directions</span>
           </div>
