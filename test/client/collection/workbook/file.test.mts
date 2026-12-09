@@ -711,6 +711,36 @@ it.effect("editing unowned shared model fields records only its standalone editi
   }),
 );
 
+it.effect("clearing Wanted on a shared model row removes both wishes while preserving missing status and copy numbers", () =>
+  Effect.gen(function* () {
+    const id = "pinup-storm-knight-armor";
+    const standalone = collectionKey(id, "plastic");
+    const included = collectionKey(id, "plastic-included");
+    const parent = collectionKey("set-pinups-of-death-series-3", "box");
+    const snapshot = {
+      [parent]: { owned: true },
+      [standalone]: { wished: true, copyNumber: 12 },
+      [included]: { missing: true, wished: true, copyNumber: 42 },
+    };
+    const collection = new Collection(data);
+    const store = makeStore(snapshot);
+    yield* collection.setStore(store);
+    const bytes = yield* writeWorkbook(yield* collection.exportWorkbook(), reviewEntries(data));
+    const edited = editWorkbook(bytes, (worksheet) => {
+      const [row] = xmlProductRows(worksheet("KDM Miniatures"), id, "plastic");
+      assert.ok(row);
+      setCell(row, "J", null);
+    });
+
+    yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(edited))));
+    assert.deepEqual(store.state, {
+      [parent]: { owned: true },
+      [standalone]: { copyNumber: 12 },
+      [included]: { missing: true, copyNumber: 42 },
+    });
+  }),
+);
+
 it.effect("preserves both copy numbers on a shared model and requires a choice when editing them", () =>
   Effect.gen(function* () {
     const standalone = collectionKey("pinup-storm-knight-armor", "plastic");

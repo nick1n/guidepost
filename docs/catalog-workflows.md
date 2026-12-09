@@ -102,7 +102,10 @@ the snapshot date changes. If the published description file changes or archive 
 before application, rerun `pnpm catalog:update` to review the new proposal.
 Resync the descriptions with
 `node scripts/catalog/commands/generate-shop-listings.mts`,
-which reads the saved snapshot offline. Commit [the descriptions](../static/kdm/catalog/shop-listing-descriptions.json)
+which reads the saved snapshot offline. Pass `--catalog` with a catalog JSON path to select another catalog.
+Availability refresh and description resync capture their inputs, plan their own changes in memory, and validate against the captured catalog
+schema and workbook map. Publication checks the captured files for intervening edits before replacing outputs.
+Commit [the descriptions](../static/kdm/catalog/shop-listing-descriptions.json)
 and [catalog data](../static/kdm/catalog/data.json) together.
 
 The export keeps every observed change to a listing's title or description with its capture date. An unchanged or empty response

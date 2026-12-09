@@ -18,9 +18,12 @@ import { cloneRow, columnIndex, elements, parseXml, renumberRow, serializeXml, s
 import { addCheckboxes } from "./checkboxes.ts";
 import { workbookProducts } from "./products.ts";
 import { addSimulatorSheet } from "./simulator.ts";
+import { miniatureLayout, templateLayout } from "./template-layout.ts";
 
 const checked = (entry: TemplateEntry) =>
   !(entry.sharedWith && entry.state.missing) && (entry.state.owned === true || (entry.supplied === true && entry.state.missing !== true));
+const materialColumns = `[${miniatureLayout.ownedMaterials}${miniatureLayout.wishedMaterials}]`;
+const materialValidationRange = new RegExp(`^${materialColumns}${miniatureLayout.firstProductRow}:${materialColumns}\\d+$`, "u");
 
 export function templateBytes() {
   const base64 = templateUrl.slice(templateUrl.indexOf(",") + 1);
@@ -54,24 +57,24 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
     const document = parseXml(strFromU8(archive[path]));
     const data = elements(document, "sheetData")[0];
     const rows = new Map(elements(document, "row").map((row) => [Number(row.getAttribute("r")), row]));
-    return { name, path, document, data, rows };
+    return { name, path, document, data, rows, layout: templateLayout(name) };
   });
   const { plans, simulator } = products.planRows(
     input,
-    documents.map(({ name, rows }) => ({
+    documents.map(({ name, rows, layout }) => ({
       name,
       rows: [...rows].map(([number, row]) => ({
         row: number,
-        name: normalizeWhitespace(String(cellValue(row, name === "KDM Miniatures" ? "B" : "C", shared) ?? "")),
-        material: cellValue(row, "H", shared),
+        name: normalizeWhitespace(String(cellValue(row, layout.name, shared) ?? "")),
+        material: cellValue(row, miniatureLayout.material, shared),
       })),
     })),
   );
   const lastRows = new Map<string, number>();
-  for (const [index, { name, path, document, data, rows }] of documents.entries()) {
+  for (const [index, { name, path, document, data, rows, layout }] of documents.entries()) {
     const plan = plans[index];
-    const miniature = name === "KDM Miniatures";
-    const first = rows.get(miniature ? 2 : 3);
+    const miniature = layout.kind === "miniatures";
+    const first = rows.get(layout.firstProductRow);
     if (!first) throw new Error(`The ${name} template has no styled product row.`);
     const helpers = new Map<number, Element[]>();
     const removed = plan.removed;
@@ -86,22 +89,22 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
         for (const cell of cells) row.removeChild(cell);
       }
     const finish = (row: Element, entries: TemplateEntry[]) => {
-      const name = normalizeWhitespace(String(cellValue(row, miniature ? "B" : "C", shared) ?? ""));
+      const name = normalizeWhitespace(String(cellValue(row, layout.name, shared) ?? ""));
       const baseline: Record<string, string | number | boolean | null> = {};
       const put = (column: string, value: string | number | boolean | null) => {
         setCell(row, column, value);
         baseline[column] = value;
       };
-      put(miniature ? "A" : "B", entries.some(checked));
+      put(layout.owned, entries.some(checked));
       if (miniature) {
-        baseline.H = normalizeWhitespace(String(cellValue(row, "H", shared) ?? "")) || null;
+        baseline[layout.material] = normalizeWhitespace(String(cellValue(row, layout.material, shared) ?? "")) || null;
         for (const [column, checked] of Object.entries(products.classifications(entries))) setCell(row, column, checked ? true : null);
-        put("I", [...new Set(entries.filter(checked).map((entry) => entry.material || entry.label))].join(", ") || null);
+        put(layout.ownedMaterials, [...new Set(entries.filter(checked).map((entry) => entry.material || entry.label))].join(", ") || null);
         put(
-          "J",
+          layout.wishedMaterials,
           [...new Set(entries.filter((entry) => entry.state.wished).map((entry) => entry.material || entry.label))].join(", ") || null,
         );
-        const primary = entries.find((entry) => entry.column === "M") ?? entries[0];
+        const primary = entries.find((entry) => entry.column === layout.numberedRelease) ?? entries[0];
         const numbered =
           entries.find(
             (entry) =>
@@ -111,10 +114,10 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
           ) ?? primary;
         const item = numbered && byId.get(numbered.contentId);
         const edition = item && reviewEditions(item).find((edition) => edition.id === numbered.editionId);
-        const previous = cellValue(row, "L", shared);
+        const previous = cellValue(row, layout.copyNumber, shared);
         const unknown = previous === null || previous === "" || (typeof previous === "string" && /^of\s+\?$/iu.test(previous));
         const serial = numbered?.state.copyNumber ?? (unknown && edition?.runSize ? `of ${edition.runSize}` : previous);
-        put("L", serial);
+        put(layout.copyNumber, serial);
         for (const column of releaseColumns) {
           const existing = elements(row, "c").find((cell) => cell.getAttribute("r") === `${column}${row.getAttribute("r")}`);
           if (existing?.getAttribute("t") === "b" || entries.some((entry) => entry.column === column))
@@ -129,23 +132,23 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
     for (const number of removed) data.removeChild(rows.get(number)!);
     for (const [number, product] of plan.rows) {
       const row = rows.get(number)!;
-      if (miniature) setCell(row, "B", product.name);
+      if (miniature) setCell(row, layout.name, product.name);
       finish(row, product.entries);
     }
     if (miniature)
       for (const [number, row] of rows) {
-        if (number <= 1 || removed.has(number) || plan.rows.has(number)) continue;
+        if (number < layout.firstProductRow || removed.has(number) || plan.rows.has(number)) continue;
         for (const [column, checked] of Object.entries(products.classifications([]))) setCell(row, column, checked ? true : null);
       }
     let last = Math.max(...rows.keys());
     for (const addition of plan.additions) {
       const row = cloneRow(first, ++last);
-      setCell(row, miniature ? "B" : "C", addition.name);
+      setCell(row, layout.name, addition.name);
       if (miniature) {
         const item = addition.item;
         const edition = reviewEditions(item).find((edition) => edition.id === addition.entries[0].editionId);
         if (edition) {
-          setCell(row, "H", edition.materials?.join(", ") ?? "");
+          setCell(row, layout.material, edition.materials?.join(", ") ?? "");
           const date = edition.releaseDate ?? item.releaseDate;
           if (date) {
             const serial = Date.parse(`${date}T00:00:00Z`) / 86400000 + 25569;
@@ -156,7 +159,7 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
           setCell(row, "AC", editionGameplay(item, edition) ? "Gameplay" : null);
           const price = reviewPrice(item, edition);
           setCell(row, "AE", price === undefined ? null : price / 100);
-          if (edition.numbered && edition.runSize) setCell(row, "L", `of ${edition.runSize}`);
+          if (edition.numbered && edition.runSize) setCell(row, layout.copyNumber, `of ${edition.runSize}`);
         }
       }
       if (miniature) for (const column of releaseColumns) setCell(row, column, null);
@@ -164,7 +167,7 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
       data.appendChild(row);
     }
     if (miniature) {
-      const products = elements(data, "row").filter((row) => Number(row.getAttribute("r")) > 1);
+      const products = elements(data, "row").filter((row) => Number(row.getAttribute("r")) >= layout.firstProductRow);
       // The hidden dropdown source lists stay at their original addresses while the visible table moves.
       const release = (row: Element) => {
         const date = cellValue(row, "F", shared);
@@ -177,7 +180,7 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
       });
       const moved = new Map<number, number>();
       for (const [index, row] of products.entries()) {
-        const number = index + 2;
+        const number = index + layout.firstProductRow;
         moved.set(Number(row.getAttribute("r")), number);
         data.removeChild(row);
         renumberRow(row, number);
@@ -221,7 +224,7 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
         }
       }
       archive["xl/drawings/vmlDrawing1.vml"] = strToU8(serializeXml(notes));
-      last = products.length + 1;
+      last = products.length + layout.firstProductRow - 1;
     }
     const header = rows.get(1);
     if (header) setCell(header, metadataColumn, templateMarker);
@@ -242,7 +245,8 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
     }
     for (const validation of elements(document, "dataValidation")) {
       const range = validation.getAttribute("sqref");
-      if (range?.match(/^[IJ]2:[IJ]\d+$/u)) validation.setAttribute("sqref", `${range[0]}2:${range[0]}${last}`);
+      if (range && materialValidationRange.test(range))
+        validation.setAttribute("sqref", `${range[0]}${miniatureLayout.firstProductRow}:${range[0]}${last}`);
     }
     archive[path] = strToU8(serializeXml(document));
     lastRows.set(name, last);
@@ -254,7 +258,7 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
   }
   const miniatures = documents[0];
   const header = miniatures.rows.get(1);
-  const body = miniatures.rows.get(2);
+  const body = miniatures.rows.get(miniatureLayout.firstProductRow);
   if (!header || !body) throw new Error("The KDM Miniatures template has no styled header or product row.");
   const simulatorPath = addSimulatorSheet(archive, workbook, miniatures.document, header, body, simulator);
   archive["xl/workbook.xml"] = strToU8(serializeXml(workbook));

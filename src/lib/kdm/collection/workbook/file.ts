@@ -5,7 +5,6 @@ import mappingJson from "#static/kdm/catalog/workbook-map.json";
 import {
   decodeWorkbookMap,
   sheets,
-  simulatorSheet,
   releaseColumns,
   workbookLocator,
   WorkbookRowsSchema,
@@ -20,9 +19,13 @@ import {
   type Metadata,
 } from "#lib/types/workbook.ts";
 import { TransferError } from "../state/collection-transfer.ts";
-import { CopyNumberSchema, copyNumberMaximum, collectionKey } from "#lib/types/collection.ts";
+import { CopyNumberSchema, copyNumberMaximum } from "#lib/types/collection.ts";
 import type { CatalogEntry } from "#lib/catalog-view.ts";
 import { workbookIdentities } from "./identity.ts";
+import { planTemplateImport, type Draft, type TemplateEdit, type TemplateRow } from "./template-import.ts";
+import { miniatureLayout, templateLayout } from "./template-layout.ts";
+
+export type { Draft } from "./template-import.ts";
 
 // The product-only mapping loads after a workbook action; the XLSX reader loads only for imports.
 export const mapping = decodeWorkbookMap(mappingJson);
@@ -30,30 +33,8 @@ const sources = new Map(mapping.rows.map((row) => [workbookLocator(row), row]));
 const decodeCopyNumber = Schema.decodeUnknownResult(CopyNumberSchema);
 const decodeMetadata = Schema.decodeUnknownSync(Schema.fromJsonString(MetadataSchema), { onExcessProperty: "error" });
 
-type Selection = { editionId: string; contentId?: string; releaseColumn?: ReleaseColumn; label?: string };
-export type Draft = { id: string; row: WorkbookRow; options: Selection[]; hint: string; overlay?: boolean };
+type Selection = Draft["options"][number];
 type Cell = { value: unknown; address: string; sheet: string };
-
-function modelGroups(entries: Metadata["entries"]) {
-  const groups = new Map<string, Metadata["entries"]>();
-  for (const entry of entries) {
-    const key = collectionKey(entry.contentId, entry.sharedWith ?? entry.editionId);
-    groups.set(key, [...(groups.get(key) ?? []), entry]);
-  }
-  return [...groups.values()];
-}
-
-function preferred(entries: Metadata["entries"], field: "owned" | "wished") {
-  const active = entries.filter((entry) => entry.state[field]);
-  if (active.length) return active;
-  if (field === "owned") {
-    const supplied = entries.filter((entry) => entry.supplied);
-    if (supplied.length) return supplied;
-    const wished = entries.filter((entry) => entry.state.wished);
-    if (wished.length) return wished;
-  }
-  return entries.filter((entry) => !entry.sharedWith).slice(0, 1);
-}
 
 function cell(sheet: Sheet, row: number, column: string): Cell {
   const index = [...column].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0);
@@ -123,22 +104,23 @@ function readOriginalWorkbook(workbook: Sheet[]): Draft[] {
     const sheet = workbook.find((sheet) => sheet.sheet === name);
     if (!sheet) continue;
     found = true;
-    const miniatures = name === "KDM Miniatures";
+    const layout = templateLayout(name);
+    const miniatures = layout.kind === "miniatures";
     const expected = miniatures ? "Model" : name === "Shirt Catalog" ? "Shirts" : "Death Dice";
-    if (text(cell(sheet, miniatures ? 1 : 2, miniatures ? "B" : "C")) !== expected)
+    if (text(cell(sheet, layout.firstProductRow - 1, layout.name)) !== expected)
       throw invalid("import", `The ${name} column headings do not match the collection workbook.`);
-    sheet.data.forEach((line, index) => {
+    sheet.data.forEach((_line, index) => {
       const number = index + 1;
-      if (number <= (miniatures ? 1 : 2)) return;
+      if (number < layout.firstProductRow) return;
       const getCell = (column: string) => cell(sheet, number, column);
-      const owned = checkbox(getCell(miniatures ? "A" : "B"));
-      const materialOwned = miniatures ? materialSelection(getCell("I")) : undefined;
-      const wished = miniatures ? materialSelection(getCell("J")) : undefined;
-      const copy = miniatures ? copyNumber(getCell("L")) : undefined;
+      const owned = checkbox(getCell(layout.owned));
+      const materialOwned = miniatures ? materialSelection(getCell(layout.ownedMaterials)) : undefined;
+      const wished = miniatures ? materialSelection(getCell(layout.wishedMaterials)) : undefined;
+      const copy = miniatures ? copyNumber(getCell(layout.copyNumber)) : undefined;
       const releases = miniatures ? releaseColumns.filter((column) => checkbox(getCell(column))) : [];
       if (!owned && !materialOwned && !wished && copy === undefined && !releases.length) return;
       const source = sources.get(workbookLocator({ sheet: name, row: number }));
-      if (!source || text(getCell(miniatures ? "B" : "C")) !== source.name)
+      if (!source || text(getCell(layout.name)) !== source.name)
         throw invalid("import", `Selected row ${name}, ${number} does not match the mapping. Use the original collection workbook layout.`);
       const add = (fields: Pick<WorkbookRow, "owned" | "wished" | "copyNumber">, column?: ReleaseColumn, hint = "") => {
         const options = selections(source, column);
@@ -150,198 +132,95 @@ function readOriginalWorkbook(workbook: Sheet[]): Draft[] {
           hint,
         });
       };
-      const copyColumn = copy !== undefined && source.releaseEditions?.M ? "M" : undefined;
+      const numbered = miniatureLayout.numberedRelease;
+      const mappedCopyColumn = source.releaseEditions?.[numbered] ? numbered : undefined;
       if (releases.length) {
-        for (const column of releases) add({ owned: true, ...(column === "M" && copy !== undefined ? { copyNumber: copy } : {}) }, column);
+        for (const column of releases)
+          add({ owned: true, ...(column === numbered && copy !== undefined ? { copyNumber: copy } : {}) }, column);
       } else if (owned || materialOwned || copy !== undefined) {
-        const materialHint = text(getCell("I"));
+        const materialHint = text(getCell(miniatureLayout.ownedMaterials));
         add(
           { ...(owned || materialOwned ? { owned: true } : {}), ...(copy === undefined ? {} : { copyNumber: copy }) },
-          copyColumn,
+          copy === undefined ? undefined : mappedCopyColumn,
           typeof materialHint === "string" ? materialHint : "",
         );
       }
-      if (copy !== undefined && releases.length && !releases.includes("M"))
-        add({ copyNumber: copy }, source.releaseEditions?.M ? "M" : undefined);
-      if (wished) add({ wished: true }, undefined, String(text(getCell("J")) ?? ""));
+      if (copy !== undefined && releases.length && !releases.includes(numbered)) add({ copyNumber: copy }, mappedCopyColumn);
+      if (wished) add({ wished: true }, undefined, String(text(getCell(miniatureLayout.wishedMaterials)) ?? ""));
     });
   }
   if (!found) throw invalid("import", "Choose a KDM Collection Sheets workbook or a workbook exported by Guidepost.");
   return drafts;
 }
 
+function templateEdits(layout: ReturnType<typeof templateLayout>, metadata: Metadata, getCell: (column: string) => Cell): TemplateEdit[] {
+  const changed = (column: string) => (text(getCell(column)) ?? null) !== (metadata.baseline[column] ?? null);
+  const changedCheckbox = (column: string) => (changed(column) ? checkbox(getCell(column)) : undefined);
+  if (layout.kind === "simulator") {
+    if (!metadata.entries.length) return [];
+    return [{ kind: "simulator", owned: changedCheckbox(layout.owned), wished: changedCheckbox(layout.wished) }];
+  }
+
+  const edits: TemplateEdit[] = [];
+  const owned = changedCheckbox(layout.owned);
+  if (owned !== undefined) edits.push({ kind: "ownership", owned });
+  if (layout.kind !== "miniatures") return edits;
+
+  for (const release of releaseColumns) {
+    const owned = changedCheckbox(release);
+    if (owned !== undefined) edits.push({ kind: "ownership", release, owned });
+  }
+  for (const [column, field] of [
+    [layout.ownedMaterials, "owned"],
+    [layout.wishedMaterials, "wished"],
+  ] as const) {
+    if (!changed(column)) continue;
+    const value = getCell(column);
+    edits.push({ kind: "material", field, selection: materialSelection(value) ? String(text(value)) : false });
+  }
+  if (changed(layout.copyNumber)) {
+    const copy = copyNumber(getCell(layout.copyNumber));
+    if (copy !== undefined) edits.push({ kind: "copy-number", copyNumber: copy });
+  }
+  return edits;
+}
+
 function readTemplate(workbook: Sheet[]): Draft[] {
-  const drafts: Draft[] = [];
-  const seen = new Set<string>();
+  const rows: TemplateRow[] = [];
   for (const sheet of workbook) {
     if (cell(sheet, 1, metadataColumn).value !== templateMarker) continue;
-    const miniature = sheet.sheet === "KDM Miniatures";
-    const simulator = sheet.sheet === simulatorSheet;
-    const headerRows = miniature || simulator ? 1 : 2;
-    const nameColumn = miniature || simulator ? "B" : "C";
-    const ownColumn = miniature || simulator ? "A" : "B";
+    const layout = templateLayout(sheet.sheet);
     const byRow = new Map<number, Metadata>();
     sheet.data.forEach((_line, index) => {
       const number = index + 1;
+      if (number < layout.firstProductRow) return;
       const raw = cell(sheet, number, metadataColumn).value;
-      if (number <= headerRows || raw === null || raw === undefined || raw === "") return;
-      const metadata = decodeMetadata(raw);
-      byRow.set(number, metadata);
+      if (raw === null || raw === undefined || raw === "") return;
+      byRow.set(number, decodeMetadata(raw));
     });
     const matchProduct = workbookIdentities(byRow);
     sheet.data.forEach((_line, index) => {
       const number = index + 1;
-      if (number <= headerRows) return;
-      const name = text(cell(sheet, number, nameColumn));
+      if (number < layout.firstProductRow) return;
+      const getCell = (column: string) => cell(sheet, number, column);
+      const name = text(getCell(layout.name));
       if (typeof name !== "string" || !name) return;
-      const metadata = matchProduct(number, { name, ...(miniature ? { material: text(cell(sheet, number, "H")) } : {}) });
+      const metadata = matchProduct(number, {
+        name,
+        ...(layout.kind === "miniatures" ? { material: text(getCell(layout.material)) } : {}),
+      });
       if (!metadata) {
-        if (byRow.has(number) || checkbox(cell(sheet, number, ownColumn)))
+        if (byRow.has(number) || checkbox(getCell(layout.owned)))
           throw invalid(
             "import",
             `Product identity changed at ${sheet.sheet}, ${number}. Keep the original product names and materials when editing the workbook.`,
           );
         return;
       }
-      const getCell = (column: string) => cell(sheet, number, column);
-      const add = (
-        entry: Metadata["entries"][number],
-        fields: Pick<WorkbookRow, "owned" | "wished" | "missing" | "copyNumber">,
-        overlay = false,
-        options: Selection[] = [],
-        hint = "",
-      ) => {
-        drafts.push({
-          id: JSON.stringify([sheet.sheet, number, drafts.length]),
-          row: {
-            sheet: "Guidepost collection",
-            row: number,
-            name: metadata.name,
-            contentId: entry.contentId,
-            editionId: entry.editionId,
-            ...fields,
-          },
-          options,
-          hint,
-          ...(overlay ? { overlay } : {}),
-        });
-      };
-      for (const entry of metadata.entries) {
-        const key = JSON.stringify([entry.contentId, entry.editionId]);
-        if (Object.keys(entry.state).length && !seen.has(key)) {
-          add(entry, {
-            owned: entry.state.owned ?? false,
-            wished: entry.state.wished ?? false,
-            missing: entry.state.missing ?? false,
-            ...entry.state,
-          });
-          seen.add(key);
-        }
-      }
-      const changed = (column: string) => (text(getCell(column)) ?? null) !== (metadata.baseline[column] ?? null);
-      if (simulator) {
-        const [entry] = metadata.entries;
-        if (!entry) return;
-        const owned = changed(ownColumn) ? checkbox(getCell(ownColumn)) : undefined;
-        const wished = (changed("C") ? checkbox(getCell("C")) : undefined) ?? (owned ? false : undefined);
-        if (owned !== undefined || wished !== undefined)
-          add(
-            entry,
-            {
-              ...(owned === undefined ? {} : { owned }),
-              ...(owned ? { missing: false } : {}),
-              ...(wished === undefined ? {} : { wished }),
-            },
-            true,
-          );
-        return;
-      }
-      const ownership = (entries: Metadata["entries"], owned: boolean) => {
-        for (const group of modelGroups(entries))
-          for (const entry of owned ? preferred(group, "owned") : group)
-            add(
-              entry,
-              {
-                owned: owned && (!entry.supplied || entry.state.owned === true),
-                missing: !owned && entry.supplied === true,
-                ...(owned ? { wished: false } : {}),
-              },
-              true,
-            );
-      };
-      if (changed(ownColumn)) {
-        const owned = checkbox(getCell(ownColumn));
-        if (owned !== undefined) {
-          const primary = modelGroups(metadata.entries)[0] ?? [];
-          ownership(owned ? primary : metadata.entries, owned);
-        }
-      }
-      if (!miniature) return;
-      for (const column of releaseColumns) {
-        if (changed(column)) {
-          const owned = checkbox(getCell(column));
-          if (owned !== undefined)
-            ownership(
-              metadata.entries.filter((entry) => entry.column === column),
-              owned,
-            );
-        }
-      }
-      for (const [column, field] of [
-        ["I", "owned"],
-        ["J", "wished"],
-      ] as const) {
-        if (!changed(column)) continue;
-        const selected = materialSelection(getCell(column));
-        if (!selected) {
-          if (field === "owned") ownership(metadata.entries, false);
-          else for (const entry of metadata.entries) add(entry, { wished: false }, true);
-          continue;
-        }
-        const hint = String(text(getCell(column)));
-        const matches = metadata.entries.filter(
-          (entry) => entry.material.toLowerCase() === hint.toLowerCase() || entry.label.toLowerCase() === hint.toLowerCase(),
-        );
-        const candidates = matches.length ? matches : metadata.entries;
-        const groups = modelGroups(candidates);
-        if (groups.length === 1) {
-          if (field === "owned") ownership(candidates, true);
-          else for (const entry of preferred(candidates, field)) add(entry, { wished: true }, true);
-        } else if (groups.length) {
-          const choices = groups.flatMap((group) => preferred(group, field).slice(0, 1));
-          add(
-            choices[0],
-            field === "owned" ? { owned: true, wished: false, missing: false } : { wished: true },
-            true,
-            choices.map((entry) => ({ contentId: entry.contentId, editionId: entry.editionId, label: entry.label })),
-            hint,
-          );
-        }
-      }
-      if (changed("L")) {
-        const copy = copyNumber(getCell("L"));
-        const numbered = metadata.entries.find((entry) => entry.column === "M") ?? metadata.entries[0];
-        if (copy !== undefined && numbered) {
-          const group = modelGroups(metadata.entries).find((group) => group.includes(numbered))!;
-          const copies = group.filter((entry) => entry.state.copyNumber !== undefined);
-          const candidates = copies.length ? copies : preferred(group, "owned");
-          add(
-            candidates[0],
-            { copyNumber: copy },
-            true,
-            candidates.length > 1
-              ? candidates.map((entry) => ({
-                  contentId: entry.contentId,
-                  editionId: entry.editionId,
-                  label: `${entry.label}${entry.sharedWith ? " (Included)" : ""}`,
-                }))
-              : [],
-          );
-        }
-      }
+      rows.push({ sheet: sheet.sheet, number, metadata, edits: templateEdits(layout, metadata, getCell) });
     });
   }
-  return drafts;
+  return planTemplateImport(rows);
 }
 
 export function resolveDrafts(drafts: readonly Draft[], selected: Readonly<Record<string, string>> = {}) {

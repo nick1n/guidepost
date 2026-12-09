@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
@@ -10,10 +10,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { publishFiles, PublicationError } from "#scripts/catalog/publication.mts";
 import { applyReview, reviewPath, type Review } from "#scripts/catalog/review/apply.mts";
 import { reviewFingerprint } from "#scripts/catalog/review/publication.mts";
+import { generateShopListings } from "#scripts/catalog/commands/generate-shop-listings.mts";
 import { refreshAvailability } from "#scripts/catalog/commands/refresh-catalog-availability.mts";
 import { writeWorkbookMap } from "#scripts/catalog/workbook/map.mts";
 import { fillEditions } from "#scripts/catalog/commands/fill-catalog-editions.mts";
-import { catalogTemp, catalogData } from "#scripts/catalog/paths.mts";
+import { catalogCache, catalogTemp, catalogData } from "#scripts/catalog/paths.mts";
 import { loadTags } from "#scripts/catalog/tags.mts";
 
 // Faults and preparation races use internal dependencies; callers still use the real filesystem.
@@ -437,6 +438,95 @@ const product = {
   variants: [{ id: 1, title: "Resin", price: 1000, requires_shipping: true, available: true }],
 };
 
+async function shopListingsFixture() {
+  const base = await catalogFixture();
+  const cache = join(catalogCache(base.folder), "shopify-products");
+  const pageOne = join(cache, "products-page-1.json");
+  const pageTwo = join(cache, "products-page-2.json");
+  const captured = {
+    ...product,
+    title: "Captured Example",
+    description: "<p>Copy from the saved snapshot.</p>",
+    variants: [{ ...product.variants[0], available: false }],
+  };
+  await mkdir(cache, { recursive: true });
+  await writeFile(pageOne, '{"products":[]}', "utf8");
+  await writeFile(pageTwo, JSON.stringify({ products: [captured] }), "utf8");
+  const oldest = new Date("2026-10-06T00:00:00Z");
+  const newest = new Date("2026-10-07T00:00:00Z");
+  await utimes(pageOne, oldest, oldest);
+  await utimes(pageTwo, newest, newest);
+  const client = {
+    get: vi.fn(async () => {
+      throw new Error("Unexpected network request");
+    }),
+  };
+  return { ...base, pageTwo, listingPath: join(base.folder, "shop-listing-descriptions.json"), client };
+}
+
+it("publishes descriptions from saved pages offline and preserves catalog stock facts", async () => {
+  const { folder, path, catalog, listingPath, client } = await shopListingsFixture();
+  const baseline = {
+    ...catalog,
+    shopUpdated: "2026-09-30",
+    content: {
+      example: {
+        ...catalog.content.example,
+        tags: ["generic", "in-stock"],
+        editions: [{ ...catalog.content.example.editions![0], available: true, shop: "in-stock" }],
+      },
+    },
+  };
+  await writeFile(path, JSON.stringify(baseline), "utf8");
+
+  await generateShopListings({ catalog: path, client });
+
+  expect(client.get).not.toHaveBeenCalled();
+  expect(JSON.parse(await readFile(listingPath, "utf8"))).toEqual({
+    capturedOn: "2026-10-06",
+    listings: { example: { title: "Captured Example", html: "<p>Copy from the saved snapshot.</p>" } },
+  });
+  expect(JSON.parse(await readFile(path, "utf8"))).toEqual({
+    ...baseline,
+    content: { example: { ...baseline.content.example, shopDescriptionIds: ["example"] } },
+  });
+  await expect(readFile(join(catalogTemp(folder), "reports/availability-refresh.json"))).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+it.each([
+  { fields: { name: 123 }, error: "Catalog schema errors" },
+  { fields: { requires: ["missing-child"] }, error: "Missing prerequisite: missing-child" },
+  { fields: { tags: ["generic", "in-stock"] }, error: "Derived in-stock tag must match explicit edition shop states" },
+])("rejects invalid catalogs before publishing descriptions ($error)", async ({ fields, error }) => {
+  const { path, catalog, listingPath, client } = await shopListingsFixture();
+  const original = JSON.stringify({ ...catalog, content: { example: { ...catalog.content.example, ...fields } } });
+  const previous = '{"capturedOn":"2026-10-01","listings":{"example":{"title":"Example","html":"<p>Earlier copy.</p>"}}}';
+  await writeFile(path, original, "utf8");
+  await writeFile(listingPath, previous, "utf8");
+
+  await expect(generateShopListings({ catalog: path, client })).rejects.toThrow(error);
+  expect(await readFile(path, "utf8")).toBe(original);
+  expect(await readFile(listingPath, "utf8")).toBe(previous);
+});
+
+it("preserves a late saved shop page edit before publishing descriptions", async () => {
+  const { root, path, original, pageTwo, listingPath, client } = await shopListingsFixture();
+  const edit = '{"products":[]}';
+  vi.mocked(resolveConfig).mockImplementationOnce(async () => {
+    await writeFile(pageTwo, edit, "utf8");
+    return null;
+  });
+
+  await expect(generateShopListings({ catalog: path, client })).rejects.toMatchObject({
+    message: expect.stringContaining("Saved shop snapshot changed"),
+    published: [],
+  });
+  expect(await readFile(pageTwo, "utf8")).toBe(edit);
+  expect(await readFile(path, "utf8")).toBe(original);
+  await expect(readFile(listingPath)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await temporaryFiles(root)).toEqual([]);
+});
+
 it.each(["catalog", "workbook map", "workbook schema"])("availability refresh preserves a late edit to %s", async (input) => {
   const { root, path } = await catalogFixture();
   const targets = {
@@ -459,6 +549,28 @@ it.each(["catalog", "workbook map", "workbook schema"])("availability refresh pr
   ).rejects.toMatchObject({ published: [] });
   expect(await readFile(target, "utf8")).toBe("late user edit");
   await expect(readFile(join(root, "temp/kdm-catalog/reports/availability-refresh.json"))).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await temporaryFiles(root)).toEqual([]);
+});
+
+it("validates captured inputs and rejects a workbook map created during the shop read", async () => {
+  const { root, folder, path, original } = await catalogFixture();
+  const mapPath = join(folder, "workbook-map.json");
+  const edit = "editor still writing workbook map";
+  await expect(
+    refreshAvailability({
+      catalog: path,
+      offline: false,
+      client: {
+        get: async (url) => {
+          await writeFile(mapPath, edit, "utf8");
+          return { url, checkedAt: "2026-10-09", data: { products: [product] } };
+        },
+      },
+    }),
+  ).rejects.toMatchObject({ message: expect.stringContaining("Workbook map changed"), published: [] });
+  expect(await readFile(mapPath, "utf8")).toBe(edit);
+  expect(await readFile(path, "utf8")).toBe(original);
+  await expect(readFile(join(folder, "shop-listing-descriptions.json"))).rejects.toMatchObject({ code: "ENOENT" });
   expect(await temporaryFiles(root)).toEqual([]);
 });
 

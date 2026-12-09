@@ -246,10 +246,26 @@ export async function planShopListingPublication(
   observed?: ReturnType<typeof buildShopListings>,
   beforeCatalog?: Catalog,
 ) {
-  const link = collectionShopLinks(catalog, mappings);
-  const { archived, baselines } = await captureShopListingArchives(root, link);
+  const { archived, baselines } = await captureShopListingArchives(root, catalog, mappings);
+  return { ...planShopListingFiles(root, catalog, mappings, { previous, observed, archived, beforeCatalog }), baselines };
+}
+
+/** Update the working catalog's description IDs and plan its listing file using captured evidence. */
+export function planShopListingFiles(
+  root: string,
+  catalog: Catalog,
+  mappings: Readonly<Record<string, Mapping>>,
+  evidence: {
+    previous: ShopListingsSnapshot | undefined;
+    observed: ReturnType<typeof buildShopListings> | undefined;
+    archived: ReadonlyMap<string, ShopListingVersion[][]>;
+    beforeCatalog?: Catalog | undefined;
+  },
+) {
+  const { previous, observed, archived, beforeCatalog } = evidence;
   const saved = observed || archived.size ? mergeShopListings(observed, previous, archived) : previous;
-  if (!saved) return { snapshot: undefined, files: [], referencesChanged: false, baselines, revision: undefined };
+  if (!saved) return { snapshot: undefined, files: [], referencesChanged: false, revision: undefined };
+  const link = collectionShopLinks(catalog, mappings);
   const { capturedOn } = saved;
   const entries = Object.entries(saved.listings).sort(([a], [b]) => a.localeCompare(b, "en"));
   const listings = Object.fromEntries(
@@ -267,12 +283,13 @@ export async function planShopListingPublication(
   const referencesChanged = syncShopDescriptionReferences(catalog, snapshot, mappings, beforeCatalog);
   const text = JSON.stringify(snapshot);
   const files = observed || JSON.stringify(previous) !== text ? [{ path: listingPath(root), json: snapshot }] : [];
-  return { snapshot, files, referencesChanged, baselines, revision: digest(text) };
+  return { snapshot, files, referencesChanged, revision: digest(text) };
 }
 
 const parseShopListings = Schema.decodeUnknownSync(Schema.fromJsonString(ShopListingsSnapshot));
 
-async function captureShopListingArchives(root: string, link: ReturnType<typeof collectionShopLinks>) {
+export async function captureShopListingArchives(root: string, catalog: Catalog, mappings: Readonly<Record<string, Mapping>>) {
+  const link = collectionShopLinks(catalog, mappings);
   const folder = join(catalogLocal(root), "archives");
   const names = await readdir(folder).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return [];

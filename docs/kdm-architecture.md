@@ -62,6 +62,9 @@ Workbook workflows validate normalized rows against the product-only map, requir
 merge provided fields in one save. Exports targeting the original mapping reject entries and shared-row values it cannot represent.
 
 [Workbook transfers](../src/lib/kdm/collection/workbook/file.ts) load on demand and run in the browser.
+Import and export share the [sheet layout](../src/lib/kdm/collection/workbook/template-layout.ts) for product rows and editable columns.
+The XLSX reader resolves row identities and reads cell edits. The [template import planner](../src/lib/kdm/collection/workbook/template-import.ts)
+turns those edits into edition changes and choices before the collection applies them.
 Guidepost exports retain edition IDs and collection state for reimport; unknown or ambiguous identities fail validation.
 Original workbook imports ignore unchecked cells, blanks, and copy-number placeholders.
 Closing the drawer preserves work; unmounting interrupts it, and owner changes invalidate previews and downloads.

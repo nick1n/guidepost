@@ -4,13 +4,22 @@ import { dirname } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { compareEditions } from "./order.mts";
 import { categories, type Catalog } from "./types.mts";
-import { readWorkbookMap } from "./workbook/map.mts";
+import { normalizeWorkbookMap, readWorkbookMap } from "./workbook/map.mts";
 import { normalizeItem } from "./normalize.mts";
 import { organizeCatalog } from "./order.mts";
 import { prefixedId } from "./identity.mts";
 
-export async function validateCatalog(catalog: Catalog, schemaPath = "static/kdm/catalog/data.schema.json") {
-  const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+export type CapturedCatalogValidation = {
+  schemaText: string;
+  workbookMapText: string | undefined;
+};
+
+export async function validateCatalog(
+  catalog: Catalog,
+  source: string | CapturedCatalogValidation = "static/kdm/catalog/data.schema.json",
+) {
+  const schemaText = typeof source === "string" ? await readFile(source, "utf8") : source.schemaText;
+  const schema = JSON.parse(schemaText);
   const ajv = new Ajv2020({ strict: false, allErrors: true });
   const check = ajv.compile(schema);
   if (!check(catalog)) throw new Error("Catalog schema errors: " + ajv.errorsText(check.errors, { separator: "\n" }));
@@ -164,11 +173,13 @@ export async function validateCatalog(catalog: Catalog, schemaPath = "static/kdm
     visited.add(id);
   }
   for (const id of items.keys()) walk(id);
-  const source = await readWorkbookMap(dirname(schemaPath), catalog);
+  let workbookMap;
+  if (typeof source === "string") workbookMap = (await readWorkbookMap(dirname(source), catalog))?.map;
+  else if (source.workbookMapText !== undefined) workbookMap = normalizeWorkbookMap(JSON.parse(source.workbookMapText), catalog);
   return {
     items: items.size,
     editions: [...items.values()].reduce((count, item) => count + (item.editions?.length ?? 0), 0),
-    importRows: source?.map.rows.length ?? 0,
+    importRows: workbookMap?.rows.length ?? 0,
     schemas: "passed",
     references: "passed",
     cycles: "none",

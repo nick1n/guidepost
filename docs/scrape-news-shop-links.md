@@ -16,10 +16,8 @@ never requests Kickstarter, product pages, images, or tracking redirects. All ne
 61-second request gate, including the transition from news to shop downloads. Use `pnpm scrape:news --fetch --delay 90` to slow news requests further;
 values below 61 seconds are rejected. Cached pages require no wait.
 
-Results checkpoint after each post:
-
-- `scripts/news/shop-links.csv`: post date, title, URL, item name, and shop URL.
-- [shop-links.json](../scripts/news/shop-links.json): the same rows plus coverage, including empty and failed posts.
+Each post is checkpointed first in [shop-links.json](../scripts/news/shop-links.json), including empty and failed posts.
+The scraper writes `scripts/news/shop-links.csv` from that report. The next run can regenerate the CSV from the saved JSON after an interruption.
 
 Only direct `shop.kingdomdeath.com/products` URLs remain. Non-product URLs and any URL containing `collections` (case-insensitive) are
 excluded, including `/collections/.../products/...`. Each run also filters existing exports and updates retained link counts.
@@ -35,7 +33,8 @@ Keep the JSON checkpoint with the CSV. Legacy Python exports are supported; dama
 Pages cache in `.cache/kingdom-death-news`. Use `--fetch --refresh-posts` to download historical articles again;
 `--refresh-posts` alone reprocesses saved pages. `--output` and `--cache` select other directories.
 `--request-cache` selects the shared request timing directory, defaulting to `.cache/kdm-shop/`.
-Use a new output directory to rebuild. Do not run concurrent copies against one output directory.
+Use a new output directory to rebuild. Each output directory uses a `shop-links-export.lock` to reject concurrent runs. A lock error
+shows the recorded process ID and acquisition time when available. Keep the checkpoint and request timing files when recovering an abandoned lock.
 
 Exit code 0 and `complete: true` mean every indexed post was read, not that the index includes every historical announcement.
 Partial runs exit 1 and record failures. HTTP 401, 403, and 429 stop fetching without automatic retries.

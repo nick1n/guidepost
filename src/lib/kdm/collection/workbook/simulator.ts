@@ -5,13 +5,14 @@ import { reviewPrice } from "#lib/catalog-view.ts";
 import { editionGameplay } from "#lib/kdm-data.ts";
 import { metadataColumn, sheets, simulatorSheet, templateMarker, type Metadata } from "#lib/types/workbook.ts";
 import type { workbookProducts } from "./products.ts";
+import { miniatureLayout, simulatorLayout } from "./template-layout.ts";
 import { elements, parseXml, serializeXml, setCell, spreadsheetNamespace } from "./xml.ts";
 
 const relationshipNamespace = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const columns = [
-  { column: "A", title: "Owned", header: "F", body: "A", width: 10 },
-  { column: "B", title: "Product", header: "B", body: "B", width: 58 },
-  { column: "C", title: "Wanted", header: "F", body: "A", width: 11 },
+  { column: simulatorLayout.owned, title: "Owned", header: "F", body: miniatureLayout.owned, width: 10 },
+  { column: simulatorLayout.name, title: "Product", header: miniatureLayout.name, body: miniatureLayout.name, width: 58 },
+  { column: simulatorLayout.wished, title: "Wanted", header: "F", body: miniatureLayout.owned, width: 11 },
   { column: "D", title: "Release date", header: "F", body: "F", width: 16 },
   { column: "E", title: "Type", header: "AB", body: "AB", width: 15 },
   { column: "F", title: "Gameplay", header: "F", body: "AC", width: 13 },
@@ -108,8 +109,12 @@ export function addSimulatorSheet(
       editionGameplay(item, edition) ? "Gameplay" : null,
       price === undefined ? null : price / 100,
     ];
-    const metadata = { name: normalizeWhitespace(name), entries: [entry], baseline: { A: owned, C: wanted } } satisfies Metadata;
-    appendRow(index + 2, body, bodyStyles, values, JSON.stringify(metadata));
+    const metadata = {
+      name: normalizeWhitespace(name),
+      entries: [entry],
+      baseline: { [simulatorLayout.owned]: owned, [simulatorLayout.wished]: wanted },
+    } satisfies Metadata;
+    appendRow(index + simulatorLayout.firstProductRow, body, bodyStyles, values, JSON.stringify(metadata));
   }
 
   const number = sheets.length + 1;

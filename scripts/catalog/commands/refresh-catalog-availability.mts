@@ -1,82 +1,10 @@
-import { readFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Command } from "effect/cli";
 import { catalog, offline, fetch, offlineMode, runCommand, workflow } from "../cli.mts";
-import { publishFiles } from "../publication.mts";
-import { availabilityFromUrls } from "../availability.mts";
-import { organizeCatalog } from "../order.mts";
-import { catalogTemp } from "../paths.mts";
-import { readSnapshot, type SnapshotOptions } from "../snapshot.mts";
-import { validateCatalog } from "../validate.mts";
-import type { Catalog } from "../types.mts";
-import { captureMappings, captureWorkbookInputs } from "../inputs.mts";
-import { buildShopListings, captureShopListingOutput, planShopListingPublication } from "../shop-listings.mts";
+import { refreshAvailability } from "../shop-publication.mts";
 
-export async function refreshAvailability(options: SnapshotOptions = {}) {
-  options.signal?.throwIfAborted();
-  const path = resolve(options.catalog ?? "static/kdm/catalog/data.json");
-  const root = dirname(path);
-  const original = await readFile(path, "utf8");
-  const schemaPath = join(root, "data.schema.json");
-  const schemaText = await readFile(schemaPath, "utf8");
-  const [mappingInput, workbookInputs, listingOutput] = await Promise.all([
-    captureMappings(root),
-    captureWorkbookInputs(root),
-    captureShopListingOutput(root),
-  ]);
-  const catalog: Catalog = JSON.parse(original);
-  const previousShopUpdated = catalog.shopUpdated;
-  const offline = options.offline !== false;
-  const { products, checkedAt, files, baselines, pages, folder } = await readSnapshot(options);
-  const result = availabilityFromUrls(catalog, products, checkedAt.slice(0, 10), mappingInput.mappings);
-  const {
-    files: listingFiles,
-    referencesChanged,
-    baselines: archives,
-  } = await planShopListingPublication(
-    root,
-    catalog,
-    mappingInput.mappings,
-    listingOutput.published,
-    buildShopListings(products, checkedAt),
-  );
-  const organizedCatalog = organizeCatalog(catalog);
-  await validateCatalog(organizedCatalog, schemaPath);
-  const reportPath = join(catalogTemp(root), "reports/availability-refresh.json");
-  await publishFiles(
-    [
-      ...files,
-      ...listingFiles,
-      ...(result.changed || result.shopChanged || result.tagsChanged || referencesChanged || catalog.shopUpdated !== previousShopUpdated
-        ? [{ path, json: organizedCatalog }]
-        : []),
-      {
-        path: reportPath,
-        json: {
-          checkedAt,
-          offline,
-          pages,
-          products: products.length,
-          ...result,
-        },
-      },
-    ],
-    {
-      baselines: [
-        { path, text: original, message: "Catalog changed during refresh; rerun to preserve those edits." },
-        { path: schemaPath, text: schemaText, message: "Schema changed during refresh; rerun to preserve those edits." },
-        { path: mappingInput.path, text: mappingInput.text, message: "Mappings changed during refresh; rerun to preserve those edits." },
-        ...baselines,
-        ...archives,
-        ...workbookInputs,
-        listingOutput.baseline,
-      ],
-      signal: options.signal,
-    },
-  );
-  return { ...result, pages, products: products.length, catalog: path, folder };
-}
+export { refreshAvailability };
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   runCommand(

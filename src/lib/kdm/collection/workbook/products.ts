@@ -9,6 +9,7 @@ import {
   type WorkbookMap,
   type WorkbookSheet,
 } from "#lib/types/workbook.ts";
+import { miniatureLayout } from "./template-layout.ts";
 
 type SourceSheet = {
   name: WorkbookSheet;
@@ -18,7 +19,7 @@ type PlannedRow = { name: string; entries: TemplateEntry[] };
 type Addition = PlannedRow & { item: CatalogEntry };
 
 export function releaseColumn(label: string): ReleaseColumn {
-  if (/(?:^|: )(?:First Run|Deathgrey(?: M2)?)$/u.test(label)) return "M";
+  if (/(?:^|: )(?:First Run|Deathgrey(?: M2)?)$/u.test(label)) return miniatureLayout.numberedRelease;
   if (/(?:^|: )Encore$/u.test(label)) return "N";
   return "O";
 }
@@ -255,12 +256,12 @@ export function workbookProducts(items: readonly CatalogEntry[], mapping: Workbo
           miniature &&
           primary &&
           !primary.column &&
-          releaseColumn(primary.label) === "M" &&
-          !entries.some((entry) => entry.column === "M")
+          releaseColumn(primary.label) === miniatureLayout.numberedRelease &&
+          !entries.some((entry) => entry.column === miniatureLayout.numberedRelease)
         )
           entries = entries.map((entry) =>
             entry === primary || (entry.contentId === primary.contentId && entry.sharedWith === primary.editionId)
-              ? { ...entry, column: "M" }
+              ? { ...entry, column: miniatureLayout.numberedRelease }
               : entry,
           );
         if (!entries.length) {

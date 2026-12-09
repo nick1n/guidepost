@@ -109,3 +109,20 @@ it("default validation ignores private import records", async () => {
   await writeFile(f.sourcePath, "invalid private input");
   expect((await validateCatalog(f.catalog, f.schemaPath)).importRows).toBe(1);
 });
+
+it("validates captured catalog schema and workbook map without rereading either file", async () => {
+  const f = await fixture();
+  const captured = {
+    schemaText: await readFile(f.schemaPath, "utf8"),
+    workbookMapText: await readFile(f.mapPath, "utf8"),
+  };
+  await writeFile(f.schemaPath, "false", "utf8");
+  await writeFile(f.mapPath, "invalid workbook map", "utf8");
+
+  await expect(validateCatalog(f.catalog, captured)).resolves.toMatchObject({ importRows: 1 });
+  await expect(validateCatalog(f.catalog, { ...captured, workbookMapText: undefined })).resolves.toMatchObject({ importRows: 0 });
+  await expect(validateCatalog(f.catalog, { ...captured, schemaText: "false" })).rejects.toThrow("Catalog schema errors");
+
+  f.catalog.content.example!.editions![0]!.id = "replacement";
+  await expect(validateCatalog(f.catalog, captured)).rejects.toThrow("example/stable-id");
+});

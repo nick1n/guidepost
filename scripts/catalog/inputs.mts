@@ -20,16 +20,11 @@ export async function loadMappings(root: string) {
 }
 
 export async function captureWorkbookInputs(root: string) {
-  const files = [
-    ["workbook-map.json", "Workbook map"],
-    ["workbook-map.schema.json", "Workbook schema"],
-  ] as const;
-  return Promise.all(
-    files.map(async ([name, label]) => {
-      const path = join(root, name);
-      return { path, text: await readOptional(path), message: `${label} changed; rerun to preserve your edits.` };
-    }),
-  );
+  async function capture(name: string, label: string) {
+    const path = join(root, name);
+    return { path, text: await readOptional(path), message: `${label} changed; rerun to preserve your edits.` };
+  }
+  return Promise.all([capture("workbook-map.json", "Workbook map"), capture("workbook-map.schema.json", "Workbook schema")]);
 }
 
 /** Capture physical inputs once, retaining absence separately from generated tag fallbacks. */

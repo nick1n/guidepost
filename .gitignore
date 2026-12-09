@@ -164,8 +164,9 @@ vite.config.ts.timestamp-*
 # Local agent skill aliases; canonical skills live in .agents/skills
 /.claude/skills/
 
-# Generated news CSV
+# Generated news CSV and export lock
 /scripts/news/shop-links.csv
+/scripts/news/shop-links-export.lock
 
 # Private workbook inputs and local catalog archives
 /local-data/

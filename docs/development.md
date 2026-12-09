@@ -79,7 +79,7 @@ Suites stop at the first failure. Most use `http://127.0.0.1:5173` by default or
 | `.cache/`                           | Downloaded evidence and request coordination                    |
 | `temp/`                             | Reports, browser verification, and scratch output               |
 
-Keep shared catalog calculations in [kdm-data.ts](../src/lib/kdm-data.ts) or [catalog-view.ts](../src/lib/catalog-view.ts). Use [createHashRoute](../src/lib/app/navigation/hash-route.svelte.ts) for hash navigation and Back/Forward. See [generated files](catalog-workflows.md#generated-files) for catalog source contracts.
+Use [catalog-view.ts](../src/lib/catalog-view.ts) to build the catalog index. Its [catalog modules](../src/lib/kdm/catalog/) own edition resolution, relationships and coverage, and pricing. Use [createHashRoute](../src/lib/app/navigation/hash-route.svelte.ts) for hash navigation and Back/Forward. See [generated files](catalog-workflows.md#generated-files) for catalog source contracts.
 
 ## Service worker
 

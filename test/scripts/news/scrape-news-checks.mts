@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -26,6 +26,11 @@ const post = { date: "2026-08-31T21:59:34+00:00", title: "Sale", postUrl: `${new
 const page = (data: unknown) =>
   `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { data } } })}</script>`;
 const story = (slug: string) => ({ date: post.date, title: "Sale", slug });
+const august = `${news}/mc-4159b508ca`;
+const october = `${news}/mc-31e90dcb0d`;
+// Reduced copies of local news pages, preserving the index metadata and newsletter link markup.
+const fixture = (name: string) => readFile(new URL(`fixtures/${name}.html`, import.meta.url), "utf8");
+const cachedPage = (cache: string, url: string) => join(cache, createHash("sha256").update(url).digest("hex") + ".html");
 
 test("post fingerprints preserve existing bytes, repeated announcements, and zero-link posts", () => {
   const report = newReport();
@@ -159,6 +164,78 @@ test("interruption preserves the checkpoint and propagates the abort reason", as
   assert.equal(saved.complete, false);
   assert.equal(saved.posts[0].status, "unread");
   assert.ok(saved.finishedAt);
+  assert.deepEqual((await readdir(output)).sort(), ["shop-links.csv", "shop-links.json"]);
+});
+
+test("offline resume rebuilds missing and stale CSV using the JSON checkpoint", async (t) => {
+  const output = await mkdtemp(join(tmpdir(), "kdm-news-resume-"));
+  t.after(() => rm(output, { recursive: true, force: true }));
+  await writeFile(cachedPage(output, news), await fixture("news-index"), "utf8");
+  await writeFile(cachedPage(output, august), await fixture("august"), "utf8");
+  const csvPath = join(output, "shop-links.csv");
+
+  await assert.rejects(refreshNews({ output, cache: output }), NewsRefreshError);
+  const partial = await loadReport(output);
+  assert.deepEqual(
+    partial.posts.map(({ status }) => status),
+    ["read", "unread"],
+  );
+  assert.deepEqual(
+    partial.links.map(({ itemName }) => itemName),
+    ["Questing Aya"],
+  );
+  const staleCsv = await readFile(csvPath, "utf8");
+
+  await unlink(csvPath);
+  await unlink(cachedPage(output, august));
+  await writeFile(cachedPage(output, october), await fixture("october"), "utf8");
+  const resumed = await refreshNews({ output, cache: output });
+  assert.equal(resumed.skippedPostsThisRun, 1);
+  assert.equal(resumed.processedPostsThisRun, 1);
+  assert.equal(resumed.requestsThisRun, 0);
+  assert.deepEqual(
+    resumed.links.map(({ itemName }) => itemName),
+    ["Questing Aya", "Lucy of Dedheim - Painters Scale"],
+  );
+  assert.equal(await readFile(csvPath, "utf8"), csv(resumed));
+
+  await writeFile(csvPath, staleCsv, "utf8");
+  const repaired = await refreshNews({ output, cache: output });
+  assert.equal(repaired.skippedPostsThisRun, 2);
+  assert.equal(repaired.processedPostsThisRun, 0);
+  assert.equal(await readFile(csvPath, "utf8"), csv(resumed));
+});
+
+test("an output directory rejects a competing refresh and preserves intervening edits", async (t) => {
+  const output = await mkdtemp(join(tmpdir(), "kdm-news-guard-"));
+  t.after(() => rm(output, { recursive: true, force: true }));
+  const jsonPath = join(output, "shop-links.json");
+  let edited = "";
+  const calls: string[] = [];
+  const downloader = {
+    requests: 0,
+    async get(url: string) {
+      calls.push(url);
+      if (url === news) {
+        await assert.rejects(refreshNews({ output, cache: output }), /Existing news export lock/);
+        return fixture("news-index");
+      }
+      if (url === august) return fixture("august");
+      edited = (await readFile(jsonPath, "utf8")) + "\n";
+      await writeFile(jsonPath, edited, "utf8");
+      return fixture("october");
+    },
+  };
+  await assert.rejects(refreshNews({ output, cache: output, downloader }), /News JSON checkpoint changed during the export/);
+  assert.deepEqual(calls, [news, august, october]);
+  assert.equal(await readFile(jsonPath, "utf8"), edited);
+  const saved = await loadReport(output);
+  assert.deepEqual(
+    saved.posts.map(({ postUrl }) => postUrl),
+    [august],
+  );
+  assert.equal(await readFile(join(output, "shop-links.csv"), "utf8"), csv(saved));
+  assert.deepEqual((await readdir(output)).sort(), ["shop-links.csv", "shop-links.json"]);
 });
 
 test("release names, entities and image duplicates survive the TS conversion", () => {
