@@ -481,7 +481,7 @@
 <Modal
   bind:this={resetDialog}
   title="Reset saved data?"
-  description="This permanently deletes all data from every app database in this browser, including all collections, ownership, wishlists, missing-content marks, copy numbers, and app and hunt settings. The app will reload with default settings. This cannot be undone. Export a backup from your collection first if you want to keep it."
+  description="This permanently deletes all data from every app database in this browser, including all collections, ownership, wishlists, missing-content marks, copy numbers, and saved settings. The app will reload with default settings. This cannot be undone. Export a backup from your collection first if you want to keep it."
   confirmLabel="Reset saved data"
   variant="destructive"
   confirmDisabled={resetting}

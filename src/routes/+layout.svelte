@@ -44,12 +44,13 @@
   setCurrencyPreferences(new CurrencyPreferences(preferences));
   setDatePreferences(new DatePreferences(preferences));
   const glass = setGlassPreferences(new GlassPreferences(preferences));
-  const display = setShowdownDisplay(new ShowdownDisplay());
+  const display = setShowdownDisplay(new ShowdownDisplay(log.record));
   const hunts = setHuntPreferences(new HuntPreferences(log.record, undefined, collection));
   const actions = setActions(createActions(Notifications.layerWith(log.record)));
   setHashNavigation(createHashNavigation(actions.run));
   setCopyNumberEdits(new CopyNumberEdits(collection, actions));
-  const hasPendingWrites = () => collection.hasPendingChanges || hunts.hasPendingChanges || preferences.hasPendingChanges;
+  const hasPendingWrites = () =>
+    collection.hasPendingChanges || hunts.hasPendingChanges || preferences.hasPendingChanges || display.hasPendingChanges;
   const updates = createUpdateSession({
     available(available) {
       menu.updateAvailable = available;
@@ -99,7 +100,7 @@
     return () => delete document.documentElement.dataset.glass;
   });
 
-  // Controls outside the showdown, including top-level dialogs, must follow changes to the session's density setting.
+  // Controls outside the showdown, including top-level dialogs, must follow changes to the saved density setting.
   $effect(() => {
     document.documentElement.dataset.density = display.settings.density;
     return () => delete document.documentElement.dataset.density;
@@ -109,17 +110,16 @@
     const stopGlass = glass.start();
     const preferenceSession = Effect.runFork(preferences.run());
     const huntSession = Effect.runFork(hunts.run());
+    const showdownSession = actions.run(display.run());
     const active = actions.run(session.run("guest"), { success: false });
     const updateSession = actions.run(updates.run());
-    stopStorage = Effect.all([Fiber.interrupt(preferenceSession), Fiber.interrupt(active), Fiber.interrupt(huntSession)], {
-      concurrency: "unbounded",
-      discard: true,
-    });
+    stopStorage = Effect.all(
+      [Fiber.interrupt(preferenceSession), Fiber.interrupt(active), Fiber.interrupt(huntSession), Fiber.interrupt(showdownSession)],
+      { concurrency: "unbounded", discard: true },
+    );
     return () => {
       stopGlass();
-      Effect.runFork(Fiber.interrupt(preferenceSession));
-      Effect.runFork(Fiber.interrupt(active));
-      Effect.runFork(Fiber.interrupt(huntSession));
+      Effect.runFork(stopStorage);
       Effect.runFork(Fiber.interrupt(updateSession));
     };
   });

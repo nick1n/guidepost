@@ -51,7 +51,7 @@
 
 <section aria-labelledby={`${id}-heading`}>
   <h3 id={`${id}-heading`}>Showdown</h3>
-  <p>Control size also applies to hunt controls and modals. Display preferences apply to all showdown themes for this session.</p>
+  <p>Showdown themes share these saved settings. Control size also applies to hunt controls and modals.</p>
   {#if display.summary}
     <div class="summary">{@render display.summary()}</div>
   {/if}
@@ -59,7 +59,7 @@
     <legend>Survivor colors</legend>
     <ToggleButton
       pressed={display.settings.brightenZachary}
-      onclick={() => (display.settings.brightenZachary = !display.settings.brightenZachary)}
+      onclick={() => display.save({ brightenZachary: !display.settings.brightenZachary })}
     >
       Brighten Zachary
     </ToggleButton>
@@ -69,13 +69,13 @@
     label="Interface density"
     options={densities}
     value={display.settings.density}
-    onselect={(value) => (display.settings.density = value)}
+    onselect={(value) => display.save({ density: value })}
   />
   <fieldset class="settings-group">
     <legend>Attribute and token colors</legend>
     <div class="lightness-fields">
       {#each lightnessFields as [label, setting] (setting)}
-        <Slider {label} value={display.settings[setting]} unit="%" onvaluechange={(value) => (display.settings[setting] = value)} />
+        <Slider {label} value={display.settings[setting]} unit="%" onvaluechange={(value) => display.save({ [setting]: value })} />
       {/each}
     </div>
   </fieldset>

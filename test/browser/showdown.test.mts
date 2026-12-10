@@ -2,7 +2,7 @@ import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
   { name: "showdown", diagnostics: "document.querySelector('footer')?.innerText" },
-  async ({ base, send, viewport, evaluate, frames, waitFor, assert }) => {
+  async ({ base, send, viewport, evaluate, frames, waitFor, assert, activate, activateMenuButton }) => {
     const tap = async (selector: string) => {
       const point = await evaluate<{ x: number; y: number }>(`(() => {
         const rect = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
@@ -36,6 +36,75 @@ await runBrowser(
     assert(
       await evaluate("document.querySelectorAll('.panel')[1].querySelector('.section .toggle').getAttribute('aria-expanded') === 'true'"),
       "After scrolling White Lion offscreen, expand acts on the visible survivor",
+    );
+
+    const openSettings = async () => {
+      const isOpen = await evaluate("document.querySelector('dialog[data-swipe-ignore]')?.open");
+      if (!isOpen) await activate("Open menu");
+      if (!(await evaluate("Boolean(document.querySelector('dialog[data-swipe-ignore] .lightness-fields'))"))) {
+        await activateMenuButton("Settings");
+      }
+    };
+    await openSettings();
+    await activateMenuButton("Brighten Zachary");
+    await evaluate(`(() => {
+      const menu = document.querySelector('dialog[data-swipe-ignore]');
+      for (const value of ['compact', 'center']) menu.querySelector('input[type=radio][value=' + value + ']').labels[0].click();
+      const sliders = menu.querySelectorAll('.lightness-fields input');
+      for (const [index, value] of [40, 65, 90].entries()) {
+        sliders[index].valueAsNumber = value;
+        sliders[index].dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    })()`);
+    await waitFor(`new Promise((resolve, reject) => {
+      const request = indexedDB.open('guidepost');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction('preferences');
+        const row = transaction.objectStore('preferences').get('showdown');
+        transaction.oncomplete = () => {
+          db.close();
+          const saved = row.result;
+          resolve(saved?.density === 'compact' && saved.snap === 'center' && saved.brightenZachary &&
+            saved.borderLightness === 40 && saved.foregroundLightness === 65 && saved.backgroundLightness === 90);
+        };
+        transaction.onerror = () => reject(transaction.error);
+      };
+    })`);
+
+    await send("Page.navigate", { url: new URL("/kdm/showdown2/", base).href });
+    await waitFor(`(() => {
+      const showdown = document.querySelector('main.showdown.folio');
+      return showdown?.dataset.density === 'compact' && document.documentElement.dataset.density === 'compact' &&
+        showdown.dataset.snap === 'center' && showdown.style.getPropertyValue('--stat-border-lightness') === '40%' &&
+        showdown.style.getPropertyValue('--stat-foreground-lightness') === '65%' &&
+        showdown.style.getPropertyValue('--stat-background-lightness') === '90%';
+    })()`);
+    await openSettings();
+    assert(
+      await evaluate(
+        "[...document.querySelectorAll('dialog[data-swipe-ignore] button[aria-pressed=true]')].some(button => button.textContent.trim() === 'Brighten Zachary')",
+      ),
+      "All six display settings survive a fresh page load in a different theme",
+    );
+
+    await activateMenuButton("Reset saved data");
+    await waitFor("document.querySelector('dialog[open] .confirm')");
+    await evaluate("document.querySelector('dialog[open] .confirm').click()");
+    await waitFor(`(() => {
+      const showdown = document.querySelector('main.showdown.folio');
+      return showdown?.dataset.density === 'default' && document.documentElement.dataset.density === 'default' &&
+        showdown.dataset.snap === 'free' && showdown.style.getPropertyValue('--stat-border-lightness') === '72%' &&
+        showdown.style.getPropertyValue('--stat-foreground-lightness') === '95%' &&
+        showdown.style.getPropertyValue('--stat-background-lightness') === '38%';
+    })()`);
+    await openSettings();
+    assert(
+      await evaluate(
+        "[...document.querySelectorAll('dialog[data-swipe-ignore] button[aria-pressed=false]')].some(button => button.textContent.trim() === 'Brighten Zachary')",
+      ),
+      "Resetting saved data restores the Showdown display defaults",
     );
   },
 );

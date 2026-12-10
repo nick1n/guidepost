@@ -8,6 +8,8 @@ import { DexieAppStore } from "#lib/app/preferences/dexie-preference-store.ts";
 import { appDefaults, decodeAppRecord, type AppStorageError } from "#lib/app/preferences/preference-store.ts";
 import { DexieHuntStore } from "#lib/kdm/hunt/dexie-store.ts";
 import { decodeHuntRecord, huntDefaults, type HuntStorageError } from "#lib/kdm/hunt/preference-store.ts";
+import { DexieShowdownStore } from "#lib/kdm/showdown/dexie-store.ts";
+import { decodeShowdownRecord, showdownDefaults, type ShowdownStorageError } from "#lib/kdm/showdown/preference-store.ts";
 import { databaseFixture } from "../fixtures/database.ts";
 
 const database = databaseFixture();
@@ -16,6 +18,7 @@ const nonRecords = [new Date(0), new Map([["glass", false]]), new Set(["fen"]), 
 const stores = [
   { name: "app", Store: DexieAppStore, tag: "AppStorageError" },
   { name: "hunt", Store: DexieHuntStore, tag: "HuntStorageError" },
+  { name: "showdown", Store: DexieShowdownStore, tag: "ShowdownStorageError" },
 ] as const;
 
 function fixture() {
@@ -51,7 +54,8 @@ it.effect.each(stores)("maps $name open failures to feature errors and allows re
     const open = vi.spyOn(Database.prototype, "open");
     for (const operation of ["load", "save"] as const) {
       open.mockRejectedValueOnce(failure);
-      const action: Effect.Effect<unknown, AppStorageError | HuntStorageError> = operation === "load" ? store.load() : store.save({});
+      const action: Effect.Effect<unknown, AppStorageError | HuntStorageError | ShowdownStorageError> =
+        operation === "load" ? store.load() : store.save({});
       expect(yield* Effect.flip(action)).toMatchObject({ _tag: tag, operation, cause: failure });
     }
     yield* store.save({});
@@ -109,6 +113,38 @@ it("defaults absent known fields while validating every present field", () => {
   }
   expect(Result.isFailure(decodeHuntRecord({ option: null }))).toBe(true);
 });
+
+it.effect("preserves Showdown fields written by another connection and defaults missing fields", () =>
+  Effect.gen(function* () {
+    const f = database();
+    const first = f.track(new DexieShowdownStore(f.name));
+    const second = f.track(new DexieShowdownStore(f.name));
+    yield* Effect.promise(() => f.db.open());
+    const saved = { snap: "center", future: "setting" } as const;
+    yield* Effect.promise(() => f.db.preferences.put(saved, "showdown"));
+    expect(yield* first.load()).toEqual({ ...showdownDefaults, ...saved });
+    expect(yield* Effect.promise(() => f.db.preferences.get("showdown"))).toEqual(saved);
+    yield* Effect.all([first.save({ density: "compact" }), second.save({ borderLightness: 0, foregroundLightness: 100 })], {
+      concurrency: "unbounded",
+    });
+    expect(yield* second.load()).toEqual({
+      ...showdownDefaults,
+      ...saved,
+      density: "compact",
+      borderLightness: 0,
+      foregroundLightness: 100,
+    });
+    for (const input of [
+      { density: "wide" },
+      { snap: null },
+      { borderLightness: -1 },
+      { foregroundLightness: 101 },
+      { backgroundLightness: 50.5 },
+    ]) {
+      expect(Result.isFailure(decodeShowdownRecord(input))).toBe(true);
+    }
+  }),
+);
 
 it.effect("loads older records without rewriting and preserves future fields on partial saves", () =>
   Effect.gen(function* () {

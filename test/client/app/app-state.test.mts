@@ -88,15 +88,14 @@ it("acknowledges drawer activity without deleting history or replaying the menu 
   expect(new NotificationLog().unreadKind).toBeUndefined();
 });
 
-it("keeps showdown settings for the app session while cleaning up route-owned summary and alignment", () => {
+it("keeps showdown settings while cleaning up route-owned summary and alignment", () => {
   const display = new ShowdownDisplay();
   const firstSummary = (() => {}) as Snippet;
   const secondSummary = (() => {}) as Snippet;
   const firstAlign = vi.fn();
   const secondAlign = vi.fn();
   const releaseFirst = display.register(firstSummary, firstAlign);
-  display.settings.density = "comfortable";
-  display.settings.snap = "right";
+  display.save({ density: "comfortable", snap: "right" });
   const releaseSecond = display.register(secondSummary, secondAlign);
   releaseFirst();
   expect(display.summary).toBe(secondSummary);

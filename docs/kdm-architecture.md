@@ -97,8 +97,9 @@ and card disposal; `Collection` owns collection commands.
 The root layout provides app-scoped Svelte contexts and owns browser startup, pending-write unload guards, and teardown.
 App modules live under `src/lib/app/preferences/`, `menu/`, and `notifications/`; feature settings stay with their feature.
 
-[AppPreferences](../src/lib/app/preferences/preferences.svelte.ts) and [HuntPreferences](../src/lib/kdm/hunt/preferences.svelte.ts)
-expose getter-only values and explicit commands. Both use [PreferenceSession](../src/lib/app/preferences/preference-session.svelte.ts)
+[AppPreferences](../src/lib/app/preferences/preferences.svelte.ts), [HuntPreferences](../src/lib/kdm/hunt/preferences.svelte.ts),
+and [ShowdownDisplay](../src/lib/kdm/showdown/display.svelte.ts) expose getter-only values and explicit commands.
+They use [PreferenceSession](../src/lib/app/preferences/preference-session.svelte.ts)
 for immediate in-memory edits, startup buffering, sequential writes, and storage cleanup. Each session starts once.
 
 `ready` means initialization finished, even after a load failure. `loadError` and `saveError` expose failures, also recorded in the
@@ -106,7 +107,7 @@ notification log. Failed writes retain choices in memory without automatic retry
 is explicitly saved successfully; unrelated writes cannot clear it. `hasPendingChanges` counts queued or active writes.
 A storage-module startup failure requires a reload.
 
-Both adapters use [Database](../src/lib/app/database.ts), with `app` and `hunt` records in the shared `guidepost` database's
+The adapters use [Database](../src/lib/app/database.ts), with `app`, `hunt`, and `showdown` records in the shared `guidepost` database's
 `preferences` table. Loads are read-only; transactional patches preserve other tabs'
 unrelated fields. There are no live cross-tab subscriptions or localStorage migrations.
 
@@ -118,7 +119,7 @@ The preference transaction preserves existing booleans, including edits from oth
 data only supplies the ownership default.
 
 The shared [preference adapter](../src/lib/app/preferences/dexie-store.ts) owns opening, loading, transactional patches, and closing.
-App and hunt adapters supply their record keys, defaults, decoders, and feature-owned errors. Each keeps its own connection.
+Each adapter supplies its record key, defaults, decoder, and feature-owned errors, and keeps its own connection.
 
 The shared [record decoder](../src/lib/app/preferences/record.ts) derives optional stored fields from each feature's schema.
 It accepts plain records, defaults absent known fields, and rejects malformed present values, including `undefined`.
@@ -129,8 +130,8 @@ Catalog calendar dates stay in UTC; timestamps use local time. [GlassPreferences
 follows the system when its override is `null`. Only user interaction can clear an override that matches the system.
 
 [NotificationLog](../src/lib/app/notifications/notification-log.svelte.ts) retains the newest 100 notices for the session.
-[ShowdownDisplay](../src/lib/kdm/showdown/display.svelte.ts) shares session-only settings across themes and releases route-owned
-summaries and alignment callbacks on unmount.
+[ShowdownDisplay](../src/lib/kdm/showdown/display.svelte.ts) saves density, snap, lightness, and the Zachary color toggle across themes
+and reloads. It releases route-owned summaries and alignment callbacks on unmount.
 
 [CurrencyPreferences](../src/lib/app/currency/preferences.svelte.ts) reads the app's saved totals currency, defaulting to USD.
 The selector and stored preference schema support six currencies.
