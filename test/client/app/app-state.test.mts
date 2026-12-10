@@ -95,7 +95,7 @@ it("keeps showdown settings while cleaning up route-owned summary and alignment"
   const firstAlign = vi.fn();
   const secondAlign = vi.fn();
   const releaseFirst = display.register(firstSummary, firstAlign);
-  display.save({ density: "comfortable", snap: "right" });
+  display.save({ snap: "right" });
   const releaseSecond = display.register(secondSummary, secondAlign);
   releaseFirst();
   expect(display.summary).toBe(secondSummary);
@@ -106,8 +106,8 @@ it("keeps showdown settings while cleaning up route-owned summary and alignment"
   expect(display.summary).toBeUndefined();
   display.alignDashboard();
   expect(secondAlign).toHaveBeenCalledTimes(1);
-  expect(display.settings).toMatchObject({ density: "comfortable", snap: "right" });
-  expect(new ShowdownDisplay().settings).toMatchObject({ density: "default", snap: "free" });
+  expect(display.settings.snap).toBe("right");
+  expect(new ShowdownDisplay().settings.snap).toBe("free");
 });
 
 it("sets dashboard snap immediately and aligns on the next animation frame", () => {

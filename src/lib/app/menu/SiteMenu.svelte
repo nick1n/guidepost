@@ -1,4 +1,11 @@
 <script module lang="ts">
+  import type { InterfaceDensity } from "#lib/app/preferences/preference-store.ts";
+
+  const densities: { value: InterfaceDensity; label: string; minBlockSize: string }[] = [
+    { value: "compact", label: "Compact", minBlockSize: "2rem" },
+    { value: "default", label: "Default", minBlockSize: "2.75rem" },
+    { value: "comfortable", label: "Comfortable", minBlockSize: "3.5rem" },
+  ];
   const titles = { main: "Menu", account: "Account", notifications: "Notification log", settings: "Settings", workbook: "Import workbook" };
   const noticePresentation = {
     error: { icon: "i-material-symbols:warning-outline", prefix: "Error: " },
@@ -29,6 +36,7 @@
   import { asset, resolve } from "$app/paths";
   import { version } from "../../../../package.json";
   import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
+  import { getAppPreferences } from "#lib/app/preferences/preferences.svelte.ts";
   import { getDatePreferences } from "#lib/app/preferences/date-preferences.svelte.ts";
   import { getGlassPreferences } from "#lib/app/preferences/glass-preferences.svelte.ts";
   import { getCurrencyPreferences } from "#lib/app/currency/preferences.svelte.ts";
@@ -37,6 +45,7 @@
   import Modal from "#lib/components/ui/Modal.svelte";
   import DragHandle from "#lib/components/DragHandle.svelte";
   import Select from "#lib/components/ui/Select.svelte";
+  import SegmentedControl from "#lib/components/ui/SegmentedControl.svelte";
   import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
   import { MenuSession } from "./menu-session.ts";
   import { createSwipeDismiss } from "#lib/swipe-dismiss.svelte.ts";
@@ -46,6 +55,7 @@
   import Controls from "#lib/kdm/collection/workbook/Controls.svelte";
 
   const menu = getSiteMenu();
+  const preferences = getAppPreferences();
   const dates = getDatePreferences();
   const glass = getGlassPreferences();
   const money = getCurrencyPreferences();
@@ -411,7 +421,6 @@
               {/if}
             {:else if view === "settings"}
               <div class="preferences">
-                <ToggleButton pressed={glass.enabled} onclick={() => glass.setEnabled(!glass.enabled)}>Glass effects</ToggleButton>
                 <Field label="Date format" id={`${id}-date-format`}>
                   {#snippet children({ id })}
                     <Select {id} value={dates.dateFormat} onchange={(event) => dates.setDateFormat(event.currentTarget.value)}>
@@ -421,7 +430,7 @@
                     </Select>
                   {/snippet}
                 </Field>
-                <Field label="Totals currency" id={`${id}-currency`}>
+                <Field label="Currency" id={`${id}-currency`}>
                   {#snippet children({ id, describedBy })}
                     <Select
                       {id}
@@ -450,6 +459,13 @@
                     </span>
                   {/snippet}
                 </Field>
+                <SegmentedControl
+                  label="Interface"
+                  options={densities}
+                  value={preferences.density}
+                  onselect={(density) => preferences.save({ density })}
+                />
+                <ToggleButton pressed={glass.enabled} onclick={() => glass.setEnabled(!glass.enabled)}>Glass effects</ToggleButton>
               </div>
               <HuntSettings />
               <ShowdownSettings {onnavigate} />
@@ -643,7 +659,7 @@
   }
   .preferences {
     display: grid;
-    gap: 1rem;
+    gap: 0.75rem;
 
     & > :global(button) {
       justify-self: start;
@@ -651,10 +667,15 @@
   }
   .reset-settings {
     display: grid;
-    margin-block-start: 1.25rem;
+    margin-block-start: 1rem;
     padding-block-start: 1rem;
-    gap: 0.5rem;
+    gap: 0.75rem;
     border-block-start: var(--border-width) solid var(--grey-7);
+
+    & :global(.help) {
+      text-align: center;
+      text-wrap-style: balance;
+    }
   }
   .rate-note {
     display: block;

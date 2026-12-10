@@ -2,9 +2,11 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { expect, it } from "@effect/vitest";
 import { Effect, Fiber, Queue, Stream } from "effect";
-import { DexieAppStore } from "#lib/app/preferences/dexie-preference-store.ts";
+import { DexiePreferenceStore } from "#lib/app/preferences/dexie-store.ts";
 import { DexieStore } from "#lib/kdm/collection/state/dexie-store.ts";
-import { DexieHuntStore } from "#lib/kdm/hunt/dexie-store.ts";
+import { appPreferenceRecord } from "#lib/app/preferences/preference-store.ts";
+import { huntPreferenceRecord } from "#lib/kdm/hunt/preference-store.ts";
+
 import { collectionKey } from "#lib/types/index.ts";
 import { databaseFixture } from "../fixtures/database.ts";
 
@@ -14,8 +16,8 @@ const core = collectionKey("core", "item");
 it.effect.each(["app", "hunt", "collection"] as const)("shares one database when %s opens first", (first) =>
   Effect.gen(function* () {
     const { db, track } = database("guidepost");
-    const app = track(new DexieAppStore());
-    const hunt = track(new DexieHuntStore());
+    const app = track(new DexiePreferenceStore(appPreferenceRecord));
+    const hunt = track(new DexiePreferenceStore(huntPreferenceRecord));
     const collection = track(yield* DexieStore.make());
 
     if (first === "app") yield* app.load();
@@ -48,8 +50,8 @@ it.effect.each(["app", "hunt", "collection"] as const)("shares one database when
 it.live("keeps collection monitoring active when preference connections save and close", () =>
   Effect.gen(function* () {
     const { track } = database("guidepost");
-    const app = track(new DexieAppStore());
-    const hunt = track(new DexieHuntStore());
+    const app = track(new DexiePreferenceStore(appPreferenceRecord));
+    const hunt = track(new DexiePreferenceStore(huntPreferenceRecord));
     const local = track(yield* DexieStore.make());
     const remote = track(yield* DexieStore.make());
     yield* local.load();

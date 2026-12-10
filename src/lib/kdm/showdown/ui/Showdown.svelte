@@ -4,6 +4,7 @@
   import "#lib/kdm/ui/stats.css";
   import MenuButton from "#lib/app/menu/MenuButton.svelte";
   import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
+  import { getAppPreferences } from "#lib/app/preferences/preferences.svelte.ts";
   import { getShowdownDisplay } from "#lib/kdm/showdown/display.svelte.ts";
   import HoldRipple from "#lib/components/gestures/HoldRipple.svelte";
   import { sectionName } from "#lib/kdm/ui/sections/sections.ts";
@@ -44,6 +45,7 @@
   let awakening = $state(0);
   let sheets = $state(survivors.map((_, index) => makeSheet(index)));
   const menu = getSiteMenu();
+  const preferences = getAppPreferences();
   const display = getShowdownDisplay();
   let dashboards = $state<
     {
@@ -56,7 +58,8 @@
   >([]);
   let currentExpanded = $derived(dashboards[active]?.areSectionsOpen() ?? false);
   let allExpanded = $derived(dashboards.length > 0 && dashboards.every((dashboard) => dashboard.areSectionsOpen()));
-  let { density, snap, borderLightness, foregroundLightness, backgroundLightness, brightenZachary } = $derived(display.settings);
+  let density = $derived(preferences.density);
+  let { snap, borderLightness, foregroundLightness, backgroundLightness, brightenZachary } = $derived(display.settings);
   let monsterStats = $state({ life: 8, movement: 6, toughness: 6, damage: 0, speed: 0 });
   let monsterTokens = $state(makeTokens(7));
   const monsterTokenIndex = { movement: 0, evasion: 4, toughness: 5, luck: 6 };

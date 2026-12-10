@@ -49,7 +49,8 @@ await runBrowser(
     await activateMenuButton("Brighten Zachary");
     await evaluate(`(() => {
       const menu = document.querySelector('dialog[data-swipe-ignore]');
-      for (const value of ['compact', 'center']) menu.querySelector('input[type=radio][value=' + value + ']').labels[0].click();
+      menu.querySelector('.preferences input[type=radio][value=compact]').labels[0].click();
+      menu.querySelector('input[type=radio][value=center]').labels[0].click();
       const sliders = menu.querySelectorAll('.lightness-fields input');
       for (const [index, value] of [40, 65, 90].entries()) {
         sliders[index].valueAsNumber = value;
@@ -63,10 +64,11 @@ await runBrowser(
         const db = request.result;
         const transaction = db.transaction('preferences');
         const row = transaction.objectStore('preferences').get('showdown');
+        const app = transaction.objectStore('preferences').get('app');
         transaction.oncomplete = () => {
           db.close();
           const saved = row.result;
-          resolve(saved?.density === 'compact' && saved.snap === 'center' && saved.brightenZachary &&
+          resolve(app.result?.density === 'compact' && saved?.density === undefined && saved?.snap === 'center' && saved.brightenZachary &&
             saved.borderLightness === 40 && saved.foregroundLightness === 65 && saved.backgroundLightness === 90);
         };
         transaction.onerror = () => reject(transaction.error);
@@ -86,7 +88,7 @@ await runBrowser(
       await evaluate(
         "[...document.querySelectorAll('dialog[data-swipe-ignore] button[aria-pressed=true]')].some(button => button.textContent.trim() === 'Brighten Zachary')",
       ),
-      "All six display settings survive a fresh page load in a different theme",
+      "Interface density and Showdown settings survive a fresh page load in a different theme",
     );
 
     await activateMenuButton("Reset saved data");
@@ -104,7 +106,7 @@ await runBrowser(
       await evaluate(
         "[...document.querySelectorAll('dialog[data-swipe-ignore] button[aria-pressed=false]')].some(button => button.textContent.trim() === 'Brighten Zachary')",
       ),
-      "Resetting saved data restores the Showdown display defaults",
+      "Resetting saved data restores the app density and Showdown display defaults",
     );
   },
 );

@@ -106,6 +106,7 @@
   const requirements = $derived(reviewRequirements(item, catalog.byId));
   const numberedEditions = $derived(editions.filter((edition) => edition.numbered === true && selection(edition).owned));
   const hasOwned = $derived(editions.some(editionChecked));
+  const preorders = $derived(editions.filter(isPreorder));
   const hasPartial = $derived(
     editions.some((edition) => {
       if (!editionChecked(edition)) return !hasOwned && includedCoverage(edition).exactCount > 0;
@@ -113,6 +114,17 @@
       return exactCount < children.length;
     }),
   );
+  const showPreordered = $derived.by(() => {
+    if (hasPartial) return false;
+    if (hasOwned) return editions.every((edition) => !editionChecked(edition) || preorders.includes(edition));
+    return selected !== undefined && preorders.includes(selected);
+  });
+
+  function isPreorder(edition: Edition) {
+    if (edition.label === "Preorder") return true;
+    if (!edition.releaseDate && !edition.releaseWindow) return false;
+    return !reviewEditionReleased(edition);
+  }
 
   function selection(edition: Edition) {
     return collection.getEdition(item.id, edition.id);
@@ -237,7 +249,7 @@
         <button
           class={["ownership", hasPartial && "partial"]}
           type="button"
-          aria-label="Ownership of {item.name}"
+          aria-label={showPreordered ? `Preordered ${item.name}` : `Ownership of ${item.name}`}
           aria-pressed={hasOwned}
           disabled={!writable || (!hasOwned && !selected)}
           {...events}
@@ -246,7 +258,12 @@
             : events["aria-describedby"]}
         >
           {@render paint()}
-          <span class="ownership-label" aria-hidden="true" style:visibility={hasPartial ? "hidden" : "visible"}>Owned</span>
+          <span class="ownership-label" aria-hidden="true" style:visibility={hasPartial || showPreordered ? "hidden" : "visible"}>
+            Owned
+          </span>
+          {#if preorders.length}
+            <span class="ownership-label" aria-hidden="true" style:visibility={showPreordered ? "visible" : "hidden"}>Ordered</span>
+          {/if}
           <span
             id="partial-ownership-{item.id}"
             class="ownership-label"

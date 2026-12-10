@@ -10,7 +10,6 @@ export class GlassPreferences {
     return this.preferences.glass ?? this.#system;
   }
 
-  /** The layout owns the browser preference listener and its cleanup. */
   start() {
     const query = window.matchMedia("(prefers-reduced-transparency: reduce)");
     const onchange = () => {

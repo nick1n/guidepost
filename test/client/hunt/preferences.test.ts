@@ -2,9 +2,16 @@ import "fake-indexeddb/auto";
 import { afterEach, vi } from "vitest";
 import { it, expect } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Queue } from "effect";
+import { DexiePreferenceStore } from "#lib/app/preferences/dexie-store.ts";
 import { HuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
-import { DexieHuntStore } from "#lib/kdm/hunt/dexie-store.ts";
-import { huntDefaults, HuntStorageError, type HuntPreferenceStore, type HuntValues } from "#lib/kdm/hunt/preference-store.ts";
+
+import {
+  huntDefaults,
+  huntPreferenceRecord,
+  HuntStorageError,
+  type HuntPreferenceStore,
+  type HuntValues,
+} from "#lib/kdm/hunt/preference-store.ts";
 import { Collection } from "#lib/kdm/collection/state/collection.svelte.ts";
 import { collectionKey, type CollectionSnapshot } from "#lib/types/collection.ts";
 import { makeStore } from "../collection/test-store.ts";
@@ -15,7 +22,7 @@ afterEach(() => vi.restoreAllMocks());
 
 function fixture() {
   const f = database();
-  const make = () => f.track(new DexieHuntStore(f.name));
+  const make = () => f.track(new DexiePreferenceStore(huntPreferenceRecord, f.name));
   return { ...f, make };
 }
 

@@ -1,11 +1,6 @@
 <script module lang="ts">
-  import type { Density, Snap } from "#lib/kdm/showdown/display.svelte.ts";
+  import type { Snap } from "#lib/kdm/showdown/display.svelte.ts";
 
-  const densities: { value: Density; label: string; minBlockSize: string }[] = [
-    { value: "compact", label: "Compact", minBlockSize: "2rem" },
-    { value: "default", label: "Default", minBlockSize: "2.75rem" },
-    { value: "comfortable", label: "Comfortable", minBlockSize: "3.5rem" },
-  ];
   const snaps: { value: Snap; label: string }[] = [
     { value: "left", label: "Left" },
     { value: "center", label: "Center" },
@@ -39,6 +34,7 @@
   import { page } from "$app/state";
   import { getShowdownDisplay } from "#lib/kdm/showdown/display.svelte.ts";
   import SegmentedControl from "#lib/components/ui/SegmentedControl.svelte";
+  import SettingsSection from "#lib/components/ui/SettingsSection.svelte";
   import Slider from "#lib/components/ui/Slider.svelte";
   import Accordion from "#lib/components/ui/Accordion.svelte";
   import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
@@ -46,12 +42,9 @@
 
   let { onnavigate }: { onnavigate: (event: MouseEvent, href: string) => void } = $props();
   const display = getShowdownDisplay();
-  const id = $props.id();
 </script>
 
-<section aria-labelledby={`${id}-heading`}>
-  <h3 id={`${id}-heading`}>Showdown</h3>
-  <p>Showdown themes share these saved settings. Control size also applies to hunt controls and modals.</p>
+<SettingsSection title="Showdown">
   {#if display.summary}
     <div class="summary">{@render display.summary()}</div>
   {/if}
@@ -65,12 +58,6 @@
     </ToggleButton>
   </fieldset>
   <SegmentedControl label="Dashboard snap" options={snaps} value={display.settings.snap} onselect={(value) => display.setSnap(value)} />
-  <SegmentedControl
-    label="Interface density"
-    options={densities}
-    value={display.settings.density}
-    onselect={(value) => display.save({ density: value })}
-  />
   <fieldset class="settings-group">
     <legend>Attribute and token colors</legend>
     <div class="lightness-fields">
@@ -119,23 +106,9 @@
       </div>
     </dl>
   </Accordion>
-</section>
+</SettingsSection>
 
 <style>
-  section {
-    display: grid;
-    gap: 1.25rem;
-  }
-  h3 {
-    font-weight: var(--font-bold);
-    font-size: var(--text-lg);
-    font-family: var(--font-display);
-  }
-  p {
-    color: var(--muted-foreground);
-    font-size: var(--text-sm);
-    line-height: var(--line-height-snug);
-  }
   .summary {
     padding: 0.75rem;
     border-radius: var(--radius-control);

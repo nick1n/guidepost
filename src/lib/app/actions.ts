@@ -2,7 +2,7 @@ import { Cause, Effect, Layer, Result } from "effect";
 import { createContext } from "svelte";
 import { Notifications } from "./notifications/notifications.ts";
 
-type ActionError = { readonly _tag: string; readonly message: string };
+export type ActionError = { readonly _tag: string; readonly message: string };
 type ActionOptions = { success?: string | false | { message: string; details?: readonly string[] } };
 
 export function createActions(notifications: Layer.Layer<Notifications>) {

@@ -1,28 +1,7 @@
-import { Schema, type Effect } from "effect";
-import { preferenceDecoder } from "#lib/app/preferences/record.ts";
+import { Schema } from "effect";
+import { definePreferenceRecord, type PreferenceStore } from "#lib/app/preferences/record.ts";
 
 const Lightness = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
-
-const ShowdownValues = Schema.Struct({
-  density: Schema.Literals(["compact", "default", "comfortable"]),
-  snap: Schema.Literals(["left", "center", "right", "free"]),
-  borderLightness: Lightness,
-  foregroundLightness: Lightness,
-  backgroundLightness: Lightness,
-  brightenZachary: Schema.Boolean,
-});
-export interface ShowdownValues extends Schema.Schema.Type<typeof ShowdownValues> {}
-
-export const showdownDefaults: ShowdownValues = {
-  density: "default",
-  snap: "free",
-  borderLightness: 72,
-  foregroundLightness: 95,
-  backgroundLightness: 38,
-  brightenZachary: false,
-};
-
-export const decodeShowdownRecord = preferenceDecoder(ShowdownValues, showdownDefaults);
 
 export class ShowdownStorageError extends Schema.TaggedError<ShowdownStorageError>()("ShowdownStorageError", {
   operation: Schema.Literals(["load", "save"]),
@@ -35,8 +14,26 @@ export class ShowdownStorageError extends Schema.TaggedError<ShowdownStorageErro
   }
 }
 
-export interface ShowdownPreferenceStore {
-  load(): Effect.Effect<ShowdownValues, ShowdownStorageError>;
-  save(patch: Partial<ShowdownValues>): Effect.Effect<void, ShowdownStorageError>;
-  close(): void;
-}
+export const showdownPreferenceRecord = definePreferenceRecord({
+  key: "showdown",
+  name: "Showdown display preferences",
+  schema: Schema.Struct({
+    snap: Schema.Literals(["left", "center", "right", "free"]),
+    borderLightness: Lightness,
+    foregroundLightness: Lightness,
+    backgroundLightness: Lightness,
+    brightenZachary: Schema.Boolean,
+  }),
+  defaults: {
+    snap: "free",
+    borderLightness: 72,
+    foregroundLightness: 95,
+    backgroundLightness: 38,
+    brightenZachary: false,
+  },
+  error: (operation, cause) => new ShowdownStorageError({ operation, cause }),
+});
+
+export const showdownDefaults = showdownPreferenceRecord.defaults;
+export type ShowdownValues = typeof showdownDefaults;
+export type ShowdownPreferenceStore = PreferenceStore<ShowdownValues, ShowdownStorageError>;

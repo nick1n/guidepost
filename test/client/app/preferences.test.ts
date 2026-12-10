@@ -4,10 +4,16 @@ import { it, expect } from "@effect/vitest";
 import { Cause, Deferred, Effect, Exit, Fiber, Queue } from "effect";
 import { AppPreferences } from "#lib/app/preferences/preferences.svelte.ts";
 import { DatePreferences } from "#lib/app/preferences/date-preferences.svelte.ts";
-import { DexieAppStore } from "#lib/app/preferences/dexie-preference-store.ts";
-import { appDefaults, AppStorageError, type AppPreferenceStore, type AppValues } from "#lib/app/preferences/preference-store.ts";
-import { DexieHuntStore } from "#lib/kdm/hunt/dexie-store.ts";
-import { huntDefaults } from "#lib/kdm/hunt/preference-store.ts";
+import { DexiePreferenceStore } from "#lib/app/preferences/dexie-store.ts";
+import {
+  appDefaults,
+  appPreferenceRecord,
+  AppStorageError,
+  type AppPreferenceStore,
+  type AppValues,
+} from "#lib/app/preferences/preference-store.ts";
+
+import { huntDefaults, huntPreferenceRecord } from "#lib/kdm/hunt/preference-store.ts";
 import { databaseFixture } from "../fixtures/database.ts";
 
 const database = databaseFixture();
@@ -15,15 +21,15 @@ afterEach(() => vi.restoreAllMocks());
 
 function fixture() {
   const f = database();
-  const first = f.track(new DexieAppStore(f.name));
-  const second = f.track(new DexieAppStore(f.name));
+  const first = f.track(new DexiePreferenceStore(appPreferenceRecord, f.name));
+  const second = f.track(new DexiePreferenceStore(appPreferenceRecord, f.name));
   return { ...f, first, second };
 }
 
 it.effect("loads defaults without writing and persists both preferences independently of the hunt record", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const hunts = f.track(new DexieHuntStore(f.name));
+    const hunts = f.track(new DexiePreferenceStore(huntPreferenceRecord, f.name));
     yield* hunts.save({ option: "ccg" });
     expect(yield* f.first.load()).toEqual(appDefaults);
     yield* Effect.promise(() => f.db.open());
@@ -41,9 +47,9 @@ it.effect("merges currency and other preference writes across connections and pe
     yield* Effect.all([f.first.save({ dateFormat: "month-first", currency: "GBP" }), f.second.save({ glass: false })], {
       concurrency: "unbounded",
     });
-    expect(yield* f.first.load()).toEqual({ dateFormat: "month-first", glass: false, currency: "GBP" });
+    expect(yield* f.first.load()).toEqual({ ...appDefaults, dateFormat: "month-first", glass: false, currency: "GBP" });
     yield* f.second.save({ glass: null });
-    expect(yield* f.first.load()).toEqual({ dateFormat: "month-first", glass: null, currency: "GBP" });
+    expect(yield* f.first.load()).toEqual({ ...appDefaults, dateFormat: "month-first", glass: null, currency: "GBP" });
   }),
 );
 

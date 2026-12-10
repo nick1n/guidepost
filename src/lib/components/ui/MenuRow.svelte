@@ -60,6 +60,12 @@
       border-block-start: var(--border-width) solid var(--grey-7);
     }
 
+    &:focus-visible {
+      border-radius: var(--radius-control);
+      outline-offset: calc(-2 * var(--border-width));
+      background: var(--control-hover-background);
+    }
+
     &:where(:disabled, [aria-disabled="true"]) {
       color: var(--control-disabled-foreground);
       cursor: default;

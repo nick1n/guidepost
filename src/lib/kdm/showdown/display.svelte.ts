@@ -2,35 +2,22 @@ import { createContext, type Snippet } from "svelte";
 import { Effect } from "effect";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
 import { PreferenceSession } from "#lib/app/preferences/preference-session.svelte.ts";
-import { showdownDefaults, ShowdownStorageError, type ShowdownPreferenceStore, type ShowdownValues } from "./preference-store.ts";
+import {
+  showdownPreferenceRecord,
+  type ShowdownPreferenceStore,
+  type ShowdownStorageError,
+  type ShowdownValues,
+} from "./preference-store.ts";
 
-export type Density = ShowdownValues["density"];
 export type Snap = ShowdownValues["snap"];
-
-const openStore = Effect.fn("ShowdownDisplay.openStore")(function* () {
-  const { DexieShowdownStore } = yield* Effect.tryPromise({
-    try: () => import("./dexie-store.ts"),
-    catch: (cause) => new ShowdownStorageError({ operation: "load", cause }),
-  });
-  return new DexieShowdownStore();
-});
 
 export class ShowdownDisplay {
   #session: PreferenceSession<ShowdownValues, ShowdownStorageError>;
   summary = $state.raw<Snippet>();
   #align: Noop = () => {};
 
-  constructor(
-    record: (notice: Notice) => void = () => {},
-    open: Effect.Effect<ShowdownPreferenceStore, ShowdownStorageError> = openStore(),
-  ) {
-    this.#session = new PreferenceSession({
-      defaults: showdownDefaults,
-      open,
-      record,
-      name: "Showdown display preferences",
-      closedError: () => new ShowdownStorageError({ operation: "save", cause: "Storage session is closed" }),
-    });
+  constructor(record: (notice: Notice) => void = () => {}, open?: Effect.Effect<ShowdownPreferenceStore, ShowdownStorageError>) {
+    this.#session = new PreferenceSession(showdownPreferenceRecord, record, open);
   }
 
   get settings() {

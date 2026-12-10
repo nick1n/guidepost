@@ -1,20 +1,13 @@
-import { Effect, Result, Struct, type Schema } from "effect";
+import { Effect, Result, Struct } from "effect";
 import { Database } from "../database.ts";
-import { fieldsWithNullValues } from "./record.ts";
-
-type Options<T, E> = {
-  key: string;
-  defaults: T;
-  decode: (input: unknown) => Result.Result<T, Schema.SchemaError>;
-  error: (operation: "load" | "save", cause: unknown) => E;
-};
+import { fieldsWithNullValues, type PreferenceRecord, type PreferenceStore } from "./record.ts";
 
 /** Named preference records with transactional field patches and feature-owned errors. */
-export class DexieStore<T extends object, E> {
+export class DexiePreferenceStore<T extends object, E> implements PreferenceStore<T, E> {
   private readonly database: Database;
 
   constructor(
-    private readonly options: Options<T, E>,
+    private readonly options: PreferenceRecord<T, E>,
     name?: string,
   ) {
     this.database = new Database(name);

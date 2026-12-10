@@ -1,4 +1,19 @@
-import { Predicate, Result, Schema, Struct } from "effect";
+import { Predicate, Result, Schema, Struct, type Effect } from "effect";
+
+export type PreferenceRecord<T extends object, E> = {
+  readonly key: string;
+  readonly name: string;
+  readonly defaults: T;
+  readonly decode: (input: unknown) => Result.Result<T, Schema.SchemaError>;
+  readonly error: (operation: "load" | "save", cause: unknown) => E;
+};
+
+export type PreferenceStore<T extends object, E> = {
+  load(): Effect.Effect<T, E>;
+  save(patch: Partial<T>): Effect.Effect<void, E>;
+  saveIfNull?(patch: Partial<T>): Effect.Effect<Partial<T>, E>;
+  close(): void;
+};
 
 export function fieldsWithNullValues<T extends object>(current: T, patch: Partial<T>): Partial<T> {
   const result: Partial<T> = {};
@@ -16,10 +31,12 @@ const recordContainer = Schema.Unknown.check(
 );
 
 /** Default absent fields, validate present values (including undefined), and retain unknown fields on saves. */
-export function preferenceDecoder<Fields extends Record<string, Schema.ConstraintDecoder<unknown>>>(
-  schema: Schema.Struct<Fields>,
-  defaults: Schema.Struct<Fields>["Type"],
-) {
+export function definePreferenceRecord<Fields extends Record<string, Schema.ConstraintDecoder<unknown>>, E>({
+  schema,
+  ...record
+}: Omit<PreferenceRecord<Schema.Struct<Fields>["Type"], E>, "decode"> & {
+  schema: Schema.Struct<Fields>;
+}): PreferenceRecord<Schema.Struct<Fields>["Type"], E> {
   const decode = Schema.decodeUnknownResult(
     recordContainer.pipe(
       Schema.decodeTo(
@@ -27,5 +44,8 @@ export function preferenceDecoder<Fields extends Record<string, Schema.Constrain
       ),
     ),
   );
-  return (input: unknown) => Result.map(decode(input), (record) => ({ ...defaults, ...record }));
+  return {
+    ...record,
+    decode: (input) => Result.map(decode(input), (values) => ({ ...record.defaults, ...values })),
+  };
 }

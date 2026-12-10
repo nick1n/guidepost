@@ -13,10 +13,8 @@
   import { Notifications } from "#lib/app/notifications/notifications.ts";
   import { createUpdateSession } from "#lib/app/update-session.ts";
   import { SiteMenu, setSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
-  import { DatePreferences, setDatePreferences } from "#lib/app/preferences/date-preferences.svelte.ts";
-  import { GlassPreferences, setGlassPreferences } from "#lib/app/preferences/glass-preferences.svelte.ts";
-  import { AppPreferences } from "#lib/app/preferences/preferences.svelte.ts";
-  import { CurrencyPreferences, setCurrencyPreferences } from "#lib/app/currency/preferences.svelte.ts";
+  import { provideAppPreferences } from "#lib/app/preferences/provide-app-preferences.svelte.ts";
+  import { createPreferenceLifecycle } from "#lib/app/preferences/preference-lifecycle.ts";
   import { NotificationLog, setNotificationLog } from "#lib/app/notifications/notification-log.svelte.ts";
   import { ShowdownDisplay, setShowdownDisplay } from "#lib/kdm/showdown/display.svelte.ts";
   import { HuntPreferences, setHuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
@@ -40,17 +38,14 @@
   );
   const menu = setSiteMenu(new SiteMenu());
   const log = setNotificationLog(new NotificationLog());
-  const preferences = new AppPreferences(log.record);
-  setCurrencyPreferences(new CurrencyPreferences(preferences));
-  setDatePreferences(new DatePreferences(preferences));
-  const glass = setGlassPreferences(new GlassPreferences(preferences));
+  const appPreferences = provideAppPreferences(log.record);
   const display = setShowdownDisplay(new ShowdownDisplay(log.record));
   const hunts = setHuntPreferences(new HuntPreferences(log.record, undefined, collection));
+  const preferences = createPreferenceLifecycle(appPreferences, hunts, display);
   const actions = setActions(createActions(Notifications.layerWith(log.record)));
   setHashNavigation(createHashNavigation(actions.run));
   setCopyNumberEdits(new CopyNumberEdits(collection, actions));
-  const hasPendingWrites = () =>
-    collection.hasPendingChanges || hunts.hasPendingChanges || preferences.hasPendingChanges || display.hasPendingChanges;
+  const hasPendingWrites = () => collection.hasPendingChanges || preferences.hasPendingChanges;
   const updates = createUpdateSession({
     available(available) {
       menu.updateAvailable = available;
@@ -94,31 +89,12 @@
     session.monitor(collection.canObserve);
   });
 
-  // Shared CSS must update when either the system preference or the user's override changes.
-  $effect(() => {
-    document.documentElement.dataset.glass = String(glass.enabled);
-    return () => delete document.documentElement.dataset.glass;
-  });
-
-  // Controls outside the showdown, including top-level dialogs, must follow changes to the saved density setting.
-  $effect(() => {
-    document.documentElement.dataset.density = display.settings.density;
-    return () => delete document.documentElement.dataset.density;
-  });
-
   onMount(() => {
-    const stopGlass = glass.start();
-    const preferenceSession = Effect.runFork(preferences.run());
-    const huntSession = Effect.runFork(hunts.run());
-    const showdownSession = actions.run(display.run());
+    const preferenceSession = actions.run(preferences.run());
     const active = actions.run(session.run("guest"), { success: false });
     const updateSession = actions.run(updates.run());
-    stopStorage = Effect.all(
-      [Fiber.interrupt(preferenceSession), Fiber.interrupt(active), Fiber.interrupt(huntSession), Fiber.interrupt(showdownSession)],
-      { concurrency: "unbounded", discard: true },
-    );
+    stopStorage = Effect.all([Fiber.interrupt(preferenceSession), Fiber.interrupt(active)], { concurrency: "unbounded", discard: true });
     return () => {
-      stopGlass();
       Effect.runFork(stopStorage);
       Effect.runFork(Fiber.interrupt(updateSession));
     };

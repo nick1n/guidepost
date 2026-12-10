@@ -95,6 +95,10 @@ and card disposal; `Collection` owns collection commands.
 ## App and route settings
 
 The root layout provides app-scoped Svelte contexts and owns browser startup, pending-write unload guards, and teardown.
+[The app preferences provider](../src/lib/app/preferences/provide-app-preferences.svelte.ts) connects date, currency, glass, and interface density to one
+`AppPreferences` instance. It manages the glass media-query listener and applies the effective glass and density settings to the document.
+[The shared preference lifecycle](../src/lib/app/preferences/preference-lifecycle.ts) starts each registered session in its own fiber,
+checks for pending writes across sessions, and waits for their cleanup when the layout stops it for teardown or reset.
 App modules live under `src/lib/app/preferences/`, `menu/`, and `notifications/`; feature settings stay with their feature.
 
 [AppPreferences](../src/lib/app/preferences/preferences.svelte.ts), [HuntPreferences](../src/lib/kdm/hunt/preferences.svelte.ts),
@@ -118,11 +122,11 @@ true preference if the option is still null.
 The preference transaction preserves existing booleans, including edits from other tabs. Loading or restoring collection
 data only supplies the ownership default.
 
-The shared [preference adapter](../src/lib/app/preferences/dexie-store.ts) owns opening, loading, transactional patches, and closing.
-Each adapter supplies its record key, defaults, decoder, and feature-owned errors, and keeps its own connection.
-
-The shared [record decoder](../src/lib/app/preferences/record.ts) derives optional stored fields from each feature's schema.
-It accepts plain records, defaults absent known fields, and rejects malformed present values, including `undefined`.
+Each feature defines its preference record with a key, schema, defaults, and error mapping.
+The shared [record definition](../src/lib/app/preferences/record.ts) derives a decoder that accepts plain records, defaults absent known
+fields, and rejects malformed present values, including `undefined`.
+The session loads the shared [preference adapter](../src/lib/app/preferences/dexie-store.ts) in the browser. Each session has its own
+connection, and the adapter owns loading, transactional patches, and closing.
 Saves preserve unknown fields. Field renames or meaning changes need explicit migration rules.
 
 [DatePreferences](../src/lib/app/preferences/date-preferences.svelte.ts) defaults to ISO formatting and caches formatters.
@@ -130,7 +134,7 @@ Catalog calendar dates stay in UTC; timestamps use local time. [GlassPreferences
 follows the system when its override is `null`. Only user interaction can clear an override that matches the system.
 
 [NotificationLog](../src/lib/app/notifications/notification-log.svelte.ts) retains the newest 100 notices for the session.
-[ShowdownDisplay](../src/lib/kdm/showdown/display.svelte.ts) saves density, snap, lightness, and the Zachary color toggle across themes
+[ShowdownDisplay](../src/lib/kdm/showdown/display.svelte.ts) saves snap, lightness, and the Zachary color toggle across themes
 and reloads. It releases route-owned summaries and alignment callbacks on unmount.
 
 [CurrencyPreferences](../src/lib/app/currency/preferences.svelte.ts) reads the app's saved totals currency, defaulting to USD.

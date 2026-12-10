@@ -3,32 +3,24 @@ import { Effect } from "effect";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
 import { PreferenceSession } from "#lib/app/preferences/preference-session.svelte.ts";
 import type { Collection } from "#lib/kdm/collection/state/collection.svelte.ts";
-import { huntDefaults, HuntStorageError, type HuntPreferenceStore, type HuntValues } from "./preference-store.ts";
+import {
+  huntPreferenceRecord,
+  isHuntOption,
+  type HuntPreferenceStore,
+  type HuntStorageError,
+  type HuntValues,
+} from "./preference-store.ts";
 import { huntExpansionIds, huntExpansions, mapHuntExpansions, type HuntExpansionId } from "./expansions.ts";
-
-const openStore = Effect.fn("HuntPreferences.openStore")(function* () {
-  const { DexieHuntStore } = yield* Effect.tryPromise({
-    try: () => import("./dexie-store.ts"),
-    catch: (cause) => new HuntStorageError({ operation: "load", cause }),
-  });
-  return new DexieHuntStore();
-});
 
 export class HuntPreferences {
   #session: PreferenceSession<HuntValues, HuntStorageError>;
 
   constructor(
     record: (notice: Notice) => void = () => {},
-    open: Effect.Effect<HuntPreferenceStore, HuntStorageError> = openStore(),
+    open?: Effect.Effect<HuntPreferenceStore, HuntStorageError>,
     private readonly collection?: Pick<Collection, "get">,
   ) {
-    this.#session = new PreferenceSession({
-      defaults: huntDefaults,
-      open,
-      record,
-      name: "hunt preferences",
-      closedError: () => new HuntStorageError({ operation: "save", cause: "Storage session is closed" }),
-    });
+    this.#session = new PreferenceSession(huntPreferenceRecord, record, open);
   }
 
   get option() {
@@ -63,8 +55,9 @@ export class HuntPreferences {
   });
 
   setOption(value: string) {
-    if (value !== "fen" && value !== "kekasi" && value !== "ccg") return;
+    if (!isHuntOption(value)) return;
     this.#session.save({ option: value });
+    return value;
   }
 
   setExpansion(id: HuntExpansionId, value: boolean) {

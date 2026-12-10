@@ -1,27 +1,14 @@
 import { Effect } from "effect";
+import { createContext } from "svelte";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
 import { PreferenceSession } from "./preference-session.svelte.ts";
-import { appDefaults, AppStorageError, type AppPreferenceStore, type AppValues } from "./preference-store.ts";
-
-const openStore = Effect.fn("AppPreferences.openStore")(function* () {
-  const { DexieAppStore } = yield* Effect.tryPromise({
-    try: () => import("./dexie-preference-store.ts"),
-    catch: (cause) => new AppStorageError({ operation: "load", cause }),
-  });
-  return new DexieAppStore();
-});
+import { appPreferenceRecord, type AppPreferenceStore, type AppStorageError, type AppValues } from "./preference-store.ts";
 
 export class AppPreferences {
   #session: PreferenceSession<AppValues, AppStorageError>;
 
-  constructor(record: (notice: Notice) => void = () => {}, open: Effect.Effect<AppPreferenceStore, AppStorageError> = openStore()) {
-    this.#session = new PreferenceSession({
-      defaults: appDefaults,
-      open,
-      record,
-      name: "app preferences",
-      closedError: () => new AppStorageError({ operation: "save", cause: "Storage session is closed" }),
-    });
+  constructor(record: (notice: Notice) => void = () => {}, open?: Effect.Effect<AppPreferenceStore, AppStorageError>) {
+    this.#session = new PreferenceSession(appPreferenceRecord, record, open);
   }
 
   get dateFormat() {
@@ -34,6 +21,10 @@ export class AppPreferences {
 
   get glass() {
     return this.#session.values.glass;
+  }
+
+  get density() {
+    return this.#session.values.density;
   }
 
   get ready() {
@@ -60,3 +51,5 @@ export class AppPreferences {
     this.#session.save(patch);
   }
 }
+
+export const [getAppPreferences, setAppPreferences] = createContext<AppPreferences>();

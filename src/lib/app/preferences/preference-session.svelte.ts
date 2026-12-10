@@ -1,22 +1,16 @@
 import { Cause, Clock, Effect, Queue, Result } from "effect";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
-import { fieldsWithNullValues } from "./record.ts";
+import { fieldsWithNullValues, type PreferenceRecord, type PreferenceStore } from "./record.ts";
 
 type StorageError = { readonly message: string };
 type Update<T> = { patch: Partial<T>; onlyIfNull?: true };
-type Store<T, E> = {
-  load(): Effect.Effect<T, E>;
-  save(patch: Partial<T>): Effect.Effect<void, E>;
-  saveIfNull?(patch: Partial<T>): Effect.Effect<Partial<T>, E>;
-  close(): void;
-};
-type Options<T, E> = {
-  defaults: T;
-  open: Effect.Effect<Store<T, E>, E>;
-  record: (notice: Notice) => void;
-  name: string;
-  closedError: () => E;
-};
+const openStore = Effect.fn("Preferences.openStore")(function* <T extends object, E>(definition: PreferenceRecord<T, E>) {
+  const { DexiePreferenceStore } = yield* Effect.tryPromise({
+    try: () => import("./dexie-store.ts"),
+    catch: (cause) => definition.error("load", cause),
+  });
+  return new DexiePreferenceStore(definition);
+});
 
 /** Device settings stay usable after failures and serialize writes. */
 export class PreferenceSession<T extends object, E extends StorageError> {
@@ -31,8 +25,12 @@ export class PreferenceSession<T extends object, E extends StorageError> {
   #started = false;
   #closed = false;
 
-  constructor(private readonly options: Options<T, E>) {
-    this.#values = $state.raw({ ...options.defaults });
+  constructor(
+    private readonly definition: PreferenceRecord<T, E>,
+    private readonly record: (notice: Notice) => void,
+    private readonly open: Effect.Effect<PreferenceStore<T, E>, E> = openStore(definition),
+  ) {
+    this.#values = $state.raw({ ...definition.defaults });
   }
 
   get values(): Readonly<T> {
@@ -62,7 +60,7 @@ export class PreferenceSession<T extends object, E extends StorageError> {
     yield* Effect.scoped(
       Effect.gen({ self: this }, function* () {
         const opened = yield* this.attempt(
-          Effect.acquireRelease(this.options.open, (store) => Effect.sync(() => store.close())),
+          Effect.acquireRelease(this.open, (store) => Effect.sync(() => store.close())),
           "load",
         );
         if (!opened.success) {
@@ -141,7 +139,7 @@ export class PreferenceSession<T extends object, E extends StorageError> {
     if (Object.keys(patch).length === 0) return;
     if (!update.onlyIfNull) this.#values = { ...this.#values, ...patch };
     if (this.#closed) {
-      Effect.runFork(this.attempt(Effect.fail(this.options.closedError()), "save"));
+      Effect.runFork(this.attempt(Effect.fail(this.definition.error("save", "Storage session is closed")), "save"));
       return;
     }
     this.#waiting += 1;
@@ -159,11 +157,11 @@ export class PreferenceSession<T extends object, E extends StorageError> {
           const expected = Result.isSuccess(error) && !Cause.hasDies(cause);
           const message = expected
             ? error.success.message
-            : `Something unexpected prevented ${operation === "load" ? "loading" : "saving"} ${this.options.name}. Please try again.`;
+            : `Something unexpected prevented ${operation === "load" ? "loading" : "saving"} ${this.definition.name}. Please try again.`;
           if (operation === "load") this.#loadError = message;
           else this.#saveError = message;
-          this.options.record({ kind: "error", message, timestamp: yield* Clock.currentTimeMillis });
-          yield* Effect.logError(`${this.options.name} storage failed`, cause);
+          this.record({ kind: "error", message, timestamp: yield* Clock.currentTimeMillis });
+          yield* Effect.logError(`${this.definition.name} storage failed`, cause);
           return { success: false as const };
         });
       }),
