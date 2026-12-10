@@ -26,7 +26,7 @@ const validatorTypesPath = validatorPath.replace(/\.js$/, ".d.ts");
 const banner = "/* Generated from static/kdm/catalog/data.schema.json. Do not edit. Run pnpm generate:types to regenerate. */";
 
 export async function renderCatalogValidator(schema: object) {
-  const ajv = new Ajv2020({ strict: false, allErrors: true, code: { source: true } });
+  const ajv = new Ajv2020({ strict: false, allErrors: true, loopEnum: 32, code: { source: true } });
   const source = standaloneCode(ajv, ajv.compile(schema));
   const directory = await mkdtemp(join(tmpdir(), "catalog-validator-"));
   try {

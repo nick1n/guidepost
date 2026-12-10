@@ -292,7 +292,8 @@
                 aria-label="Remove {reviewTagLabel(tag)} filter"
                 onclick={() => browsing.toggleTag(tag)}
               >
-                {reviewTagLabel(tag)}<span class="remove-icon i-material-symbols:close" aria-hidden="true"></span>
+                <span class="active-tag-label">{reviewTagLabel(tag)}</span>
+                <span class="remove-icon i-material-symbols:close" aria-hidden="true"></span>
               </button>
             {/each}
           </section>
@@ -927,7 +928,7 @@
       var(--transition-colors);
 
     &[aria-pressed="true"] {
-      background: var(--control-selected-background);
+      background: var(--blue-7);
       color: var(--foreground);
     }
   }
@@ -938,24 +939,32 @@
     }
   }
   .active-tag {
-    display: inline-flex;
-    align-items: center;
+    display: inline-grid;
+    place-items: center;
     max-inline-size: 100%;
     min-block-size: 2.75rem;
     padding: 0.375rem 0.625rem;
-    gap: 0.375rem;
     border: var(--border-width) solid var(--control-selected-border);
-    border-radius: var(--radius-control);
-    background: var(--control-selected-background);
+    border-radius: 99px;
+    background: var(--blue-7);
     color: var(--foreground);
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
   }
+  .active-tag-label,
   .remove-icon {
-    --size-icon: 1rem;
+    grid-area: 1 / 1;
+  }
+  .remove-icon {
+    --size-icon: 1.5rem;
 
-    flex-shrink: 0;
-    color: var(--accent);
+    visibility: hidden;
+  }
+  .active-tag:focus-visible .active-tag-label {
+    visibility: hidden;
+  }
+  .active-tag:focus-visible .remove-icon {
+    visibility: visible;
   }
   .results {
     font-size: var(--text-md);
@@ -1011,10 +1020,18 @@
     .stats button[aria-pressed="true"]:enabled:hover {
       background: var(--stat-hover);
     }
-    .category-tab[aria-pressed="true"]:enabled:hover,
+    .category-tab[aria-pressed="true"]:enabled:hover {
+      background: var(--control-selected-hover-background);
+    }
     .cloud-tag[aria-pressed="true"]:enabled:hover,
     .active-tag:enabled:hover {
-      background: var(--control-selected-hover-background);
+      background: var(--blue-6);
+    }
+    .active-tag:enabled:hover .active-tag-label {
+      visibility: hidden;
+    }
+    .active-tag:enabled:hover .remove-icon {
+      visibility: visible;
     }
     .cloud-tag:enabled:hover {
       z-index: 1;

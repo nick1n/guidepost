@@ -19,6 +19,11 @@
     unknown: { icon: "i-material-symbols:arrow-outward", description: "Stock unknown" },
   };
 
+  function reviewDiceColors(item: Entry) {
+    if (item.accessoryType !== "dice") return [];
+    return (item.colors ?? []).map((color, index) => ({ color, label: item.text?.[index] ?? color }));
+  }
+
   type Props = {
     item: Entry;
     ready: boolean;
@@ -96,6 +101,8 @@
       editions.at(-1),
   );
   const badges = $derived(reviewBadges(item));
+  const diceColors = $derived(reviewDiceColors(item));
+  const diceColorsId = $derived(`dice-colors-${item.id}`);
   const requirements = $derived(reviewRequirements(item, catalog.byId));
   const numberedEditions = $derived(editions.filter((edition) => edition.numbered === true && selection(edition).owned));
   const hasOwned = $derived(editions.some(editionChecked));
@@ -192,6 +199,9 @@
           aria-expanded={!collapsed}
           aria-controls={`card-body-${item.id}`}
           {...events}
+          aria-describedby={diceColors.length
+            ? [diceColorsId, events["aria-describedby"]].filter(Boolean).join(" ")
+            : events["aria-describedby"]}
         >
           {@render paint()}
           <span class="card-label">
@@ -199,12 +209,17 @@
             <span class={["card-meta", feedback && (feedback === "hint" ? "hold-hint" : "ownership-feedback")]}>
               {#if feedback}
                 {ownershipMessages[feedback]}
-              {:else}
+              {:else if !diceColors.length}
                 {item.category === "bundles" ? "bundle" : (item.category === "accessories" && item.accessoryType) || item.kind || "item"}
-                {#if editions.length > 1}
-                  / {editions.length} versions
-                {/if}
               {/if}
+              {#if diceColors.length}
+                <span class={["dice-colors", feedback && "visually-hidden"]} id={diceColorsId}>
+                  <span class="visually-hidden">Dice colors:</span>
+                  {diceColors.map(({ label }) => label).join(" / ")}
+                </span>
+              {/if}
+              {#if !feedback && editions.length > 1}
+                / {editions.length} versions{/if}
             </span>
           </span>
           <span class="card-chevron control-icon i-material-symbols:expand-more" aria-hidden="true"></span>
@@ -254,6 +269,13 @@
     style:--contents-count={item.includes?.length ? 1 : 0}
     style:--copy-count={numberedEditions.length}
   >
+    {#if diceColors.length}
+      <span class="dice-palette" aria-hidden="true">
+        {#each diceColors as swatch (swatch)}
+          <span class="dice-swatch" style:--dice-color={swatch.color}></span>
+        {/each}
+      </span>
+    {/if}
     {#if ready}
       {#if selected}
         <div class="edition-details">
@@ -656,16 +678,31 @@
     gap: 0.5rem;
     text-align: start;
   }
+  .card-label {
+    flex: 1;
+    min-inline-size: 0;
+  }
   .card-title,
   .card-meta {
     display: block;
+  }
+  .card-title {
+    font: var(--font-semibold) 1rem / var(--line-height-none) var(--font-display);
   }
   .card-meta {
     margin-block-start: 0.125rem;
     line-height: var(--line-height-none);
   }
-  .card-title {
-    font: var(--font-semibold) 1rem / var(--line-height-none) var(--font-display);
+  .dice-palette {
+    display: flex;
+    position: absolute;
+    block-size: 0.5rem;
+    inset-block-start: 0;
+    inset-inline: 0;
+  }
+  .dice-swatch {
+    flex: 1;
+    background: var(--dice-color);
   }
   .ownership-feedback {
     color: var(--accent-green);
@@ -682,8 +719,9 @@
     );
     /* display:none removes the box while collapsed, preserving its last expanded measurement. */
     contain-intrinsic-block-size: auto var(--size-body-placeholder);
-
     content-visibility: auto;
+
+    position: relative;
     padding: var(--space-card);
     &.pending {
       min-block-size: calc(var(--size-body-placeholder) + 2 * var(--space-card));
@@ -691,10 +729,6 @@
     &[hidden] {
       display: none;
     }
-  }
-  .card-label {
-    flex: 1;
-    min-inline-size: 0;
   }
   .ownership {
     display: grid;

@@ -593,14 +593,14 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         u = b.evaluated;
       (u.dynamicProps && (u.props = void 0), u.dynamicItems && (u.items = void 0));
       let d = l,
-        m = !0,
-        v = l;
+        v = !0,
+        x = l;
       if (e && typeof e == "object" && !Array.isArray(e) && e.includedOnly === void 0) {
         let e = {};
         (c === null ? (c = [e]) : c.push(e), l++);
       }
-      var x = v === l;
-      if (((l = d), c !== null && (d ? (c.length = d) : (c = null)), x)) {
+      var S = x === l;
+      if (((l = d), c !== null && (d ? (c.length = d) : (c = null)), S)) {
         let n = l,
           r = l,
           i = l;
@@ -618,10 +618,10 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
           };
           (c === null ? (c = [e]) : c.push(e), l++);
         } else ((l = r), c !== null && (r ? (c.length = r) : (c = null)));
-        var x = n === l;
-        m = x;
+        var S = n === l;
+        v = S;
       }
-      if (!m) {
+      if (!v) {
         let e = {
           instancePath: t,
           schemaPath: "#/allOf/0/if",
@@ -698,89 +698,14 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
           }
         }
         if (e.label !== void 0) {
-          let n = e.label;
-          if (
-            n !== "1.3" &&
-            n !== "1.5" &&
-            n !== "1.6" &&
-            n !== "1.7" &&
-            n !== "2013" &&
-            n !== "2015" &&
-            n !== "2017" &&
-            n !== "2019" &&
-            n !== "2023" &&
-            n !== "2024" &&
-            n !== "2025" &&
-            n !== "2026" &&
-            n !== "3D Files" &&
-            n !== "A - Allison & White Lion" &&
-            n !== "B - Dwelling Keeper & Simon" &&
-            n !== "Box" &&
-            n !== "Bundle" &&
-            n !== "Bust: Encore" &&
-            n !== "Bust: First Run" &&
-            n !== "Bust: Second Run" &&
-            n !== "Bust" &&
-            n !== "C - Simon & Starting Survivor Sprue" &&
-            n !== "D - Simone" &&
-            n !== "Dark Blue Cover" &&
-            n !== "Deathgrey M2" &&
-            n !== "Deathgrey" &&
-            n !== "Deathmas 2024" &&
-            n !== "Deathmas" &&
-            n !== "Deathpink" &&
-            n !== "Dice" &&
-            n !== "Digital Files" &&
-            n !== "Dwelling Key" &&
-            n !== "Early Variant" &&
-            n !== "Easter" &&
-            n !== "Ein Lee" &&
-            n !== "Encore" &&
-            n !== "Expanded" &&
-            n !== "First Run" &&
-            n !== "First" &&
-            n !== "Grey Cover" &&
-            n !== "Halloween" &&
-            n !== "Illusionist Key" &&
-            n !== "Lokman Lam" &&
-            n !== "Master Dwelling Key" &&
-            n !== "Metal" &&
-            n !== "Naked" &&
-            n !== "Original" &&
-            n !== "Original Cover" &&
-            n !== "Painters: Cheeky" &&
-            n !== "Painters: Deathgrey" &&
-            n !== "Painters: Encore" &&
-            n !== "Painters: First Run" &&
-            n !== "Painters" &&
-            n !== "Pawel Zdanowski" &&
-            n !== "Photoresin" &&
-            n !== "Pink Cover" &&
-            n !== "Plastic" &&
-            n !== "Pledge" &&
-            n !== "Preorder" &&
-            n !== "Prize" &&
-            n !== "Promo" &&
-            n !== "Red Cover" &&
-            n !== "Reforged: Encore" &&
-            n !== "Reforged: First Run" &&
-            n !== "Remaster: Deathgrey" &&
-            n !== "Remaster: Encore" &&
-            n !== "Remaster: First Run" &&
-            n !== "Remaster" &&
-            n !== "Resculpt: Encore" &&
-            n !== "Resculpt: First Run" &&
-            n !== "Resin & Metal" &&
-            n !== "Resin" &&
-            n !== "Second" &&
-            n !== "Shirts" &&
-            n !== "Sim" &&
-            n !== "Tan Cover" &&
-            n !== "Valentines" &&
-            n !== "Vol. 1" &&
-            n !== "Wenjuinn Png" &&
-            n !== "White Resin"
-          ) {
+          let n = e.label,
+            r = !1;
+          for (let e of g.properties.label.enum)
+            if (m(n, e)) {
+              r = !0;
+              break;
+            }
+          if (!r) {
             let e = {
               instancePath: t + "/label",
               schemaPath: "#/properties/label/enum",

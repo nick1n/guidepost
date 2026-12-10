@@ -1,5 +1,4 @@
 <script module lang="ts">
-  import { clamp } from "#lib/helpers.ts";
   import coreVersions from "#lib/gen/core-editions.json";
 
   type Accents = "primary" | "muted" | "red";
@@ -154,12 +153,12 @@
   import { asset, resolve } from "$app/paths";
   import { Effect } from "effect";
   import { onDestroy, onMount, tick } from "svelte";
-  import type { PointerEventHandler } from "svelte/elements";
   import { prefersReducedMotion } from "svelte/motion";
   import Modal from "#lib/components/ui/Modal.svelte";
   import type TrailBackground from "#lib/components/TrailBackground.svelte";
   import VersionPicker from "#lib/kdm/catalog/ui/VersionPicker.svelte";
   import { navigate } from "#lib/app/navigation/navigate.ts";
+  import { trackViewportMotion } from "#lib/app/viewport-motion.ts";
   import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
   import { getActions } from "#lib/app/actions.ts";
   import { editionName } from "#lib/kdm/collection/messages.ts";
@@ -174,18 +173,15 @@
   let ownershipDialog: Modal;
   let quickStartTrigger: HTMLAnchorElement | undefined;
   let selectedCoreVersion = $state<string | undefined>(latestCoreVersion);
-  let lightingFrame: number | undefined;
-  let lightingX = 0;
-  let lightingY = 0;
   let relighting = $state(false);
   let brighter = $state(false);
   let ready = $state(false);
   let Trail = $state<typeof TrailBackground>();
   const relightDuration = 3600;
   let relightTimer: Timeout;
-  let onpointermove = $state<PointerEventHandler<Window> | null>(moveLightingFromPointer);
 
   onMount(() => {
+    const stopTracking = trackViewportMotion(moveLighting);
     let active = true;
     // Decode the rendered SVG's source through the browser image cache before revealing it.
     const logo = new Image();
@@ -211,6 +207,7 @@
     });
     return () => {
       active = false;
+      stopTracking();
     };
   });
 
@@ -228,41 +225,14 @@
     event.preventDefault();
   }
 
-  onDestroy(() => {
-    clearTimeout(relightTimer);
-    if (lightingFrame !== undefined) cancelAnimationFrame(lightingFrame);
-  });
+  onDestroy(() => clearTimeout(relightTimer));
 
   function moveLighting(x: number, y: number) {
-    if (prefersReducedMotion.current || (x === lightingX && y === lightingY)) return;
-    lightingX = x;
-    lightingY = y;
-
-    if (lightingFrame !== undefined) return;
-
-    lightingFrame = requestAnimationFrame(() => {
-      // Keep sensor and pointer updates out of the navigation's inherited styles.
-      for (const element of [heading, glow]) {
-        element.style.setProperty("--lighting-x", `${lightingX}px`);
-        element.style.setProperty("--lighting-y", `${lightingY}px`);
-      }
-      lightingFrame = undefined;
-    });
-  }
-
-  function moveLightingFromPointer(event: PointerEvent) {
-    if (event.pointerType === "touch") return;
-    const x = (event.clientX / window.innerWidth - 0.5) * 4;
-    const y = (event.clientY / window.innerHeight - 0.5) * 3;
-    moveLighting(x, y);
-  }
-
-  function ondeviceorientation(event: DeviceOrientationEvent) {
-    if (event.beta === null && event.gamma === null) return;
-    onpointermove = null;
-    const x = clamp(-1, (event.gamma ?? 0) / 35, 1) * 4;
-    const y = clamp(-1, (event.beta ?? 45) / 45 - 1, 1) * 3;
-    moveLighting(x, y);
+    // Keep sensor and pointer updates out of the navigation's inherited styles.
+    for (const element of [heading, glow]) {
+      element.style.setProperty("--lighting-x", `${x * 4}px`);
+      element.style.setProperty("--lighting-y", `${y * 3}px`);
+    }
   }
 
   function openQuickStart(event: MouseEvent) {
@@ -306,8 +276,6 @@
 <svelte:head>
   <title>Guidepost</title>
 </svelte:head>
-
-<svelte:window {onpointermove} {ondeviceorientation} />
 
 {#snippet toolContent(i: NavigationItem)}
   <span class="tool-title">

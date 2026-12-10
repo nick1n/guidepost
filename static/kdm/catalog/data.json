@@ -154,10 +154,10 @@
         "weapon-proficiency",
         "monster-kings-man",
         "prologue",
-        "monster-gold-smoke-knight",
         "monster-watcher",
         "novel-proficiency",
         "pot-lantern",
+        "monster-gold-smoke-knight",
         "scale-tiny"
       ]
     },
@@ -9913,11 +9913,11 @@
       "shopDescriptionIds": ["kingdom-death-comic-phobia-2-the-settlement"],
       "tags": ["in-stock", "2026", "comic", "settlement", "phobia"]
     },
-    "dice-1-0": { "accessoryType": "dice", "kind": "accessory", "name": "1.0 Death Dice", "price": 2000, "tags": ["core", "dice", "black", "white"] },
+    "dice-1-0": { "accessoryType": "dice", "colors": ["#151313", "#fafafa"], "kind": "accessory", "name": "1.0 Death Dice", "price": 2000, "tags": ["core", "dice", "black", "white"], "text": ["Black", "Bright white"] },
     "dice-black-and-red": {
       "accessoryType": "dice",
       "announcements": ["2025-08-29"],
-      "colors": ["#151313", "#8f1f22"],
+      "colors": ["#8f1f22", "#151313"],
       "handle": "black-and-red-dice",
       "kind": "accessory",
       "name": "Black and Red Dice",
@@ -9926,19 +9926,19 @@
       "shop": "out-of-stock",
       "shopDescriptionIds": ["black-and-red-dice"],
       "tags": ["2025", "dice", "black", "red"],
-      "text": ["Black", "Red"]
+      "text": ["Red", "Black"]
     },
     "dice-black-friday": {
       "accessoryType": "dice",
       "announcements": ["2019-11-29", "2020-11-27", "2021-11-26", "2022-11-25", "2023-11-24", "2024-11-29", "2025-11-28", "2026-11-27"],
-      "colors": ["#6f6a68", "#151313"],
+      "colors": ["#151313", "#6f6a68"],
       "editions": [{ "id": "original", "label": "Dice", "format": "physical", "prices": [1000, 2000], "releaseDate": "2019-11-29", "shop": "out-of-stock" }],
       "handle": "black-friday-death-dice",
       "kind": "accessory",
       "name": "Black Friday Death Dice",
       "shopDescriptionIds": ["black-friday-death-dice"],
       "tags": ["seasonal", "2019", "promo", "dice", "black-friday", "black", "grey"],
-      "text": ["Grey", "Black"]
+      "text": ["Black", "Ash Grey"]
     },
     "dice-black-out": {
       "accessoryType": "dice",
@@ -9957,52 +9957,58 @@
     "dice-classic": {
       "accessoryType": "dice",
       "announcements": ["2022-11-25"],
-      "colors": ["#fdfffe", "#151313"],
+      "colors": ["#151313", "#eadfbf"],
       "editions": [{ "id": "original", "label": "Dice", "available": true, "format": "physical", "prices": [1000, 2000], "releaseDate": "2017-03-06", "shop": "in-stock" }],
       "handle": "classic-death-die",
       "kind": "accessory",
       "name": "Classic Death Dice",
       "shopDescriptionIds": ["classic-death-die"],
       "tags": ["in-stock", "2017", "dice", "black", "white", "classic"],
-      "text": ["White Resin", "Black"]
+      "text": ["Black", "White"]
     },
     "dice-easter": {
       "accessoryType": "dice",
       "announcements": ["2019-04-22", "2021-04-05", "2022-04-22", "2023-05-02", "2024-04-30", "2024-05-31", "2025-05-01", "2026-04-30"],
+      "colors": ["#dcdfb0", "#df5083"],
       "handle": "easter-death-dice",
       "kind": "accessory",
       "name": "Easter Death Dice",
       "price": 2000,
       "releaseDate": "2019-04-22",
       "shop": "missing",
-      "tags": ["seasonal", "2019", "dice", "easter", "green", "pink"]
+      "tags": ["seasonal", "2019", "dice", "easter", "green", "pink"],
+      "text": ["Pale green", "Pink"]
     },
     "dice-fall": {
       "accessoryType": "dice",
       "announcements": ["2019-10-09", "2020-09-29", "2020-10-30", "2022-10-01", "2022-11-25", "2023-10-02", "2024-10-31", "2025-09-30", "2025-10-31", "2026-09-30"],
+      "colors": ["#a26941", "#fbc755"],
       "editions": [{ "id": "original", "label": "Dice", "format": "physical", "prices": [1000, 2000], "releaseDate": "2017-09-11", "shop": "out-of-stock" }],
       "handle": "fall-death-dice",
       "kind": "accessory",
       "name": "Fall Death Dice",
       "shopDescriptionIds": ["fall-death-dice"],
       "tags": ["seasonal", "2017", "dice", "apricot", "brown", "fall"],
+      "text": ["Brown", "Apricot"],
       "urls": ["/products/summer-death-dice"]
     },
-    "dice-gold-smoke-knight": { "accessoryType": "dice", "colors": ["#c9a227", "#151313"], "kind": "accessory", "name": "Gold Smoke Knight Dice", "price": 2000, "tags": ["knight", "dice", "black", "monster-gold-smoke-knight", "gold"], "text": ["Gold", "Black"] },
     "dice-golden-bat": {
       "accessoryType": "dice",
       "announcements": ["2024-08-29"],
+      "colors": ["#302e2f", "#ca9c4d"],
       "editions": [{ "id": "original", "label": "Dice", "available": true, "format": "physical", "prices": [1000, 2000], "releaseDate": "2024-07-24", "shop": "in-stock" }],
       "handle": "golden-bat-hunter-death-dice",
       "kind": "accessory",
       "name": "Golden Bat Death Dice",
       "shopDescriptionIds": ["golden-bat-hunter-death-dice"],
-      "tags": ["in-stock", "2024", "dice", "black", "gold", "monster-golden-bat"]
+      "tags": ["in-stock", "2024", "dice", "black", "monster-golden-bat", "gold"],
+      "text": ["Black", "Gold"]
     },
     "dice-halloween": {
       "accessoryType": "dice",
       "aliases": ["Halloween Dice"],
       "announcements": ["2019-10-31", "2020-10-30", "2022-10-31", "2023-10-31", "2024-10-31", "2025-10-31", "2026-10-30"],
+      "colors": ["#df6a2c", "#9a6695"],
       "handle": "halloween-death-dice",
       "kind": "accessory",
       "name": "Halloween Death Dice",
@@ -10010,18 +10016,21 @@
       "releaseDate": "2019-10-31",
       "shop": "missing",
       "shopDescriptionIds": ["halloween-death-dice"],
-      "tags": ["seasonal", "2019", "dice", "halloween", "orange", "purple"]
+      "tags": ["seasonal", "2019", "dice", "halloween", "purple", "orange"],
+      "text": ["Orange", "Purple"]
     },
     "dice-holiday": {
       "accessoryType": "dice",
       "announcements": ["2018-12-25", "2019-12-27", "2020-12-22", "2021-12-24", "2022-12-25", "2023-12-25", "2024-01-31", "2024-12-25", "2025-01-31", "2025-12-25"],
+      "colors": ["#b29466", "#edeee4"],
       "handle": "holiday-death-dice",
       "kind": "accessory",
       "name": "Holiday Death Dice",
       "price": 2000,
       "releaseDate": "2018-12-25",
       "shop": "missing",
-      "tags": ["seasonal", "2018", "dice", "white", "gold"]
+      "tags": ["seasonal", "2018", "dice", "white", "gold"],
+      "text": ["Gold", "White"]
     },
     "dice-parasite-queen": {
       "accessoryType": "dice",
@@ -10041,68 +10050,78 @@
     "dice-spring": {
       "accessoryType": "dice",
       "announcements": ["2019-03-27", "2021-04-05", "2022-04-22", "2022-06-01", "2023-03-31", "2024-04-02", "2025-03-31", "2025-05-30", "2026-04-01"],
+      "colors": ["#c6c558", "#f8f0b0"],
       "handle": "spring-death-die",
       "kind": "accessory",
       "name": "Spring Death Dice",
       "price": 2000,
       "releaseDate": "2019-03-27",
       "shop": "missing",
-      "tags": ["seasonal", "2019", "dice", "green", "pale", "spring"]
+      "tags": ["seasonal", "2019", "dice", "green", "pale", "spring"],
+      "text": ["Lime", "Pale yellow"]
     },
     "dice-squire": {
       "accessoryType": "dice",
       "announcements": ["2024-04-02"],
+      "colors": ["#81cacb", "#cbd5d1"],
       "editions": [{ "id": "original", "label": "Dice", "available": true, "format": "physical", "prices": [1000, 2000], "releaseDate": "2023-11-16", "shop": "in-stock" }],
       "handle": "squire-dice",
       "kind": "accessory",
       "name": "Squire Death Dice",
       "shopDescriptionIds": ["squire-dice"],
-      "tags": ["in-stock", "2023", "dice", "squire", "silver", "teal"]
+      "tags": ["in-stock", "2023", "dice", "squire", "silver", "teal"],
+      "text": ["Teal", "Silver"]
     },
     "dice-summer": {
       "accessoryType": "dice",
       "announcements": ["2019-07-02", "2019-08-16", "2020-06-24", "2020-07-17", "2020-08-28", "2021-07-19", "2022-06-01", "2022-07-01", "2022-08-09", "2022-10-01", "2023-06-12", "2023-07-11", "2023-07-13", "2023-08-28", "2024-07-03", "2025-06-30", "2026-06-30", "2026-08-31"],
+      "colors": ["#fbea5e", "#ed686e"],
       "handle": "summer-death-dice",
       "kind": "accessory",
       "name": "Summer Death Dice",
       "price": 2000,
       "releaseDate": "2019-07-02",
       "shop": "missing",
-      "tags": ["seasonal", "2019", "dice", "summer", "pink", "yellow"]
+      "tags": ["seasonal", "2019", "dice", "summer", "pink", "yellow"],
+      "text": ["Yellow", "Pink"]
     },
     "dice-sunstalker": {
       "accessoryType": "dice",
       "aliases": ["Light and Shadow Luxury Dice"],
-      "colors": ["#f0c26b", "#2b2b6b"],
+      "colors": ["#f0c26b", "#a783be"],
       "kind": "accessory",
       "name": "Sunstalker Light & Shadow Dice",
       "price": 12000,
       "releaseDate": "2026-08-31",
-      "tags": ["2026", "dice", "monster-sunstalker", "yellow", "foil", "light-and-shadow"],
-      "text": ["Yellow", "Foil"]
+      "tags": ["2026", "dice", "monster-sunstalker", "purple", "yellow", "foil", "light-and-shadow"],
+      "text": ["Yellow", "Purple"]
     },
     "dice-valentines-day": {
       "accessoryType": "dice",
       "aliases": ["Valentine Death Dice"],
       "announcements": ["2019-02-14", "2020-02-14", "2021-02-15", "2022-03-01", "2023-02-28", "2024-02-29", "2025-03-03", "2026-02-27"],
+      "colors": ["#f2d3c7", "#d6505e"],
       "handle": "valentines-day-death-dice",
       "kind": "accessory",
       "name": "Valentine's Day Death Dice",
       "price": 2000,
       "releaseDate": "2019-02-14",
       "shop": "missing",
-      "tags": ["seasonal", "2019", "dice", "valentine", "blush", "rose"]
+      "tags": ["seasonal", "2019", "dice", "valentine", "blush", "rose"],
+      "text": ["Blush", "Rose"]
     },
     "dice-winter": {
       "accessoryType": "dice",
       "announcements": ["2018-12-25", "2019-01-30", "2019-12-27", "2020-01-22", "2020-02-14", "2020-12-22", "2021-02-15", "2021-12-24", "2022-12-25", "2023-02-01", "2023-12-25", "2024-01-31", "2024-12-25", "2025-01-31", "2025-03-03", "2025-12-25", "2026-01-30"],
+      "colors": ["#d4dee6", "#7093a4"],
       "handle": "winter-death-dice",
       "kind": "accessory",
       "name": "Winter Death Dice",
       "price": 2000,
       "releaseDate": "2018-12-25",
       "shop": "missing",
-      "tags": ["seasonal", "2018", "dice", "white", "winter", "blue"]
+      "tags": ["seasonal", "2018", "dice", "white", "winter", "blue"],
+      "text": ["White", "Ice blue"]
     },
     "shirt-black-knight": { "accessoryType": "shirt", "aliases": ["Black Knight Shirt (2018)"], "kind": "accessory", "name": "Black Knight Shirt", "price": 2500, "releaseYear": 2018, "tags": ["knight", "shirt", "2018"] },
     "shirt-bone-eater": {

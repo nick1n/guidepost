@@ -117,7 +117,7 @@
     font-size: var(--tag-font-size, inherit);
     white-space: nowrap;
     &[aria-pressed="true"] {
-      background: var(--control-selected-background);
+      background: var(--blue-7);
       color: var(--foreground);
 
       @media (forced-colors: active) {
@@ -138,7 +138,7 @@
       color: var(--contrast-foreground);
 
       &[aria-pressed="true"] {
-        background: var(--control-selected-hover-background);
+        background: var(--blue-6);
       }
     }
   }
