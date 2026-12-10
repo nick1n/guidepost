@@ -1,5 +1,6 @@
-import { Effect, Result, type Schema } from "effect";
+import { Effect, Result, Struct, type Schema } from "effect";
 import { Database } from "../database.ts";
+import { fieldsWithNullValues } from "./record.ts";
 
 type Options<T, E> = {
   key: string;
@@ -40,15 +41,24 @@ export class DexieStore<T extends object, E> {
       : yield* Effect.fromResult(this.options.decode(saved)).pipe(Effect.mapError((cause) => this.options.error("load", cause)));
   });
 
-  save = Effect.fn("Preferences.save")({ self: this }, function* (patch: Partial<T>) {
+  save = (patch: Partial<T>) => this.write(patch).pipe(Effect.asVoid);
+
+  saveIfNull = (patch: Partial<T>) =>
+    this.write(patch, true).pipe(Effect.map((current) => Struct.pick(current, Object.keys(patch) as (keyof T)[])));
+
+  private write = Effect.fn("Preferences.write")({ self: this }, function* (patch: Partial<T>, onlyIfNull?: true) {
     const db = yield* this.open("save");
-    yield* Effect.tryPromise({
+    return yield* Effect.tryPromise({
       try: () =>
         db.transaction("rw", db.preferences, async () => {
           const saved = await db.preferences.get(this.options.key);
           const current = saved === undefined ? this.options.defaults : this.decode(saved);
+          const changes = onlyIfNull ? fieldsWithNullValues(current, patch) : patch;
+          if (onlyIfNull && Object.keys(changes).length === 0) return current;
           // Merge only changed fields so another tab's unrelated preferences survive.
-          await db.preferences.put(this.decode({ ...current, ...patch }), this.options.key);
+          const next = this.decode({ ...current, ...changes });
+          await db.preferences.put(next, this.options.key);
+          return next;
         }),
       catch: (cause) => this.options.error("save", cause),
     });

@@ -110,6 +110,13 @@ Both adapters use [Database](../src/lib/app/database.ts), with `app` and `hunt` 
 `preferences` table. Loads are read-only; transactional patches preserve other tabs'
 unrelated fields. There are no live cross-tab subscriptions or localStorage migrations.
 
+Add Hunt expansion options in [expansions.ts](../src/lib/kdm/hunt/expansions.ts). Each entry defines the saved preference key,
+checkbox, collection ownership keys, and card artwork. A missing or null preference follows recorded ownership.
+Checking or unchecking an option saves a boolean override. A confirmed collection edit that newly records ownership saves a
+true preference if the option is still null.
+The preference transaction preserves existing booleans, including edits from other tabs. Loading or restoring collection
+data only supplies the ownership default.
+
 The shared [preference adapter](../src/lib/app/preferences/dexie-store.ts) owns opening, loading, transactional patches, and closing.
 App and hunt adapters supply their record keys, defaults, decoders, and feature-owned errors. Each keeps its own connection.
 

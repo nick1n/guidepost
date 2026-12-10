@@ -110,7 +110,10 @@ export class Collection {
   private changeVersion = 0;
   private observationFailed = false;
 
-  constructor(catalogData?: Catalog) {
+  constructor(
+    catalogData?: Catalog,
+    private readonly onAcquired?: (keys: readonly string[]) => void,
+  ) {
     this.catalogSource = catalogData;
   }
 
@@ -331,7 +334,12 @@ export class Collection {
     if (!keys.length) return false;
     for (const key of keys) yield* decodeKey(key);
     const writer = yield* this.requireWriter("save", keys);
-    return yield* this.reportSave(writer.saveMany(patch), keys);
+    return yield* this.reportSave(
+      writer.saveMany(patch, (acquired) => {
+        if (this.writer === writer) this.onAcquired?.(acquired);
+      }),
+      keys,
+    );
   });
 
   private requireWriter(operation: "save" | "clear", keys: readonly string[]) {

@@ -42,14 +42,7 @@
   const art = $derived(route.value.art ?? preferences.option);
   const wantedFace = $derived(route.value.show);
   const target = $derived({ event: card, art, show: wantedFace });
-  const targetImages = $derived(
-    huntImages(card, {
-      option: art,
-      bravadoBeta: preferences.bravadoBeta,
-      devilSatan: preferences.devilSatan,
-      gregalopeCE: preferences.gregalopeCE,
-    }),
-  );
+  const targetImages = $derived(huntImages(card, { option: art, ...preferences.expansions }));
   const request = $derived({ event: card, show: wantedFace, images: targetImages });
   const imageStatus = new SvelteMap<string, "loaded" | "failed">();
   const attempts = new SvelteMap<string, number>();

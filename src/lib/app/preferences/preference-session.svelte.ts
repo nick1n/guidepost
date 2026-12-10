@@ -1,10 +1,13 @@
 import { Cause, Clock, Effect, Queue, Result } from "effect";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
+import { fieldsWithNullValues } from "./record.ts";
 
 type StorageError = { readonly message: string };
+type Update<T> = { patch: Partial<T>; onlyIfNull?: true };
 type Store<T, E> = {
   load(): Effect.Effect<T, E>;
   save(patch: Partial<T>): Effect.Effect<void, E>;
+  saveIfNull?(patch: Partial<T>): Effect.Effect<Partial<T>, E>;
   close(): void;
 };
 type Options<T, E> = {
@@ -15,7 +18,7 @@ type Options<T, E> = {
   closedError: () => E;
 };
 
-/** Device settings stay usable after failures; only explicit edits schedule writes. */
+/** Device settings stay usable after failures and serialize writes. */
 export class PreferenceSession<T extends object, E extends StorageError> {
   #values: T;
   #ready = $state(false);
@@ -23,8 +26,8 @@ export class PreferenceSession<T extends object, E extends StorageError> {
   #loadError = $state<string>();
   #saveError = $state<string>();
   #failedFields = new Set<string>();
-  #pending: Partial<T>[] = [];
-  #updates?: Queue.Queue<Partial<T>>;
+  #pending: Update<T>[] = [];
+  #updates?: Queue.Queue<Update<T>>;
   #started = false;
   #closed = false;
 
@@ -67,7 +70,7 @@ export class PreferenceSession<T extends object, E extends StorageError> {
           return;
         }
         const store = opened.value;
-        const updates = yield* Queue.make<Partial<T>>();
+        const updates = yield* Queue.make<Update<T>>();
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             this.#updates = undefined;
@@ -78,18 +81,33 @@ export class PreferenceSession<T extends object, E extends StorageError> {
           Effect.suspend(() => store.load()),
           "load",
         );
-        // Startup edits take precedence over the older saved snapshot.
-        this.#values = Object.assign({}, saved.success ? saved.value : this.#values, ...this.#pending);
-        this.#ready = true;
-        for (const patch of this.#pending) Queue.offerUnsafe(updates, patch);
+        // Merge manual startup edits before the worker evaluates automatic ones.
+        this.#values = saved.success ? saved.value : this.#values;
+        for (const update of this.#pending) {
+          if (!update.onlyIfNull) this.#values = { ...this.#values, ...update.patch };
+          Queue.offerUnsafe(updates, update);
+        }
         this.#pending = [];
         this.#updates = updates;
+        this.#ready = true;
         while (true) {
-          const patch = yield* Queue.take(updates);
+          const update = yield* Queue.take(updates);
+          const patch = update.onlyIfNull ? fieldsWithNullValues(this.#values, update.patch) : update.patch;
+          if (Object.keys(patch).length === 0) {
+            this.#waiting -= 1;
+            continue;
+          }
           const saved = yield* this.attempt(
-            Effect.suspend(() => store.save(patch)),
+            Effect.suspend(() => {
+              if (!update.onlyIfNull) return store.save(patch);
+              return store.saveIfNull?.(patch) ?? Effect.die(new Error("Preference store does not support conditional saves"));
+            }),
             "save",
           );
+          if (saved.success && saved.value) {
+            // A manual edit may have arrived while the automatic write was in flight.
+            this.#values = { ...this.#values, ...fieldsWithNullValues(this.#values, saved.value) };
+          }
           for (const field of Object.keys(patch)) {
             if (saved.success) this.#failedFields.delete(field);
             else this.#failedFields.add(field);
@@ -110,17 +128,25 @@ export class PreferenceSession<T extends object, E extends StorageError> {
   });
 
   save(values: Partial<T>) {
+    this.enqueue({ patch: { ...values } });
+  }
+
+  saveIfNull(values: Partial<T>) {
+    this.enqueue({ patch: { ...values }, onlyIfNull: true });
+  }
+
+  private enqueue(update: Update<T>) {
     // Queue a snapshot so later caller mutations cannot alter an accepted edit.
-    const patch = { ...values };
+    const patch = update.onlyIfNull && this.#ready ? fieldsWithNullValues(this.#values, update.patch) : update.patch;
     if (Object.keys(patch).length === 0) return;
-    this.#values = { ...this.#values, ...patch };
+    if (!update.onlyIfNull) this.#values = { ...this.#values, ...patch };
     if (this.#closed) {
       Effect.runFork(this.attempt(Effect.fail(this.options.closedError()), "save"));
       return;
     }
     this.#waiting += 1;
-    if (this.#updates) Queue.offerUnsafe(this.#updates, patch);
-    else this.#pending.push(patch);
+    if (this.#updates) Queue.offerUnsafe(this.#updates, update);
+    else this.#pending.push(update);
   }
 
   private attempt<A, R>(action: Effect.Effect<A, E, R>, operation: "load" | "save") {

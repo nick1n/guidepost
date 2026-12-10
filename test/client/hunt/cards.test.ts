@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
 import { huntImages, selectDigit } from "#lib/kdm/hunt/cards.ts";
-import type { HuntOption } from "#lib/kdm/hunt/preference-store.ts";
+import { huntExpansionIds, huntExpansions } from "#lib/kdm/hunt/expansions.ts";
+import { huntDefaults, type HuntOption } from "#lib/kdm/hunt/preference-store.ts";
 
 const sets: readonly HuntOption[] = ["fen", "kekasi", "ccg"];
 
@@ -23,32 +24,29 @@ it("maps every tens and ones roll to its card, including 00 as card 0", () => {
 
 it("provides an existing shared back and a positive aspect ratio for each deck", () => {
   for (const option of sets) {
-    const images = huntImages(1, { option, bravadoBeta: false, devilSatan: false, gregalopeCE: false });
+    const images = huntImages(1, { ...huntDefaults, option });
     expect(existsSync(resolve("static", images.back)), `${option} shared back`).toBe(true);
     expect(images.aspectRatio).toBeGreaterThan(0);
   }
 });
 
-it("uses source assets for each optional card variant in every setting combination", () => {
+it("uses source assets for standard cards and every configured expansion", () => {
   for (const option of sets) {
-    for (const bravadoBeta of [false, true]) {
-      for (const devilSatan of [false, true]) {
-        for (const gregalopeCE of [false, true]) {
-          const settings = { option, bravadoBeta, devilSatan, gregalopeCE };
-
-          for (let card = 0; card < 100; card++) {
-            const images = huntImages(card, settings);
-            expect(existsSync(resolve("static", images.front)), `${option} card ${card} with ${JSON.stringify(settings)}`).toBe(true);
-          }
-
-          const extension = option === "kekasi" ? "jpg" : "png";
-          expect(huntImages(78, settings).front).toBe(`kdm/hunts/${option}/${option}-78${bravadoBeta ? "-beta" : ""}.${extension}`);
-          expect(huntImages(85, settings).front).toBe(`kdm/hunts/${option}/${option}-85${devilSatan ? "-devil" : ""}.${extension}`);
-          expect(huntImages(38, settings).front).toBe(
-            `kdm/hunts/${option}/${option}-38${option === "ccg" && gregalopeCE ? "-ce" : ""}.${extension}`,
-          );
-        }
-      }
+    const defaults = { ...huntDefaults, option };
+    for (let card = 0; card < 100; card++) {
+      const { front } = huntImages(card, defaults);
+      expect(existsSync(resolve("static", front)), front).toBe(true);
+    }
+    for (const id of huntExpansionIds) {
+      const variant = huntExpansions[id];
+      const standard = huntImages(variant.event, defaults).front;
+      const enabled = huntImages(variant.event, { ...defaults, [id]: true }).front;
+      const disabled = huntImages(variant.event, { ...defaults, [id]: false }).front;
+      const applies = !("artwork" in variant) || variant.artwork === option;
+      const expected = applies ? standard.replace(/\.(png|jpg)$/, `${variant.suffix}.$1`) : standard;
+      expect(enabled).toBe(expected);
+      expect(disabled).toBe(standard);
+      expect(existsSync(resolve("static", enabled)), enabled).toBe(true);
     }
   }
 });
@@ -58,7 +56,7 @@ it("declares and resolves only the cards with double-sided backs", () => {
 
   for (const option of sets) {
     for (let card = 0; card < 100; card++) {
-      const { reverse } = huntImages(card, { option, bravadoBeta: false, devilSatan: false, gregalopeCE: false });
+      const { reverse } = huntImages(card, { ...huntDefaults, option });
       if (doubleSided[option].includes(card)) {
         expect(reverse).toBeDefined();
         expect(existsSync(resolve("static", reverse!)), `${option} card ${card} reverse`).toBe(true);

@@ -6,11 +6,13 @@
   import { huntHash } from "./url.ts";
   import { getHuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
   import Select from "#lib/components/ui/Select.svelte";
+  import { huntExpansionIds, huntExpansions } from "./expansions.ts";
 
   const preferences = getHuntPreferences();
   const route = createHashRoute(huntHash);
   const inHunt = $derived(page.route.id === "/kdm/hunt");
   const option = $derived(inHunt ? (route.value.art ?? preferences.option) : preferences.option);
+  const expansions = $derived(preferences.expansions);
   const id = $props.id();
 
   function onchange(event: Event & { currentTarget: HTMLSelectElement }) {
@@ -34,21 +36,18 @@
   </Field>
   <fieldset class="settings-group">
     <legend>Expansion options</legend>
-    <Field id={`${id}-devil-satan`} label="Devil Satan" inline>
-      {#snippet children({ id })}
-        <KdCheckbox {id} checked={preferences.devilSatan} onchange={(event) => preferences.setDevilSatan(event.currentTarget.checked)} />
-      {/snippet}
-    </Field>
-    <Field id={`${id}-bravado-beta`} label="Great Game Hunter - Bravado" inline>
-      {#snippet children({ id })}
-        <KdCheckbox {id} checked={preferences.bravadoBeta} onchange={(event) => preferences.setBravadoBeta(event.currentTarget.checked)} />
-      {/snippet}
-    </Field>
-    <Field id={`${id}-gregalope-ce`} label="Gregalope CE (CCG only)" inline>
-      {#snippet children({ id })}
-        <KdCheckbox {id} checked={preferences.gregalopeCE} onchange={(event) => preferences.setGregalopeCE(event.currentTarget.checked)} />
-      {/snippet}
-    </Field>
+    {#each huntExpansionIds as expansionId (expansionId)}
+      {@const expansion = huntExpansions[expansionId]}
+      <Field id={`${id}-${expansion.checkboxId}`} label={expansion.label} inline>
+        {#snippet children({ id })}
+          <KdCheckbox
+            {id}
+            checked={expansions[expansionId]}
+            onchange={(event) => preferences.setExpansion(expansionId, event.currentTarget.checked)}
+          />
+        {/snippet}
+      </Field>
+    {/each}
   </fieldset>
 </section>
 

@@ -52,8 +52,8 @@ export class OptimisticStore {
     );
   });
 
-  saveMany(patch: CollectionPatch) {
-    return this.commit(patch);
+  saveMany(patch: CollectionPatch, onAcquired?: (keys: readonly string[]) => void) {
+    return this.commit(patch, undefined, onAcquired);
   }
 
   clear() {
@@ -70,7 +70,7 @@ export class OptimisticStore {
 
   private commit = Effect.fn("OptimisticStore.commit")(
     { self: this },
-    function* (patch: CollectionPatch | null, replacement?: CollectionSnapshot) {
+    function* (patch: CollectionPatch | null, replacement?: CollectionSnapshot, onAcquired?: (keys: readonly string[]) => void) {
       const change = { patch, replacement };
       this.pending.push(change);
       this.render();
@@ -89,7 +89,12 @@ export class OptimisticStore {
         return write.pipe(
           Effect.tap(() =>
             Effect.sync(() => {
+              const previous = this.committed;
               this.committed = next;
+              if (patch && onAcquired) {
+                const acquired = Object.keys(patch).filter((key) => next[key]?.owned && !previous[key]?.owned);
+                if (acquired.length > 0) onAcquired(acquired);
+              }
             }),
           ),
           Effect.as(true),

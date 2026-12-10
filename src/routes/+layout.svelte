@@ -24,7 +24,7 @@
   import SiteMenuPanel from "#lib/app/menu/SiteMenu.svelte";
 
   let { children } = $props();
-  const collection = setCollection(new Collection());
+  const collection = setCollection(new Collection(undefined, (keys) => hunts.enableOwnedExpansions(keys)));
   const session = new CollectionSession(collection);
   let deleting = false;
   let stopStorage: Effect.Effect<void> = Effect.void;
@@ -45,7 +45,7 @@
   setDatePreferences(new DatePreferences(preferences));
   const glass = setGlassPreferences(new GlassPreferences(preferences));
   const display = setShowdownDisplay(new ShowdownDisplay());
-  const hunts = setHuntPreferences(new HuntPreferences(log.record));
+  const hunts = setHuntPreferences(new HuntPreferences(log.record, undefined, collection));
   const actions = setActions(createActions(Notifications.layerWith(log.record)));
   setHashNavigation(createHashNavigation(actions.run));
   setCopyNumberEdits(new CopyNumberEdits(collection, actions));

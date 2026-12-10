@@ -103,17 +103,18 @@ it("defaults absent known fields while validating every present field", () => {
     expect(Result.isFailure(decodeAppRecord(input))).toBe(true);
   }
   for (const key of Object.keys(huntDefaults)) {
-    for (const value of [undefined, null, 1, "invalid"]) {
+    for (const value of [undefined, 1, "invalid"]) {
       expect(Result.isFailure(decodeHuntRecord({ [key]: value }))).toBe(true);
     }
   }
+  expect(Result.isFailure(decodeHuntRecord({ option: null }))).toBe(true);
 });
 
 it.effect("loads older records without rewriting and preserves future fields on partial saves", () =>
   Effect.gen(function* () {
     const { db, app, hunt } = fixture();
     const appRecord = { dateFormat: "day-first", future: { enabled: true } };
-    const huntRecord = { option: "fen", future: ["new", "setting"] };
+    const huntRecord = { option: "fen", bravadoBeta: false, gregalopeCE: true, future: ["new", "setting"] };
     yield* Effect.promise(() => db.open());
     yield* Effect.promise(() => db.preferences.put(appRecord, "app"));
     yield* Effect.promise(() => db.preferences.put(huntRecord, "hunt"));

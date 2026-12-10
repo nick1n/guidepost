@@ -1,4 +1,5 @@
 import type { HuntValues } from "./preference-store.ts";
+import { huntExpansionIds, huntExpansions } from "./expansions.ts";
 
 const decks = {
   ccg: { aspectRatio: 1122 / 1797, doubleSided: [73], ext: "png" },
@@ -7,12 +8,13 @@ const decks = {
 };
 
 export function huntImages(card: number, options: HuntValues) {
-  const { option, bravadoBeta, devilSatan, gregalopeCE } = options;
+  const { option } = options;
   const deck = decks[option];
-  let suffix = "";
-  if (card === 38 && gregalopeCE && option === "ccg") suffix = "-ce";
-  else if (card === 78 && bravadoBeta) suffix = "-beta";
-  else if (card === 85 && devilSatan) suffix = "-devil";
+  const expansion = huntExpansionIds.find((id) => {
+    const variant = huntExpansions[id];
+    return options[id] && variant.event === card && (!("artwork" in variant) || variant.artwork === option);
+  });
+  const suffix = expansion ? huntExpansions[expansion].suffix : "";
   const path = `kdm/hunts/${option}/${option}`;
   return {
     aspectRatio: deck.aspectRatio,

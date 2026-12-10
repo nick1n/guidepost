@@ -14,9 +14,9 @@ it("prevents persisted values from bypassing preference commands", () => {
   expect(Reflect.set(app, "dateFormat", "written")).toBe(false);
   expect(Reflect.set(app, "glass", false)).toBe(false);
   expect(Reflect.set(hunt, "option", "ccg")).toBe(false);
-  expect(Reflect.set(hunt, "bravadoBeta", true)).toBe(false);
+  expect(Reflect.set(hunt, "expansions", { bravadoBeta: true })).toBe(false);
   expect(app).toMatchObject(appDefaults);
-  expect(hunt).toMatchObject(huntDefaults);
+  expect(hunt).toMatchObject({ option: "ccg", expansions: { bravadoBeta: false, devilSatan: false, gregalopeCE: false } });
   expect(app.hasPendingChanges).toBe(false);
   expect(hunt.hasPendingChanges).toBe(false);
 });
@@ -81,26 +81,30 @@ it.effect("retains hunt save errors until every failed field is explicitly saved
     };
     const preferences = new HuntPreferences(vi.fn(), Effect.succeed(store));
     const worker = yield* Effect.forkChild(preferences.run(), { startImmediately: true });
-    preferences.setBravadoBeta(true);
-    preferences.setDevilSatan(true);
+    preferences.setExpansion("bravadoBeta", true);
+    preferences.setExpansion("devilSatan", true);
     expect(yield* Queue.take(attempts)).toEqual({ bravadoBeta: true });
     yield* Queue.offer(outcomes, Effect.fail(error));
     expect(yield* Queue.take(attempts)).toEqual({ devilSatan: true });
     yield* Queue.offer(outcomes, Effect.fail(error));
     yield* Effect.yieldNow;
-    expect(preferences).toMatchObject({ bravadoBeta: true, devilSatan: true, hasPendingChanges: false, saveError: error.message });
+    expect(preferences).toMatchObject({
+      expansions: { bravadoBeta: true, devilSatan: true },
+      hasPendingChanges: false,
+      saveError: error.message,
+    });
 
-    preferences.setGregalopeCE(true);
+    preferences.setExpansion("gregalopeCE", true);
     expect(yield* Queue.take(attempts)).toEqual({ gregalopeCE: true });
     yield* Queue.offer(outcomes, Effect.void);
     yield* Effect.yieldNow;
     expect(preferences.saveError).toBe(error.message);
-    preferences.setBravadoBeta(true);
+    preferences.setExpansion("bravadoBeta", true);
     expect(yield* Queue.take(attempts)).toEqual({ bravadoBeta: true });
     yield* Queue.offer(outcomes, Effect.void);
     yield* Effect.yieldNow;
     expect(preferences.saveError).toBe(error.message);
-    preferences.setDevilSatan(false);
+    preferences.setExpansion("devilSatan", false);
     expect(yield* Queue.take(attempts)).toEqual({ devilSatan: false });
     yield* Queue.offer(outcomes, Effect.void);
     yield* Effect.yieldNow;
@@ -179,12 +183,17 @@ it.effect("exposes startup load failure, clears pending writes, and reports late
     const loadError = new HuntStorageError({ operation: "load", cause: "Module unavailable" });
     const record = vi.fn();
     const preferences = new HuntPreferences(record, Deferred.await(opened));
-    preferences.setBravadoBeta(true);
+    preferences.setExpansion("bravadoBeta", true);
     const worker = yield* Effect.forkChild(preferences.run(), { startImmediately: true });
     expect(preferences.hasPendingChanges).toBe(true);
     yield* Deferred.fail(opened, loadError);
     yield* Fiber.join(worker);
-    expect(preferences).toMatchObject({ ready: true, bravadoBeta: true, hasPendingChanges: false, loadError: loadError.message });
+    expect(preferences).toMatchObject({
+      ready: true,
+      expansions: { bravadoBeta: true },
+      hasPendingChanges: false,
+      loadError: loadError.message,
+    });
     preferences.setOption("ccg");
     yield* Effect.yieldNow;
     expect(preferences.option).toBe("ccg");
@@ -210,18 +219,18 @@ it.effect("preserves mixed write interruptions without notifications or late sta
     const preferences = new HuntPreferences(record, Effect.succeed(store));
     const worker = yield* Effect.forkChild(preferences.run(), { startImmediately: true });
     preferences.setOption("ccg");
-    preferences.setDevilSatan(true);
+    preferences.setExpansion("devilSatan", true);
     yield* Deferred.await(started);
     yield* Deferred.failCause(result, Cause.combine(Cause.fail(error), Cause.interrupt(123)));
     const exit = yield* Fiber.await(worker);
     expect(Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)).toBe(true);
-    expect(preferences).toMatchObject({ option: "ccg", devilSatan: true, hasPendingChanges: false });
+    expect(preferences).toMatchObject({ option: "ccg", expansions: { devilSatan: true }, hasPendingChanges: false });
     expect(preferences.loadError).toBeUndefined();
     expect(preferences.saveError).toBeUndefined();
     expect(record).not.toHaveBeenCalled();
     yield* Deferred.succeed(result, undefined);
     yield* Fiber.interrupt(worker);
-    expect(preferences).toMatchObject({ option: "ccg", devilSatan: true, hasPendingChanges: false });
+    expect(preferences).toMatchObject({ option: "ccg", expansions: { devilSatan: true }, hasPendingChanges: false });
     expect(close).toHaveBeenCalledOnce();
   }),
 );
