@@ -121,11 +121,11 @@
 </main>
 
 {#snippet rules(value: string)}
-  {#each value.matchAll(/\*\*([^*]+)\*\*|\*([^*]+)\*|\[(?:reaction|story)\]|[^*\[]+|./gs) as match (match.index)}
+  {#each value.matchAll(/\*\*([^*]+)\*\*|\*([^*]+)\*|:(?:reaction|story):|[^*:]+|./gs) as match (match.index)}
     {@const [part, bold, italic] = match}
-    {#if part === "[reaction]"}
+    {#if part === ":reaction:"}
       <KdIcon i="reflex" label="reaction" />
-    {:else if part === "[story]"}
+    {:else if part === ":story:"}
       <KdIcon i="story" label="story event" />
     {:else if bold}
       <strong>{bold}</strong>

@@ -16,7 +16,7 @@
   {:else if segment.kind === "em"}
     <em>{segment.value}</em>
   {:else if segment.kind === "icon"}
-    <KdIcon i={segment.value} />
+    <KdIcon i={segment.value} {...segment.label} />
   {:else}
     {segment.value}
   {/if}

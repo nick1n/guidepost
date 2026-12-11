@@ -21,7 +21,8 @@ export function withTypographicQuotes(text: string) {
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-export type Run = { text: string; font: string; spacing: string; italic?: boolean };
+type IconLabel = NonNullable<Extract<InlineSegment, { kind: "icon" }>["label"]>;
+export type Run = { text: string; font: string; spacing: string; italic?: boolean; iconLabel?: IconLabel };
 type MeasuredRun = Run & { width: number };
 type Word = { runs: Run[]; width: number; space?: MeasuredRun };
 type BodyRow =
@@ -36,6 +37,25 @@ export function setFont(ctx: CanvasRenderingContext2D, { font, spacing }: Pick<R
   ctx.letterSpacing = spacing;
 }
 
+export function drawInlineIconLabel(ctx: CanvasRenderingContext2D, run: Run, x: number, y: number, color: string) {
+  const label = run.iconLabel;
+  if (!label) return;
+
+  const glyph = ctx.measureText(run.text);
+  const width = glyph.actualBoundingBoxLeft + glyph.actualBoundingBoxRight;
+  const height = glyph.actualBoundingBoxAscent + glyph.actualBoundingBoxDescent;
+  const centerX = x + (glyph.actualBoundingBoxRight - glyph.actualBoundingBoxLeft) / 2;
+  const centerY = y - glyph.actualBoundingBoxAscent + height / 2;
+  const numeric = "num" in label;
+  ctx.save();
+  ctx.font = `${height * 0.62}px Arial, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = color;
+  ctx.fillText(numeric ? String(label.num) : label.text, centerX, centerY - (numeric ? height * 0.12 : 0), width * 0.74);
+  ctx.restore();
+}
+
 function runWidth(ctx: CanvasRenderingContext2D, run: Run) {
   setFont(ctx, run);
   return ctx.measureText(run.text).width;
@@ -48,7 +68,8 @@ function inlineIconScale(name: KdIconName) {
 
 export function formatInlineRun(segment: InlineSegment, size: number, typeface: Card["typeface"], letterSpacing: number): Run {
   if (segment.kind === "icon") {
-    return { text: KD_ICONS[segment.value], font: `${size * inlineIconScale(segment.value)}px "KD Icons"`, spacing: "0px" };
+    const run = { text: KD_ICONS[segment.value], font: `${size * inlineIconScale(segment.value)}px "KD Icons"`, spacing: "0px" };
+    return segment.label ? { ...run, iconLabel: segment.label } : run;
   }
   const strong = segment.kind === "strong";
   const italic = segment.kind === "em";
@@ -245,7 +266,7 @@ function measureBodyRow(ctx: CanvasRenderingContext2D, row: WrappedRow): BodyRow
     const { runs: parts, space } = words[index];
     for (const run of index > start && space ? [space, ...parts] : parts) {
       const previous = runs.at(-1);
-      if (previous && previous.font === run.font && previous.spacing === run.spacing) {
+      if (previous && !previous.iconLabel && !run.iconLabel && previous.font === run.font && previous.spacing === run.spacing) {
         previous.text += run.text;
       } else {
         runs.push({ ...run });

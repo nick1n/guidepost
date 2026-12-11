@@ -11,7 +11,7 @@ await runBrowser(
     await evaluate(controls);
     assert(
       await evaluate(`${title}.value === "Analyze"
-        && document.querySelector("textarea").value.includes("reveal the top [deck-ai] card")
+        && document.querySelector("textarea").value.includes("reveal the top :deck-ai: card")
         && [...document.querySelectorAll("main select")].some(select => select.value === "Ability")`),
       "The editor opens with the Analyze ability",
     );
@@ -202,7 +202,7 @@ await runBrowser(
       await evaluate(`${template}.value === "crafting-recipe" && ${title}.value === "Dragon Slayer"
         && ${template}.selectedOptions[0].text === "Crafting recipe (Dragon Slayer)"
         && field("Body typeface", "select").value === "Amplitude"
-        && field("Subtitle").value === "[require] Paint required"
+        && field("Subtitle").value === ":require: Paint required"
         && field("Body", "textarea").value === "3x organ\\n5x iron"
         && field("Body background", "select").value === "beacon-shield"
         && ${fits}`),
@@ -253,14 +253,14 @@ await runBrowser(
         subtitleBadges.push(this.fillStyle);
         return arc.apply(this, args);
       };
-      setValue(field("Subtitle"), "[require] [activation] Blacksmith");
+      setValue(field("Subtitle"), ":require: :activation: Blacksmith");
     `);
     await frames();
     assert(
       await evaluate(`headerLines.some(line => line.text === ${JSON.stringify(KD_ICONS.require)})
         && headerLines.some(line => line.text === " Blacksmith")
         && headerLines.some(line => line.text === ${JSON.stringify(KD_ICONS.activation)})
-        && field("Subtitle").value === "[require] [activation] Blacksmith"
+        && field("Subtitle").value === ":require: :activation: Blacksmith"
         && subtitleBadges.length >= 2
         && subtitleBadges.every(color => color === "#000000")`),
       "The recipe subtitle paints black circles behind both icons and keeps the editable Markdown",
@@ -273,7 +273,7 @@ await runBrowser(
     for (const example of [
       {
         title: "Bone Blade",
-        subtitle: "[lantern] Bone Smith",
+        subtitle: ":lantern: Bone Smith",
         body: "1x bone",
         type: "Generic",
         background: "beacon-shield",
@@ -282,7 +282,7 @@ await runBrowser(
       },
       {
         title: "Cat Eye Circlet",
-        subtitle: "[lantern] Catarium",
+        subtitle: ":lantern: Catarium",
         body: "1x eye of cat",
         type: "Generic",
         background: "white-lion",
@@ -291,7 +291,7 @@ await runBrowser(
       },
       {
         title: "Oxidized Beacon Shield",
-        subtitle: "[require] Oxidation required",
+        subtitle: ":require: Oxidation required",
         body: "1x beacon shield\n2x iron\n1x hide",
         type: "Other",
         background: "beacon-shield",

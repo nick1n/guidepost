@@ -2,7 +2,8 @@
   import { clamp } from "#lib/helpers.ts";
 
   type Point = { x: number; y: number };
-  type TerrainSample = Point & { height: number };
+  type TerrainSample = Point & { id: number; height: number };
+  type ContourPoint = { position: string; neighbors: ContourPoint[]; visited: boolean };
   type Trail = { id: number; d: string; marker: string };
 
   const maxTrails = 7;
@@ -32,11 +33,11 @@
     const rows = 54;
     const stride = columns + 1;
     const interval = 0.065;
-    const contours = Array.from({ length: 23 }, (_, i) => ({ d: "", index: (i + 1) % 5 === 0 }));
+    const levels = Array.from({ length: 23 }, () => new Map<number, ContourPoint>());
     const samples = Array.from({ length: stride * (rows + 1) }, (_, i) => {
       const x = (i % stride) * 20 - 40;
       const y = Math.floor(i / stride) * 20 - 40;
-      return { x, y, height: elevation(x, y) };
+      return { id: i, x, y, height: elevation(x, y) };
     });
 
     for (let row = 0; row < rows; row++) {
@@ -44,32 +45,77 @@
         const i = row * stride + column;
         const [a, b, c, d] = [samples[i], samples[i + 1], samples[i + stride + 1], samples[i + stride]];
         // Triangles give each elevation an unambiguous crossing, including at saddles.
-        // Separate segments share endpoints, so no sorting or curve stitching is needed.
         addSegments(a, b, c);
         addSegments(a, c, d);
       }
     }
-    return contours.filter((contour) => contour.d);
+    const contours = { regular: "", index: "" };
+    for (const [i, points] of levels.entries()) {
+      contours[(i + 1) % 5 === 0 ? "index" : "regular"] += traceContours(points);
+    }
+    return contours;
 
     function addSegments(a: TerrainSample, b: TerrainSample, c: TerrainSample) {
       const first = Math.max(1, Math.floor(Math.min(a.height, b.height, c.height) / interval) + 1);
-      const last = Math.min(contours.length, Math.floor(Math.max(a.height, b.height, c.height) / interval));
+      const last = Math.min(levels.length, Math.floor(Math.max(a.height, b.height, c.height) / interval));
       for (let level = first; level <= last; level++) {
         const height = level * interval;
-        const ab = crossing(a, b, height);
-        const bc = crossing(b, c, height);
-        if (ab === undefined && bc === undefined) continue;
-        const ca = crossing(c, a, height);
-        // A crossing uses two edges, in the same order as the triangle's vertices.
-        contours[level - 1].d += ab === undefined ? `M${bc}L${ca}` : `M${ab}L${bc ?? ca}`;
+        const points = levels[level - 1];
+        const ab = crossing(a, b, height, points);
+        const bc = crossing(b, c, height, points);
+        const ca = crossing(c, a, height, points);
+        const start = ab ?? bc;
+        const end = ca ?? bc;
+        if (!start || !end) continue;
+        start.neighbors.push(end);
+        end.neighbors.push(start);
       }
+    }
+
+    function crossing(start: TerrainSample, end: TerrainSample, height: number, points: Map<number, ContourPoint>) {
+      if (start.height > height === end.height > height) return;
+      // Both triangles at a mesh edge share the same crossing, even when rounded coordinates coincide.
+      const edge = Math.min(start.id, end.id) * samples.length + Math.max(start.id, end.id);
+      let point = points.get(edge);
+      if (!point) {
+        const t = (height - start.height) / (end.height - start.height);
+        const position = coordinates(start.x + (end.x - start.x) * t, start.y + (end.y - start.y) * t);
+        point = { position, neighbors: [], visited: false };
+        points.set(edge, point);
+      }
+      return point;
     }
   }
 
-  function crossing(start: TerrainSample, end: TerrainSample, height: number) {
-    if (start.height > height === end.height > height) return;
-    const t = (height - start.height) / (end.height - start.height);
-    return coordinates(start.x + (end.x - start.x) * t, start.y + (end.y - start.y) * t);
+  function traceContours(points: Map<number, ContourPoint>) {
+    let d = "";
+    // Trace open lines from their endpoints, then close the remaining loops.
+    for (const point of points.values()) {
+      if (!point.visited && point.neighbors.length === 1) trace(point);
+    }
+    for (const point of points.values()) {
+      if (!point.visited) trace(point);
+    }
+    return d;
+
+    function trace(start: ContourPoint) {
+      // Additional coordinate pairs after M draw straight lines.
+      d += `M${start.position}`;
+      let previous: ContourPoint | undefined;
+      let point: ContourPoint | undefined = start;
+      while (point) {
+        point.visited = true;
+        const [first, second]: ContourPoint[] = point.neighbors;
+        const next: ContourPoint | undefined = first === previous ? second : first;
+        if (next === start) {
+          d += "Z";
+          return;
+        }
+        if (next) d += ` ${next.position}`;
+        previous = point;
+        point = next;
+      }
+    }
   }
 
   function createTerrain(random = Math.random) {
@@ -166,7 +212,6 @@
 
   const maskId = $props.id();
   let terrain = $state.raw<ReturnType<typeof createTerrain>>();
-  let contours = $derived(terrain?.contours ?? []);
   let trails = $state.raw<Trail[]>([]);
   let nextId = $state(0);
 
@@ -197,12 +242,11 @@
   });
 </script>
 
-{#if contours.length}
+{#if terrain}
   <div class="map" aria-hidden="true">
     <svg class="terrain" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false">
-      {#each contours as contour (contour.d)}
-        <path d={contour.d} class={["contour", contour.index && "index-contour"]} />
-      {/each}
+      <path d={terrain.contours.regular} class="contour" />
+      <path d={terrain.contours.index} class="contour index-contour" />
     </svg>
     <svg
       viewBox="0 0 1600 1000"
@@ -254,6 +298,7 @@
   }
 
   .contour {
+    stroke-linejoin: round;
     opacity: 0.5;
   }
 

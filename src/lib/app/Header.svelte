@@ -17,7 +17,7 @@
 
   h1 {
     font-weight: var(--font-bold);
-    font-size: 5rem;
+    font-size: var(--heading-font-size, 5rem);
     line-height: var(--line-height-none);
     font-family: var(--font-display);
     text-box: trim-both cap alphabetic;

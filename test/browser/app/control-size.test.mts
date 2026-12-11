@@ -1,4 +1,5 @@
 import { runBrowser } from "../support/harness.mts";
+import { saveButton, title } from "../support/reference-card.mts";
 
 await runBrowser(
   { name: "control-size", diagnostics: "document.body.innerText" },
@@ -36,13 +37,11 @@ await runBrowser(
         await evaluate("if(document.querySelector('dialog[data-swipe-ignore]').open)document.querySelector('[data-menu-trigger]').click()");
         await waitFor("!document.querySelector('dialog[data-swipe-ignore]').open");
         await evaluate("document.querySelector('a[href*=\"/kdm/edit\"]').click()");
-        await waitFor(
-          "document.querySelector('main header button')?.disabled === false && document.title.startsWith('Reference Card Editor')",
-        );
+        await waitFor(`${saveButton}?.disabled === false && document.title.startsWith('Reference Card Editor')`);
         assert(
           await evaluate(
-            `['main header button', 'main select', 'main input[type="text"]'].every(selector =>
-              getComputedStyle(document.querySelector(selector)).minBlockSize === '${size}px')`,
+            `[...document.querySelectorAll('main header button, main header input'), document.querySelector('main select'), ${title}]
+              .every(control => getComputedStyle(control).minBlockSize === '${size}px')`,
           ),
           `${width}px ${label}: editor buttons, selects and inputs follow the setting`,
         );

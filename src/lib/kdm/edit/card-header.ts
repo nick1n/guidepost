@@ -11,7 +11,7 @@ import {
   ribbonWidth,
   strainWatermark,
 } from "./card-geometry";
-import { formatInlineRun, headingFont, setFont, withTypographicQuotes, type Run } from "./body-layout";
+import { drawInlineIconLabel, formatInlineRun, headingFont, setFont, withTypographicQuotes, type Run } from "./body-layout";
 
 const injuryIcons: Partial<Record<Ribbon, KdIconName>> = {
   "Injury Head": "hit-head",
@@ -291,8 +291,12 @@ function drawHeaderText(ctx: CanvasRenderingContext2D, line: HeaderTextLine, out
     let left = positioned ? 0 : x;
     for (const run of runs) {
       setFont(ctx, run);
-      if (run.badge) draw.call(ctx, run.text, left + run.badge.xOffset, run.badge.centerY + run.badge.yOffset);
-      else if (positioned) draw.call(ctx, run.text, left, y);
+      if (run.badge) {
+        const glyphX = left + run.badge.xOffset;
+        const glyphY = run.badge.centerY + run.badge.yOffset;
+        draw.call(ctx, run.text, glyphX, glyphY);
+        if (draw === ctx.fillText) drawInlineIconLabel(ctx, run, glyphX, glyphY, "#000");
+      } else if (positioned) draw.call(ctx, run.text, left, y);
       else draw.call(ctx, run.text, left, y, maxWidth);
       left += run.width;
     }

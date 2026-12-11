@@ -1,7 +1,7 @@
 export const template = 'document.querySelector("select:has(option[value=analyze])")';
 export const title = "document.querySelector('input[maxlength=\"90\"]')";
 export const dialog = 'document.querySelector("dialog[open]")';
-export const saveButton = 'document.querySelector("main header button")';
+export const saveButton = 'document.querySelector("main header .save-button")';
 export const fits = '!document.querySelector(".status").textContent.trim()';
 
 export const controls = `

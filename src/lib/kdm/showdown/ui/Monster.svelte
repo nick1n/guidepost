@@ -125,7 +125,7 @@
   const bloodthirsty = "Mood - Bloodthirsty";
   const enraged = "Mood - Enraged";
   const actions = [
-    { name: "Intimidate - [star] brain damage", mood: false },
+    { name: "Intimidate - :star: brain damage", mood: false },
     { name: "Mood - Alert", mood: true },
     { name: bloodthirsty, mood: true },
     { name: enraged, mood: true },

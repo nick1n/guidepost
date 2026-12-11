@@ -14,7 +14,7 @@ const knockedDown = {
   type: "Custom",
   title: "Knocked Down",
   content:
-    "Turn your miniature on its side.\n---\nYou may only spend survival to dodge (remaining knocked down), and cannot spend [activation] activation or [movement] movement.",
+    "Turn your miniature on its side.\n---\nYou may only spend survival to dodge (remaining knocked down), and cannot spend :activation: activation or :movement: movement.",
   background: "Injury",
   invertBody: true,
 } satisfies CardTemplate;
@@ -25,7 +25,7 @@ const cardTemplates = {
     title: "Analyze",
     subtitle: "understanding epiphany",
     content:
-      "At the start of the survivors' turn, if you are standing and adjacent to the monster, reveal the top [deck-ai] card, then place it back on top of the deck.",
+      "At the start of the survivors' turn, if you are standing and adjacent to the monster, reveal the top :deck-ai: card, then place it back on top of the deck.",
     footer: "- Start of the Survivors' Turn -",
     bodySizeStep: "Large",
     edgeRules: true,
@@ -35,7 +35,7 @@ const cardTemplates = {
     type: "Require",
     layout: "crafting-recipe",
     title: "Dragon Slayer",
-    subtitle: "[require] Paint required",
+    subtitle: ":require: Paint required",
     content: "3x organ\n5x iron",
     bodyColor: "#000000",
     alignment: "left",

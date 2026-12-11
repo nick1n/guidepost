@@ -36,13 +36,13 @@
 </script>
 
 <script lang="ts">
-  import { resolve } from "$app/paths";
+  import Header from "#lib/app/Header.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
+  import CopyField from "#lib/components/ui/CopyField.svelte";
 
   let query = $state("");
   let iconLabel = $state("10");
   let iconNum = $derived(/^\d{1,2}$/.test(iconLabel) ? Number(iconLabel) : undefined);
-  let copiedIcon = $state<string | null>(null);
   let visibleGroups = $derived.by(() => {
     const normalizedQuery = query.trim().toLowerCase();
     if (!normalizedQuery) return iconGroups;
@@ -51,12 +51,6 @@
       .map((group) => ({ ...group, icons: group.icons.filter((icon) => icon.includes(normalizedQuery)) }))
       .filter((group) => group.icons.length);
   });
-
-  async function copyIcon(icon: string) {
-    await navigator.clipboard.writeText(icon);
-    copiedIcon = icon;
-    window.setTimeout(() => (copiedIcon = null), 2_000);
-  }
 
   function oninput(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -68,28 +62,37 @@
   }
 </script>
 
+{#snippet iconCopyField(icon: KdIconName, label = "")}
+  {@const name = label ? `${icon} ${label}` : icon}
+  {@const shortcode = label ? `${icon}-${label.toLowerCase()}` : icon}
+  <span class="glyph-watermark" aria-hidden="true">{KD_ICONS[icon]}</span>
+  <CopyField
+    text={`:${shortcode}:`}
+    label={`${name} shortcode`}
+    copyLabel={`Copy ${name} shortcode`}
+    successMessage="Icon shortcode copied."
+    feedbackDuration={2_000}
+  />
+{/snippet}
+
 <svelte:head>
   <title>Guidepost | KD Icons font test</title>
   <meta name="description" content="A reference for the named KD Icons font glyphs." />
 </svelte:head>
 
 <main>
-  <a href={resolve("/")}>Back to Guidepost</a>
+  <Header title="KD Icons" subtitle={`${iconCount} named icons, grouped and listed.`} />
 
-  <header>
-    <h1>KD Icons</h1>
-    <p>{iconCount} named icons, grouped and listed alphabetically.</p>
-    <label class="filter">
-      <span>Filter icons</span>
-      <input bind:value={query} type="search" placeholder="Search by name" />
-    </label>
-  </header>
+  <label class="filter">
+    <span>Filter icons</span>
+    <input bind:value={query} type="search" placeholder="Search by name" />
+  </label>
 
   <section aria-labelledby="icon-labels">
     <h2 id="icon-labels">Icon labels</h2>
     <p>Add up to two letters or numbers on top of the armor and deck icons.</p>
     <label class="label-input">
-      <span>Icon label</span>
+      <span>Custom Icon</span>
       <input value={iconLabel} {oninput} type="text" maxlength="2" inputmode="text" pattern={"[A-Za-z0-9]{0,2}"} />
     </label>
     <ul class="label-previews">
@@ -102,7 +105,7 @@
             label={`${icon} ${iconLabel || "without a label"}`}
             class="label-preview"
           />
-          <code>{icon}</code>
+          {@render iconCopyField(icon, iconLabel)}
         </li>
       {/each}
     </ul>
@@ -116,7 +119,7 @@
           {#each deckLabels as text (text)}
             <li>
               <KdIcon i="deck" {text} label={`deck ${text}`} />
-              <code>deck {text}</code>
+              {@render iconCopyField("deck", text)}
             </li>
           {/each}
         </ul>
@@ -125,9 +128,7 @@
         {#each icons as i (i)}
           <li>
             <KdIcon {i} label={i} />
-            <code>{i}</code>
-            <span>{KD_ICONS[i]}</span>
-            <button type="button" onclick={() => copyIcon(i)}>{copiedIcon === i ? "Copied" : "Copy"}</button>
+            {@render iconCopyField(i)}
           </li>
         {/each}
       </ul>
@@ -141,21 +142,8 @@
   main {
     max-inline-size: 72rem;
     margin-inline: auto;
-    padding: 1rem;
-  }
-
-  a {
-    display: inline-block;
-    margin-block-end: 2rem;
-    color: var(--muted-foreground);
-
-    &:is(:hover, :focus-visible) {
-      color: var(--accent);
-    }
-  }
-
-  header {
-    margin-block-end: 2rem;
+    padding-inline: 1rem;
+    padding-block-end: 1rem;
   }
 
   section {
@@ -201,27 +189,19 @@
     margin-block: 2rem;
   }
 
-  h1 {
-    font-weight: var(--font-bold);
-    font-size: clamp(2rem, 8vw, 4rem);
-    line-height: var(--line-height-none);
-    font-family: var(--font-display);
-    letter-spacing: var(--letter-spacing-tight);
-  }
-
-  p,
-  li > span {
+  p {
     color: var(--muted-foreground);
   }
 
   ul {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
     gap: 0.5rem;
   }
 
   .label-previews {
-    grid-template-columns: repeat(2, minmax(8rem, 12rem));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+    max-inline-size: 24.5rem;
   }
 
   .deck-labels {
@@ -229,21 +209,22 @@
   }
 
   .label-previews :global(.label-preview) {
-    min-block-size: 5rem;
+    margin-block: 0.625rem;
     font-size: 5rem;
   }
 
   li {
     display: grid;
-    grid-template-columns: 1fr auto;
-    padding: 0.75rem;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.5rem;
+    gap: 0.5rem;
     border: var(--border-width) solid var(--color-divider);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-card);
     background: var(--panel);
   }
 
   li :global(.kd-icon) {
-    grid-column: 1 / -1;
     justify-self: center;
     min-block-size: 3rem;
     color: var(--foreground);
@@ -255,16 +236,11 @@
     font-size: 11rem;
   }
 
-  code {
-    grid-column: 1 / -1;
-    overflow-wrap: anywhere;
-  }
-
-  li button {
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.25rem;
-    background: var(--card);
-    color: var(--foreground);
-    font-weight: var(--font-bold);
+  .glyph-watermark {
+    position: absolute;
+    inset-block-start: 0.5rem;
+    inset-inline-start: 0.75rem;
+    font-family: monospace;
+    opacity: 0.25;
   }
 </style>

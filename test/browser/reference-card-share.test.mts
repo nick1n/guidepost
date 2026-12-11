@@ -1,0 +1,215 @@
+import { runBrowser } from "./support/harness.mts";
+import { controls, saveButton, title } from "./support/reference-card.mts";
+
+const shareInput = "document.querySelector('main header input[aria-label=\"Share link\"][readonly]')";
+const copyButton = "document.querySelector('button[aria-label=\"Copy share link\"]')";
+const iconCopyButton = "document.querySelector('button[aria-label=\"Copy activation shortcode\"]')";
+const canUnload = 'window.dispatchEvent(new Event("beforeunload", { cancelable: true }))';
+
+const copyFieldStyle = (selector: string) => `(() => {
+  const button = ${selector};
+  const style = getComputedStyle(button);
+  const field = getComputedStyle(button.previousElementSibling);
+  return JSON.stringify([style.width, style.height, style.padding, style.borderInlineStartWidth, field.borderStartEndRadius,
+    getComputedStyle(button.firstElementChild).maskImage]);
+})()`;
+
+await runBrowser(
+  { name: "reference-card-share", diagnostics: "document.body.innerText" },
+  async ({ base, send, evaluate, waitFor, viewport, key, frames, settle, assert, saveScreenshot }) => {
+    const editor = new URL("/kdm/edit/", base);
+    await viewport(1280);
+    await send("Page.navigate", { url: editor.href });
+    await waitFor(`${saveButton}?.disabled === false && ${copyButton}?.disabled === false`);
+    assert(
+      await evaluate(`(() => {
+        const save = ${saveButton}.getBoundingClientRect();
+        const card = document.querySelector("canvas").getBoundingClientRect();
+        return save.bottom < card.top && Math.abs(save.right - card.right) < 1;
+      })()`),
+      "The toolbar sits above the desktop card and aligns with its right edge",
+    );
+    await saveScreenshot("desktop.png");
+
+    await settle(".copy-field");
+    const restingBorder = await evaluate<string>(`getComputedStyle(${shareInput}).borderInlineEndColor`);
+    const copyCenter = await evaluate<{ x: number; y: number }>(`(() => {
+      const rect = ${copyButton}.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    })()`);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...copyCenter });
+    await settle(".copy-field");
+    assert(
+      await evaluate(`(() => {
+        const field = getComputedStyle(${shareInput});
+        const button = getComputedStyle(${copyButton});
+        return field.borderInlineEndColor === button.borderBlockStartColor &&
+          field.borderInlineEndColor !== ${JSON.stringify(restingBorder)} &&
+          field.borderBlockStartColor === ${JSON.stringify(restingBorder)};
+      })()`),
+      "Hovering Copy highlights the shared edge and the button outline",
+    );
+    await saveScreenshot("desktop-hover.png");
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+
+    await evaluate('document.querySelectorAll("details.editor-accordion").forEach(section => section.open = true)');
+    await frames();
+    await evaluate('scrollTo({ top: 240, behavior: "instant" })');
+    await frames();
+    const stickyTop = await evaluate<number>(`${saveButton}.getBoundingClientRect().top`);
+    const previewTop = await evaluate<number>('document.querySelector("canvas").getBoundingClientRect().top');
+    await evaluate('scrollTo({ top: 440, behavior: "instant" })');
+    await frames();
+    assert(
+      await evaluate(`scrollY > 240 && ${saveButton}.getBoundingClientRect().top === ${stickyTop} &&
+        document.querySelector("canvas").getBoundingClientRect().top === ${previewTop}`),
+      "The toolbar and card stay pinned while the edit form scrolls",
+    );
+    await saveScreenshot("sticky-desktop.png");
+    await evaluate(`document.querySelectorAll("details.editor-accordion").forEach(section => section.open = false);
+      scrollTo({ top: 0, behavior: "instant" });`);
+
+    await viewport(320, 844);
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    await frames();
+    assert(
+      await evaluate(`(() => {
+        const share = ${shareInput}.getBoundingClientRect();
+        const copy = ${copyButton}.getBoundingClientRect();
+        const save = ${saveButton}.getBoundingClientRect();
+        return document.documentElement.scrollWidth === innerWidth &&
+          Math.abs(share.right - copy.left) < 1 && copy.right < save.left &&
+          Math.abs(copy.y - save.y) < 1 && share.width >= 96 &&
+          getComputedStyle(${copyButton}.firstElementChild).maskImage !== "none";
+      })()`),
+      "The attached copy icon and link field fit to the left of Save PNG at 320px",
+    );
+    await saveScreenshot("mobile.png");
+    const editorCopyStyle = await evaluate<string>(copyFieldStyle(copyButton));
+
+    await evaluate(controls);
+    const initialLink = await evaluate<string>(`${shareInput}.value`);
+    await evaluate('setSelect("Text alignment", "left")');
+    await waitFor(`new URL(${shareInput}.value).hash.split("/")[0].length === 3`);
+    assert(await evaluate(`${shareInput}.value !== ${JSON.stringify(initialLink)}`), "Changing text alignment adds one prefix character");
+    await evaluate('setSelect("Text alignment", "balanced")');
+    await waitFor(`${shareInput}.value === ${JSON.stringify(initialLink)}`);
+    await evaluate('setSelect("Card type", "Disorder")');
+    await waitFor(`new URL(${shareInput}.value).hash.startsWith("#a@B/")`);
+    assert(
+      await evaluate(`${shareInput}.value !== ${JSON.stringify(initialLink)}`),
+      "Changing card type shares the whole header in two characters",
+    );
+    await evaluate('setSelect("Card type", "Ability")');
+    await waitFor(`${shareInput}.value === ${JSON.stringify(initialLink)}`);
+    const sharedTitle = JSON.stringify("Share this card / + #");
+    await evaluate(`setValue(field("Title"), ${sharedTitle})`);
+    await frames();
+    await waitFor(`${canUnload} && ${shareInput}.value !== ${JSON.stringify(initialLink)}`);
+    const titleLink = new URL(await evaluate<string>(`${shareInput}.value`));
+    assert(
+      titleLink.origin === editor.origin &&
+        titleLink.pathname === editor.pathname &&
+        titleLink.hash.startsWith("#a/Share+this+card+%2F+%2B+%23/") &&
+        titleLink.hash.includes(":deck-ai:"),
+      "Share links escape field delimiters and keep icon shortcodes literal",
+    );
+    await evaluate('setValue(field("Vertical offset (px)"), 2)');
+    await waitFor(`new URL(${shareInput}.value).hash.startsWith("#aq/")`);
+    const shared = new URL(await evaluate<string>(`${shareInput}.value`));
+    await send("Browser.grantPermissions", { origin: editor.origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
+    await evaluate(`${shareInput}.focus()`);
+    await key("Tab");
+    assert(await evaluate(`document.activeElement === ${copyButton}`), "The share field leads to Copy in the keyboard order");
+    await key("Enter");
+    await waitFor('document.querySelector("header [role=status]").textContent === "Share link copied."');
+    assert((await evaluate("navigator.clipboard.readText()")) === shared.href, "Copy writes the current share URL to the clipboard");
+    await saveScreenshot("copied-mobile.png");
+
+    await evaluate('setValue(field("Title"), "My local draft")');
+    await frames();
+    await waitFor(canUnload);
+    await send("Page.navigate", { url: shared.href });
+    await waitFor(`${title}?.value === ${sharedTitle} && ${saveButton}?.disabled === false`);
+    await evaluate(controls);
+    assert(
+      await evaluate(`${canUnload} && field("Vertical offset (px)").value === "2"`),
+      "Opening a share link restores the card and its exact offset",
+    );
+    await evaluate("window.beforeShareReload = true");
+    await send("Page.reload");
+    await waitFor(`!window.beforeShareReload && ${title}?.value === ${sharedTitle} && ${saveButton}?.disabled === false`);
+    await evaluate(controls);
+    await evaluate("window.confirm = () => true");
+    await evaluate('setValue(field("Title"), "Temporary edit")');
+    await waitFor(`${shareInput}.value !== ${JSON.stringify(shared.href)}`);
+    await send("Page.navigate", { url: editor.href + "#invalid-link" });
+    await waitFor(`${title}?.value === "My local draft"`);
+    assert(
+      await evaluate('document.querySelector("header [role=alert]")?.textContent === "This share link could not be opened."'),
+      "An invalid fragment keeps the saved draft and explains the failure",
+    );
+
+    await send("Page.navigate", { url: new URL("/test/font/", base).href });
+    await waitFor(`${iconCopyButton} && !${iconCopyButton}.disabled`);
+    await evaluate(`document.querySelector('input[type="search"]').value = 'activation';
+      document.querySelector('input[type="search"]').dispatchEvent(new Event('input', { bubbles: true }));`);
+    await waitFor('document.querySelectorAll("main .copy-button").length === 3');
+    assert((await evaluate(copyFieldStyle(iconCopyButton))) === editorCopyStyle, "The font page uses the editor’s joined copy field");
+    assert(
+      await evaluate(`(() => {
+        const button = ${iconCopyButton};
+        const field = button.previousElementSibling;
+        const watermark = button.closest("li").querySelector(".glyph-watermark");
+        return field.readOnly && field.value === ":activation:" && watermark.textContent === "q" &&
+          Number(getComputedStyle(watermark).opacity) < 0.35 && document.documentElement.scrollWidth === innerWidth;
+      })()`),
+      "The icon tile shows its shortcode in the field and its raw character as a faint watermark",
+    );
+    await saveScreenshot("font-mobile.png");
+    await evaluate(`${iconCopyButton}.previousElementSibling.focus()`);
+    await key("Tab");
+    assert(await evaluate(`document.activeElement === ${iconCopyButton}`), "The shortcode field leads to its copy button");
+    await key("Enter");
+    await waitFor(`${iconCopyButton}.nextElementSibling?.textContent === "Icon shortcode copied."`);
+    assert((await evaluate("navigator.clipboard.readText()")) === ":activation:", "Copy on the font page includes both colons");
+    await saveScreenshot("font-copied-mobile.png");
+    await evaluate(`const custom = document.querySelector(".label-input input");
+      custom.value = "a7";
+      custom.dispatchEvent(new Event("input", { bubbles: true }));`);
+    await waitFor('document.querySelector(\'input[aria-label="armor A7 shortcode"]\')?.value === ":armor-a7:"');
+    const customDeckCopy = "document.querySelector('button[aria-label=\"Copy deck A7 shortcode\"]')";
+    assert(
+      await evaluate(`${customDeckCopy}.previousElementSibling.value === ":deck-a7:"`),
+      "The custom armor and deck fields track the entered label",
+    );
+    await evaluate(`${customDeckCopy}.focus()`);
+    await key("Enter");
+    await waitFor(`${customDeckCopy}.nextElementSibling?.textContent === "Icon shortcode copied."`);
+    assert((await evaluate("navigator.clipboard.readText()")) === ":deck-a7:", "Copy on a custom icon includes its label");
+    await viewport(1280);
+    await evaluate(`const filter = document.querySelector('input[type="search"]');
+      filter.value = "";
+      filter.dispatchEvent(new Event("input", { bubbles: true }));
+      scrollTo({top: 0, behavior: "instant"});`);
+    await frames();
+    await saveScreenshot("font-desktop.png");
+
+    await send("Page.navigate", { url: shared.href });
+    await waitFor(`${saveButton}?.disabled === false`);
+    await evaluate(controls);
+    await evaluate(`(() => {
+      const ctx = document.querySelector("canvas").getContext("2d");
+      const fillText = ctx.fillText;
+      window.drawnIconLabels = new Set();
+      ctx.fillText = function(text, ...args) {
+        if (this.textAlign === "center") drawnIconLabels.add(text);
+        fillText.call(this, text, ...args);
+      };
+      setValue(field("Subtitle"), ":deck-a7:");
+      setValue(field("Body", "textarea"), ":armor-10:");
+    })()`);
+    await waitFor('drawnIconLabels.has("A7") && drawnIconLabels.has("10")');
+    await saveScreenshot("custom-icons-on-card.png");
+  },
+);

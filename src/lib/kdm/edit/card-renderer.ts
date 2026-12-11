@@ -12,6 +12,7 @@ import {
 } from "./card-geometry";
 import {
   chooseLineEnds,
+  drawInlineIconLabel,
   headingFont,
   positionBody,
   setFont,
@@ -180,6 +181,7 @@ function drawBody(
           setFont(ctx, run);
           if (isFill) ctx.fillStyle = run.italic ? italicFill : textFill;
           drawText.call(ctx, run.text, run.x, row.y);
+          if (isFill) drawInlineIconLabel(ctx, run, run.x, row.y, lightText ? "#000" : "#fff");
         }
       }
     } else if (row.kind === "rule" || (row.kind === "edge" && card.edgeRules)) {

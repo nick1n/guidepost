@@ -84,11 +84,6 @@
 </figure>
 
 <style>
-  figure {
-    justify-self: center;
-    inline-size: min(100%, 42rem);
-  }
-
   canvas {
     display: block;
     aspect-ratio: 1;
@@ -177,14 +172,5 @@
 
   .status-warning {
     color: var(--red-2);
-  }
-
-  @media (min-width: 58rem) {
-    figure {
-      position: sticky;
-      grid-row: 1;
-      grid-column: 2;
-      inset-block-start: 1rem;
-    }
   }
 </style>

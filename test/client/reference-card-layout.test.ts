@@ -49,11 +49,11 @@ describe("reference card layout", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
     const card = cardFromTemplate("crafting-recipe");
-    const icons = layoutCard(context, { ...card, subtitle: "[require]".repeat(9) }, atlas);
+    const icons = layoutCard(context, { ...card, subtitle: ":require:".repeat(9) }, atlas);
     expect(icons.header.subtitle.runs.map(({ text }) => text)).toEqual(Array(9).fill(KD_ICONS.require));
     expect(icons.diagnostics.subtitleOverflow).toBe(false);
 
-    const styled = layoutCard(context, { ...card, subtitle: "[require] **Blacksmith** *required* [unknown]" }, atlas);
+    const styled = layoutCard(context, { ...card, subtitle: ":require: **Blacksmith** *required* :unknown:" }, atlas);
     expect(styled.header.subtitle.runs).toEqual([
       expect.objectContaining({ text: KD_ICONS.require, font: expect.stringContaining("KD Icons") }),
       expect.objectContaining({ text: " " }),
@@ -61,7 +61,7 @@ describe("reference card layout", () => {
       expect.objectContaining({ text: " " }),
       expect.objectContaining({ text: "required", italic: true }),
       expect.objectContaining({ text: " " }),
-      expect.objectContaining({ text: "[unknown]" }),
+      expect.objectContaining({ text: ":unknown:" }),
     ]);
   });
 

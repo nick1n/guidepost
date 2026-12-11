@@ -1,0 +1,260 @@
+<script lang="ts">
+  import Button from "#lib/components/ui/Button.svelte";
+  import { beforeNavigate } from "$app/navigation";
+  import { getActions } from "#lib/app/actions.ts";
+  import BackToTop from "#lib/components/BackToTop.svelte";
+  import CopyField from "#lib/components/ui/CopyField.svelte";
+  import Modal from "#lib/components/ui/Modal.svelte";
+  import { onMount } from "svelte";
+  import { on } from "svelte/events";
+  import type { Card } from "#lib/kdm/edit/card-model.ts";
+  import { encodeCardShare, encodeCardSharePrefix } from "#lib/kdm/edit/share-link.ts";
+  import { createBackgroundEditor } from "#lib/kdm/edit/ui/background-editor.svelte.ts";
+  import CardFields from "#lib/kdm/edit/ui/CardFields.svelte";
+  import CardFileActions from "#lib/kdm/edit/ui/CardFileActions.svelte";
+  import CardPreview, { type PreviewStatus } from "#lib/kdm/edit/ui/CardPreview.svelte";
+  import { createCardPreview } from "#lib/kdm/edit/ui/card-preview.svelte.ts";
+  import { createEditorStore } from "#lib/kdm/edit/state/editor-store.svelte.ts";
+
+  let { sharedCard, invalidShare }: { sharedCard: Card | undefined; invalidShare: boolean } = $props();
+  const actions = getActions();
+  const draft = createEditorStore(actions, (): void => {
+    backgroundEditor.remove();
+  });
+  const card = $derived(draft.card);
+  const preview = createCardPreview(actions, () => card);
+  const backgroundEditor = createBackgroundEditor(
+    () => card,
+    () => preview.metrics?.backgroundHeight,
+    actions,
+    draft.clearRetainedImage,
+  );
+  let recoveryConfirmation: Modal;
+  let pendingRecovery = $state<"retry" | "reset">("retry");
+  let fileError = $state("");
+  let editorUrl = $state("");
+  let failedShareLink = $state<string>();
+  const sharePrefix = $derived(draft.ready ? encodeCardSharePrefix(card) : "");
+  const shareLink = $derived(editorUrl && sharePrefix ? `${editorUrl}#${encodeCardShare(card, sharePrefix)}` : "");
+  const id = $props.id();
+  const shareHelpId = `${id}-share-help`;
+  const copyErrorMessage = "Could not copy the link. Select it to copy manually.";
+
+  const loadingMessage = $derived.by(() => {
+    if (draft.loadRecovery || preview.assetError || preview.recipeError) return "";
+    if (draft.ready && preview.loadingRecipeArtwork) return "Loading recipe background…";
+    if (!draft.ready || !preview.artworkReady) return "Loading card editor…";
+    if (card.background === "Custom" && draft.restoringImage) return "Restoring background image…";
+    return "";
+  });
+
+  const previewWarning = $derived.by(() => {
+    const metrics = preview.metrics;
+    if (!draft.ready || !preview.artworkReady || !metrics) return "";
+    if (metrics.titleOverflow && metrics.subtitleOverflow) return "Shorten the title and subtitle to fit the header at full size.";
+    if (metrics.titleOverflow) return "Shorten the title to fit the header at full size.";
+    if (metrics.subtitleOverflow) return "Shorten the subtitle to fit the header at full size.";
+    if (metrics.footerOverflow) return "Shorten the footer text to fit it on the card.";
+    if (!metrics.fits) return "Shorten the body content to fit it on the card.";
+    if (metrics.bodyOverlap) return "Increase the line height to keep the body text from overlapping.";
+    if (metrics.bodyClipped) return "Adjust the body typography to keep the body text inside the card.";
+    return "";
+  });
+
+  const status = $derived.by<PreviewStatus | undefined>(() => {
+    if (draft.loadRecovery) {
+      return {
+        message: draft.error,
+        warning: true,
+        action: { label: draft.loadRecovery === "reset" ? "Reset card draft" : "Retry loading", onclick: requestDraftRecovery },
+      };
+    }
+    if (draft.error) {
+      return {
+        message: draft.error,
+        warning: true,
+        action: draft.canRetry ? { label: "Retry", ariaLabel: "Retry draft save", onclick: draft.retry } : undefined,
+      };
+    }
+    if (preview.assetError) {
+      return {
+        message: preview.assetError,
+        warning: true,
+        action: { label: "Retry", ariaLabel: "Retry preview assets", onclick: preview.retryAssets },
+      };
+    }
+    if (preview.recipeError) {
+      return {
+        message: preview.recipeError,
+        warning: true,
+        action: { label: "Retry", ariaLabel: "Retry recipe backgrounds", onclick: preview.retryRecipeArtwork },
+      };
+    }
+    if (preview.exportError) return { message: preview.exportError, warning: true };
+    if (card.background === "Custom" && draft.imageError && !draft.restoringImage) {
+      return {
+        message: "Could not restore the background image.",
+        warning: true,
+        action: { label: "Retry", ariaLabel: "Retry background image", onclick: draft.retryImage },
+      };
+    }
+    if (previewWarning) return { message: previewWarning, warning: true };
+    if (loadingMessage) return { message: loadingMessage };
+    if (backgroundEditor.canAdjust) return { message: "Drag to move the image. Scroll to zoom." };
+  });
+
+  onMount(() => {
+    editorUrl = `${window.location.origin}${window.location.pathname}`;
+    draft.start(sharedCard);
+    const stopPreview = preview.start();
+    return () => {
+      draft.dispose();
+      backgroundEditor.remove();
+      stopPreview();
+    };
+  });
+
+  function onbeforeunload(event: BeforeUnloadEvent) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+
+  // Register the unload prompt while a write is active or the current card has unsaved edits.
+  $effect(() => {
+    if (draft.shouldWarnBeforeUnload) return on(window, "beforeunload", onbeforeunload);
+  });
+
+  beforeNavigate(({ from, to, willUnload, cancel }) => {
+    if (willUnload || !draft.hasBlockedEdits) return;
+    if (from?.url.pathname === to?.url.pathname && (!sharedCard || from?.url.hash === to?.url.hash)) return;
+    if (!window.confirm("Leave the card editor? Your unsaved edits will be lost.")) cancel();
+  });
+
+  function requestDraftRecovery() {
+    const recovery = draft.loadRecovery;
+    if (!recovery) return;
+    if (recovery === "retry" && !draft.hasUnsavedStartupEdits()) {
+      draft.start();
+      return;
+    }
+    pendingRecovery = recovery;
+    recoveryConfirmation.show();
+  }
+
+  function confirmDraftRecovery() {
+    if (pendingRecovery === "reset") draft.resetUnreadable();
+    else draft.start();
+  }
+</script>
+
+<CardFileActions {draft} onerror={(message) => (fileError = message)} />
+
+<div class="workspace">
+  <div class="preview-column">
+    <header class="card-actions">
+      <CopyField
+        text={shareLink}
+        label="Share link"
+        copyLabel="Copy share link"
+        describedBy={card.background === "Custom" ? shareHelpId : undefined}
+        successMessage="Share link copied."
+        errorMessage={copyErrorMessage}
+        bind:failedText={failedShareLink}
+      />
+      <Button
+        variant="primary"
+        class="save-button"
+        onclick={preview.savePng}
+        disabled={!draft.ready || !preview.canSave}
+        aria-busy={preview.exporting}
+      >
+        <span class="control-icon i-material-symbols:download" aria-hidden="true"></span>
+        Save PNG
+      </Button>
+      {#if failedShareLink === shareLink}<p role="alert">{copyErrorMessage}</p>{/if}
+      {#if card.background === "Custom"}<p id={shareHelpId}>Share links use Paper for custom backgrounds.</p>{/if}
+      {#if sharedCard}<p>Shared cards open as temporary copies.</p>{/if}
+      {#if invalidShare}<p role="alert">This share link could not be opened.</p>{/if}
+    </header>
+    <CardPreview {card} {preview} {status} {fileError} {backgroundEditor} loading={!!loadingMessage} />
+  </div>
+  <CardFields {draft} {backgroundEditor} preview={preview.metrics} oninteract={preview.preloadRecipeArtwork} />
+</div>
+
+<BackToTop viewportThreshold={0.5} />
+
+<Modal
+  bind:this={recoveryConfirmation}
+  title={pendingRecovery === "reset" ? "Reset card draft?" : "Load saved draft?"}
+  description={pendingRecovery === "reset"
+    ? "This deletes the unreadable saved draft and replaces your current card with the starter card. Export it first to keep your edits."
+    : "If the saved draft loads, it will replace your current unsaved edits. Export the current card first to keep them."}
+  confirmLabel={pendingRecovery === "reset" ? "Reset card draft" : "Load saved draft"}
+  variant={pendingRecovery === "reset" ? "destructive" : "primary"}
+  onconfirm={confirmDraftRecovery}
+/>
+
+<style>
+  .card-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    max-inline-size: 36rem;
+    margin-inline-start: auto;
+    margin-block-end: 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .card-actions p {
+    grid-column: 1 / -1;
+    color: var(--muted-foreground);
+    font-size: var(--text-sm);
+  }
+
+  .card-actions :global(.save-button) {
+    --control-primary-foreground: var(--contrast-foreground);
+
+    display: inline-flex;
+    align-items: center;
+    padding-inline: 0.5rem;
+    gap: 0.5rem;
+  }
+
+  :global(.save-button) .control-icon {
+    display: none;
+  }
+
+  .workspace {
+    display: grid;
+    align-items: start;
+    gap: 1.25rem;
+  }
+
+  .preview-column {
+    justify-self: center;
+    inline-size: min(100%, 42rem);
+  }
+
+  @media (min-width: 30rem) {
+    .card-actions :global(.save-button) {
+      padding-inline: 1rem;
+    }
+
+    :global(.save-button) .control-icon {
+      display: inline-block;
+    }
+  }
+
+  @media (min-width: 58rem) {
+    .workspace {
+      grid-template-columns: minmax(23rem, 5fr) minmax(0, 7fr);
+      gap: 2rem;
+    }
+
+    .preview-column {
+      position: sticky;
+      grid-row: 1;
+      grid-column: 2;
+      inset-block-start: 1rem;
+    }
+  }
+</style>

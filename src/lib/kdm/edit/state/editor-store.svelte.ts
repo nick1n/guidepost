@@ -197,7 +197,13 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
     );
   }
 
-  function start() {
+  function start(sharedCard?: Card) {
+    if (sharedCard) {
+      replaceCard(captureCardSnapshot(sharedCard, sharedCard, ""));
+      confirmed = currentIdentity;
+      ready = true;
+      return;
+    }
     recoverDraft(
       Effect.gen(function* () {
         const module = yield* Effect.tryPromise({

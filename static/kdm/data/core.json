@@ -53,7 +53,7 @@
       "name": "Partnership",
       "icon": "game-icons:lovers",
       "keywords": ["home", "hovel-consequence"],
-      "description": "**Partner - \"(Partner's Name)\"**: When you both **Arrive**, gain survival up to the survival limit. Partners may only nominate each other for [story] **Intimacy**. When a partner dies, the remaining partner gains a random disorder and loses this ability.",
+      "description": "**Partner - \"(Partner's Name)\"**: When you both **Arrive**, gain survival up to the survival limit. Partners may only nominate each other for :story: **Intimacy**. When a partner dies, the remaining partner gains a random disorder and loses this ability.",
       "action": {
         "action:partnership": {
           "name": "Partnership",
@@ -68,7 +68,7 @@
       "name": "Heart Flute",
       "icon": "game-icons:heart-organ",
       "keywords": ["music", "forbidden-dance-consequence"],
-      "description": "When a survivor uses the **Synchronized Strike** fighting art, their attack assist may spend 1 survival to change any monster [reaction] to a [reaction] **FAILURE** before any wound attempts are made. Limit once per attack.",
+      "description": "When a survivor uses the **Synchronized Strike** fighting art, their attack assist may spend 1 survival to change any monster :reaction: to a :reaction: **FAILURE** before any wound attempts are made. Limit once per attack.",
       "action": {
         "action:heart-flute": {
           "name": "**Devil's Melody** - roll 1d10",

@@ -65,7 +65,7 @@
       .filter(({ survivor }) => survivor !== sheet),
   );
   const foundingStoneRule =
-    "Spend [activation] to sling the stone from anywhere on the board! **Archive** this card for 1 automatic hit that only inflicts a critical wound.";
+    "Spend :activation: to sling the stone from anywhere on the board! **Archive** this card for 1 automatic hit that only inflicts a critical wound.";
   const attackCost = ["activation"] as const;
   let showMore = $state(false);
   const sections = setSectionControls(new SectionControls((title) => ontogglesection(title)));
