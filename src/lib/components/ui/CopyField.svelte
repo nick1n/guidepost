@@ -33,6 +33,7 @@
   let copying = $state(false);
   let copiedText = $state<string>();
   const copied = $derived(copiedText === text);
+  const failed = $derived(failedText === text);
   let resetFeedback: ReturnType<typeof setTimeout> | undefined;
   let copyFiber: Fiber.Fiber<unknown, unknown> | undefined;
 
@@ -77,12 +78,15 @@
     onfocus={(event) => event.currentTarget.select()}
   />
   <Button class="copy-button" aria-label={copyLabel} {onclick} disabled={!text} aria-busy={copying}>
-    {#key copied}
+    {#key failed ? "error" : copied}
       <span
-        class={["control-icon icon-change", copied ? "i-material-symbols:check" : "i-material-symbols:content-copy"]}
+        class={[
+          "control-icon icon-change",
+          failed && "copy-error i-material-symbols:warning-outline",
+          !failed && (copied ? "i-material-symbols:check" : "i-material-symbols:content-copy"),
+        ]}
         aria-hidden="true"
-      >
-      </span>
+      ></span>
     {/key}
   </Button>
   <span class="visually-hidden" role="status">{copied ? successMessage : ""}</span>
@@ -111,6 +115,10 @@
     border-inline-start-width: 0;
     border-start-start-radius: 0;
     border-end-start-radius: 0;
+  }
+
+  .copy-error {
+    color: var(--red-2);
   }
 
   @media (hover: hover) {

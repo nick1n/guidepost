@@ -4,6 +4,8 @@
     warning?: boolean;
     action?: { label: string; ariaLabel?: string; onclick: () => void };
   };
+
+  export type PreviewNotice = { message: string; id?: string; error?: boolean };
 </script>
 
 <script lang="ts">
@@ -19,14 +21,14 @@
     preview,
     backgroundEditor,
     status,
-    fileError,
+    notices,
     loading,
   }: {
     card: Card;
     preview: Pick<ReturnType<typeof createCardPreview>, "paint">;
     backgroundEditor: ReturnType<typeof createBackgroundEditor>;
     status: PreviewStatus | undefined;
-    fileError: string;
+    notices: readonly PreviewNotice[];
     loading: boolean;
   } = $props();
 
@@ -66,7 +68,9 @@
           {status.action.label}
         </Button>
       {/if}
-      <p class="status-warning" role="alert">{fileError}</p>
+      {#each notices as notice, index (index)}
+        <p id={notice.id} class={[notice.error && "status-warning"]} role={notice.error ? "alert" : undefined}>{notice.message}</p>
+      {/each}
     </div>
     <div class="preview-controls">
       <span class="preview-size">{cardSize} x {cardSize} px</span>

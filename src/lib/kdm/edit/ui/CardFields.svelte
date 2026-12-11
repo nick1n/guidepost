@@ -396,7 +396,7 @@
       {#snippet help()}
         <p class="content-format">
           Separate paragraphs with a blank line. Put <code>---</code> on its own line for a divider. Use <code>**bold**</code>,
-          <code>*italics*</code>, and names like <code>:activation:</code> for <a href={resolve("/test/font")}>KD icons</a>.
+          <code>*italics*</code>, and names like <code>:activation:</code> for <a href={resolve("/kdm/icons")}>KD icons</a>.
         </p>
       {/snippet}
     </Field>

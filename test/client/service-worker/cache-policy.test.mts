@@ -20,7 +20,7 @@ it("defers hunt card images so the card library is only cached as used", () => {
 });
 
 it("defers playground HTML and the legacy font fallback while keeping the modern font precached", () => {
-  for (const path of ["test/font/", "test/font/__data.json", "test/gesture/", "test/gesture/__data.json", "kdm/fonts/kd-icons-v1.woff"])
+  for (const path of ["kdm/icons/", "kdm/icons/__data.json", "test/gesture/", "test/gesture/__data.json", "kdm/fonts/kd-icons-v1.woff"])
     expect(isDeferredAsset(path)).toBe(true);
   expect(isDeferredAsset("kdm/fonts/kd-icons-v1.woff2")).toBe(false);
 });

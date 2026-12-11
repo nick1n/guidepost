@@ -7,7 +7,7 @@ export function isDeferredAsset(path: string) {
     path.startsWith("kdm/catalog/") ||
     path.startsWith("kdm/hunts/") ||
     path === recipeArtworkPath ||
-    path.startsWith("test/font/") ||
+    path.startsWith("kdm/icons/") ||
     path.startsWith("test/gesture/") ||
     path === "kdm/fonts/kd-icons-v1.woff"
   );

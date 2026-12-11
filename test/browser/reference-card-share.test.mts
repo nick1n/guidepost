@@ -5,6 +5,7 @@ const shareInput = "document.querySelector('main header input[aria-label=\"Share
 const copyButton = "document.querySelector('button[aria-label=\"Copy share link\"]')";
 const iconCopyButton = "document.querySelector('button[aria-label=\"Copy activation shortcode\"]')";
 const canUnload = 'window.dispatchEvent(new Event("beforeunload", { cancelable: true }))';
+const denyClipboard = 'navigator.clipboard.writeText = () => Promise.reject(new DOMException("Clipboard denied", "NotAllowedError"))';
 
 const copyFieldStyle = (selector: string) => `(() => {
   const button = ${selector};
@@ -16,7 +17,7 @@ const copyFieldStyle = (selector: string) => `(() => {
 
 await runBrowser(
   { name: "reference-card-share", diagnostics: "document.body.innerText" },
-  async ({ base, send, evaluate, waitFor, viewport, key, frames, settle, assert, saveScreenshot }) => {
+  async ({ base, send, evaluate, waitFor, viewport, key, frames, settle, assert, saveScreenshot, activate, activateMenuButton }) => {
     const editor = new URL("/kdm/edit/", base);
     await viewport(1280);
     await send("Page.navigate", { url: editor.href });
@@ -136,6 +137,21 @@ await runBrowser(
       await evaluate(`${canUnload} && field("Vertical offset (px)").value === "2"`),
       "Opening a share link restores the card and its exact offset",
     );
+    assert(
+      await evaluate('document.querySelector("figcaption .status").textContent.includes("Shared cards open as temporary copies.")'),
+      "The temporary copy notice is grouped with the preview status",
+    );
+    await evaluate('setSelect("Body background", "Custom")');
+    await waitFor(`${shareInput}.hasAttribute("aria-describedby")`);
+    assert(
+      await evaluate(`(() => {
+        const help = document.getElementById(${shareInput}.getAttribute("aria-describedby"));
+        return help?.closest("figcaption .status") && help.textContent === "Share links use Paper for custom backgrounds.";
+      })()`),
+      "The custom background notice appears below the preview and describes the share field",
+    );
+    await evaluate('setSelect("Body background", "Paper")');
+    await waitFor(canUnload);
     await evaluate("window.beforeShareReload = true");
     await send("Page.reload");
     await waitFor(`!window.beforeShareReload && ${title}?.value === ${sharedTitle} && ${saveButton}?.disabled === false`);
@@ -146,11 +162,17 @@ await runBrowser(
     await send("Page.navigate", { url: editor.href + "#invalid-link" });
     await waitFor(`${title}?.value === "My local draft"`);
     assert(
-      await evaluate('document.querySelector("header [role=alert]")?.textContent === "This share link could not be opened."'),
-      "An invalid fragment keeps the saved draft and explains the failure",
+      await evaluate(`(() => {
+        const alerts = [...document.querySelectorAll("figcaption .status [role=alert]")];
+        const error = alerts.find(alert => alert.textContent === "This share link could not be opened.");
+        return error && error.getBoundingClientRect().top >= document.querySelector("canvas").getBoundingClientRect().bottom &&
+          getComputedStyle(error).color === getComputedStyle(alerts[0]).color &&
+          getComputedStyle(error).color !== getComputedStyle(error.parentElement).color;
+      })()`),
+      "An invalid fragment keeps the saved draft and uses the preview’s error styling below the card",
     );
 
-    await send("Page.navigate", { url: new URL("/test/font/", base).href });
+    await send("Page.navigate", { url: new URL("/kdm/icons/", base).href });
     await waitFor(`${iconCopyButton} && !${iconCopyButton}.disabled`);
     await evaluate(`document.querySelector('input[type="search"]').value = 'activation';
       document.querySelector('input[type="search"]').dispatchEvent(new Event('input', { bubbles: true }));`);
@@ -170,6 +192,10 @@ await runBrowser(
     await evaluate(`${iconCopyButton}.previousElementSibling.focus()`);
     await key("Tab");
     assert(await evaluate(`document.activeElement === ${iconCopyButton}`), "The shortcode field leads to its copy button");
+    await evaluate(denyClipboard);
+    await key("Enter");
+    await waitFor(`${iconCopyButton}.firstElementChild.classList.contains("copy-error")`);
+    await evaluate("delete navigator.clipboard.writeText");
     await key("Enter");
     await waitFor(`${iconCopyButton}.nextElementSibling?.textContent === "Icon shortcode copied."`);
     assert((await evaluate("navigator.clipboard.readText()")) === ":activation:", "Copy on the font page includes both colons");
@@ -211,5 +237,33 @@ await runBrowser(
     })()`);
     await waitFor('drawnIconLabels.has("A7") && drawnIconLabels.has("10")');
     await saveScreenshot("custom-icons-on-card.png");
+
+    const shareCopyError = JSON.stringify("Could not copy the link. Select it to copy manually.");
+    const shareCopyIcon = `getComputedStyle(${copyButton}.firstElementChild)`;
+    const idleCopyMask = JSON.stringify(await evaluate(`${shareCopyIcon}.maskImage`));
+    await evaluate(denyClipboard);
+    await activate("Copy share link");
+    await waitFor(`document.querySelector("figcaption .status").textContent.includes(${shareCopyError})`);
+    assert(
+      await evaluate(`${shareCopyIcon}.maskImage !== "none" && ${shareCopyIcon}.maskImage !== ${idleCopyMask} &&
+        ${shareCopyIcon}.color !== getComputedStyle(${copyButton}).color`),
+      "A failed clipboard write replaces the copy icon with a visible error icon",
+    );
+    await saveScreenshot("copy-error.png");
+    await evaluate("delete navigator.clipboard.writeText");
+    await activate("Copy share link");
+    await waitFor('document.querySelector("header [role=status]").textContent === "Share link copied."');
+    assert(
+      await evaluate(`!document.querySelector("figcaption .status").textContent.includes(${shareCopyError})`),
+      "A successful retry clears the copy error",
+    );
+    await activate("Open menu");
+    await activateMenuButton("Notification log");
+    assert(
+      await evaluate(
+        `[...document.querySelectorAll('dialog[open] li[data-kind="error"] p')].filter(message => message.textContent === ${shareCopyError}).length === 1`,
+      ),
+      "The notification log records the copy error once",
+    );
   },
 );

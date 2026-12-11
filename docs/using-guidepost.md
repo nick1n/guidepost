@@ -20,7 +20,7 @@ Open `/kdm/edit/` to create a square card. Use **Apply template** to load an edi
 
 Use the same inline formatting in **Subtitle** as in **Body**. Subtitle icons appear on black circles. For example, `:require: Paint required` puts the requirement icon before the text.
 
-The [KD Icons font page](/test/font/) has copyable shortcodes. Use up to two letters or numbers on custom armor and deck icons, such as `:armor-10:` or `:deck-c:`.
+The [KD Icons font page](/kdm/icons/) has copyable shortcodes. Use up to two letters or numbers on custom armor and deck icons, such as `:armor-10:` or `:deck-c:`.
 
 Choose **Crafting recipe (Dragon Slayer)** under **Apply template**. The crafting recipe options under **Card type** provide gray, gold requirement, and blue oxidized headers. Choose a crest by release under **Body background**, then edit the title, subtitle, and ingredients in **Text**.
 

@@ -12,7 +12,7 @@
   import { createBackgroundEditor } from "#lib/kdm/edit/ui/background-editor.svelte.ts";
   import CardFields from "#lib/kdm/edit/ui/CardFields.svelte";
   import CardFileActions from "#lib/kdm/edit/ui/CardFileActions.svelte";
-  import CardPreview, { type PreviewStatus } from "#lib/kdm/edit/ui/CardPreview.svelte";
+  import CardPreview, { type PreviewNotice, type PreviewStatus } from "#lib/kdm/edit/ui/CardPreview.svelte";
   import { createCardPreview } from "#lib/kdm/edit/ui/card-preview.svelte.ts";
   import { createEditorStore } from "#lib/kdm/edit/state/editor-store.svelte.ts";
 
@@ -37,8 +37,15 @@
   const sharePrefix = $derived(draft.ready ? encodeCardSharePrefix(card) : "");
   const shareLink = $derived(editorUrl && sharePrefix ? `${editorUrl}#${encodeCardShare(card, sharePrefix)}` : "");
   const id = $props.id();
-  const shareHelpId = `${id}-share-help`;
+  const shareHelpId = $derived(card.background === "Custom" ? `${id}-share-help` : undefined);
   const copyErrorMessage = "Could not copy the link. Select it to copy manually.";
+  const previewNotices = $derived<PreviewNotice[]>([
+    { message: fileError, error: true },
+    { message: invalidShare ? "This share link could not be opened." : "", error: true },
+    { message: failedShareLink === shareLink ? copyErrorMessage : "", error: true },
+    { message: shareHelpId ? "Share links use Paper for custom backgrounds." : "", id: shareHelpId },
+    { message: sharedCard ? "Shared cards open as temporary copies." : "" },
+  ]);
 
   const loadingMessage = $derived.by(() => {
     if (draft.loadRecovery || preview.assetError || preview.recipeError) return "";
@@ -156,7 +163,7 @@
         text={shareLink}
         label="Share link"
         copyLabel="Copy share link"
-        describedBy={card.background === "Custom" ? shareHelpId : undefined}
+        describedBy={shareHelpId}
         successMessage="Share link copied."
         errorMessage={copyErrorMessage}
         bind:failedText={failedShareLink}
@@ -171,12 +178,8 @@
         <span class="control-icon i-material-symbols:download" aria-hidden="true"></span>
         Save PNG
       </Button>
-      {#if failedShareLink === shareLink}<p role="alert">{copyErrorMessage}</p>{/if}
-      {#if card.background === "Custom"}<p id={shareHelpId}>Share links use Paper for custom backgrounds.</p>{/if}
-      {#if sharedCard}<p>Shared cards open as temporary copies.</p>{/if}
-      {#if invalidShare}<p role="alert">This share link could not be opened.</p>{/if}
     </header>
-    <CardPreview {card} {preview} {status} {fileError} {backgroundEditor} loading={!!loadingMessage} />
+    <CardPreview {card} {preview} {status} notices={previewNotices} {backgroundEditor} loading={!!loadingMessage} />
   </div>
   <CardFields {draft} {backgroundEditor} preview={preview.metrics} oninteract={preview.preloadRecipeArtwork} />
 </div>
@@ -202,12 +205,6 @@
     margin-inline-start: auto;
     margin-block-end: 0.75rem;
     gap: 0.5rem;
-  }
-
-  .card-actions p {
-    grid-column: 1 / -1;
-    color: var(--muted-foreground);
-    font-size: var(--text-sm);
   }
 
   .card-actions :global(.save-button) {

@@ -32,7 +32,7 @@ function fixture(dev = false) {
     dev,
     cacheName: "cache-test",
     appAssets: ["/", "/shell.js", "/missing.png"],
-    deferredAssets: new Set([collectionPath, catalogPath, "/test/font/"]),
+    deferredAssets: new Set([collectionPath, catalogPath, "/kdm/icons/"]),
     collectionPath,
     catalogPath,
   });
@@ -256,13 +256,13 @@ it.effect("removes old caches and retains visited deferred pages plus their cata
     platform.clients.matchAll.mockResolvedValue([
       { url: `${origin}${collectionPath}?cat=accessories` },
       { url: `${origin}/` },
-      { url: `${origin}/test/font/` },
+      { url: `${origin}/kdm/icons/` },
     ]);
     cache.add.mockRejectedValue(new Error("Offline"));
     yield* worker.activate();
     expect(platform.caches.delete.mock.calls).toEqual([["cache-old"]]);
     expect(platform.clients.matchAll).toHaveBeenCalledWith({ type: "window", includeUncontrolled: true });
-    expect(cachedPaths(cache.add)).toEqual([catalogPath, collectionPath, "/test/font/"].sort());
+    expect(cachedPaths(cache.add)).toEqual([catalogPath, collectionPath, "/kdm/icons/"].sort());
     expect(platform.clients.claim).toHaveBeenCalledOnce();
   }),
 );
