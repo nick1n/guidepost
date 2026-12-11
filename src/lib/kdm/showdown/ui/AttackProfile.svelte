@@ -14,16 +14,7 @@
 
   type RollSpread = ReturnType<typeof attackOdds>["hits"];
 
-  let {
-    title,
-    stats,
-    attack,
-    variant = 1,
-    cost,
-    disabled = false,
-    onspend,
-    children,
-  }: {
+  interface Props {
     title: string;
     stats: readonly { label: string; value: string | number; divider?: boolean }[];
     attack?: ReturnType<typeof attackStats>;
@@ -32,7 +23,9 @@
     disabled?: boolean;
     onspend?: () => void;
     children?: Snippet;
-  } = $props();
+  }
+
+  let { title, stats, attack, variant = 1, cost, disabled = false, onspend, children }: Props = $props();
 
   let odds = $derived(attack ? attackOdds(attack) : null);
   let ledger = $derived(variant === 2 || variant === 4);

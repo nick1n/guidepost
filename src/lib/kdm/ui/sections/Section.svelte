@@ -7,6 +7,22 @@
   import HoldRipple from "#lib/components/gestures/HoldRipple.svelte";
   import { getSectionControls } from "./sections";
 
+  interface Props {
+    title: string;
+    meta?: string | string[];
+    restricted?: string;
+    open?: boolean;
+    onadd?: Noop;
+    onaction?: Noop;
+    showAction?: boolean;
+    actionLabel?: string;
+    actionName?: string;
+    actionIcon?: KdIconName;
+    actionIconText?: string;
+    pressed?: boolean;
+    children: Snippet;
+  }
+
   let {
     title,
     meta = "",
@@ -21,21 +37,7 @@
     actionIconText,
     pressed,
     children,
-  }: {
-    title: string;
-    meta?: string | string[];
-    restricted?: string;
-    open?: boolean;
-    onadd?: Noop;
-    onaction?: Noop;
-    showAction?: boolean;
-    actionLabel?: string;
-    actionName?: string;
-    actionIcon?: KdIconName;
-    actionIconText?: string;
-    pressed?: boolean;
-    children: Snippet;
-  } = $props();
+  }: Props = $props();
 
   let metaItems = $derived((Array.isArray(meta) ? meta : [meta]).filter(Boolean));
   let hasAction = $derived(Boolean(onaction && showAction));

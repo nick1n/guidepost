@@ -2,17 +2,7 @@
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
 
-  let {
-    label,
-    subtitle,
-    icon,
-    status,
-    chevron = false,
-    leading,
-    labelEnd,
-    detail,
-    ...attributes
-  }: Omit<HTMLButtonAttributes, "children" | "class" | "type"> & {
+  interface Props extends Omit<HTMLButtonAttributes, "children" | "class" | "type"> {
     label: string;
     subtitle?: string;
     icon?: string;
@@ -21,7 +11,9 @@
     leading?: Snippet;
     labelEnd?: Snippet;
     detail?: Snippet;
-  } = $props();
+  }
+
+  let { label, subtitle, icon, status, chevron = false, leading, labelEnd, detail, ...attributes }: Props = $props();
 </script>
 
 <button type="button" class="row" {...attributes}>

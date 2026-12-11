@@ -1,14 +1,6 @@
 <script lang="ts">
   import PhaseHeader from "#lib/kdm/ui/PhaseHeader.svelte";
-  let {
-    life,
-    movement,
-    toughness,
-    knockedDown,
-    onwound,
-    onrestore,
-    ontoggle,
-  }: {
+  interface Props {
     life: number;
     movement: number;
     toughness: number;
@@ -16,7 +8,9 @@
     onwound: () => void;
     onrestore: () => void;
     ontoggle: () => void;
-  } = $props();
+  }
+
+  let { life, movement, toughness, knockedDown, onwound, onrestore, ontoggle }: Props = $props();
 </script>
 
 <header>

@@ -16,21 +16,16 @@
   import { cardSize, type Card } from "../card-model";
   import type { createCardPreview } from "./card-preview.svelte.ts";
 
-  let {
-    card,
-    preview,
-    backgroundEditor,
-    status,
-    notices,
-    loading,
-  }: {
+  interface Props {
     card: Card;
     preview: Pick<ReturnType<typeof createCardPreview>, "paint">;
     backgroundEditor: ReturnType<typeof createBackgroundEditor>;
     status: PreviewStatus | undefined;
     notices: readonly PreviewNotice[];
     loading: boolean;
-  } = $props();
+  }
+
+  let { card, preview, backgroundEditor, status, notices, loading }: Props = $props();
 
   const hasCustomImage = $derived(card.background === "Custom" && !!card.backgroundImage);
 </script>

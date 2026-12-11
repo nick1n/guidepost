@@ -2,11 +2,7 @@
   import { parseInline } from "#lib/inline-markdown.ts";
   import KdIcon from "./KdIcon.svelte";
 
-  type Props = {
-    text: string;
-  };
-
-  let { text }: Props = $props();
+  let { text }: { text: string } = $props();
   const segments = $derived(parseInline(text));
 </script>
 

@@ -9,13 +9,12 @@
   import { downloadEditableCard, readEditableCard } from "../editable-card";
   import type { createEditorStore } from "../state/editor-store.svelte.ts";
 
-  let {
-    draft,
-    onerror,
-  }: {
+  interface Props {
     draft: Pick<ReturnType<typeof createEditorStore>, "ready" | "snapshot" | "importSnapshot">;
     onerror: (message: string) => void;
-  } = $props();
+  }
+
+  let { draft, onerror }: Props = $props();
 
   const actions = getActions();
   const menu = getSiteMenu();

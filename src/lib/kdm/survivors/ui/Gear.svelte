@@ -9,6 +9,16 @@
   import KdIcon from "#lib/components/KdIcon.svelte";
   import { canDropGear, dropGear, getGearDrag, trinketSpace } from "./gear-drag";
 
+  interface Props {
+    slots: (string | null)[];
+    selected?: number | null;
+    dragged?: number | null;
+    start?: number;
+    count?: number;
+    gridCount?: number;
+    slotLabel?: string;
+  }
+
   let {
     slots = $bindable(),
     selected = $bindable(null),
@@ -17,15 +27,7 @@
     count = 9,
     gridCount = 9,
     slotLabel = "Slot",
-  }: {
-    slots: (string | null)[];
-    selected?: number | null;
-    dragged?: number | null;
-    start?: number;
-    count?: number;
-    gridCount?: number;
-    slotLabel?: string;
-  } = $props();
+  }: Props = $props();
   type GearAction = "transfer" | "storage" | "archive";
   const gearDrag = getGearDrag();
   let trinkets = $derived(start === 10);

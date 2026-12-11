@@ -6,6 +6,8 @@ const copyButton = "document.querySelector('button[aria-label=\"Copy share link\
 const iconCopyButton = "document.querySelector('button[aria-label=\"Copy activation shortcode\"]')";
 const canUnload = 'window.dispatchEvent(new Event("beforeunload", { cancelable: true }))';
 const denyClipboard = 'navigator.clipboard.writeText = () => Promise.reject(new DOMException("Clipboard denied", "NotAllowedError"))';
+const replacesDraftNotice = "Editing this shared card replaces your local draft.";
+const sharedPreview = `document.querySelector("figcaption .status").textContent.includes(${JSON.stringify(replacesDraftNotice)})`;
 
 const copyFieldStyle = (selector: string) => `(() => {
   const button = ${selector};
@@ -89,6 +91,8 @@ await runBrowser(
     const editorCopyStyle = await evaluate<string>(copyFieldStyle(copyButton));
 
     await evaluate(controls);
+    await waitFor(`location.href === ${shareInput}.value`);
+    const historyLength = await evaluate<number>("history.length");
     const initialLink = await evaluate<string>(`${shareInput}.value`);
     await evaluate('setSelect("Text alignment", "left")');
     await waitFor(`new URL(${shareInput}.value).hash.split("/")[0].length === 3`);
@@ -104,8 +108,21 @@ await runBrowser(
     await evaluate('setSelect("Card type", "Ability")');
     await waitFor(`${shareInput}.value === ${JSON.stringify(initialLink)}`);
     const sharedTitle = JSON.stringify("Share this card / + #");
-    await evaluate(`setValue(field("Title"), ${sharedTitle})`);
-    await frames();
+    const firstEdit = await evaluate(`(async () => {
+      window.shareUrlWrites = [];
+      const replaceState = history.replaceState;
+      window.restoreReplaceState = () => { history.replaceState = replaceState; };
+      history.replaceState = function(...args) {
+        window.shareUrlWrites.push(String(args[2]));
+        return replaceState.apply(this, args);
+      };
+      setValue(field("Title"), "Intermediate title");
+      await new Promise(requestAnimationFrame);
+      const live = new URL(${shareInput}.value).hash.includes("Intermediate+title");
+      setValue(field("Title"), ${sharedTitle});
+      return live && location.href === ${JSON.stringify(initialLink)} && window.shareUrlWrites.length === 0;
+    })()`);
+    assert(firstEdit, "The share field follows typing immediately while the address waits");
     await waitFor(`${canUnload} && ${shareInput}.value !== ${JSON.stringify(initialLink)}`);
     const titleLink = new URL(await evaluate<string>(`${shareInput}.value`));
     assert(
@@ -115,8 +132,19 @@ await runBrowser(
         titleLink.hash.includes(":deck-ai:"),
       "Share links escape field delimiters and keep icon shortcodes literal",
     );
+    await evaluate(`${title}.focus()`);
     await evaluate('setValue(field("Vertical offset (px)"), 2)');
     await waitFor(`new URL(${shareInput}.value).hash.startsWith("#aq/")`);
+    await waitFor(`location.href === ${shareInput}.value`);
+    assert(
+      await evaluate(`window.restoreReplaceState();
+        window.shareUrlWrites.length === 1 && window.shareUrlWrites[0] === ${shareInput}.value`),
+      "A burst of edits replaces the address once with the latest share URL",
+    );
+    assert(
+      await evaluate(`history.length === ${historyLength} && document.activeElement === ${title}`),
+      "Editing updates the address bar without adding history entries or moving focus",
+    );
     const shared = new URL(await evaluate<string>(`${shareInput}.value`));
     await send("Browser.grantPermissions", { origin: editor.origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
     await evaluate(`${shareInput}.focus()`);
@@ -129,7 +157,7 @@ await runBrowser(
 
     await evaluate('setValue(field("Title"), "My local draft")');
     await frames();
-    await waitFor(canUnload);
+    await waitFor(`${canUnload} && location.href === ${shareInput}.value`);
     await send("Page.navigate", { url: shared.href });
     await waitFor(`${title}?.value === ${sharedTitle} && ${saveButton}?.disabled === false`);
     await evaluate(controls);
@@ -137,11 +165,21 @@ await runBrowser(
       await evaluate(`${canUnload} && field("Vertical offset (px)").value === "2"`),
       "Opening a share link restores the card and its exact offset",
     );
+    assert(await evaluate(sharedPreview), "The preview explains that editing replaces the local draft");
     assert(
-      await evaluate('document.querySelector("figcaption .status").textContent.includes("Shared cards open as temporary copies.")'),
-      "The temporary copy notice is grouped with the preview status",
+      (await evaluate(`new Promise((resolve, reject) => {
+        const open = indexedDB.open("guidepost");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const read = db.transaction("referenceCardDrafts").objectStore("referenceCardDrafts").get("current");
+          read.onerror = () => { db.close(); reject(read.error); };
+          read.onsuccess = () => { db.close(); resolve(read.result.draft.card.title); };
+        };
+      })`)) === "My local draft",
+      "Opening the shared card leaves the existing local draft intact",
     );
-    await evaluate('setSelect("Body background", "Custom")');
+    await evaluate(`window.sharedTitleInput = ${title}; setSelect("Body background", "Custom")`);
     await waitFor(`${shareInput}.hasAttribute("aria-describedby")`);
     assert(
       await evaluate(`(() => {
@@ -150,17 +188,27 @@ await runBrowser(
       })()`),
       "The custom background notice appears below the preview and describes the share field",
     );
-    await evaluate('setSelect("Body background", "Paper")');
-    await waitFor(canUnload);
+    await waitFor(`!${sharedPreview} && ${canUnload}`);
+    await frames();
+    assert(
+      await evaluate(`location.href === ${JSON.stringify(shared.href)} && ${title} === window.sharedTitleInput`),
+      "The first edit saves the card without changing its share URL or remounting the editor",
+    );
     await evaluate("window.beforeShareReload = true");
     await send("Page.reload");
     await waitFor(`!window.beforeShareReload && ${title}?.value === ${sharedTitle} && ${saveButton}?.disabled === false`);
     await evaluate(controls);
-    await evaluate("window.confirm = () => true");
-    await evaluate('setValue(field("Title"), "Temporary edit")');
-    await waitFor(`${shareInput}.value !== ${JSON.stringify(shared.href)}`);
+    assert(
+      await evaluate(`!${sharedPreview} && field("Body background", "select").value === "Custom"`),
+      "Reload restores the adopted draft, including its background setting outside the share URL",
+    );
+    await evaluate('setValue(field("Title"), "Adopted draft")');
+    await waitFor(`${canUnload} && location.href === ${shareInput}.value && location.hash.includes("Adopted+draft")`);
+    const draftLink = await evaluate<string>("location.href");
+    await send("Page.navigate", { url: shared.href });
+    await waitFor(`${title}?.value === ${sharedTitle} && ${sharedPreview}`);
     await send("Page.navigate", { url: editor.href + "#invalid-link" });
-    await waitFor(`${title}?.value === "My local draft"`);
+    await waitFor(`${title}?.value === "Adopted draft"`);
     assert(
       await evaluate(`(() => {
         const alerts = [...document.querySelectorAll("figcaption .status [role=alert]")];
@@ -171,6 +219,13 @@ await runBrowser(
       })()`),
       "An invalid fragment keeps the saved draft and uses the preview’s error styling below the card",
     );
+
+    await waitFor(`location.href === ${JSON.stringify(draftLink)}`);
+    await evaluate(`window.confirm = () => true; location.href = ${JSON.stringify(shared.href)};`);
+    await waitFor(`${title}?.value === ${sharedTitle}`);
+    await evaluate("history.back()");
+    await waitFor(`location.href === ${JSON.stringify(draftLink)} && ${title}?.value === "Adopted draft"`);
+    assert(await evaluate(`!${sharedPreview}`), "Going back to the draft URL restores the local editing session");
 
     await send("Page.navigate", { url: new URL("/kdm/icons/", base).href });
     await waitFor(`${iconCopyButton} && !${iconCopyButton}.disabled`);

@@ -2,12 +2,11 @@
   import type { HTMLSelectAttributes } from "svelte/elements";
 
   // A single-choice native select, with standard attributes and optional value binding.
-  let {
-    value = $bindable(),
-    children,
-    variant = "default",
-    ...attributes
-  }: Omit<HTMLSelectAttributes, "multiple" | "size"> & { variant?: "default" | "dark" } = $props();
+  interface Props extends Omit<HTMLSelectAttributes, "multiple" | "size"> {
+    variant?: "default" | "dark";
+  }
+
+  let { value = $bindable(), children, variant = "default", ...attributes }: Props = $props();
 </script>
 
 <span class={["select", variant === "dark" && "input-surface"]}>

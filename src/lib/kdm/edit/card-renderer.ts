@@ -1,3 +1,4 @@
+import { parseInline } from "#lib/inline-markdown.ts";
 import type { CardArtwork } from "./card-assets";
 import { cardSize, type Background, type Card } from "./card-model";
 import {
@@ -13,19 +14,22 @@ import {
 import {
   chooseLineEnds,
   drawInlineIconLabel,
+  formatInlineRun,
   headingFont,
   positionBody,
   setFont,
   splitWord,
   withTypographicQuotes,
   type BodyLayoutOptions,
+  type Run,
 } from "./body-layout";
 import { recipeBackgroundColumns, recipeBackgroundHeight, recipeBackgroundSlot } from "./recipe-backgrounds";
 import { drawHeader, layoutHeader } from "./card-header";
 
-const footerFont = { font: `42px ${headingFont}`, spacing: "0px" };
+const footerFont = `42px ${headingFont}`;
 // Preserve the existing line breaks because the line count determines footer height.
-const footerWrapFont = { ...footerFont, font: `40px ${headingFont}` };
+const footerWrapSize = 40;
+const footerWrapFont = `${footerWrapSize}px ${headingFont}`;
 const footerTextWidth = cardSize - 2 * dividerMargin;
 
 function isDark(hex: string) {
@@ -133,7 +137,7 @@ type CardLayouts = {
   atlas: CanvasImageSource;
   header?: Pick<Card, "title" | "subtitle" | "ribbon" | "alignment" | "layout"> & { measured: ReturnType<typeof layoutHeader> };
   body?: { options: BodyLayoutOptions; measured: ReturnType<typeof positionBody> };
-  footer?: { text: string; alignment: Card["alignment"]; lines: string[] };
+  footer?: { text: string; alignment: Card["alignment"]; lines: Run[][] };
 };
 
 // Canvas text measurements depend on the context and the fonts loaded with the atlas.
@@ -193,38 +197,78 @@ function drawBody(
   ctx.restore();
 }
 
+function footerWords(text: string) {
+  const words: { runs: Run[]; gap: Run[] }[] = [];
+  let word: Run[] | undefined;
+  let gap: Run[] = [];
+  for (const segment of parseInline(withTypographicQuotes(text.trim()))) {
+    const size = segment.kind === "icon" ? 35 : footerWrapSize;
+    const run = formatInlineRun(segment, size, "Silverado", 0);
+    for (const part of run.text.split(/(\s+)/).filter(Boolean)) {
+      const piece = { ...run, text: part };
+      if (/^\s+$/.test(part)) {
+        word = undefined;
+        gap.push(piece);
+      } else {
+        if (!word) {
+          word = [];
+          words.push({ runs: word, gap });
+          gap = [];
+        }
+        word.push(piece);
+      }
+    }
+  }
+  return words;
+}
+
+function isHeadingRun(run: Run) {
+  return run.font.endsWith(headingFont);
+}
+
 function wrapFooterLine(ctx: CanvasRenderingContext2D, text: string, alignment: Card["alignment"]) {
-  const words = withTypographicQuotes(text.trim()).match(/\s*\S+/g);
-  if (!words) return [""];
+  const words = footerWords(text);
+  if (!words.length) return [[]];
 
   ctx.save();
-  setFont(ctx, footerWrapFont);
-  const parts = words.flatMap((word) => {
-    const text = word.trimStart();
-    if (ctx.measureText(text).width <= footerTextWidth) return [word];
-    const space = word.slice(0, word.length - text.length);
-    const chunks = splitWord(ctx, { runs: [{ ...footerWrapFont, text }] }, footerTextWidth);
-    return chunks.map(({ runs }, index) => (index === 0 ? space : "") + runs.map(({ text }) => text).join(""));
+  const widthOf = (runs: Run[]) =>
+    runs.reduce((width, run) => {
+      setFont(ctx, run);
+      return width + ctx.measureText(run.text).width;
+    }, 0);
+  const parts = words.flatMap(({ runs, gap }) => {
+    const chunks = widthOf(runs) <= footerTextWidth ? [{ runs }] : splitWord(ctx, { runs }, footerTextWidth);
+    return chunks.map(({ runs }, index) => ({ runs, gap: index === 0 ? gap : [] }));
   });
-  const lineOf = (start: number, end: number) => parts.slice(start, end).join("").trimStart();
-  const ends = chooseLineEnds(
-    parts.length,
-    { width: footerTextWidth, alignment },
-    (start, end) => ctx.measureText(lineOf(start, end)).width,
-  );
+  const lineOf = (start: number, end: number) => {
+    const line: Run[] = [];
+    for (let index = start; index < end; index++) {
+      const { runs, gap } = parts[index];
+      for (const run of index === start ? runs : [...gap, ...runs]) {
+        const last = line.at(-1);
+        if (last?.font === run.font && last.spacing === run.spacing && isHeadingRun(run)) {
+          last.text += run.text;
+        } else {
+          line.push({ ...run });
+        }
+      }
+    }
+    return line;
+  };
+  const ends = chooseLineEnds(parts.length, { width: footerTextWidth, alignment }, (start, end) => widthOf(lineOf(start, end)));
   ctx.restore();
   return ends.map((end, index) => lineOf(ends[index - 1] ?? 0, end));
 }
 
-function drawFooterLine(ctx: CanvasRenderingContext2D, { text, x, y }: { text: string; x: number; y: number }) {
+function drawFooterText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth = footerTextWidth) {
   const runs = text.split(/((?:[Uu](?!\p{M}))+)/u);
   if (runs.length === 1 || /\p{Bidi_Control}/u.test(text)) {
-    ctx.fillText(text, x, y, footerTextWidth);
+    ctx.fillText(text, x, y, maxWidth);
     return;
   }
 
   const width = ctx.measureText(text).width;
-  const fittedWidth = Math.min(width, footerTextWidth);
+  const fittedWidth = Math.min(width, maxWidth);
   ctx.save();
   ctx.translate(ctx.textAlign === "center" ? x - fittedWidth / 2 : x, 0);
   if (width > fittedWidth) ctx.scale(fittedWidth / width, 1);
@@ -243,6 +287,39 @@ function drawFooterLine(ctx: CanvasRenderingContext2D, { text, x, y }: { text: s
   ctx.restore();
 }
 
+function drawFooterLine(ctx: CanvasRenderingContext2D, { runs, x, y }: { runs: Run[]; x: number; y: number }) {
+  if (!runs.length) return;
+  ctx.save();
+  const measured = runs.map((run) => {
+    const heading = isHeadingRun(run);
+    const display = heading ? { ...run, font: run.font.replace(footerWrapFont, footerFont) } : run;
+    setFont(ctx, display);
+    return { run: display, width: ctx.measureText(display.text).width, heading };
+  });
+  if (measured.length === 1 && measured[0].heading) {
+    drawFooterText(ctx, measured[0].run.text, x, y);
+    ctx.restore();
+    return;
+  }
+  const width = measured.reduce((total, run) => total + run.width, 0);
+  const fittedWidth = Math.min(width, footerTextWidth);
+  ctx.translate(ctx.textAlign === "center" ? x - fittedWidth / 2 : x, 0);
+  if (width > fittedWidth) ctx.scale(fittedWidth / width, 1);
+  ctx.textAlign = "left";
+  let left = 0;
+  for (const { run, width, heading } of measured) {
+    setFont(ctx, run);
+    if (heading) {
+      drawFooterText(ctx, run.text, left, y, width);
+    } else {
+      ctx.fillText(run.text, left, y);
+      drawInlineIconLabel(ctx, run, left, y, "#000");
+    }
+    left += width;
+  }
+  ctx.restore();
+}
+
 function drawFooter(ctx: CanvasRenderingContext2D, footer: ReturnType<typeof layoutCard>["footer"]) {
   const { top, lines, align } = footer;
   ctx.fillStyle = "#e8eded";
@@ -254,7 +331,6 @@ function drawFooter(ctx: CanvasRenderingContext2D, footer: ReturnType<typeof lay
   ctx.fillStyle = "#383838";
   ctx.fillRect(0, top + 3, cardSize, cardSize - top - 3);
   ctx.fillStyle = "#fff";
-  setFont(ctx, footerFont);
   ctx.textAlign = align;
   ctx.textBaseline = "middle";
   for (const line of lines) {
@@ -319,7 +395,7 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
       visible: hasFooter,
       top: footerTop,
       align,
-      lines: footerLines.map((text, index) => ({ text, x, y: footerTop + 41 + index * footerLineHeight })),
+      lines: footerLines.map((runs, index) => ({ runs, x, y: footerTop + 41 + index * footerLineHeight })),
     },
     backgroundBottom,
     diagnostics: {

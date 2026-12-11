@@ -1,15 +1,12 @@
 <script lang="ts" generics="Value extends string">
-  let {
-    label,
-    options,
-    value,
-    onselect,
-  }: {
+  interface Props {
     label: string;
     options: readonly { value: Value; label: string; minBlockSize?: string }[];
     value: Value;
     onselect: (value: Value) => void;
-  } = $props();
+  }
+
+  let { label, options, value, onselect }: Props = $props();
 
   const name = $props.id();
 </script>

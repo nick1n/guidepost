@@ -1,11 +1,12 @@
 <script lang="ts">
   import Button from "#lib/components/ui/Button.svelte";
   import { beforeNavigate } from "$app/navigation";
+  import { page } from "$app/state";
   import { getActions } from "#lib/app/actions.ts";
   import BackToTop from "#lib/components/BackToTop.svelte";
   import CopyField from "#lib/components/ui/CopyField.svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { on } from "svelte/events";
   import type { Card } from "#lib/kdm/edit/card-model.ts";
   import { encodeCardShare, encodeCardSharePrefix } from "#lib/kdm/edit/share-link.ts";
@@ -16,7 +17,13 @@
   import { createCardPreview } from "#lib/kdm/edit/ui/card-preview.svelte.ts";
   import { createEditorStore } from "#lib/kdm/edit/state/editor-store.svelte.ts";
 
-  let { sharedCard, invalidShare }: { sharedCard: Card | undefined; invalidShare: boolean } = $props();
+  interface Props {
+    sharedCard: Card | undefined;
+    invalidShare: boolean;
+    onsharechange: (hash: string, localDraft: boolean) => void;
+  }
+
+  let { sharedCard, invalidShare, onsharechange }: Props = $props();
   const actions = getActions();
   const draft = createEditorStore(actions, (): void => {
     backgroundEditor.remove();
@@ -32,10 +39,11 @@
   let recoveryConfirmation: Modal;
   let pendingRecovery = $state<"retry" | "reset">("retry");
   let fileError = $state("");
-  let editorUrl = $state("");
   let failedShareLink = $state<string>();
+  const shareUrlDebounceMs = 400;
   const sharePrefix = $derived(draft.ready ? encodeCardSharePrefix(card) : "");
-  const shareLink = $derived(editorUrl && sharePrefix ? `${editorUrl}#${encodeCardShare(card, sharePrefix)}` : "");
+  const shareHash = $derived(sharePrefix ? `#${encodeCardShare(card, sharePrefix)}` : "");
+  const shareLink = $derived(shareHash ? new URL(shareHash, (page.shallow?.url ?? page.url).href).href : "");
   const id = $props.id();
   const shareHelpId = $derived(card.background === "Custom" ? `${id}-share-help` : undefined);
   const copyErrorMessage = "Could not copy the link. Select it to copy manually.";
@@ -44,7 +52,7 @@
     { message: invalidShare ? "This share link could not be opened." : "", error: true },
     { message: failedShareLink === shareLink ? copyErrorMessage : "", error: true },
     { message: shareHelpId ? "Share links use Paper for custom backgrounds." : "", id: shareHelpId },
-    { message: sharedCard ? "Shared cards open as temporary copies." : "" },
+    { message: draft.sharedPreview ? "Editing this shared card replaces your local draft." : "" },
   ]);
 
   const loadingMessage = $derived.by(() => {
@@ -111,7 +119,6 @@
   });
 
   onMount(() => {
-    editorUrl = `${window.location.origin}${window.location.pathname}`;
     draft.start(sharedCard);
     const stopPreview = preview.start();
     return () => {
@@ -119,6 +126,21 @@
       backgroundEditor.remove();
       stopPreview();
     };
+  });
+
+  // Sync the address after edits settle while the share field follows each draft change.
+  $effect(() => {
+    const hash = shareHash;
+    if (!hash) return;
+    const timer = window.setTimeout(() => onsharechange(hash, !draft.sharedPreview), shareUrlDebounceMs);
+    return () => window.clearTimeout(timer);
+  });
+
+  // Reload from local storage as soon as the first shared-card edit is saved, even if its link is unchanged.
+  $effect(() => {
+    if (sharedCard && draft.ready && !draft.sharedPreview) {
+      untrack(() => onsharechange(window.location.hash, true));
+    }
   });
 
   function onbeforeunload(event: BeforeUnloadEvent) {
@@ -131,8 +153,9 @@
     if (draft.shouldWarnBeforeUnload) return on(window, "beforeunload", onbeforeunload);
   });
 
-  beforeNavigate(({ from, to, willUnload, cancel }) => {
+  beforeNavigate(({ from, to, shallow, willUnload, cancel }) => {
     if (willUnload || !draft.hasBlockedEdits) return;
+    if (shallow && (to?.url.href === shareLink || to?.url.href === window.location.href)) return;
     if (from?.url.pathname === to?.url.pathname && (!sharedCard || from?.url.hash === to?.url.hash)) return;
     if (!window.confirm("Leave the card editor? Your unsaved edits will be lost.")) cancel();
   });

@@ -1,13 +1,15 @@
 <script lang="ts">
   import { clamp } from "#lib/helpers.ts";
-  let {
-    name,
-    max,
-    marks,
-    milestones = [],
-    variant,
-    value = $bindable(0),
-  }: { name: string; max: number; marks: number[]; milestones?: string[]; variant: number; value?: number } = $props();
+  interface Props {
+    name: string;
+    max: number;
+    marks: number[];
+    milestones?: string[];
+    variant: number;
+    value?: number;
+  }
+
+  let { name, max, marks, milestones = [], variant, value = $bindable(0) }: Props = $props();
   let next = $derived(marks.findIndex((mark) => value < mark));
   const id = $props.id();
   function setValue(next: number) {

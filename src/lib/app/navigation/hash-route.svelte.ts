@@ -5,17 +5,29 @@ import { navigate, type NavigationError } from "./navigate.ts";
 
 type Codec<Value> = { read: (hash: string) => Value; format: (value: Value) => string };
 type Run = (operation: Effect.Effect<void, NavigationError>) => void;
-type Browser = { current: () => URL; replace: (url: URL) => Effect.Effect<void, NavigationError>; run: Run };
+type Browser = {
+  current: () => URL;
+  state?: () => App.PageState;
+  replace: (url: URL, state?: App.PageState) => Effect.Effect<void, NavigationError>;
+  run: Run;
+};
 type Request = { scope: string };
 
 function pageScope(url: URL) {
   return `${url.origin}${url.pathname}${url.search}`;
 }
 
+function matchesPageState(state: App.PageState, patch?: App.PageState) {
+  return Object.entries(patch ?? {}).every(([key, value]) => Reflect.get(state, key) === value);
+}
+
 /** One URL owner per app, including edits made inside the menu's separate history entry. */
 export class HashNavigation {
   #browser: Browser;
   #hash = $state<string>();
+  #incoming = $state.raw<{ url: URL; state: App.PageState }>();
+  #scope: string | undefined;
+  #replacementState: App.PageState | undefined;
   #pathname: string | undefined;
   #menuOpen = false;
   #pending: Request | undefined;
@@ -28,29 +40,52 @@ export class HashNavigation {
     return this.#hash;
   }
 
+  get incoming() {
+    return this.#incoming;
+  }
+
+  #read(url: URL) {
+    const scope = pageScope(url);
+    if (scope === this.#scope && url.hash === this.#hash) {
+      // The framework can restore history state after the browser's hashchange event.
+      const incoming = this.#incoming;
+      const state = this.#browser.state?.();
+      const ownReplacement = this.#replacementState && state && matchesPageState(state, this.#replacementState);
+      if (incoming?.url.href === url.href && state && incoming.state !== state && !ownReplacement) {
+        this.#incoming = { url: incoming.url, state };
+      }
+      return;
+    }
+    this.#scope = scope;
+    this.#hash = url.hash;
+    this.#replacementState = undefined;
+    this.#incoming = { url, state: this.#browser.state?.() ?? {} };
+  }
+
   /** A newly mounted page must read its own URL, without superseding an optimistic replacement on that page. */
   synchronize() {
     const current = this.#browser.current();
     if (!this.#pending || pageScope(current) !== this.#pending.scope) {
       this.#pending = undefined;
-      this.#hash = current.hash;
+      this.#read(current);
     }
   }
 
-  replace(next: string) {
+  replace(next: string, state?: App.PageState) {
     const current = this.#browser.current();
     const url = new URL(current);
     url.hash = next;
     this.#hash = url.hash;
-    if (url.href === current.href && !this.#pending) return;
+    if (url.href === current.href && !this.#pending && matchesPageState(this.#browser.state?.() ?? {}, state)) return;
+    this.#replacementState = state;
     const request = { scope: pageScope(current) };
     this.#pending = request;
-    this.#browser.run(this.#settle(url, request));
+    this.#browser.run(this.#settle(url, request, state));
   }
 
-  #settle = Effect.fn("HashNavigation.settle")({ self: this }, function (url: URL, request: Request) {
+  #settle = Effect.fn("HashNavigation.settle")({ self: this }, function (url: URL, request: Request, state?: App.PageState) {
     if (this.#pending !== request) return Effect.void;
-    return this.#browser.replace(url).pipe(
+    return this.#browser.replace(url, state).pipe(
       Effect.catchCause((cause) => {
         if (Cause.hasInterrupts(cause) || Cause.hasDies(cause) || this.#pending === request) return Effect.failCause(cause);
         return Effect.void;
@@ -70,7 +105,7 @@ export class HashNavigation {
     const retain = this.#menuOpen && !menuOpen && this.#pathname === url.pathname && url.pathname === current.pathname;
     this.#menuOpen = menuOpen;
     this.#pathname = current.pathname;
-    if (retain) this.replace(this.#hash ?? "");
+    if (retain) this.replace(this.#hash ?? "", this.#replacementState);
     // SvelteKit can retain an earlier shallow URL after a native hash change.
     else this.synchronize();
   }
@@ -79,7 +114,7 @@ export class HashNavigation {
     // Shallow menu dismissal restores framework state after the native hash event.
     if (!this.#menuOpen) {
       this.#pending = undefined;
-      this.#hash = this.#browser.current().hash;
+      this.#read(this.#browser.current());
     }
   }
 }
@@ -87,11 +122,13 @@ export class HashNavigation {
 export function createHashNavigation(run: Run) {
   const navigation = new HashNavigation({
     current: () => new URL(window.location.href),
-    replace: (url) =>
+    state: () => page.state,
+    replace: (url, state) =>
       navigate(url.href, "The page link could not be updated. Please try again.", {
         shallow: true,
         replace: true,
-        state: page.state,
+        state: { ...page.state, ...state },
+        persistState: Boolean(state || page.state.siteMenu),
       }),
     run,
   });
@@ -127,11 +164,14 @@ export function createHashRoute<Value>(codec: Codec<Value>) {
     get value() {
       return value;
     },
+    get incoming() {
+      return navigation.incoming;
+    },
     synchronize() {
       navigation.synchronize();
     },
-    replace(next: Value) {
-      return navigation.replace(codec.format(next));
+    replace(next: Value, state?: App.PageState) {
+      return navigation.replace(codec.format(next), state);
     },
   };
 }

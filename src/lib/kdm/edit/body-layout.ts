@@ -5,12 +5,13 @@ import { parseMarkdown } from "#lib/markdown.ts";
 import { bodySizeForPreset, bodySizeSteps, bodyTypography, cardSize, typographyValue, type BodySize, type Card } from "./card-model";
 import { bodyOutlineScale, bodyPadding, cardGeometry, dividerThickness } from "./card-geometry";
 
-const bodyFonts = {
+export const headingFont = '"Card Silverado Medium", "Times New Roman", serif';
+const inlineFonts = {
   Amplitude: '"Card Amplitude", Arial, sans-serif',
   Nimbus: '"Card Nimbus", Arial, sans-serif',
   Arial: "Arial, sans-serif",
+  Silverado: headingFont,
 };
-export const headingFont = '"Card Silverado Medium", "Times New Roman", serif';
 export function withTypographicQuotes(text: string) {
   // Silverado's straight quotes have wide side bearings.
   return text
@@ -66,14 +67,14 @@ function inlineIconScale(name: KdIconName) {
   return name === "story" ? 1.25 : 1;
 }
 
-export function formatInlineRun(segment: InlineSegment, size: number, typeface: Card["typeface"], letterSpacing: number): Run {
+export function formatInlineRun(segment: InlineSegment, size: number, typeface: keyof typeof inlineFonts, letterSpacing: number): Run {
   if (segment.kind === "icon") {
     const run = { text: KD_ICONS[segment.value], font: `${size * inlineIconScale(segment.value)}px "KD Icons"`, spacing: "0px" };
     return segment.label ? { ...run, iconLabel: segment.label } : run;
   }
   const strong = segment.kind === "strong";
   const italic = segment.kind === "em";
-  const font = `${italic ? "italic " : ""}${strong ? 700 : 400} ${size}px ${bodyFonts[typeface]}`;
+  const font = `${italic ? "italic " : ""}${strong ? 700 : 400} ${size}px ${inlineFonts[typeface]}`;
   // The source templates use wider, heavier emphasis than the browser's synthetic bold face.
   const spacing = `${letterSpacing + (strong ? size / 36 : 0)}px`;
   return { text: segment.value, font, spacing, italic };
@@ -320,7 +321,7 @@ function layoutBody(ctx: CanvasRenderingContext2D, blocks: BodyBlock[], style: B
 
 type BodyStyle = {
   alignment: Card["alignment"];
-  typeface: keyof typeof bodyFonts;
+  typeface: Card["typeface"];
   size: number;
   lineHeight: number;
   letterSpacing: number;

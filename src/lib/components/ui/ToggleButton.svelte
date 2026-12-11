@@ -2,12 +2,11 @@
   import type { HTMLButtonAttributes } from "svelte/elements";
   import Button from "./Button.svelte";
 
-  let {
-    pressed,
-    children,
-    class: className,
-    ...attributes
-  }: Omit<HTMLButtonAttributes, "aria-pressed" | "type"> & { pressed: boolean } = $props();
+  interface Props extends Omit<HTMLButtonAttributes, "aria-pressed" | "type"> {
+    pressed: boolean;
+  }
+
+  let { pressed, children, class: className, ...attributes }: Props = $props();
 </script>
 
 <Button aria-pressed={pressed} {...attributes} class={["toggle-button", className]}>

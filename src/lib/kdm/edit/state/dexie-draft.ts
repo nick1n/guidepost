@@ -6,6 +6,8 @@ import { DraftError, DraftRecord, type Draft } from "./draft-record";
 const draftKey = "current";
 const decode = Schema.decodeUnknownEffect(DraftRecord);
 const loadError = (cause: unknown) => new DraftError({ message: "Could not open the saved card draft.", cause });
+const saveError = (cause: unknown) =>
+  cause instanceof DraftError ? cause : new DraftError({ message: "Could not save the card draft.", cause });
 
 function compareStoredDrafts(saved: unknown, current: unknown) {
   // Compare the raw record because a rejected draft might have no revision.
@@ -53,6 +55,28 @@ function compareStoredDrafts(saved: unknown, current: unknown) {
 export function createDraftStore(name?: string) {
   const db = new Database(name);
   let unreadableDraft: unknown;
+
+  function write(draft: Draft, expected?: { revision: string | undefined }) {
+    return db.transaction("rw", db.referenceCardDrafts, async () => {
+      if (expected) {
+        const current = await db.referenceCardDrafts.get(draftKey);
+        const matches =
+          current === undefined
+            ? expected.revision === undefined
+            : typeof current === "object" && current !== null && "revision" in current && current.revision === expected.revision;
+        if (!matches) {
+          throw new DraftError({
+            message: "Another tab saved a newer draft. Export your edits from the menu before reloading.",
+            conflict: true,
+          });
+        }
+      }
+      const revision = crypto.randomUUID();
+      await db.referenceCardDrafts.put({ version: 1, revision, draft }, draftKey);
+      return revision;
+    });
+  }
+
   return {
     load: Effect.fn("ReferenceCards.loadDraft")(function* () {
       unreadableDraft = undefined;
@@ -103,24 +127,17 @@ export function createDraftStore(name?: string) {
     ),
     save: Effect.fn("ReferenceCards.saveDraft")((draft: Draft, expectedRevision: string | undefined) =>
       Effect.tryPromise({
-        try: () =>
-          db.transaction("rw", db.referenceCardDrafts, async () => {
-            const current = await db.referenceCardDrafts.get(draftKey);
-            if (
-              (current !== undefined &&
-                (typeof current !== "object" || current === null || !("revision" in current) || current.revision !== expectedRevision)) ||
-              (current === undefined && expectedRevision !== undefined)
-            ) {
-              throw new DraftError({
-                message: "Another tab saved a newer draft. Export your edits from the menu before reloading.",
-                conflict: true,
-              });
-            }
-            const revision = crypto.randomUUID();
-            await db.referenceCardDrafts.put({ version: 1, revision, draft }, draftKey);
-            return revision;
-          }),
-        catch: (cause) => (cause instanceof DraftError ? cause : new DraftError({ message: "Could not save the card draft.", cause })),
+        try: () => write(draft, { revision: expectedRevision }),
+        catch: saveError,
+      }),
+    ),
+    replace: Effect.fn("ReferenceCards.replaceDraft")((draft: Draft) =>
+      Effect.tryPromise({
+        try: async () => {
+          await db.open();
+          return write(draft);
+        },
+        catch: saveError,
       }),
     ),
     close: () => db.close(),

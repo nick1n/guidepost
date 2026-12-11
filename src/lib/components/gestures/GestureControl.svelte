@@ -22,19 +22,15 @@
   import { onDestroy, tick } from "svelte";
   import { swipeDelta, swipeDirection, type ControlSize, type GestureMode, type GestureStyle } from "./gesture";
 
-  let {
-    name,
-    mode,
-    variant,
-    holdDuration = 550,
-    size = "default",
-  }: {
+  interface Props {
     name: string;
     mode: GestureMode;
     variant: GestureStyle;
     holdDuration?: number;
     size?: ControlSize;
-  } = $props();
+  }
+
+  let { name, mode, variant, holdDuration = 550, size = "default" }: Props = $props();
 
   const id = $props.id();
 

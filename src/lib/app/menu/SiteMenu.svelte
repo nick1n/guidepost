@@ -62,13 +62,12 @@
   const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
   const log = getNotificationLog();
   const actions = getActions();
-  let {
-    onreset,
-    onupdate,
-  }: {
+  interface Props {
     onreset: () => Effect.Effect<void, ResetError>;
     onupdate: ReturnType<typeof createUpdateSession>["update"];
-  } = $props();
+  }
+
+  let { onreset, onupdate }: Props = $props();
   let resetting = $state(false);
   let resetError = $state("");
   let resetDialog: Modal;

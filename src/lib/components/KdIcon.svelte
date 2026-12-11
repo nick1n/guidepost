@@ -2,13 +2,13 @@
   import { KD_ICONS, type KdIconName } from "#lib/constants.ts";
   import type { ClassValue } from "svelte/elements";
 
-  type Props = {
+  interface Props {
     i: KdIconName;
     label?: string;
     text?: string;
     num?: number;
     class?: ClassValue;
-  };
+  }
 
   let { i, label, text, num, class: className }: Props = $props();
 </script>

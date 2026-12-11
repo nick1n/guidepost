@@ -3,15 +3,7 @@
   import ActionCost from "./ActionCost.svelte";
   import { describeCost, type Cost } from "#lib/kdm/showdown/sheet.ts";
 
-  let {
-    title,
-    cost,
-    short,
-    description,
-    group,
-    disabled,
-    onspend,
-  }: {
+  interface Props {
     title: string;
     cost: readonly Cost[];
     short: string;
@@ -19,7 +11,9 @@
     group: string;
     disabled: boolean;
     onspend: (event: MouseEvent) => void;
-  } = $props();
+  }
+
+  let { title, cost, short, description, group, disabled, onspend }: Props = $props();
 </script>
 
 <li class="row">

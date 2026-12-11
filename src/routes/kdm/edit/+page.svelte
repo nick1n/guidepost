@@ -2,29 +2,37 @@
   import { onMount } from "svelte";
   import Header from "#lib/app/Header.svelte";
   import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
-  import { decodeCardShare, encodeCardShare } from "#lib/kdm/edit/share-link.ts";
+  import { decodeCardShare } from "#lib/kdm/edit/share-link.ts";
   import CardEditor from "#lib/kdm/edit/ui/CardEditor.svelte";
 
-  const title = "Reference Card Editor";
-  const description = "Make and download gear-sized reference cards.";
+  const title = "Reference Editor";
+  const subtitle = "Make and download gear-sized reference cards.";
   const route = createHashRoute({
-    read: (hash) => (hash ? (decodeCardShare(hash) ?? null) : undefined),
-    format: (card) => (card ? encodeCardShare(card) : ""),
+    read: (hash) => hash,
+    format: (hash: string) => hash,
   });
-  const sharedCard = $derived(route.value ?? undefined);
+  const source = $derived(route.incoming?.url);
+  // A local draft keeps its autosave on reload. The same URL opens a shared copy in a new history entry.
+  const share = $derived(source?.hash === route.incoming?.state.referenceDraftHash ? undefined : source?.hash);
+  const sharedCard = $derived(share ? decodeCardShare(share) : undefined);
+  const editorKey = $derived(sharedCard ? source : undefined);
+
+  function onsharechange(hash: string, localDraft: boolean) {
+    route.replace(hash, { referenceDraftHash: localDraft ? hash : undefined });
+  }
 
   onMount(route.synchronize);
 </script>
 
 <svelte:head>
   <title>{title} | Guidepost</title>
-  <meta name="description" content={description} />
+  <meta name="description" content={subtitle} />
 </svelte:head>
 
 <main class="scrollbar-stable">
-  <Header {title} subtitle={description} --heading-font-size="clamp(2rem, 10vw, 5rem)" />
-  {#key sharedCard}
-    <CardEditor {sharedCard} invalidShare={route.value === null} />
+  <Header {title} {subtitle} />
+  {#key editorKey}
+    <CardEditor {sharedCard} invalidShare={Boolean(share && !sharedCard)} {onsharechange} />
   {/key}
 </main>
 
@@ -32,7 +40,6 @@
   main {
     max-inline-size: 76rem;
     margin-inline: auto;
-    padding-inline: 1rem;
     padding-block-end: 4rem;
   }
 </style>

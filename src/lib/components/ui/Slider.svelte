@@ -1,15 +1,7 @@
 <script lang="ts">
   import Field from "./Field.svelte";
 
-  let {
-    label,
-    value,
-    min = 0,
-    max = 100,
-    step = 1,
-    unit = "",
-    onvaluechange,
-  }: {
+  interface Props {
     label: string;
     value: number;
     min?: number;
@@ -17,7 +9,9 @@
     step?: number;
     unit?: string;
     onvaluechange: (value: number) => void;
-  } = $props();
+  }
+
+  let { label, value, min = 0, max = 100, step = 1, unit = "", onvaluechange }: Props = $props();
 </script>
 
 <Field {label} value={`${value}${unit}`}>

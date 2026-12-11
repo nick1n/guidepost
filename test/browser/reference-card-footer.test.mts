@@ -1,3 +1,4 @@
+import { KD_ICONS } from "#lib/constants.ts";
 import { saveButton, canvasSetup } from "./support/reference-card.mts";
 import { runBrowser } from "./support/harness.mts";
 
@@ -166,5 +167,36 @@ await runBrowser(
       await evaluate('footerLines.length === 0 && !document.querySelector(".status").textContent.trim()'),
       "Clearing an oversized footer hides it and clears its warning",
     );
+    await evaluate(`
+      window.cardTextRuns = [];
+      const paint = ctx.fillText;
+      ctx.fillText = function(text, x, y, ...rest) {
+        cardTextRuns.push({ text, y, font: this.font });
+        return paint.call(this, text, x, y, ...rest);
+      };
+      setValue(field("Title"), ":craft: **Updated title**");
+      setValue(field("Subtitle"), "Use :activation:");
+      setFooter(":craft: **Forge again** *then rest* :armor-10:");
+    `);
+    assert(
+      await evaluate(`(() => {
+        const icons = cardTextRuns.filter(run => run.font.includes("KD Icons"));
+        return icons.some(run => run.text === ${JSON.stringify(KD_ICONS.craft)} && run.y < 155)
+          && icons.some(run => run.text === ${JSON.stringify(KD_ICONS.activation)} && run.y >= 155 && run.y < 209)
+          && icons.some(run => run.text === ${JSON.stringify(KD_ICONS.craft)} && run.y >= 499)
+          && icons.some(run => run.text === ${JSON.stringify(KD_ICONS.armor)} && run.y >= 499);
+      })()`),
+      "The title, subtitle, and footer draw shortcode glyphs with the icon font",
+    );
+    assert(
+      await evaluate(`cardTextRuns.some(run => run.text === "Updated title" && run.y < 155 && /bold|700/.test(run.font))
+        && cardTextRuns.some(run => run.text === "Forge again" && run.y >= 499 && /bold|700/.test(run.font))
+        && cardTextRuns.some(run => run.text === "then rest" && run.y >= 499 && run.font.includes("italic"))`),
+      "The title and footer render inline Markdown emphasis alongside icons",
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG includes the title and footer icons shown in the preview");
+    await evaluate('cardCanvas.scrollIntoView({ block: "start", behavior: "instant" })');
+    await frames();
+    await saveScreenshot("header-footer-icons.png");
   },
 );

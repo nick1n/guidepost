@@ -6,13 +6,7 @@
 <script lang="ts">
   import type { ClassValue } from "svelte/elements";
 
-  type Props = {
-    scale: ModelScale;
-    label?: string;
-    class?: ClassValue;
-  };
-
-  let { scale, label, class: className }: Props = $props();
+  let { scale, label, class: className }: { scale: ModelScale; label?: string; class?: ClassValue } = $props();
   let top = $derived(tops[scale]);
 </script>
 

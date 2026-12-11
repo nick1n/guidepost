@@ -43,6 +43,7 @@ const crestLabelsByGroup = {
     gambler: "The Gambler",
     godhand: "Godhand",
     king: "The King",
+    "seed-pattern": "Seed Pattern",
     "smog-singers": "Smog Singers",
   },
   COD: {

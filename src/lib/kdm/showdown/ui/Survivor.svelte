@@ -35,6 +35,17 @@
   import { attackStats, formatTarget } from "#lib/kdm/showdown/rules.ts";
   import { sampleActions, sampleDecks } from "#lib/kdm/showdown/fixtures.ts";
 
+  interface Props {
+    person: { name: string; color: string; gender: string };
+    number: number;
+    variant: number;
+    survivorTurn: boolean;
+    monsterDefense: { toughness: number; luck: number; evasion: number };
+    settlementSurvivors: Sheet[];
+    ontogglesection: (title: string) => boolean;
+    sheet: Sheet;
+  }
+
   let {
     person,
     number,
@@ -44,16 +55,7 @@
     settlementSurvivors,
     ontogglesection,
     sheet = $bindable(),
-  }: {
-    person: { name: string; color: string; gender: string };
-    number: number;
-    variant: number;
-    survivorTurn: boolean;
-    monsterDefense: { toughness: number; luck: number; evasion: number };
-    settlementSurvivors: Sheet[];
-    ontogglesection: (title: string) => boolean;
-    sheet: Sheet;
-  } = $props();
+  }: Props = $props();
 
   const id = $props.id();
   let parentOptions = $derived(

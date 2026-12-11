@@ -60,12 +60,13 @@ describe("card share links", () => {
     expect(prefixes.reduce((sum, length) => sum + length, 0)).toBeLessThanOrEqual(1039 - prefixes.length);
   });
 
-  it("uses one character followed by the four text segments for Analyze", () => {
-    const link =
-      "a/Analyze/understanding+epiphany/At+the+start+of+the+survivors'+turn%2C+if+you+are+standing+and+adjacent+to+the+monster%2C+reveal+the+top+:deck-ai:+card%2C+then+place+it+back+on+top+of+the+deck./-+Start+of+the+Survivors'+Turn+-/";
-    expect(encodeCardShare(initialCard)).toBe(link);
-    expect(decodeCardShare(link)).toEqual(initialCard);
-    expect(decodeCardShare(link.slice(0, -1))).toEqual(initialCard);
+  it("uses a plus for the Ability baseline's default subtitle", () => {
+    const card = { ...initialCard, subtitle: "ability" };
+    const link = encodeCardShare(card);
+    expect(link).toBe(
+      "a/Analyze/+/At+the+start+of+the+survivors'+turn%2C+if+you+are+standing+and+adjacent+to+the+monster%2C+reveal+the+top+:deck-ai:+card%2C+then+place+it+back+on+top+of+the+deck./-+Start+of+the+Survivors'+Turn+-/",
+    );
+    expect(decodeCardShare(link)).toEqual(card);
   });
 
   it.each(templateCodes.filter(([, code]) => code !== undefined))(
@@ -74,14 +75,26 @@ describe("card share links", () => {
       const card = { ...cardFromTemplate(id), title: "A new title", footer: "" };
       const encoded = encodeCardShare(card);
       expect(encoded.split("/")[0]).toBe(code);
+      expect(encoded.split("/")[2]).toBe(id === "analyze" ? "understanding+epiphany" : "+");
       expect(decodeCardShare(encoded)).toEqual(card);
     },
   );
 
-  it("encodes the monster-turn colors without selecting the retired baseline", () => {
+  it("references the monster-turn subtitle with the survivors-turn styling baseline", () => {
     const card = cardFromTemplate("knocked-down-monster");
     const encoded = encodeCardShare(card);
     expect(encoded[0]).toBe("r");
+    expect(encoded.split("/")[2]).toBe("+m");
+    expect(decodeCardShare(encoded)).toEqual(card);
+  });
+
+  it.each([
+    ["~m", "%7Em"],
+    ["+m", "%2Bm"],
+  ])("keeps the literal subtitle %j even when its encoding resembles a template marker", (subtitle, segment) => {
+    const card = { ...cardFromTemplate("glass-mask"), subtitle };
+    const encoded = encodeCardShare(card);
+    expect(encoded.split("/")[2]).toBe(segment);
     expect(decodeCardShare(encoded)).toEqual(card);
   });
 

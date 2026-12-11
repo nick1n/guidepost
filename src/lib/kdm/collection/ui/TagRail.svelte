@@ -1,13 +1,13 @@
 <script lang="ts">
   import { identity } from "#lib/helpers.ts";
 
-  type Props = {
+  interface Props {
     tags: string[];
     selectedTags?: string[];
     label?: string;
     onTagClick?: (tag: string) => void;
     tagLabel?: (tag: string) => string;
-  };
+  }
 
   let { tags, selectedTags, label, onTagClick, tagLabel = identity }: Props = $props();
 

@@ -55,6 +55,24 @@ it.effect("rejects a stale write from another connection without replacing the s
   }),
 );
 
+it.effect("replaces the current draft on adoption and checks that revision on later edits", () =>
+  Effect.gen(function* () {
+    const f = database();
+    const local = f.track(createDraftStore(f.name));
+    const shared = f.track(createDraftStore(f.name));
+    yield* local.load();
+    const baseline = cardFromTemplate("analyze");
+    const original = { card: baseline, baseline, template: "analyze" as const };
+    const oldRevision = yield* local.save(original, undefined);
+    const adopted = { ...original, card: { ...baseline, title: "Edited shared card" } };
+    const revision = yield* shared.replace(adopted);
+    expect((yield* Effect.flip(local.save(original, oldRevision))).conflict).toBe(true);
+    const next = { ...adopted, card: { ...adopted.card, subtitle: "New subtitle" } };
+    const nextRevision = yield* shared.save(next, revision);
+    expect(yield* local.load()).toMatchObject({ revision: nextRevision, draft: next });
+  }),
+);
+
 it.effect("can retry a storage read failure without authorizing a reset", () =>
   Effect.gen(function* () {
     const f = database();

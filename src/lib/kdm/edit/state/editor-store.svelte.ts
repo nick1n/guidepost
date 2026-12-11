@@ -20,11 +20,17 @@ function sameDraft(left: DraftIdentity, right: DraftIdentity) {
   return left.key === right.key && left.source === right.source;
 }
 
+const createAdapter = Effect.tryPromise({
+  try: () => import("./dexie-draft"),
+  catch: (cause) => new DraftError({ message: "Could not start card draft storage.", cause }),
+}).pipe(Effect.map((module) => module.createDraftStore()));
+
 export function createEditorStore(actions: Actions, releaseBackground: () => void) {
   let card = $state<Card>({ ...initialCard });
   let baseline = $state.raw<Card>(initialCard);
   let template = $state<TemplateId | "">("");
   let ready = $state(false);
+  let sharedPreview = $state(false);
   let saving = $state(false);
   let error = $state("");
   let canRetry = $state(false);
@@ -111,40 +117,39 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
   }
 
   function savePending(debounce = true) {
-    const adapter = store;
-    if (!writable || !adapter || saving || !pending) return;
+    if (!writable || saving || !pending) return;
     saving = true;
     canRetry = false;
     actions.run(
       Effect.gen(function* () {
-        if (debounce && !disposed) {
+        if (debounce && !disposed && !sharedPreview) {
           const flush = yield* Deferred.make<void>();
           flushDelay = flush;
           yield* Effect.raceFirst(Effect.sleep("250 millis"), Deferred.await(flush));
           flushDelay = undefined;
         }
+        const adapter = (store ??= yield* createAdapter);
         // Each transaction completes before the newest waiting snapshot is written.
         while (pending) {
           const next = pending;
-          pending = undefined;
-          revision = yield* adapter.save(next, revision).pipe(
-            Effect.tapError((failure) =>
-              Effect.sync(() => {
-                pending ??= next;
-                writable = !failure.conflict;
-                error = failure.message;
-                canRetry = writable && !disposed;
-              }),
-            ),
-          );
+          revision = yield* sharedPreview ? adapter.replace(next) : adapter.save(next, revision);
+          if (pending === next) pending = undefined;
           confirmed = draftIdentity(next);
+          sharedPreview = false;
           error = "";
         }
       }).pipe(
+        Effect.tapError((failure) =>
+          Effect.sync(() => {
+            writable = !failure.conflict;
+            error = failure.message;
+            canRetry = writable && !disposed;
+          }),
+        ),
         Effect.ensuring(
           Effect.sync(() => {
             saving = false;
-            if (disposed) adapter.close();
+            if (disposed) store?.close();
           }),
         ),
       ),
@@ -166,8 +171,8 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
     untrack(() => enqueue(draft, identity));
   });
 
-  function enableAutosave(saved?: Draft) {
-    confirmed = saved ? currentIdentity : initialIdentity;
+  function enableAutosave(identity = initialIdentity) {
+    confirmed = identity;
     queued = confirmed;
     writable = true;
   }
@@ -200,22 +205,19 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
   function start(sharedCard?: Card) {
     if (sharedCard) {
       replaceCard(captureCardSnapshot(sharedCard, sharedCard, ""));
-      confirmed = currentIdentity;
+      enableAutosave(currentIdentity);
+      sharedPreview = true;
       ready = true;
       return;
     }
     recoverDraft(
       Effect.gen(function* () {
-        const module = yield* Effect.tryPromise({
-          try: () => import("./dexie-draft"),
-          catch: (cause) => new DraftError({ message: "Could not start card draft storage.", cause }),
-        });
-        const adapter = module.createDraftStore();
+        const adapter = yield* createAdapter;
         store = adapter;
         const saved = yield* adapter.load();
         if (saved) replaceCard(saved.draft);
         revision = saved?.revision;
-        enableAutosave(saved?.draft);
+        enableAutosave(saved ? currentIdentity : initialIdentity);
       }),
     );
   }
@@ -265,6 +267,9 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
     },
     get ready() {
       return ready;
+    },
+    get sharedPreview() {
+      return sharedPreview;
     },
     get shouldWarnBeforeUnload() {
       return saving || hasUnsavedChanges;

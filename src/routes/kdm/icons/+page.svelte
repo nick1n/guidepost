@@ -71,7 +71,6 @@
     label={`${name} shortcode`}
     copyLabel={`Copy ${name} shortcode`}
     successMessage="Icon shortcode copied."
-    feedbackDuration={2_000}
   />
 {/snippet}
 
@@ -140,9 +139,8 @@
 
 <style>
   main {
-    max-inline-size: 72rem;
+    max-inline-size: 76rem;
     margin-inline: auto;
-    padding-inline: 1rem;
     padding-block-end: 1rem;
   }
 

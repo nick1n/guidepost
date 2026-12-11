@@ -24,7 +24,7 @@
     return (item.colors ?? []).map((color, index) => ({ color, label: item.text?.[index] ?? color }));
   }
 
-  type Props = {
+  interface Props {
     item: Entry;
     ready: boolean;
     collapsed: boolean;
@@ -35,7 +35,7 @@
     onTagClick: (tag: string) => void;
     onShopListing: (selection: ShopListingSelection) => void;
     onShopListingHover: () => void;
-  };
+  }
 </script>
 
 <script lang="ts">

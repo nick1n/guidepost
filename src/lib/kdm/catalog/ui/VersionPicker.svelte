@@ -1,13 +1,13 @@
 <script lang="ts">
   import type { Edition } from "#lib/types/index.ts";
 
-  type Props = {
+  interface Props {
     versions: Pick<Edition, "id" | "label" | "name">[];
     value?: string[];
     onselect: (editionId: string) => void;
     groupLabel?: string;
     focusActive?: boolean;
-  };
+  }
 
   let { versions, value = [], onselect, groupLabel = "Versions owned", focusActive = false }: Props = $props();
   const firstSelected = $derived(focusActive ? versions.find((version) => value.includes(version.id))?.id : undefined);

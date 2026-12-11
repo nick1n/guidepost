@@ -5,11 +5,11 @@
   import Slider from "#lib/components/ui/Slider.svelte";
   import { bodyTextColors, type Card } from "../card-model";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
-  let {
-    bodyColor = $bindable(),
-    bodyTextColor = $bindable(),
-    editor,
-  }: Pick<Card, "bodyColor" | "bodyTextColor"> & { editor: ReturnType<typeof createBackgroundEditor> } = $props();
+  interface Props extends Pick<Card, "bodyColor" | "bodyTextColor"> {
+    editor: ReturnType<typeof createBackgroundEditor>;
+  }
+
+  let { bodyColor = $bindable(), bodyTextColor = $bindable(), editor }: Props = $props();
 </script>
 
 <div class="pair">

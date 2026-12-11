@@ -32,12 +32,7 @@
   import type { createEditorStore } from "../state/editor-store.svelte.ts";
   import { templateOptions, type TemplateId } from "../templates";
 
-  let {
-    draft,
-    backgroundEditor,
-    preview,
-    oninteract,
-  }: {
+  interface Props {
     draft: Pick<
       ReturnType<typeof createEditorStore>,
       "card" | "ready" | "template" | "applyTemplate" | "clearTemplateSelection" | "hasEdits"
@@ -45,7 +40,9 @@
     backgroundEditor: ReturnType<typeof createBackgroundEditor>;
     preview: { size: number; lineHeight: number; paragraphGap: number } | undefined;
     oninteract: () => void;
-  } = $props();
+  }
+
+  let { draft, backgroundEditor, preview, oninteract }: Props = $props();
 
   const cardTypeGroups = Object.entries(
     Object.groupBy(Object.keys(cardTypes) as CardType[], (type) => (isRecipeCardType(type) ? "Crafting recipes" : "Standard cards")),

@@ -12,6 +12,7 @@ declare global {
     // interface PageData {}
     interface PageState {
       siteMenu?: boolean;
+      referenceDraftHash?: string;
     }
     // interface Platform {}
   }

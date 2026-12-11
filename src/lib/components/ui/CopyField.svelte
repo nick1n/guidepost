@@ -9,6 +9,16 @@
     cause: Schema.Defect(),
   }) {}
 
+  interface Props {
+    text: string;
+    label: string;
+    copyLabel: string;
+    describedBy?: string;
+    successMessage?: string;
+    errorMessage?: string;
+    failedText?: string;
+  }
+
   let {
     text,
     label,
@@ -16,18 +26,8 @@
     describedBy,
     successMessage = "Copied.",
     errorMessage = "Could not copy to the clipboard.",
-    feedbackDuration,
     failedText = $bindable<string | undefined>(),
-  }: {
-    text: string;
-    label: string;
-    copyLabel: string;
-    describedBy?: string;
-    successMessage?: string;
-    errorMessage?: string;
-    feedbackDuration?: number;
-    failedText?: string;
-  } = $props();
+  }: Props = $props();
 
   const actions = getActions();
   let copying = $state(false);
@@ -57,7 +57,7 @@
         Effect.tap(() =>
           Effect.sync(() => {
             copiedText = value;
-            if (feedbackDuration !== undefined) resetFeedback = setTimeout(() => (copiedText = undefined), feedbackDuration);
+            resetFeedback = setTimeout(() => (copiedText = undefined), 2_000);
           }),
         ),
         Effect.tapError(() => Effect.sync(() => (failedText = value))),
@@ -83,7 +83,7 @@
         class={[
           "control-icon icon-change",
           failed && "copy-error i-material-symbols:warning-outline",
-          !failed && (copied ? "i-material-symbols:check" : "i-material-symbols:content-copy"),
+          !failed && (copied ? "i-material-symbols:check" : "i-material-symbols:content-copy-outline"),
         ]}
         aria-hidden="true"
       ></span>

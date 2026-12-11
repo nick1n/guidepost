@@ -15,6 +15,18 @@
 
   type Stats = { life: number; movement: number; toughness: number; damage: number; speed: number };
 
+  interface Props {
+    variant: number;
+    round: number;
+    monsterTurn: boolean;
+    knockedDown: boolean;
+    awakening: number;
+    onturn: Noop;
+    ontogglesection: (title: string) => boolean;
+    values: TokenCount[];
+    stats: Stats;
+  }
+
   let {
     variant,
     round,
@@ -25,17 +37,7 @@
     ontogglesection,
     values = $bindable(),
     stats = $bindable(),
-  }: {
-    variant: number;
-    round: number;
-    monsterTurn: boolean;
-    knockedDown: boolean;
-    awakening: number;
-    onturn: Noop;
-    ontogglesection: (title: string) => boolean;
-    values: TokenCount[];
-    stats: Stats;
-  } = $props();
+  }: Props = $props();
 
   let showMore = $state(false);
   const sections = setSectionControls(new SectionControls((title) => ontogglesection(title)));

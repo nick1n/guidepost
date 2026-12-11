@@ -4,6 +4,24 @@
   import HoldRipple from "#lib/components/gestures/HoldRipple.svelte";
 
   const generatedId = $props.id();
+  interface Props {
+    value?: number;
+    label: string;
+    id?: string;
+    class?: ClassValue;
+    shape?: "default" | "armor" | "circle";
+    large?: boolean;
+    min?: number;
+    max?: number;
+    selected?: boolean;
+    expanded?: boolean;
+    controls?: string;
+    icon?: Snippet;
+    ontap?: () => void;
+    onhold?: () => void;
+    holdHint?: string;
+  }
+
   let {
     value = $bindable(0),
     label,
@@ -20,23 +38,7 @@
     ontap,
     onhold,
     holdHint = "Click to decrease by one. Hold or press Shift+Enter to edit the value.",
-  }: {
-    value?: number;
-    label: string;
-    id?: string;
-    class?: ClassValue;
-    shape?: "default" | "armor" | "circle";
-    large?: boolean;
-    min?: number;
-    max?: number;
-    selected?: boolean;
-    expanded?: boolean;
-    controls?: string;
-    icon?: Snippet;
-    ontap?: () => void;
-    onhold?: () => void;
-    holdHint?: string;
-  } = $props();
+  }: Props = $props();
 
   let editing = $state(false);
   let draft = $state<number | undefined>();

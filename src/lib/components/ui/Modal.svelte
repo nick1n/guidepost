@@ -6,6 +6,23 @@
   import DragHandle from "../DragHandle.svelte";
   import InlineMarkdown from "../InlineMarkdown.svelte";
 
+  interface Props {
+    title: string;
+    description?: string;
+    descriptionId?: string;
+    children?: Snippet;
+    footer?: Snippet;
+    ondismiss?: Noop;
+    onconfirm?: Noop;
+    confirmLabel?: string;
+    variant?: "primary" | "destructive";
+    confirmDisabled?: boolean;
+    icon?: string;
+    onkeydown?: KeyboardEventHandler<HTMLDialogElement>;
+    onfocusin?: FocusEventHandler<HTMLDialogElement>;
+    element?: HTMLDialogElement;
+  }
+
   let {
     title,
     description,
@@ -21,22 +38,7 @@
     onkeydown,
     onfocusin,
     element = $bindable(),
-  }: {
-    title: string;
-    description?: string;
-    descriptionId?: string;
-    children?: Snippet;
-    footer?: Snippet;
-    ondismiss?: Noop;
-    onconfirm?: Noop;
-    confirmLabel?: string;
-    variant?: "primary" | "destructive";
-    confirmDisabled?: boolean;
-    icon?: string;
-    onkeydown?: KeyboardEventHandler<HTMLDialogElement>;
-    onfocusin?: FocusEventHandler<HTMLDialogElement>;
-    element?: HTMLDialogElement;
-  } = $props();
+  }: Props = $props();
 
   const id = $props.id();
   const describedBy = $derived(descriptionId ?? (description ? `${id}-description` : undefined));

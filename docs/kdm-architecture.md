@@ -161,7 +161,9 @@ defines the editable fields and defaults. The [renderer](../src/lib/kdm/edit/car
 [preview controller](../src/lib/kdm/edit/ui/card-preview.svelte.ts) owns the canvas and its PNG cache, which is invalidated on repaint.
 
 The [editor store](../src/lib/kdm/edit/state/editor-store.svelte.ts) owns the current card, its template baseline, and autosave status.
-It loads its Dexie adapter on browser mount and restores the draft before enabling edits. The
+On a local visit it loads its Dexie adapter on browser mount and restores the draft before enabling edits.
+Opening a shared link leaves the local draft intact. The first edit replaces the draft with the edited card,
+and that history entry then reloads from local storage. The
 [draft adapter](../src/lib/kdm/edit/state/dexie-draft.ts) reads and writes the single `current` key without secondary indexes.
 The versioned record stores a [card snapshot](../src/lib/kdm/edit/card-snapshot.ts) with editable fields, template metadata,
 and the source image and placement. The editor restores fields immediately and decodes the live canvas bitmap separately. A decode
@@ -169,7 +171,8 @@ failure leaves the source in the snapshot for retry and keeps the other fields e
 The [editable card file](../src/lib/kdm/edit/editable-card.ts) uses the same snapshot in versioned JSON with base64 image
 bytes. Import validates the file before the user confirms replacing the open card.
 
-Autosave coalesces edits and serializes writes. Each write checks the expected revision and replaces the snapshot in one transaction.
+Autosave coalesces edits and serializes writes. The first shared-card edit replaces the current draft in one transaction.
+Later writes and ordinary autosaves check the expected revision in the same transaction that replaces the snapshot.
 Closing the route releases the save delay and drains queued writes before closing the connection. A load failure leaves the saved
 record untouched and pauses autosave. The editor offers a retry for storage failures. For a rejected record, a confirmed reset checks
 that the rejected data still matches the saved record and deletes it in the same transaction. The editor then restores the starter

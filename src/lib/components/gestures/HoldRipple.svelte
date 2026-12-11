@@ -23,19 +23,15 @@
 
   // Render a native button with the supplied events and place the ripple inside its positioned surface.
   // coverParent lets a header's ripple cover sibling actions without making those actions hold targets.
-  let {
-    ontap,
-    onhold,
-    holdHint,
-    coverParent = false,
-    children,
-  }: {
+  interface Props {
     ontap: () => void;
     onhold?: () => string | void;
     holdHint?: string;
     coverParent?: boolean;
     children: Snippet<[typeof events, Snippet, boolean]>;
-  } = $props();
+  }
+
+  let { ontap, onhold, holdHint, coverParent = false, children }: Props = $props();
   const hintId = $props.id();
   let ripple = $state<Ripple | null>(null);
   let rippleId = $state(0);

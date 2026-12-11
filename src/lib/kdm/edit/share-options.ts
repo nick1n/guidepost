@@ -191,6 +191,7 @@ const backgrounds = [
   "infant-sunstalker",
   "killennium-butcher",
   "screaming-nukealope",
+  "seed-pattern",
 ] as const satisfies readonly Card["background"][];
 const watermarks = ["Ability", "Fighting art", "Impairment", "Strain"] as const satisfies Card["headerWatermarks"];
 

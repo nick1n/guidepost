@@ -5,19 +5,15 @@
   import type { ListEntry } from "#lib/kdm/showdown/sheet.ts";
   import Section from "#lib/kdm/ui/sections/Section.svelte";
 
-  let {
-    title,
-    restricted = false,
-    swipeDelete = false,
-    deck = [],
-    entries = $bindable([]),
-  }: {
+  interface Props {
     title: string;
     restricted?: boolean;
     swipeDelete?: boolean;
     deck?: Omit<ListEntry, "id">[];
     entries?: ListEntry[];
-  } = $props();
+  }
+
+  let { title, restricted = false, swipeDelete = false, deck = [], entries = $bindable([]) }: Props = $props();
   let open = $state(false);
   const id = $props.id();
   let editing = $state<number | null>(null);

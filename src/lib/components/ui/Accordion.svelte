@@ -1,6 +1,17 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
+  interface Props {
+    title: string;
+    titleId?: string;
+    detail?: string;
+    children: Snippet;
+    open?: boolean;
+    element?: HTMLDetailsElement;
+    class?: string;
+    "aria-labelledby"?: string;
+  }
+
   let {
     title,
     titleId,
@@ -10,16 +21,7 @@
     element = $bindable(),
     class: className,
     "aria-labelledby": labelledBy,
-  }: {
-    title: string;
-    titleId?: string;
-    detail?: string;
-    children: Snippet;
-    open?: boolean;
-    element?: HTMLDetailsElement;
-    class?: string;
-    "aria-labelledby"?: string;
-  } = $props();
+  }: Props = $props();
 </script>
 
 <details class={className} bind:open bind:this={element}>

@@ -12,6 +12,8 @@ The window owns scrolling as the link list grows; do not add a navigation scroll
 
 Use Svelte 5 runes and callback props.
 
+Keep a prop shape inline when the full `$props()` declaration fits on one line. If the declaration wraps, including when the destructuring wraps, move the shape into a local `Props` interface. Use a type alias for shapes an interface cannot express, such as a union. Existing named types and standalone utility types such as `Omit` can be used directly.
+
 Keep `if`, `each`, and `key` blocks inline when they fit on one line. In multiline blocks, put block markers, including `{:else}` and `{:else if ...}`, on their own lines and indent the body.
 
 Use the shared [Select component](../src/lib/components/ui/Select.svelte) for single-choice dropdowns. Supply native options and an associated label. The component provides the settings menu styling and native keyboard and touch behavior.

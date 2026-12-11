@@ -204,6 +204,21 @@ type HeaderTextLine = {
   overflow: boolean;
 };
 
+function measureBadge(ctx: CanvasRenderingContext2D, run: Run, radius: number, centerY: number): HeaderTextRun {
+  setFont(ctx, run);
+  const metrics = ctx.measureText(run.text);
+  return {
+    ...run,
+    width: radius * 2,
+    badge: {
+      radius,
+      xOffset: radius - (metrics.actualBoundingBoxRight - metrics.actualBoundingBoxLeft) / 2,
+      yOffset: (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2,
+      centerY,
+    },
+  };
+}
+
 export function layoutHeader(ctx: CanvasRenderingContext2D, card: Card) {
   const geometry = cardGeometry(card.layout);
   const { leftTextMargin } = geometry;
@@ -219,11 +234,21 @@ export function layoutHeader(ctx: CanvasRenderingContext2D, card: Card) {
   const size = recipe ? 30 : 24;
   const typeface = recipe ? "Nimbus" : "Amplitude";
   const spacing = recipe ? 0 : -1;
-  const title = { text: withTypographicQuotes(card.title), font: `52px ${headingFont}`, spacing: "0px" };
+  const titleY = recipe ? 105 : 138;
+  const titleSize = 52;
+  const titleFont = { font: `${titleSize}px ${headingFont}`, spacing: "0px" };
   ctx.save();
   ctx.textBaseline = "alphabetic";
-  setFont(ctx, title);
-  const titleRun = { ...title, width: ctx.measureText(title.text).width };
+  setFont(ctx, titleFont);
+  const titleBadgeCenter = titleY - ctx.measureText("H").actualBoundingBoxAscent / 2;
+  const title = parseInline(withTypographicQuotes(card.title)).map((segment) => {
+    if (segment.kind === "icon") {
+      return measureBadge(ctx, formatInlineRun(segment, titleSize * 0.67, "Silverado", 0), titleSize / 2, titleBadgeCenter);
+    }
+    const run = formatInlineRun(segment, titleSize, "Silverado", 0);
+    setFont(ctx, run);
+    return { ...run, width: ctx.measureText(run.text).width };
+  });
   setFont(ctx, formatInlineRun({ kind: "text", value: "H" }, size, typeface, spacing));
   const capCenter = ctx.measureText("H").actualBoundingBoxAscent / 2;
   const badgeCenter = recipe ? (recipeSubtitleTop + geometry.headerHeight - headerBorderHeight) / 2 : 171 - capCenter;
@@ -234,31 +259,20 @@ export function layoutHeader(ctx: CanvasRenderingContext2D, card: Card) {
     let glyphSize = size;
     if (icon) glyphSize *= recipe && segment.value === "lantern" ? 1.1 : 0.67;
     const run = formatInlineRun(segment, glyphSize, typeface, spacing);
+    if (icon) return measureBadge(ctx, run, size * (recipe ? 0.58 : 0.5), badgeCenter);
+
     setFont(ctx, run);
     const metrics = ctx.measureText(run.text);
-    if (!icon) {
-      if (recipe && run.text.trim()) {
-        textAscent = Math.max(textAscent, metrics.actualBoundingBoxAscent);
-        textDescent = Math.max(textDescent, metrics.actualBoundingBoxDescent);
-      }
-      return { ...run, width: metrics.width };
+    if (recipe && run.text.trim()) {
+      textAscent = Math.max(textAscent, metrics.actualBoundingBoxAscent);
+      textDescent = Math.max(textDescent, metrics.actualBoundingBoxDescent);
     }
-    const radius = size * (recipe ? 0.58 : 0.5);
-    return {
-      ...run,
-      width: radius * 2,
-      badge: {
-        radius,
-        xOffset: radius - (metrics.actualBoundingBoxRight - metrics.actualBoundingBoxLeft) / 2,
-        yOffset: (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2,
-        centerY: badgeCenter,
-      },
-    };
+    return { ...run, width: metrics.width };
   });
   ctx.restore();
   const subtitleY = recipe ? badgeCenter + (Number.isFinite(textAscent) ? (textAscent - textDescent) / 2 : capCenter) + 2 : 171;
   return {
-    title: line([titleRun], x, recipe ? 105 : 138),
+    title: line(title, x, titleY),
     subtitle: line(subtitle, x + (!recipe && hasRibbon ? 1 : 0), subtitleY),
   };
 }

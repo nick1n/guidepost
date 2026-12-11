@@ -3,8 +3,6 @@ import { cardTextLimits, type Card } from "./card-model";
 import { ImportableCardFields } from "./card-snapshot";
 import { createShareOptionCodec, type ShareOptions } from "./share-options";
 
-const textFields = ["title", "subtitle", "content", "footer"] as const;
-
 // Freeze the options and single-character IDs so published links outlive template changes.
 const analyzeOptions: ShareOptions = {
   type: "Ability",
@@ -94,6 +92,21 @@ const templateCodecs = new Map(
   Object.entries(templateOverrides).map(([id, overrides]) => [id, createShareOptionCodec({ ...analyzeOptions, ...overrides })]),
 );
 
+// Freeze published subtitle defaults independently of the current editor templates.
+const templateSubtitles = new Map([
+  ["a", "ability"],
+  ["c", ":require: Paint required"],
+  ["d", "disorder"],
+  ["f", "fighting art"],
+  ["i", "impairment"],
+  ["s", "secret fighting art"],
+  ["j", "severe body injury"],
+  ["t", "fighting art, strain"],
+  ["r", "(During Survivors' Turn)"],
+  ["m", "(During Monster's Turn)"],
+]);
+const subtitleTemplates = new Map(Array.from(templateSubtitles, ([id, subtitle]) => [subtitle, id]));
+
 const decodeFields = Schema.decodeUnknownOption(ImportableCardFields);
 // A BMP character can use three percent-escaped UTF-8 bytes. Allow room for the options.
 const maxTextLength = Object.values(cardTextLimits).reduce((total, limit) => total + limit, 0);
@@ -132,7 +145,9 @@ export function encodeCardSharePrefix(options: ShareOptions): string {
 }
 
 export function encodeCardShare(card: Card, prefix = encodeCardSharePrefix(card)): string {
-  return [prefix, ...textFields.map((field) => encodeText(card[field])), ""].join("/");
+  const subtitleTemplate = subtitleTemplates.get(card.subtitle);
+  const subtitle = subtitleTemplate ? `+${subtitleTemplate === prefix[0] ? "" : subtitleTemplate}` : encodeText(card.subtitle);
+  return [prefix, encodeText(card.title), subtitle, encodeText(card.content), encodeText(card.footer), ""].join("/");
 }
 
 export function decodeCardShare(hash: string): Card | undefined {
@@ -141,17 +156,17 @@ export function decodeCardShare(hash: string): Card | undefined {
 
   try {
     const segments = encoded.split("/");
-    if (segments.length === 6 && segments[5] === "") segments.pop();
-    if (segments.length !== 5) return;
+    if (segments.length !== 6 || segments[5] !== "") return;
     const [prefix, title, subtitle, content, footer] = segments;
     const options = templateCodecs.get(prefix[0])?.read(prefix.slice(1));
     if (!options) return;
+    const templateSubtitle = subtitle.startsWith("+") ? templateSubtitles.get(subtitle.slice(1) || prefix[0]) : undefined;
 
     return Option.getOrUndefined(
       decodeFields({
         ...options,
         title: decodeText(title),
-        subtitle: decodeText(subtitle),
+        subtitle: templateSubtitle ?? decodeText(subtitle),
         content: decodeText(content),
         footer: decodeText(footer),
       }),

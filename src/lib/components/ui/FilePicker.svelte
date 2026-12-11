@@ -2,6 +2,15 @@
   import type { HTMLButtonAttributes } from "svelte/elements";
   import Button from "./Button.svelte";
 
+  interface Props extends Omit<HTMLButtonAttributes, "onclick" | "onselect"> {
+    accept: string;
+    onselect: (file: File) => void;
+    dropHint?: string;
+    filename?: string;
+    busy?: boolean;
+    busyText?: string;
+  }
+
   let {
     accept,
     onselect,
@@ -13,14 +22,7 @@
     class: className,
     "aria-describedby": describedBy,
     ...button
-  }: Omit<HTMLButtonAttributes, "onclick" | "onselect"> & {
-    accept: string;
-    onselect: (file: File) => void;
-    dropHint?: string;
-    filename?: string;
-    busy?: boolean;
-    busyText?: string;
-  } = $props();
+  }: Props = $props();
 
   let input: HTMLInputElement;
   let dragging = $state(false);

@@ -2,21 +2,16 @@
   import type { Snippet } from "svelte";
 
   const generatedId = $props.id();
-  let {
-    id = generatedId,
-    label,
-    value,
-    inline = false,
-    help,
-    children,
-  }: {
+  interface Props {
     id?: string;
     label?: string;
     value?: string;
     inline?: boolean;
     help?: Snippet;
     children: Snippet<[{ id: string; describedBy: string | undefined }]>;
-  } = $props();
+  }
+
+  let { id = generatedId, label, value, inline = false, help, children }: Props = $props();
 
   const helpId = $derived(`${id}-help`);
   const describedBy = $derived(help ? helpId : undefined);
