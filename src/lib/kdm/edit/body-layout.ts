@@ -6,8 +6,9 @@ import { bodySizeForPreset, bodySizeSteps, bodyTypography, cardSize, typographyV
 import { bodyOutlineScale, bodyPadding, cardGeometry, dividerThickness } from "./card-geometry";
 
 export const headingFont = '"Card Silverado Medium", "Times New Roman", serif';
+export const amplitudeFont = '"Card Amplitude", Arial, sans-serif';
 const inlineFonts = {
-  Amplitude: '"Card Amplitude", Arial, sans-serif',
+  Amplitude: amplitudeFont,
   Nimbus: '"Card Nimbus", Arial, sans-serif',
   Arial: "Arial, sans-serif",
   Silverado: headingFont,

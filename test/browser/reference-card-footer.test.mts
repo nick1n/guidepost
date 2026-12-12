@@ -198,5 +198,68 @@ await runBrowser(
     await evaluate('cardCanvas.scrollIntoView({ block: "start", behavior: "instant" })');
     await frames();
     await saveScreenshot("header-footer-icons.png");
+
+    await evaluate('applyTemplate("crafting-recipe"); chooseTemplateAction("Replace all fields")');
+    await waitFor(`${saveButton}?.disabled === false`);
+    await evaluate('setValue(field("Body", "textarea"), "")');
+    await frames();
+    await evaluate(`
+      window.recipeBody = ctx.getImageData(0, 599, 672, 73).data;
+      setFooter(":craft: 1");
+    `);
+    await frames();
+    assert(
+      await evaluate(`(() => {
+        const gold = (x, y) => {
+          const [red, green, blue] = ctx.getImageData(x, y, 1, 1).data;
+          return red > 180 && green > 150 && blue < 90;
+        };
+        const hasInk = (x, width) => ctx.getImageData(x, 563, width, 26).data.some((red, i) => i % 4 === 0 && red < 115);
+        return gold(671, 554) && gold(671, 598) && gold(532, 576)
+          && !gold(532, 554) && !gold(531, 576) && !gold(671, 599)
+          && hasInk(554, 24) && hasInk(587, 14);
+      })()`),
+      "A crafting footer draws the gold right-edge banner with the craft icon and number",
+    );
+    assert(
+      await evaluate("ctx.getImageData(0, 599, 672, 73).data.every((value, index) => value === recipeBody[index])"),
+      "The recipe background continues below the footer banner",
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG includes the crafting footer banner");
+
+    await evaluate('cardTextRuns.length = 0; setFooter(":cra")');
+    await frames();
+    await evaluate('setFooter(":craf")');
+    await frames();
+    assert(
+      await evaluate(`(() => {
+        const before = cardTextRuns.find(run => run.text === ":cra");
+        const after = cardTextRuns.find(run => run.text === ":craf");
+        return before && after && before.y === after.y;
+      })()`),
+      "Adding a taller letter keeps recipe footer text on the same baseline",
+    );
+
+    await evaluate('cardTextRuns.length = 0; setFooter("First line\\nSecond longer line")');
+    await frames();
+    assert(
+      await evaluate(`(() => {
+        const first = cardTextRuns.find(run => run.text === "First line");
+        const second = cardTextRuns.find(run => run.text === "Second longer line");
+        const rightPadding = ctx.getImageData(612, 517, 60, 82).data;
+        return second?.y > first?.y && rightPadding.every((value, i) => value === [210, 181, 43, 255][i % 4]);
+      })()`),
+      "Recipe footer line breaks grow the banner upward and leave a 60 px right inset",
+    );
+    await evaluate('cardTextRuns.length = 0; setFooter("W".repeat(60))');
+    await frames();
+    assert(
+      await evaluate(`(() => {
+        const lines = cardTextRuns.filter(run => /^W+$/.test(run.text));
+        return new Set(lines.map(({ y }) => y)).size > 1 && lines.map(({ text }) => text).join("") === "W".repeat(60);
+      })()`),
+      "An unbroken recipe footer wraps without dropping text",
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "PNG export includes the wrapped recipe footer");
   },
 );

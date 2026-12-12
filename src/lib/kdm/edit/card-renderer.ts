@@ -1,4 +1,4 @@
-import { parseInline } from "#lib/inline-markdown.ts";
+import { parseInline, type InlineSegment } from "#lib/inline-markdown.ts";
 import type { CardArtwork } from "./card-assets";
 import { cardSize, type Background, type Card } from "./card-model";
 import {
@@ -12,6 +12,7 @@ import {
   paperArtworkHeight,
 } from "./card-geometry";
 import {
+  amplitudeFont,
   chooseLineEnds,
   drawInlineIconLabel,
   formatInlineRun,
@@ -31,6 +32,10 @@ const footerFont = `42px ${headingFont}`;
 const footerWrapSize = 40;
 const footerWrapFont = `${footerWrapSize}px ${headingFont}`;
 const footerTextWidth = cardSize - 2 * dividerMargin;
+const recipeFooterTop = 554;
+const recipeFooterHeight = 45;
+const recipeFooterLineHeight = 37;
+const recipeFooterLeftPadding = 22;
 
 function isDark(hex: string) {
   const [red, green, blue] = (hex.slice(1).match(/../g) ?? []).map((channel) => {
@@ -137,7 +142,7 @@ type CardLayouts = {
   atlas: CanvasImageSource;
   header?: Pick<Card, "title" | "subtitle" | "ribbon" | "alignment" | "layout"> & { measured: ReturnType<typeof layoutHeader> };
   body?: { options: BodyLayoutOptions; measured: ReturnType<typeof positionBody> };
-  footer?: { text: string; alignment: Card["alignment"]; lines: Run[][] };
+  footer?: { text: string; alignment: Card["alignment"]; recipe: boolean; lines: Run[][] };
 };
 
 // Canvas text measurements depend on the context and the fonts loaded with the atlas.
@@ -197,13 +202,24 @@ function drawBody(
   ctx.restore();
 }
 
-function footerWords(text: string) {
+const standardFooterStyle = {
+  width: footerTextWidth,
+  textFont: headingFont,
+  format: (segment: InlineSegment) => formatInlineRun(segment, segment.kind === "icon" ? 35 : footerWrapSize, "Silverado", 0),
+};
+
+const recipeFooterStyle: typeof standardFooterStyle = {
+  width: cardSize - dividerMargin - recipeFooterLeftPadding - bodyPadding,
+  textFont: amplitudeFont,
+  format: (segment) => formatInlineRun(segment, segment.kind === "icon" ? 26 : 31, "Amplitude", 0),
+};
+
+function footerWords(text: string, format: typeof standardFooterStyle.format) {
   const words: { runs: Run[]; gap: Run[] }[] = [];
   let word: Run[] | undefined;
   let gap: Run[] = [];
   for (const segment of parseInline(withTypographicQuotes(text.trim()))) {
-    const size = segment.kind === "icon" ? 35 : footerWrapSize;
-    const run = formatInlineRun(segment, size, "Silverado", 0);
+    const run = format(segment);
     for (const part of run.text.split(/(\s+)/).filter(Boolean)) {
       const piece = { ...run, text: part };
       if (/^\s+$/.test(part)) {
@@ -226,8 +242,13 @@ function isHeadingRun(run: Run) {
   return run.font.endsWith(headingFont);
 }
 
-function wrapFooterLine(ctx: CanvasRenderingContext2D, text: string, alignment: Card["alignment"]) {
-  const words = footerWords(text);
+function wrapFooterLine(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  alignment: Card["alignment"],
+  { width, textFont, format }: typeof standardFooterStyle,
+) {
+  const words = footerWords(text, format);
   if (!words.length) return [[]];
 
   ctx.save();
@@ -237,7 +258,7 @@ function wrapFooterLine(ctx: CanvasRenderingContext2D, text: string, alignment: 
       return width + ctx.measureText(run.text).width;
     }, 0);
   const parts = words.flatMap(({ runs, gap }) => {
-    const chunks = widthOf(runs) <= footerTextWidth ? [{ runs }] : splitWord(ctx, { runs }, footerTextWidth);
+    const chunks = widthOf(runs) <= width ? [{ runs }] : splitWord(ctx, { runs }, width);
     return chunks.map(({ runs }, index) => ({ runs, gap: index === 0 ? gap : [] }));
   });
   const lineOf = (start: number, end: number) => {
@@ -246,7 +267,7 @@ function wrapFooterLine(ctx: CanvasRenderingContext2D, text: string, alignment: 
       const { runs, gap } = parts[index];
       for (const run of index === start ? runs : [...gap, ...runs]) {
         const last = line.at(-1);
-        if (last?.font === run.font && last.spacing === run.spacing && isHeadingRun(run)) {
+        if (last?.font === run.font && last.spacing === run.spacing && run.font.endsWith(textFont)) {
           last.text += run.text;
         } else {
           line.push({ ...run });
@@ -255,7 +276,7 @@ function wrapFooterLine(ctx: CanvasRenderingContext2D, text: string, alignment: 
     }
     return line;
   };
-  const ends = chooseLineEnds(parts.length, { width: footerTextWidth, alignment }, (start, end) => widthOf(lineOf(start, end)));
+  const ends = chooseLineEnds(parts.length, { width, alignment }, (start, end) => widthOf(lineOf(start, end)));
   ctx.restore();
   return ends.map((end, index) => lineOf(ends[index - 1] ?? 0, end));
 }
@@ -338,6 +359,51 @@ function drawFooter(ctx: CanvasRenderingContext2D, footer: ReturnType<typeof lay
   }
 }
 
+function drawRecipeFooter(ctx: CanvasRenderingContext2D, { top, lines }: { top: number; lines: Run[][] }) {
+  const height = recipeFooterHeight + recipeFooterTop - top;
+  const gold = "#d2b52b";
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  let contentWidth = 0;
+  const measuredLines = lines.map((runs) => {
+    let advance = 0;
+    return runs.map((run) => {
+      setFont(ctx, run);
+      const ink = ctx.measureText(run.text);
+      const icon = !run.font.endsWith(amplitudeFont);
+      const x = icon ? advance - 1 : advance;
+      advance += ink.width;
+      contentWidth = Math.max(contentWidth, advance, x + ink.actualBoundingBoxRight + 0.5);
+      // Keep text on a fixed baseline as glyph heights change. Center each icon by its ink.
+      const baseline = icon ? (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2 : 9;
+      return { run, icon, x, baseline };
+    });
+  });
+  const bannerWidth = Math.max(140, contentWidth + recipeFooterLeftPadding + bodyPadding);
+
+  ctx.fillStyle = gold;
+  ctx.beginPath();
+  ctx.roundRect(cardSize - bannerWidth, top, bannerWidth, height, [recipeFooterHeight / 2, 0, 0, recipeFooterHeight / 2]);
+  ctx.fill();
+
+  ctx.translate(cardSize - bannerWidth + recipeFooterLeftPadding, top + recipeFooterHeight / 2);
+  for (const [index, line] of measuredLines.entries()) {
+    for (const { run, icon, x, baseline } of line) {
+      setFont(ctx, run);
+      const y = index * recipeFooterLineHeight + baseline;
+      ctx.fillStyle = ctx.strokeStyle = icon ? "#4b4124" : "#584b27";
+      if (icon) {
+        ctx.lineWidth = 1;
+        ctx.strokeText(run.text, x, y);
+      }
+      ctx.fillText(run.text, x, y);
+      drawInlineIconLabel(ctx, run, x, y, gold);
+    }
+  }
+  ctx.restore();
+}
+
 // Fonts must be ready before measuring. The atlas identity invalidates context-owned caches when assets reload.
 export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: CanvasImageSource) {
   const { headerHeight, bodyVerticalPadding, bodyBottomWithoutFooter } = cardGeometry(card.layout);
@@ -360,16 +426,19 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
   }
   const header = cachedHeader.measured;
   const footer = card.footer.trim();
-  if (layouts.footer?.text !== footer || layouts.footer.alignment !== card.alignment) {
-    const lines = footer ? footer.split(/\r\n?|\n/).flatMap((line) => wrapFooterLine(ctx, line, card.alignment)) : [];
-    layouts.footer = { text: footer, alignment: card.alignment, lines };
+  const recipe = card.layout === "crafting-recipe";
+  if (layouts.footer?.text !== footer || layouts.footer.alignment !== card.alignment || layouts.footer.recipe !== recipe) {
+    const style = recipe ? recipeFooterStyle : standardFooterStyle;
+    const lines = footer ? footer.split(/\r\n?|\n/).flatMap((line) => wrapFooterLine(ctx, line, card.alignment, style)) : [];
+    layouts.footer = { text: footer, alignment: card.alignment, recipe, lines };
   }
   const footerLines = layouts.footer.lines;
-  const footerTop = baseFooterTop - Math.max(0, footerLines.length - 1) * footerLineHeight;
+  const footerTop =
+    (recipe ? recipeFooterTop : baseFooterTop) - Math.max(0, footerLines.length - 1) * (recipe ? recipeFooterLineHeight : footerLineHeight);
   const footerFits = footerTop >= headerHeight + 2 * bodyVerticalPadding;
   const hasFooter = footerFits && footerLines.length > 0;
   const bodyBottom = hasFooter ? footerTop : bodyBottomWithoutFooter;
-  const backgroundBottom = hasFooter ? bodyBottom : cardSize;
+  const backgroundBottom = hasFooter && !recipe ? footerTop : cardSize;
   const body = getBodyLayout(ctx, layouts, {
     availableHeight: bodyBottom - headerHeight - 2 * bodyVerticalPadding,
     layout: card.layout,
@@ -392,11 +461,12 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
     header,
     body,
     footer: {
-      visible: hasFooter,
+      visible: hasFooter && !recipe,
       top: footerTop,
       align,
       lines: footerLines.map((runs, index) => ({ runs, x, y: footerTop + 41 + index * footerLineHeight })),
     },
+    recipeFooter: recipe && hasFooter ? { top: footerTop, lines: footerLines } : undefined,
     backgroundBottom,
     diagnostics: {
       ...body.diagnostics,
@@ -414,6 +484,7 @@ export function drawCard(ctx: CanvasRenderingContext2D, card: Card, artwork: Car
   ctx.clearRect(0, 0, cardSize, cardSize);
   drawHeader(ctx, card, atlas, layout.header);
   drawBody(ctx, card, artwork, layout.body, layout.backgroundBottom);
-  if (layout.footer.visible) drawFooter(ctx, layout.footer);
+  if (layout.recipeFooter) drawRecipeFooter(ctx, layout.recipeFooter);
+  else if (layout.footer.visible) drawFooter(ctx, layout.footer);
   return layout.diagnostics;
 }

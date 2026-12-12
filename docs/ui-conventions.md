@@ -98,6 +98,12 @@ Remove obsolete declarations and tokens when touching a rule. Verify base and wi
 
 Write mobile-first styles with shared mobile/tablet defaults and occasional `min-width` overrides. Prefer normal flow and fluid values (`clamp()`, `min()`, `max()`) to spacing/type breakpoints. Avoid `max-width` and viewport-height queries unless needed for usability. Group a small component's overrides for one breakpoint in a top-level media query; keep capability queries, including reduced motion, separate.
 
+### Matching reference typography
+
+When matching a reference image, start with the fonts the project already ships. Verify that each candidate loads and renders the sample glyphs without falling back to another font. Compare the same text at comparable sizes and weights before testing outside fonts.
+
+If the reference shows only one distinctive glyph, report the closest match for that glyph. Confirm the typeface only when more glyphs or the original design file support the identification.
+
 ### Tokens and theme
 
 [src/app.css](../src/app.css) owns shared colors, type sizes, weights, line heights, borders, radii, and motion values; [uno.config.ts](../uno.config.ts) exposes the theme to UnoCSS. Declare each custom property once. Put component-specific layout values and complex effects on that component's root selector.

@@ -220,18 +220,18 @@ await runBrowser(
           const select = field("Body background", "select");
           const counts = { Core: 9, EOD1: 12, EOD2: 6, GCE: 7, COD: 4, Vignettes: 3 };
           return Object.entries(counts).every(([label, count]) => select.querySelector('optgroup[label="' + label + '"]').children.length === count)
-            && select.querySelector('optgroup[label="GCE"] option[value="seed-pattern"]')?.text === "Seed Patterns"
+            && select.querySelector('optgroup[label="GCE"] option[value="seed-pattern"]')?.text === "Seed Pattern"
             && !select.querySelector('option[value="Settlement"], option[value="Catarium"]');
         })()`,
       ),
-      "The background picker groups all 41 backgrounds by release and includes Seed Patterns in GCE",
+      "The background picker groups all 41 backgrounds by release and includes Seed Pattern in GCE",
     );
     await evaluate('setSelect("Body background", "seed-pattern")');
     await frames();
-    const seedPatterns = await evaluate<number[]>(artwork);
+    const seedPattern = await evaluate<number[]>(artwork);
     assert(
-      seedPatterns.some((value, index) => index % 4 === 0 && value > 10) && seedPatterns.some((value, index) => value !== coreCrest[index]),
-      "Seed Patterns paints its own artwork",
+      seedPattern.some((value, index) => index % 4 === 0 && value > 10) && seedPattern.some((value, index) => value !== coreCrest[index]),
+      "Seed Pattern paints its own artwork",
     );
     await evaluate('setSelect("Body background", "screaming-nukealope")');
     await frames();
