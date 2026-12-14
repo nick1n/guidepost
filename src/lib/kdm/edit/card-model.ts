@@ -233,6 +233,36 @@ export function bodySizeForPreset(
   return { size, lineHeight: bodyTypographyDefaults.lineHeight * (size / bodyTypographyDefaults.bodySize) };
 }
 
+export function bodyParagraphGap(card: Pick<Card, "bodySizeStep" | "paragraphGap" | "fittedParagraphGap">) {
+  return card.bodySizeStep === "Custom" ? (card.fittedParagraphGap ?? card.paragraphGap) : card.paragraphGap;
+}
+
+export function setBodySizeStep(
+  card: Card,
+  step: Card["bodySizeStep"],
+  preview?: { size: number; lineHeight: number; paragraphGap: number },
+) {
+  if (step === card.bodySizeStep) return;
+  if (step === "Custom") {
+    const fitted = card.bodySizeStep === "Autofit" ? preview : undefined;
+    if (fitted && fitted.paragraphGap !== (card.paragraphGap ?? bodyTypographyDefaults.paragraphGap)) {
+      card.fittedParagraphGap = fitted.paragraphGap;
+    }
+    const { size: bodySize, lineHeight } = fitted ?? bodySizeForPreset(card);
+    Object.assign(card, { bodySize, lineHeight });
+  } else if (card.bodySizeStep === "Custom") {
+    const { bodySize, lineHeight } = bodyTypographyDefaults;
+    Object.assign(card, { bodySize, lineHeight });
+    delete card.fittedParagraphGap;
+  }
+  card.bodySizeStep = step;
+}
+
+export function setBodySpacing(card: Card, field: Exclude<TypographyField, "bodySize" | "lineHeight">, value: number | undefined) {
+  if (field === "paragraphGap") delete card.fittedParagraphGap;
+  card[field] = value;
+}
+
 export function typographyValue(card: Partial<Record<TypographyField, number>>, field: TypographyField) {
   const value = card[field];
   if (value === undefined || !Number.isFinite(value)) return bodyTypographyDefaults[field];

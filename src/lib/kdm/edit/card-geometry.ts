@@ -29,7 +29,8 @@ export const ribbonLeft = 95;
 export const dividerMargin = 72;
 export const dividerThickness = 2;
 export const bodyPadding = 60;
-export const bottomBleedStart = cardSize - 60;
+export const bleedMargin = 60;
+export const bottomBleedStart = cardSize - bleedMargin;
 export const bodyOutlineScale = 0.16;
 
 const referenceGeometry = { headerHeight, leftTextMargin: 68, bodyVerticalPadding: 12 };

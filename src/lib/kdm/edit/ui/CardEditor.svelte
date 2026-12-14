@@ -232,11 +232,13 @@
 
 <style>
   .card-actions {
+    --action-gap: 0.5rem;
+
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     reading-flow: grid-rows;
-    margin-block-end: 0.75rem;
-    gap: 0.5rem;
+    margin-block-end: var(--action-gap);
+    gap: var(--action-gap);
   }
 
   .share-field {

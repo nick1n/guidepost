@@ -1,6 +1,6 @@
 import { parseInline, type InlineSegment } from "#lib/inline-markdown.ts";
 import type { CardArtwork } from "./card-assets";
-import { cardSize, hasCardHeader, type Background, type Card } from "./card-model";
+import { bodyParagraphGap, cardSize, hasCardHeader, type Background, type Card } from "./card-model";
 import {
   armorShield,
   armorBonusGeometry,
@@ -669,7 +669,7 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
     bodyOffset: card.bodyOffset,
     horizontalOffset: card.horizontalOffset,
     letterSpacing: card.letterSpacing,
-    paragraphGap: card.bodySizeStep === "Custom" ? (card.fittedParagraphGap ?? card.paragraphGap) : card.paragraphGap,
+    paragraphGap: bodyParagraphGap(card),
   });
   ctx.restore();
   return {

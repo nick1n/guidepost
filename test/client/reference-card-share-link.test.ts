@@ -171,6 +171,20 @@ describe("card share links", () => {
     expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + link).hash)).toEqual(card);
   });
 
+  it("preserves the published field positions when every Armor Set text field is filled", () => {
+    const card = {
+      ...cardFromTemplate("m"),
+      title: "Title",
+      subtitle: "Subtitle",
+      content: "Rules",
+      footer: "Footer",
+      armorBonus: "+2",
+    };
+    const link = "m/Title/Subtitle/Rules/Footer/%2B2/";
+    expect(encodeCardShare(card)).toBe(link);
+    expect(decodeCardShare(link)).toEqual(card);
+  });
+
   it.each(["!", "!!"])("preserves %s as literal armor bonus text", (armorBonus) => {
     const card = { ...cardFromTemplate("m"), armorBonus };
     const link = encodeCardShare(card);

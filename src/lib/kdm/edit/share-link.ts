@@ -4,6 +4,14 @@ import { ImportableCardFields } from "./card-snapshot";
 import { createShareOptionCodec, type ShareOptions } from "./share-options";
 import { cardFromTemplate, templateIds, templateShareArmorBonus } from "./templates";
 
+// The optional Armor Set field occupies the last slot in the URL.
+const shareTextFields = ["title", "subtitle", "content", "footer", "armorBonus"] as const;
+const standardShareTextFields = shareTextFields.slice(0, -1);
+
+function textFieldsFor(layout: unknown) {
+  return layout === "armor-set" ? shareTextFields : standardShareTextFields;
+}
+
 const templateCodecs = new Map(
   templateIds.map((id) => {
     const { title, subtitle, content, footer, armorBonus, backgroundImage: _image, ...options } = cardFromTemplate(id);
@@ -50,8 +58,8 @@ function decodeText(segment: string) {
     .join("");
 }
 
-function encodeField(text: string, defaultText?: string) {
-  if (!text.trim()) return "";
+function encodeField(text: string | undefined, defaultText?: string) {
+  if (!text?.trim()) return "";
   return text === defaultText ? "+" : encodeText(text);
 }
 
@@ -72,15 +80,8 @@ export function encodeCardSharePrefix(options: ShareOptions): string {
 
 export function encodeCardShare(card: Card, prefix = encodeCardSharePrefix(card)): string {
   const defaults = templateCodecs.get(prefix[0])?.defaultText;
-  const segments = [
-    prefix,
-    encodeField(card.title, defaults?.title),
-    encodeField(card.subtitle, defaults?.subtitle),
-    encodeField(card.content, defaults?.content),
-    encodeField(card.footer, defaults?.footer),
-  ];
-  const armorBonus = card.armorBonus;
-  if (armorBonus && card.layout === "armor-set") segments.push(encodeField(armorBonus, defaults?.armorBonus));
+  const fields = textFieldsFor(card.armorBonus ? card.layout : undefined);
+  const segments = [prefix, ...fields.map((field) => encodeField(card[field], defaults?.[field]))];
   while (segments.length > 1 && segments.at(-1) === "") segments.pop();
   return segments.join("/") + "/";
 }
@@ -90,27 +91,19 @@ export function decodeCardShare(hash: string): Card | undefined {
   if (!encoded || encoded.length > maxFragmentLength) return;
 
   try {
-    const segments = (encoded.endsWith("/") ? encoded.slice(0, -1) : encoded).split("/");
-    if (segments.length > 6 || (segments.length > 1 && segments.at(-1) === "")) return;
-    const [prefix, title = "", subtitle = "", content = "", footer = "", bonusSegment = ""] = segments;
-    if (segments.slice(1).some((segment) => segment.includes("~"))) return;
+    const [prefix, ...segments] = (encoded.endsWith("/") ? encoded.slice(0, -1) : encoded).split("/");
+    if (segments.length > shareTextFields.length || segments.at(-1) === "") return;
+    if (segments.some((segment) => segment.includes("~"))) return;
     const codec = templateCodecs.get(prefix[0]);
     if (!codec) return;
     const options = codec.read(prefix.slice(1));
     if (!options) return;
-    const defaults = codec.defaultText;
-    const armorBonus = options.layout === "armor-set" ? decodeField(bonusSegment, defaults.armorBonus) : "";
-
-    return Option.getOrUndefined(
-      decodeFields({
-        ...options,
-        title: decodeField(title, defaults.title),
-        subtitle: decodeField(subtitle, defaults.subtitle),
-        content: decodeField(content, defaults.content),
-        footer: decodeField(footer, defaults.footer),
-        ...(armorBonus ? { armorBonus } : {}),
-      }),
-    );
+    const text: Partial<Record<(typeof shareTextFields)[number], string>> = {};
+    for (const [index, field] of textFieldsFor(options.layout).entries()) {
+      const value = decodeField(segments[index] ?? "", codec.defaultText[field]);
+      if (field !== "armorBonus" || value) text[field] = value;
+    }
+    return Option.getOrUndefined(decodeFields({ ...options, ...text }));
   } catch {
     return;
   }

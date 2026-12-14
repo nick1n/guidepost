@@ -11,6 +11,7 @@
   import {
     backgroundLabel,
     backgroundOptionGroups,
+    bodyParagraphGap,
     bodySizeForPreset,
     bodySizeSteps,
     bodyTypefaces,
@@ -26,6 +27,8 @@
     isRecipeCardType,
     ribbonOptionGroups,
     ribbonOptions,
+    setBodySizeStep,
+    setBodySpacing,
     type Card,
     type CardType,
   } from "../card-model";
@@ -112,24 +115,7 @@
   }
 
   function setMainTextSize(size: Card["bodySizeStep"]) {
-    if (size === card.bodySizeStep) return;
-    if (size === "Custom") {
-      const { size: bodySize, lineHeight } = activeSize;
-      if (card.bodySizeStep === "Autofit" && preview && preview.paragraphGap !== (card.paragraphGap ?? cardDefaults.paragraphGap)) {
-        card.fittedParagraphGap = preview.paragraphGap;
-      }
-      Object.assign(card, { bodySize, lineHeight });
-    } else if (card.bodySizeStep === "Custom") {
-      card.bodySize = cardDefaults.bodySize;
-      card.lineHeight = cardDefaults.lineHeight;
-      delete card.fittedParagraphGap;
-    }
-    card.bodySizeStep = size;
-  }
-
-  function setTypographySpacing(field: Exclude<(typeof typographyFields)[number], "bodySize" | "lineHeight">, value: number | undefined) {
-    if (field === "paragraphGap") delete card.fittedParagraphGap;
-    card[field] = value;
+    setBodySizeStep(card, size, preview);
   }
 
   function loadTemplate(event: Event) {
@@ -338,8 +324,7 @@
                 step={field === "paragraphGap" ? "any" : step}
                 placeholder="Auto"
                 bind:value={
-                  () => (field === "paragraphGap" ? (card.fittedParagraphGap ?? card.paragraphGap) : card[field]),
-                  (value) => setTypographySpacing(field, value)
+                  () => (field === "paragraphGap" ? bodyParagraphGap(card) : card[field]), (value) => setBodySpacing(card, field, value)
                 }
               />
             {/if}

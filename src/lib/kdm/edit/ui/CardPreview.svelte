@@ -12,6 +12,7 @@
   import Button from "#lib/components/ui/Button.svelte";
   import Markdown from "#lib/components/Markdown.svelte";
   import { on } from "svelte/events";
+  import { bleedMargin } from "../card-geometry";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
   import { cardSize, type Card } from "../card-model";
   import type { createCardPreview } from "./card-preview.svelte.ts";
@@ -28,6 +29,8 @@
   let { card, preview, backgroundEditor, status, notices, loading }: Props = $props();
 
   const hasCustomImage = $derived(card.background === "Custom" && !!card.backgroundImage);
+  const bleedPercent = `${(bleedMargin / cardSize) * 100}%`;
+  let showBleed = $state(false);
 </script>
 
 <figure>
@@ -46,6 +49,9 @@
         aria-hidden="true"
       ></canvas>
     </div>
+    {#if showBleed}
+      <div class="bleed-overlay" style:--bleed-margin={bleedPercent} aria-hidden="true"></div>
+    {/if}
     <div class={["loading-overlay", loading && "is-loading"]} aria-hidden="true">
       <span class="spinner spin i-lucide:loader-circle"></span>
     </div>
@@ -57,6 +63,19 @@
     {#if card.footer.trim()}<p>{card.footer}</p>{/if}
   </div>
   <figcaption>
+    <div class="preview-controls">
+      <Button class="margin-toggle" aria-pressed={showBleed} onclick={() => (showBleed = !showBleed)}>Show margins</Button>
+      {#if hasCustomImage}
+        <Button
+          class="background-toggle"
+          aria-pressed={backgroundEditor.adjusting}
+          onclick={() => (backgroundEditor.adjusting = !backgroundEditor.adjusting)}
+        >
+          Adjust background
+        </Button>
+      {/if}
+      <span class="preview-size">{cardSize} x {cardSize} px</span>
+    </div>
     <div class="status">
       <span class={[status?.warning && "status-warning"]} role="status">{status?.message ?? ""}</span>
       {#if status?.action}
@@ -67,18 +86,6 @@
       {#each notices as notice, index (index)}
         <p id={notice.id} class={[notice.error && "status-warning"]} role={notice.error ? "alert" : undefined}>{notice.message}</p>
       {/each}
-    </div>
-    <div class="preview-controls">
-      <span class="preview-size">{cardSize} x {cardSize} px</span>
-      {#if hasCustomImage}
-        <Button
-          class="background-toggle"
-          aria-pressed={backgroundEditor.adjusting}
-          onclick={() => (backgroundEditor.adjusting = !backgroundEditor.adjusting)}
-        >
-          Adjust background
-        </Button>
-      {/if}
     </div>
   </figcaption>
 </figure>
@@ -101,11 +108,18 @@
     touch-action: none;
   }
 
-  .preview-controls :global(.background-toggle) {
-    font-size: 1rem;
+  .bleed-overlay {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    pointer-events: none;
 
-    &:global([aria-pressed="true"]) {
-      border-color: var(--accent);
+    &::before {
+      position: absolute;
+      inset: var(--bleed-margin);
+      outline: 1px dashed #858fa9d9;
+      box-shadow: 0 0 0 100vmax #63718f26;
+      content: "";
     }
   }
 
@@ -136,21 +150,36 @@
 
   figcaption {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
     margin-block-start: 0.5rem;
-    gap: 0.5rem;
+    gap: 0.375rem;
     color: var(--muted-foreground);
   }
 
   .preview-controls {
     display: grid;
-    justify-items: end;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+    justify-items: center;
     gap: 0.5rem;
   }
 
+  .preview-controls :global(:is(.margin-toggle, .background-toggle)) {
+    max-inline-size: 100%;
+    padding-inline: 0.375rem;
+    font-size: 0.875rem;
+  }
+
+  .preview-controls :global(.margin-toggle) {
+    justify-self: start;
+  }
+
+  .preview-controls :global(.background-toggle[aria-pressed="true"]) {
+    border-color: var(--accent);
+  }
+
   .preview-size {
-    white-space: nowrap;
+    grid-column: 3;
+    place-self: center end;
+    text-align: end;
   }
 
   .status {
@@ -172,5 +201,12 @@
 
   .status-warning {
     color: var(--red-2);
+  }
+
+  @container (inline-size >= 32rem) {
+    .preview-controls :global(:is(.margin-toggle, .background-toggle)) {
+      padding-inline: 1rem;
+      font-size: 1rem;
+    }
   }
 </style>
