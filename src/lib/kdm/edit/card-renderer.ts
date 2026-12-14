@@ -1,6 +1,6 @@
 import { parseInline, type InlineSegment } from "#lib/inline-markdown.ts";
 import type { CardArtwork } from "./card-assets";
-import { cardSize, type Background, type Card } from "./card-model";
+import { cardSize, hasCardHeader, type Background, type Card } from "./card-model";
 import {
   armorShield,
   armorBonusGeometry,
@@ -60,8 +60,13 @@ const bodyArtwork: Partial<Record<Background, typeof disorderArtwork>> = {
   Injury: injuryArtwork,
 };
 
-function drawBodyBackground(ctx: CanvasRenderingContext2D, card: Card, { atlas, recipes }: CardArtwork, bottom: number) {
-  const { headerHeight } = cardGeometry(card.layout);
+function drawBodyBackground(
+  ctx: CanvasRenderingContext2D,
+  card: Card,
+  { atlas, recipes }: CardArtwork,
+  headerHeight: number,
+  bottom: number,
+) {
   const artwork = bodyArtwork[card.background];
   const recipeSlot = recipeBackgroundSlot(card.background);
   const height = bottom - headerHeight;
@@ -113,6 +118,8 @@ function drawBodyBackground(ctx: CanvasRenderingContext2D, card: Card, { atlas, 
       cardSize,
       visibleHeight,
     );
+  } else if (artwork && headerHeight === 0) {
+    ctx.drawImage(atlas, 0, artwork.top, cardSize, artwork.height, 0, 0, cardSize, height);
   } else if (artwork) {
     // Use the original artwork scale, cropping or extending below as the footer changes.
     const frameHeight = baseFooterTop - headerHeight;
@@ -173,10 +180,9 @@ function drawBody(
   ctx: CanvasRenderingContext2D,
   card: Card,
   artwork: CardArtwork,
-  body: ReturnType<typeof positionBody>,
-  backgroundBottom: number,
+  { body, headerHeight, backgroundBottom }: Pick<ReturnType<typeof layoutCard>, "body" | "headerHeight" | "backgroundBottom">,
 ) {
-  const darkBackground = drawBodyBackground(ctx, card, artwork, backgroundBottom);
+  const darkBackground = drawBodyBackground(ctx, card, artwork, headerHeight, backgroundBottom);
   const textColor = card.background === "Custom" ? card.bodyTextColor : "auto";
   const lightText = (textColor === "light" || (textColor === "auto" && darkBackground)) !== !!card.invertBody;
   ctx.save();
@@ -534,15 +540,14 @@ function layoutArmorBonus(
   card: Card,
   layouts: CardLayouts,
   {
-    headerHeight,
+    bodyStart,
     bodyVerticalPadding,
-    hasFooter,
-    footerTop,
+    footerSpace,
     bodyBottom,
-  }: { headerHeight: number; bodyVerticalPadding: number; hasFooter: boolean; footerTop: number; bodyBottom: number },
+  }: { bodyStart: number; bodyVerticalPadding: number; footerSpace: boolean; bodyBottom: number },
 ) {
   const bonusText = card.layout === "armor-set" ? card.armorBonus?.trim() : undefined;
-  if (!bonusText) return { armorBonus: undefined, armorBonusOverflow: false, bodyTop: headerHeight, bodyBottom };
+  if (!bonusText) return { armorBonus: undefined, armorBonusOverflow: false, bodyTop: bodyStart, bodyBottom };
 
   if (layouts.armorBonus?.text !== bonusText) {
     const [value, ...locationLines] = bonusText.split(/\r\n?|\n/);
@@ -552,26 +557,69 @@ function layoutArmorBonus(
   const bonus = layouts.armorBonus;
   // The timing footer raises the bonus to leave room for the rules.
   const restingShieldTop = card.content.trim() ? armorBonusGeometry.shieldTop : armorBonusGeometry.shieldTopWithoutRules;
-  const footerLift = hasFooter ? Math.round(((cardSize - footerTop) * armorBonusGeometry.footerLiftAtBase) / baseFooterHeight) : 0;
-  const shieldY = Math.max(headerHeight + 6, restingShieldTop - footerLift);
+  const footerLift = footerSpace ? Math.round(((cardSize - bodyBottom) * armorBonusGeometry.footerLiftAtBase) / baseFooterHeight) : 0;
+  const shieldY = Math.max(bodyStart + 6, restingShieldTop - footerLift);
   const bonusHeight = bonus.lines.length
     ? armorShield.height + armorBonusGeometry.locationGap + bonus.lines.length * armorBonusGeometry.locationLineHeight
     : armorShield.height;
   const rulesTop = shieldY + bonusHeight + armorBonusGeometry.rulesTopGap;
-  const rulesBottom = hasFooter ? bodyBottom - armorBonusGeometry.rulesFooterGap : bodyBottom;
+  const rulesBottom = footerSpace ? bodyBottom - armorBonusGeometry.rulesFooterGap : bodyBottom;
   const armorBonusOverflow = rulesTop > rulesBottom - 2 * bodyVerticalPadding;
   const armorBonus = !armorBonusOverflow ? { value: bonus.value, lines: bonus.lines, shieldY } : undefined;
   return {
     armorBonus,
     armorBonusOverflow,
-    bodyTop: armorBonus ? rulesTop : headerHeight,
+    bodyTop: armorBonus ? rulesTop : bodyStart,
     bodyBottom: armorBonus ? rulesBottom : bodyBottom,
+  };
+}
+
+function layoutFooter(
+  ctx: CanvasRenderingContext2D,
+  card: Card,
+  layouts: CardLayouts,
+  { bodyStart, bodyVerticalPadding }: { bodyStart: number; bodyVerticalPadding: number },
+) {
+  const footer = card.footer.trim();
+  const recipe = card.layout === "crafting-recipe";
+  if (layouts.footer?.text !== footer || layouts.footer.alignment !== card.alignment || layouts.footer.recipe !== recipe) {
+    const style = recipe ? recipeFooterStyle : standardFooterStyle;
+    const lines = footer ? footer.split(/\r\n?|\n/).flatMap((line) => wrapFooterLine(ctx, line, card.alignment, style)) : [];
+    layouts.footer = { text: footer, alignment: card.alignment, recipe, lines };
+  }
+  const footerLines = layouts.footer.lines;
+  const footerTop =
+    (recipe ? recipeFooterTop : baseFooterTop) - Math.max(0, footerLines.length - 1) * (recipe ? recipeFooterLineHeight : footerLineHeight);
+  const footerFits = footerTop >= bodyStart + 2 * bodyVerticalPadding;
+  const hasFooter = footerFits && footerLines.length > 0;
+  const footerSpace = hasFooter || (!footer && !!card.reserveFooterSpace);
+  const bodyBottom = footerSpace ? Math.min(footerTop, bottomBleedStart) : bottomBleedStart;
+  const backgroundBottom = hasFooter && !recipe ? footerTop : cardSize;
+  const armor = card.layout === "armor-set";
+  const align: CanvasTextAlign = card.alignment === "left" ? "left" : "center";
+  const x = align === "left" ? dividerMargin : cardSize / 2;
+  return {
+    footerSpace,
+    bodyBottom,
+    backgroundBottom,
+    footerOverflow: !footerFits,
+    footer: {
+      visible: hasFooter && !recipe,
+      top: footerTop,
+      align,
+      font: armor ? armorFooterFont : footerFont,
+      lines: recipe ? [] : footerLines.map((runs, index) => ({ runs, x, y: footerTop + (armor ? 45 : 41) + index * footerLineHeight })),
+    },
+    recipeFooter: recipe && hasFooter ? { top: footerTop, lines: footerLines } : undefined,
   };
 }
 
 // Fonts must be ready before measuring. The atlas identity invalidates context-owned caches when assets reload.
 export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: CanvasImageSource) {
-  const { headerHeight, bodyVerticalPadding, bodyBottomWithoutFooter } = cardGeometry(card.layout);
+  const geometry = cardGeometry(card.layout);
+  const { bodyVerticalPadding } = geometry;
+  const headerHeight = hasCardHeader(card) ? geometry.headerHeight : 0;
+  const bodyStart = headerHeight || bodyPadding;
   let layouts = layoutCache.get(ctx);
   if (layouts?.atlas !== atlas) {
     layouts = { atlas };
@@ -590,31 +638,20 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
     layouts.header = cachedHeader;
   }
   const header = cachedHeader.measured;
-  const footer = card.footer.trim();
-  const recipe = card.layout === "crafting-recipe";
+  const { footer, recipeFooter, footerSpace, bodyBottom, backgroundBottom, footerOverflow } = layoutFooter(ctx, card, layouts, {
+    bodyStart,
+    bodyVerticalPadding,
+  });
   const armor = card.layout === "armor-set";
-  if (layouts.footer?.text !== footer || layouts.footer.alignment !== card.alignment || layouts.footer.recipe !== recipe) {
-    const style = recipe ? recipeFooterStyle : standardFooterStyle;
-    const lines = footer ? footer.split(/\r\n?|\n/).flatMap((line) => wrapFooterLine(ctx, line, card.alignment, style)) : [];
-    layouts.footer = { text: footer, alignment: card.alignment, recipe, lines };
-  }
-  const footerLines = layouts.footer.lines;
-  const footerTop =
-    (recipe ? recipeFooterTop : baseFooterTop) - Math.max(0, footerLines.length - 1) * (recipe ? recipeFooterLineHeight : footerLineHeight);
-  const footerFits = footerTop >= headerHeight + 2 * bodyVerticalPadding;
-  const hasFooter = footerFits && footerLines.length > 0;
-  const bodyBottom = Math.min(hasFooter ? footerTop : bodyBottomWithoutFooter, bottomBleedStart);
-  const backgroundBottom = hasFooter && !recipe ? footerTop : cardSize;
   const {
     armorBonus,
     armorBonusOverflow,
     bodyTop,
     bodyBottom: rulesBottom,
   } = layoutArmorBonus(ctx, card, layouts, {
-    headerHeight,
+    bodyStart,
     bodyVerticalPadding,
-    hasFooter,
-    footerTop,
+    footerSpace,
     bodyBottom,
   });
   const body = getBodyLayout(ctx, layouts, {
@@ -635,26 +672,19 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
     paragraphGap: card.bodySizeStep === "Custom" ? (card.fittedParagraphGap ?? card.paragraphGap) : card.paragraphGap,
   });
   ctx.restore();
-  const align: CanvasTextAlign = card.alignment === "left" ? "left" : "center";
-  const x = align === "left" ? dividerMargin : cardSize / 2;
   return {
     header,
+    headerHeight,
     body,
-    footer: {
-      visible: hasFooter && !recipe,
-      top: footerTop,
-      align,
-      font: armor ? armorFooterFont : footerFont,
-      lines: recipe ? [] : footerLines.map((runs, index) => ({ runs, x, y: footerTop + (armor ? 45 : 41) + index * footerLineHeight })),
-    },
-    recipeFooter: recipe && hasFooter ? { top: footerTop, lines: footerLines } : undefined,
+    footer,
+    recipeFooter,
     armorBonus,
     backgroundBottom,
     diagnostics: {
       ...body.diagnostics,
       titleOverflow: header.title.overflow,
       subtitleOverflow: header.subtitle.overflow,
-      footerOverflow: !footerFits,
+      footerOverflow,
       armorBonusOverflow,
       backgroundHeight: backgroundBottom - headerHeight,
     },
@@ -665,8 +695,8 @@ export function drawCard(ctx: CanvasRenderingContext2D, card: Card, artwork: Car
   const { atlas } = artwork;
   const layout = layoutCard(ctx, card, atlas);
   ctx.clearRect(0, 0, cardSize, cardSize);
-  drawHeader(ctx, card, artwork, layout.header);
-  const lightText = drawBody(ctx, card, artwork, layout.body, layout.backgroundBottom);
+  if (layout.headerHeight) drawHeader(ctx, card, artwork, layout.header);
+  const lightText = drawBody(ctx, card, artwork, layout);
   if (layout.armorBonus) drawArmorBonus(ctx, atlas, layout.armorBonus, lightText);
   if (layout.recipeFooter) drawRecipeFooter(ctx, layout.recipeFooter);
   else if (layout.footer.visible) drawFooter(ctx, layout.footer);

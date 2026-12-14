@@ -147,9 +147,8 @@ await runBrowser(
     assert(
       titleLink.origin === editor.origin &&
         titleLink.pathname === editor.pathname &&
-        titleLink.hash.startsWith("#a/Share+this+card+%2F+%2B+%23/") &&
-        titleLink.hash.includes(":deck-ai:"),
-      "Share links escape field delimiters and keep icon shortcodes literal",
+        titleLink.hash === "#a/Share+this+card+%2F+%2B+%23/+/+/+/",
+      "Share links escape edited text and use plus markers for default text",
     );
     await evaluate(`${title}.focus()`);
     await evaluate('setValue(field("Vertical offset (px)"), 2)');

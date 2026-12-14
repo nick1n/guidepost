@@ -349,9 +349,16 @@ export type BodyLayoutOptions = BodySize &
     bodyTop?: number;
   };
 
-function bodyOutlineInset(options: BodyLayoutOptions, size: number) {
-  // Reserve the stroke on Armor Sets so toggling it keeps the same wrap and placement.
-  return options.textOutline || options.layout === "armor-set" ? (size * bodyOutlineScale) / 2 : 0;
+function bodyOutlineSpacing({ textOutline, layout, bodySizeStep }: BodyLayoutOptions, size: number) {
+  const armorSet = layout === "armor-set";
+  const flexibleSize = bodySizeStep === "Autofit" || bodySizeStep === "Custom";
+  const stroke = (size * bodyOutlineScale) / 2;
+  const clearance = textOutline || armorSet || flexibleSize ? stroke : 0;
+  return {
+    wrap: armorSet || !flexibleSize ? clearance : 0,
+    clearance,
+    paint: textOutline ? stroke : 0,
+  };
 }
 
 function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
@@ -368,9 +375,10 @@ function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
     typeface,
     letterSpacing: typographyValue(options, "letterSpacing"),
   };
+  // Autofit and Custom share the same line width so keeping a fitted size preserves its wrapping.
   const styleAtSize = (size: number, lineHeight: number, gap: number): BodyStyle => {
-    // Leave room for glyph overhang and for the outline beyond the measured text advance.
-    const inset = bodyPadding + Math.ceil(size / 8 + bodyOutlineInset(options, size));
+    const strokePadding = bodyOutlineSpacing(options, size).wrap;
+    const inset = bodyPadding + Math.ceil(size / 8 + strokePadding);
     const left = Math.max(inset, leftTextMargin + horizontalOffset);
     const width = alignment === "left" ? cardSize - inset - left : cardSize - 2 * (inset + Math.abs(horizontalOffset));
     return {
@@ -404,7 +412,7 @@ function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
 
       const measured = { ...layout, rows: layout.rows.map((row) => measureBodyRow(ctx, row)) };
       const ink = bodyInkBounds(measured.rows, positionBodyRows(measured, 0), {
-        outlineInset: bodyOutlineInset(options, size),
+        outlineInset: bodyOutlineSpacing(options, size).clearance,
         edgeRules: options.edgeRules,
       });
       if (size === minimumSize || !ink || ink.bottom - ink.top <= availableHeight) {
@@ -480,7 +488,7 @@ function bodyInkBounds(rows: BodyRow[], centers: number[], paint?: { outlineInse
 }
 
 export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
-  const { availableHeight, alignment, textOutline } = options;
+  const { availableHeight, alignment } = options;
   const { headerHeight, bodyVerticalPadding } = cardGeometry(options.layout);
   const bodyTop = options.bodyTop ?? headerHeight;
   const horizontalOffset = typographyValue(options, "horizontalOffset");
@@ -494,8 +502,7 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
   const recipeShift = recipe ? clamp(-slack, offset - slack, slack) : 0;
   const top = (bodyTop + bottom - inset - heights.edge) / 2;
   const centers = positionBodyRows(layout, top + recipeShift);
-  const outlineInset = bodyOutlineInset(options, layout.size);
-  const strokeInset = textOutline ? outlineInset : 0;
+  const { clearance: outlineInset, paint: strokeInset } = bodyOutlineSpacing(options, layout.size);
   // Autofit reserves padding and divider space. The warning measures the painted text.
   const ink = bodyInkBounds(rows, centers);
   const inkHeight = ink ? ink.bottom - ink.top : 0;

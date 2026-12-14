@@ -20,11 +20,11 @@ it.effect("upgrades the existing database and restores the card and original upl
 
     const first = f.track(createDraftStore(f.name));
     expect(yield* first.load()).toBeUndefined();
-    const baseline = cardFromTemplate("analyze");
+    const baseline = cardFromTemplate("a");
     const draft = {
       card: { ...baseline, background: "Custom" as const, title: "A local draft" },
       baseline,
-      template: "analyze" as const,
+      template: "a" as const,
       image: { source: new Blob(["art"], { type: "image/png" }), name: "art.png", x: 12, y: 3, scale: 120, opacity: 70 },
     };
     const revision = yield* first.save(draft, undefined);
@@ -32,7 +32,7 @@ it.effect("upgrades the existing database and restores the card and original upl
 
     const second = f.track(createDraftStore(f.name));
     const reloaded = yield* second.load();
-    expect(reloaded).toMatchObject({ version: 1, revision, draft: { card: draft.card, baseline, template: "analyze", image: { x: 12 } } });
+    expect(reloaded).toMatchObject({ version: 1, revision, draft: { card: draft.card, baseline, template: "a", image: { x: 12 } } });
     expect(yield* Effect.promise(() => reloaded!.draft.image!.source.text())).toBe("art");
     yield* Effect.promise(() => f.db.open());
     expect(yield* Effect.promise(() => f.db.preferences.get("app"))).toEqual({ date: "iso" });
@@ -46,8 +46,8 @@ it.effect("rejects a stale write from another connection without replacing the s
     const second = f.track(createDraftStore(f.name));
     yield* first.load();
     yield* second.load();
-    const baseline = cardFromTemplate("analyze");
-    const original = { card: baseline, baseline, template: "analyze" as const };
+    const baseline = cardFromTemplate("a");
+    const original = { card: baseline, baseline, template: "a" as const };
     const revision = yield* first.save(original, undefined);
     const competing = { ...original, card: { ...baseline, title: "Other tab" } };
     expect((yield* Effect.flip(second.save(competing, undefined))).conflict).toBe(true);
@@ -61,8 +61,8 @@ it.effect("replaces the current draft on adoption and checks that revision on la
     const local = f.track(createDraftStore(f.name));
     const shared = f.track(createDraftStore(f.name));
     yield* local.load();
-    const baseline = cardFromTemplate("analyze");
-    const original = { card: baseline, baseline, template: "analyze" as const };
+    const baseline = cardFromTemplate("a");
+    const original = { card: baseline, baseline, template: "a" as const };
     const oldRevision = yield* local.save(original, undefined);
     const adopted = { ...original, card: { ...baseline, title: "Edited shared card" } };
     const revision = yield* shared.replace(adopted);
@@ -102,8 +102,8 @@ it.effect("preserves an unreadable draft until an explicit reset and accepts a n
     yield* drafts.resetUnreadable();
     expect(yield* drafts.load()).toBeUndefined();
 
-    const baseline = cardFromTemplate("analyze");
-    const draft = { card: baseline, baseline, template: "analyze" as const };
+    const baseline = cardFromTemplate("a");
+    const draft = { card: baseline, baseline, template: "a" as const };
     const revision = yield* drafts.save(draft, undefined);
     expect(yield* drafts.load()).toMatchObject({ revision, draft });
   }),
@@ -117,8 +117,8 @@ it.effect("does not reset a draft another tab replaced after the failed read", (
     const drafts = f.track(createDraftStore(f.name));
     expect((yield* Effect.flip(drafts.load())).unreadable).toBe(true);
 
-    const baseline = cardFromTemplate("analyze");
-    const draft = { card: baseline, baseline, template: "analyze" as const };
+    const baseline = cardFromTemplate("a");
+    const draft = { card: baseline, baseline, template: "a" as const };
     const otherTab = f.track(createDraftStore(f.name));
     expect((yield* Effect.flip(otherTab.load())).unreadable).toBe(true);
     yield* otherTab.resetUnreadable();

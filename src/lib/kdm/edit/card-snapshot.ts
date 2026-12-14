@@ -11,7 +11,7 @@ import {
   ribbonOptions,
   type Card,
 } from "./card-model";
-import { templateOptions, type TemplateId } from "./templates";
+import { templateIds, type TemplateId } from "./templates";
 
 const optionalNumber = Schema.optional(Schema.Finite);
 const color = Schema.String.check(Schema.isPattern(/^#[\da-f]{6}$/i));
@@ -37,6 +37,7 @@ const CardFields = Schema.Struct({
   alignment: Schema.Literals(["balanced", "pretty", "center", "left"]),
   edgeRules: Schema.Boolean,
   textOutline: Schema.Boolean,
+  reserveFooterSpace: Schema.optional(Schema.Boolean),
   bodySize: optionalNumber,
   lineHeight: optionalNumber,
   bodyOffset: optionalNumber,
@@ -68,7 +69,7 @@ export interface SnapshotImage extends Schema.Schema.Type<typeof SnapshotImage> 
 export const CardSnapshot = Schema.Struct({
   card: CardFields,
   baseline: CardFields,
-  template: Schema.Literals([...templateOptions.map(({ id }) => id), ""]),
+  template: Schema.Literals([...templateIds, ""]),
   image: Schema.optionalKey(SnapshotImage),
 });
 export interface CardSnapshot extends Schema.Schema.Type<typeof CardSnapshot> {}

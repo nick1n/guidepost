@@ -12,7 +12,7 @@ await runBrowser(
       field("Card type", "select").closest("details").open = true;
       setSelect("Card type", "Fighting Art");
       setSelect("Ribbon banner", "None");
-      setValue(field("Title"), "");
+      setValue(field("Title"), "Martyr");
       setValue(field("Subtitle"), "");
       document.querySelector(".watermark-menu").open = true;
       window.headerPixels = () => ctx.getImageData(0, 0, 672, 205).data;

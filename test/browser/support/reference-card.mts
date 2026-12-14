@@ -1,4 +1,4 @@
-export const template = 'document.querySelector("select:has(option[value=analyze])")';
+export const template = 'document.querySelector("select:has(option[value=a])")';
 export const title = "document.querySelector('input[maxlength=\"90\"]')";
 export const dialog = 'document.querySelector("dialog[open]")';
 export const saveButton = 'document.querySelector("main header .save-button")';

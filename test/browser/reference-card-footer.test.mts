@@ -88,37 +88,37 @@ await runBrowser(
       await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "updated-title.png")'),
       "The next 672 px PNG uses the updated title and matches the edited preview",
     );
+    const pngError = 'document.querySelector(".status").textContent.includes("The PNG could not be created.")';
     await evaluate(`
       setValue(field("Title"), "Test PNG retry");
-      cardCanvas.toBlob = callback => callback(null);
+      cardCanvas.toBlob = callback => { window.failPng = () => callback(null); };
     `);
     await evaluate(`${saveButton}.click()`);
-    await waitFor('document.querySelector(".status").textContent.includes("The PNG could not be created.")');
+    await waitFor('typeof window.failPng === "function"');
+    await evaluate('setValue(field("Title"), "Edited during PNG export")');
+    await frames();
+    await evaluate("window.failPng()");
+    await waitFor(`${saveButton}.disabled === false`);
+    assert(await evaluate(pngError), "A PNG export failure remains visible when the card was edited during export");
     await evaluate('setValue(field("Title"), "Retried PNG"); delete cardCanvas.toBlob');
-    assert(
-      await evaluate('document.querySelector(".status").textContent.includes("The PNG could not be created.")'),
-      "Editing the preview keeps a failed PNG export visible",
-    );
+    assert(await evaluate(pngError), "Editing the preview keeps a failed PNG export visible");
     assert(await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "retried-png.png")'), "Retrying Save PNG uses the new preview");
-    assert(
-      await evaluate('!document.querySelector(".status").textContent.includes("The PNG could not be created.")'),
-      "Retrying Save PNG clears its old error",
-    );
+    assert(await evaluate(`!(${pngError})`), "Retrying Save PNG clears its old error");
     await evaluate(`
       setFooter(${JSON.stringify(shortFooter)});
-      window.bodyPixels = () => ctx.getImageData(0, 209, 672, 333).data;
+      window.backgroundPixels = () => ctx.getImageData(0, 209, 60, 333).data;
     `);
     for (const background of ["Paper", "Disorder"]) {
       await evaluate(`setSelect("Body background", ${JSON.stringify(background)})`);
       if (background === "Disorder") await evaluate('field("Invert body").click()');
-      await evaluate('window.shownBody = bodyPixels(); setFooter("  \\n  ")');
+      await evaluate('window.shownBackground = backgroundPixels(); setFooter("  \\n  ")');
       assert(
         await evaluate('footerLines.length === 0 && field("Footer", "textarea").value.trim() === ""'),
         `A blank footer field hides the footer on ${background}`,
       );
       assert(
-        await evaluate("bodyPixels().every((value, index) => value === shownBody[index])"),
-        `Clearing a single-line footer preserves the main text and ${background} background positions`,
+        await evaluate("backgroundPixels().every((value, index) => value === shownBackground[index])"),
+        `Clearing a single-line footer preserves the ${background} background above it`,
       );
       await evaluate(`setFooter(${JSON.stringify(shortFooter)})`);
     }
@@ -208,7 +208,7 @@ await runBrowser(
     await frames();
     await saveScreenshot("header-footer-icons.png");
 
-    await evaluate('applyTemplate("crafting-recipe"); chooseTemplateAction("Replace all fields")');
+    await evaluate('applyTemplate("c"); chooseTemplateAction("Replace all fields")');
     await waitFor(`${saveButton}?.disabled === false`);
     await evaluate('setValue(field("Body", "textarea"), "")');
     await frames();

@@ -1,104 +1,13 @@
 import { clamp } from "#lib/helpers.ts";
-import { armorBannerLabels } from "./armor-banners";
+import type { Ribbon } from "./card-ribbons";
+import type { HeaderWatermark } from "./header-watermarks";
 import { recipeBackgroundOptionGroups } from "./recipe-backgrounds";
+
+export { ribbonOptionGroups, ribbonOptions } from "./card-ribbons";
+export { headerWatermarkLabels, headerWatermarks } from "./header-watermarks";
 
 export const cardSize = 672;
 export const cardTextLimits = { title: 90, subtitle: 90, content: 2500, footer: 90, armorBonus: 90 } as const;
-
-const ribbonLabelsByGroup = {
-  Core: {
-    Watcher: "The Watcher",
-    PNIX: "Phoenix",
-    SA: "Screaming Antelope",
-    WL: "White Lion",
-  },
-  EOD1: {
-    DBK: "Dung Beetle Knight",
-    DK: "Dragon King",
-    FK: "Flower Knight",
-    GRM: "Gorm",
-    LG: "Lion God",
-    LK: "Lion Knight",
-    LT: "Lonely Tree",
-    MH: "Manhunter",
-    SM: "Slenderman",
-    SPID: "Spidicules (green)",
-    SPURK: "Spidicules (orange)",
-    SS: "Sunstalker",
-    Tyrant: "The Tyrant",
-    "SM plum": "Slenderman (plum)",
-    "GRM bronze": "Gorm (bronze)",
-    "Tyrant amber": "The Tyrant (amber)",
-  },
-  EOD2: {
-    "Black Knight": "Black Knight",
-    "Parasite Queen": "Parasite Queen",
-    Pariah: "Pariah",
-    "Red Witches": "Red Witches",
-    "Hollow Heart": "Red Witches (Hollow Heart)",
-    "Screaming God": "Screaming God",
-  },
-  GCE: {
-    "Crimson Crocodile": "Crimson Crocodile",
-    "Smog Singers": "Smog Singers",
-    "The Gambler": "The Gambler",
-    "The King": "The King",
-  },
-  Other: {
-    BL: "Black Lion",
-    Homebrew: "Homebrew",
-    RK: "Rose Knight",
-    "Screaming Nukealope": "Screaming Nukealope",
-    SK: "Storm Knight",
-    Strain: "Strain",
-  },
-  Wanderers: {
-    Luck: "Luck",
-    Aeneas: "Aeneas",
-    "Aeneas (Screaming Antelope)": "Aeneas (Screaming Antelope)",
-    "Candy & Cola": "Candy & Cola",
-    "Death Drifter": "Death Drifter",
-    Goth: "Goth",
-    Preacher: "Preacher",
-  },
-  Saviors: {
-    "Morgan the Savior": "Morgan the Savior",
-    "Snow the Savior": "Snow the Savior",
-  },
-  "Armor sets": {
-    ...armorBannerLabels,
-    "Clothed & Satiated": "Clothed & Satiated",
-  },
-  Injuries: {
-    "Injury Arms": "Injury Arms",
-    "Injury Body": "Injury Body",
-    "Injury Head": "Injury Head",
-    "Injury Legs": "Injury Legs",
-    "Injury Waist": "Injury Waist",
-  },
-  Knowledge: {
-    "Knowledge 0": "Knowledge (0)",
-    "Knowledge 1": "Knowledge (1)",
-    "Knowledge 2": "Knowledge (2)",
-    "Knowledge 3": "Knowledge (3)",
-    "Knowledge 4": "Knowledge (4)",
-    "Knowledge 5": "Knowledge (5)",
-    "Knowledge 6": "Knowledge (6)",
-    "Knowledge unranked": "Knowledge (-)",
-  },
-};
-type RibbonLabels = typeof ribbonLabelsByGroup;
-type RibbonGroup = keyof RibbonLabels;
-type GroupedRibbon = { [Group in RibbonGroup]: keyof RibbonLabels[Group] }[RibbonGroup];
-export type Ribbon = GroupedRibbon | "None";
-
-export const ribbonOptionGroups = Object.entries(ribbonLabelsByGroup).map(([label, labels]) => ({
-  label,
-  options: (Object.entries(labels) as [GroupedRibbon, string][])
-    .map(([value, label]) => ({ value, label }))
-    .sort((a, b) => a.label.localeCompare(b.label, "en")),
-}));
-export const ribbonOptions = [{ value: "None", label: "None" } as const, ...ribbonOptionGroups.flatMap(({ options }) => options)];
 
 const standardBackgroundGroups = {
   Basic: ["White", "Black"],
@@ -119,15 +28,6 @@ export function backgroundLabel(background: Background) {
 }
 export const bodyTypefaces = ["Amplitude", "Nimbus", "Arial"] as const;
 export const bodyTextColors = { auto: "Auto", light: "Light", dark: "Dark" } as const;
-export const headerWatermarkLabels = {
-  Ability: "Swords",
-  "Fighting art": "Fists",
-  Impairment: "Shadows",
-  Strain: "Strain",
-  Watcher: "Watcher",
-} as const;
-type HeaderWatermark = keyof typeof headerWatermarkLabels;
-export const headerWatermarks = Object.keys(headerWatermarkLabels) as HeaderWatermark[];
 export type Background = (typeof backgrounds)[number];
 type BodyTypeface = (typeof bodyTypefaces)[number];
 
@@ -275,6 +175,7 @@ export type Card = Omit<CardTypeStyle, "headerBorder"> &
     alignment: "balanced" | "pretty" | "center" | "left";
     edgeRules: boolean;
     textOutline: boolean;
+    reserveFooterSpace?: boolean;
     footer: string;
     armorBonus?: string;
   };
@@ -283,14 +184,23 @@ export function cardHeaderBorder(card: Pick<Card, "type" | "headerBorder">) {
   return card.headerBorder ?? cardTypes[card.type].headerBorder;
 }
 
+export function hasCardHeader({ title, subtitle }: Pick<Card, "title" | "subtitle">) {
+  return !!(title.trim() || subtitle.trim());
+}
+
+export function cardHeaderPreset(type: CardType) {
+  const { headerTop, headerBottom, headerWatermarks } = cardTypes[type];
+  return { type, headerTop, headerBottom, headerBorder: undefined, headerWatermarks, layout: cardTypeLayout(type) };
+}
+
+export const cardHeaderPresetFields = Object.keys(cardHeaderPreset("Ability")) as (keyof ReturnType<typeof cardHeaderPreset>)[];
+
 function cardTypeChanges(card: Card, type: CardType) {
-  const layout = cardTypeLayout(type);
-  if (isCustomCardType(type)) return { type, layout, headerBorder: cardHeaderBorder(card) };
+  if (isCustomCardType(type)) return { type, layout: cardTypeLayout(type), headerBorder: cardHeaderBorder(card) };
 
   const subtitle =
     !isRecipeCardType(type) && (!card.subtitle.trim() || card.subtitle === card.type.toLowerCase()) ? type.toLowerCase() : card.subtitle;
-  const { headerTop, headerBottom, headerWatermarks } = cardTypes[type];
-  return { type, layout, subtitle, headerTop, headerBottom, headerWatermarks, headerBorder: undefined };
+  return { ...cardHeaderPreset(type), subtitle };
 }
 
 export function applyCardType(card: Card, type: CardType) {

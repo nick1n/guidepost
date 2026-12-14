@@ -40,42 +40,46 @@ await runBrowser(
     await viewport(1280);
 
     await key("ArrowDown", "ArrowDown", 40);
-    assert(await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`), "The first down arrow selects Analyze");
+    assert(await evaluate(`${template}.value === "a" && ${title}.value === "Analyze"`), "The first down arrow selects Analyze");
     await key("ArrowDown", "ArrowDown", 40);
     assert(
-      await evaluate(`${template}.value === "clothed-satiated" && ${title}.value === "Clothed & Satiated"`),
+      await evaluate(`${template}.value === "m" && ${title}.value === "Clothed & Satiated"`),
       "The second down arrow advances to Clothed & Satiated",
     );
     await key("ArrowDown", "ArrowDown", 40);
+    assert(await evaluate(`${template}.value === "b"`), "The third down arrow advances to Blank (Woe Kusarigama)");
+    await key("ArrowDown", "ArrowDown", 40);
     assert(
-      await evaluate(`${template}.value === "crafting-recipe" && ${title}.value === "Dragon Slayer"`),
-      "The third down arrow advances to Dragon Slayer",
+      await evaluate(`${template}.value === "c" && ${title}.value === "Dragon Slayer"`),
+      "The fourth down arrow advances to Dragon Slayer",
     );
     await waitFor(`${saveButton}?.disabled === false`);
     await key("ArrowUp", "ArrowUp", 38);
-    assert(await evaluate(`${template}.value === "clothed-satiated"`), "Up arrow returns to Clothed & Satiated");
+    assert(await evaluate(`${template}.value === "b"`), "Up arrow returns to Blank (Woe Kusarigama)");
     await key("ArrowUp", "ArrowUp", 38);
-    assert(await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`), "Up arrow returns to Analyze");
+    assert(await evaluate(`${template}.value === "m"`), "Up arrow returns to Clothed & Satiated");
+    await key("ArrowUp", "ArrowUp", 38);
+    assert(await evaluate(`${template}.value === "a" && ${title}.value === "Analyze"`), "Up arrow returns to Analyze");
 
-    await evaluate('applyTemplate("devils-melody")');
+    await evaluate('applyTemplate("s")');
     const melodyContent = await evaluate<string>('field("Body", "textarea").value');
     assert(
       await evaluate(`field("Footer", "textarea").value === "- At the start of each round -" && ${fits}`),
       "Devil’s Melody includes its timing footer and fits the card",
     );
 
-    await evaluate('applyTemplate("glass-mask")');
+    await evaluate('applyTemplate("f")');
     const templateBackground = await evaluate<string>('field("Body background", "select").value');
     await evaluate('setSelect("Body background", "Black")');
     assert(await evaluate(`${template}.selectedIndex === 0`), "Changing the body background resets the template picker");
     await evaluate(`setSelect("Body background", ${JSON.stringify(templateBackground)})`);
-    assert(await evaluate(`${template}.value === "glass-mask"`), "Restoring the template background selects the matching template");
+    assert(await evaluate(`${template}.value === "f"`), "Restoring the template background selects the matching template");
     await evaluate(`setValue(${title}, "My title")`);
     assert(
       await evaluate(`${template}.selectedIndex === 0 && ${title}.value === "My title"`),
       "Editing the title resets the template picker",
     );
-    await evaluate('applyTemplate("devils-melody")');
+    await evaluate('applyTemplate("s")');
     assert(await evaluate(`Boolean(${dialog}) && ${title}.value === "My title"`), "Selecting a template with edits opens confirmation");
     await saveScreenshot("confirmation.png");
     await key("Escape");
@@ -86,7 +90,7 @@ await runBrowser(
       "Escape cancels and returns focus to the picker with its first option selected",
     );
     await settle(".workspace dialog");
-    await evaluate('applyTemplate("devils-melody"); chooseTemplateAction("Keep my edits")');
+    await evaluate('applyTemplate("s"); chooseTemplateAction("Keep my edits")');
     assert(
       await evaluate(
         `${template}.selectedIndex === 0 && ${title}.value === "My title" && document.querySelector("textarea").value === ${JSON.stringify(melodyContent)}`,
@@ -94,21 +98,21 @@ await runBrowser(
       "Keeping edits applies the newly selected template to untouched fields",
     );
     await settle(".workspace dialog");
-    await evaluate('applyTemplate("analyze"); chooseTemplateAction("Replace all fields")');
+    await evaluate('applyTemplate("a"); chooseTemplateAction("Replace all fields")');
     assert(
-      await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`),
+      await evaluate(`${template}.value === "a" && ${title}.value === "Analyze"`),
       "Replacing all fields applies the selected template",
     );
     await settle(".workspace dialog");
     for (const side of [
       {
-        id: "knocked-down-survivors",
+        id: "r",
         subtitle: "(During Survivors' Turn)",
         bodyStart: "If you were in the middle of your attack",
         footerStart: "Discard and stand",
       },
       {
-        id: "knocked-down-monster",
+        id: "n",
         subtitle: "(During Monster's Turn)",
         bodyStart: "Turn your miniature on its side.",
         footerStart: "Flip over",
@@ -141,7 +145,7 @@ await runBrowser(
     await frames();
     await saveScreenshot("knocked-down-mobile.png");
 
-    await evaluate('applyTemplate("armored-fist")');
+    await evaluate('applyTemplate("t")');
     await frames();
     assert(
       await evaluate(`${title}.value === "Armored Fist"
@@ -179,7 +183,7 @@ await runBrowser(
       `Both Armored Fist text sections are centered between dividers (offsets in px: ${sections.join(", ")})`,
     );
 
-    await evaluate('applyTemplate("broken-rib")');
+    await evaluate('applyTemplate("j")');
     await frames();
     await saveScreenshot("broken-rib-desktop.png");
     await viewport(390, 844);
@@ -190,9 +194,9 @@ await runBrowser(
       "The Broken Rib template loads at Large and fits the card",
     );
     await evaluate(`
-      applyTemplate("glass-mask");
+      applyTemplate("f");
       setSelect("Card type", "Strain");
-      applyTemplate("analyze");
+      applyTemplate("a");
       chooseTemplateAction("Keep my edits");
     `);
     assert(
@@ -204,10 +208,10 @@ await runBrowser(
       "Keeping edits preserves the chosen Strain header preset when a new template supplies different colors",
     );
     await settle(".workspace dialog");
-    await evaluate('applyTemplate("crafting-recipe"); chooseTemplateAction("Replace all fields")');
+    await evaluate('applyTemplate("c"); chooseTemplateAction("Replace all fields")');
     await frames();
     assert(
-      await evaluate(`${template}.value === "crafting-recipe" && ${title}.value === "Dragon Slayer"
+      await evaluate(`${template}.value === "c" && ${title}.value === "Dragon Slayer"
         && ${template}.selectedOptions[0].text === "Crafting recipe (Dragon Slayer)"
         && field("Body typeface", "select").value === "Amplitude"
         && field("Subtitle").value === ":require: Paint required"
@@ -351,13 +355,13 @@ await runBrowser(
 
     assert(
       await evaluate(
-        `Array.from(${template}.options).filter(option => option.text.startsWith("Armor Set (")).map(option => option.value).join() === "clothed-satiated"`,
+        `Array.from(${template}.options).filter(option => option.text.startsWith("Armor Set (")).map(option => option.value).join() === "m"`,
       ),
       "Clothed & Satiated is the only Armor Set template",
     );
     await evaluate('setSelect("Card type", "Armor Set")');
     assert(await evaluate('field("Armor bonus", "textarea").value === ""'), "Switching card types leaves an unset armor bonus empty");
-    await evaluate('applyTemplate("clothed-satiated"); chooseTemplateAction("Replace all fields")');
+    await evaluate('applyTemplate("m"); chooseTemplateAction("Replace all fields")');
     await frames();
     assert(
       await evaluate(`${title}.value === "Clothed & Satiated"
@@ -371,8 +375,8 @@ await runBrowser(
     );
     assert(
       await evaluate(`new URL(document.querySelector('main header input[aria-label="Share link"]').value).hash
-        === "#h/Clothed+%26+Satiated/+///%2B1%0A:hit-head:+*:hit-arms:*+:hit-body:+:hit-waist:+*:hit-legs:*/"`),
-      "Clothed & Satiated shares the armor bonus as text and ends with one slash",
+        === "#m/+/+///%2B1%0A:hit-head:+*:hit-arms:*+:hit-body:+:hit-waist:+*:hit-legs:*/"`),
+      "Clothed & Satiated shares default header text with plus markers and its dimmed armor bonus as text",
     );
     assert(
       await evaluate(`headerLines[0].text === "Hybrid Armor Set" && headerLines[1].text === "Clothed & Satiated"
@@ -518,6 +522,85 @@ await runBrowser(
     assert(
       await evaluate('field("Invert body").checked && armorValuePixels().every((value, index) => value === lightBodyValue[index])'),
       "Inverting the body preserves the shield's white value and black center",
+    );
+
+    await evaluate('applyTemplate("b"); chooseTemplateAction("Replace all fields")');
+    await frames();
+    assert(
+      await evaluate(`${template}.selectedOptions[0].text === "Blank (Woe Kusarigama)"
+        && !${title}.value && !field("Subtitle").value && !field("Footer", "textarea").value
+        && field("Text alignment", "select").value === "pretty"
+        && field("Body typeface", "select").value === "Nimbus"
+        && field("Text size preset", "select").value === "Autofit"
+        && field("Body", "textarea").value.split("\\n").length === 11
+        && field("Body", "textarea").value.includes("**Deadly 1**")
+        && field("Body", "textarea").value.includes("**flinch token**") && ${fits}`),
+      "Blank (Woe Kusarigama) opens with Nimbus, Autofit, Pretty alignment, and editable rules",
+    );
+    await evaluate(`window.blankInkBounds = (startY = 0) => {
+      const pixels = cardPixels();
+      let top = 672, bottom = -1;
+      for (let y = startY; y < 672; y++) {
+        const start = y * 672 * 4;
+        const hasInk = pixels.subarray(start, start + 672 * 4).some((value, index) => index % 4 === 0 && value <= 96);
+        if (hasInk) {
+          top = Math.min(top, y);
+          bottom = y;
+        }
+      }
+      return [top, bottom];
+    }`);
+    const blankInk = await evaluate<number[]>("blankInkBounds()");
+    assert(
+      blankInk[0] >= 60 && blankInk[1] < 612 && blankInk[1] - blankInk[0] > 300 && Math.abs((blankInk[0] + blankInk[1]) / 2 - 336) <= 2,
+      `Blank fits its rules in the center of the safe area (ink bounds ${blankInk.join(", ")})`,
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "Blank exports without a header or footer");
+    const plainSize = await evaluate<number>('field("Font size (px)").valueAsNumber');
+    await evaluate('field("Outline body text").click()');
+    await frames();
+    const outlinedSize = await evaluate<number>('field("Font size (px)").valueAsNumber');
+    assert(
+      plainSize === outlinedSize,
+      `Outline keeps Blank's autofit font size (${plainSize}px with outline off, ${outlinedSize}px with outline on)`,
+    );
+    await evaluate('field("Outline body text").click()');
+    await frames();
+    await evaluate(`window.blankPixels = cardPixels(); setValue(${title}, "A title")`);
+    await frames();
+    assert(await evaluate("ctx.getImageData(0, 0, 1, 1).data[0] < 255"), "A title alone restores the Blank card header");
+    const [titledTop, titledBottom] = await evaluate<number[]>("blankInkBounds(209)");
+    assert(
+      titledBottom > 542 && titledBottom < 612 && Math.abs((titledTop + titledBottom) / 2 - (209 + 612) / 2) <= 2,
+      `With a title and no footer, Blank centers the rules down to the bleed (ink bounds ${titledTop}, ${titledBottom})`,
+    );
+    await evaluate(`(() => {
+      const section = field("Body background", "select").closest("details");
+      if (!section.open) section.querySelector("summary").click();
+    })()`);
+    assert(
+      await evaluate(`field("Reserve footer space").closest("details") === field("Body background", "select").closest("details")
+        && !field("Reserve footer space").checked`),
+      "Reserve footer space starts unchecked in Body appearance",
+    );
+    await evaluate('field("Reserve footer space").click()');
+    await frames();
+    const [reservedTop, reservedBottom] = await evaluate<number[]>("blankInkBounds(209)");
+    assert(
+      reservedBottom < 542 &&
+        Math.abs((reservedTop + reservedBottom) / 2 - (209 + 542) / 2) <= 2 &&
+        (await evaluate("ctx.getImageData(0, 600, 1, 1).data.every(channel => channel === 255)")),
+      `Reserving space fits the rules above the hidden footer (ink bounds ${reservedTop}, ${reservedBottom})`,
+    );
+    await evaluate('field("Reserve footer space").click()');
+    await evaluate(`setValue(${title}, ""); setValue(field("Subtitle"), "A subtitle")`);
+    await frames();
+    assert(await evaluate("ctx.getImageData(0, 0, 1, 1).data[0] < 255"), "A subtitle alone restores the Blank card header");
+    await evaluate('setValue(field("Subtitle"), "  ")');
+    await frames();
+    assert(
+      await evaluate("cardPixels().every((value, index) => value === blankPixels[index])"),
+      "Clearing both header fields restores Blank",
     );
   },
 );

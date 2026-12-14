@@ -273,6 +273,16 @@
           <Field label="Outline body text" inline>
             {#snippet children({ id })}<KdCheckbox {id} bind:checked={card.textOutline} />{/snippet}
           </Field>
+          {#if !card.footer.trim()}
+            <Field label="Reserve footer space" inline>
+              {#snippet children({ id })}
+                <KdCheckbox
+                  {id}
+                  bind:checked={() => !!card.reserveFooterSpace, (checked) => (card.reserveFooterSpace = checked || undefined)}
+                />
+              {/snippet}
+            </Field>
+          {/if}
         </div>
       </div>
     </Accordion>

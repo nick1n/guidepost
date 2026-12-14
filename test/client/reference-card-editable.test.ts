@@ -18,7 +18,7 @@ it.effect("round-trips an editable snapshot with the original background bytes a
       scale: 125,
       opacity: 70,
     };
-    const snapshot = captureCardSnapshot(card, initialCard, "analyze", retained);
+    const snapshot = captureCardSnapshot(card, initialCard, "a", retained);
     card.title = "Later edit";
     headerWatermarks.length = 0;
 
@@ -30,7 +30,7 @@ it.effect("round-trips an editable snapshot with the original background bytes a
     expect(restored.card).toMatchObject({ title: "At the lantern’s light", headerWatermarks: initialCard.headerWatermarks });
     expect(restored.card.backgroundImage).toBeUndefined();
     expect(restored.baseline).toEqual(initialCard);
-    expect(restored.template).toBe("analyze");
+    expect(restored.template).toBe("a");
     expect(restored.image).toMatchObject({ name: "art.png", x: 20, y: -15, scale: 125, opacity: 70 });
     const image = restored.image;
     if (!image) throw new Error("Expected the original background source");
@@ -42,7 +42,7 @@ it.effect("round-trips an editable snapshot with the original background bytes a
 
 it.effect("round-trips cards without an image and rejects unknown format versions", () =>
   Effect.gen(function* () {
-    const snapshot = captureCardSnapshot(initialCard, initialCard, "");
+    const snapshot = captureCardSnapshot({ ...initialCard, footer: "", reserveFooterSpace: true }, initialCard, "");
     const file = yield* createEditableCard(snapshot);
     expect(yield* readEditableCard(file)).toEqual(snapshot);
 
@@ -54,12 +54,12 @@ it.effect("round-trips cards without an image and rejects unknown format version
 
 it.effect("preserves the recipe layout and built-in artwork through editable export", () =>
   Effect.gen(function* () {
-    const recipe = cardFromTemplate("crafting-recipe");
-    const snapshot = captureCardSnapshot({ ...recipe, title: "My recipe" }, recipe, "crafting-recipe");
+    const recipe = cardFromTemplate("c");
+    const snapshot = captureCardSnapshot({ ...recipe, title: "My recipe" }, recipe, "c");
     const file = yield* createEditableCard(snapshot);
     const restored = restoreCardSnapshot(yield* readEditableCard(file));
 
-    expect(restored.template).toBe("crafting-recipe");
+    expect(restored.template).toBe("c");
     expect(restored.card).toMatchObject({ title: "My recipe", layout: "crafting-recipe", background: "beacon-shield" });
     expect(restored.baseline).toEqual(recipe);
   }),
@@ -91,9 +91,9 @@ it.effect("round-trips body inversion with the selected background", () =>
 
 it.effect("round-trips a custom recipe border", () =>
   Effect.gen(function* () {
-    const recipe = cardFromTemplate("crafting-recipe");
+    const recipe = cardFromTemplate("c");
     const card = { ...recipe, type: "Custom recipe" as const, headerBorder: "#123456" };
-    const snapshot = captureCardSnapshot(card, recipe, "crafting-recipe");
+    const snapshot = captureCardSnapshot(card, recipe, "c");
     const file = yield* createEditableCard(snapshot);
     expect(yield* readEditableCard(file)).toEqual(snapshot);
   }),
@@ -101,14 +101,14 @@ it.effect("round-trips a custom recipe border", () =>
 
 it.effect("keeps the armor layout and bonus in an editable card with the Watcher watermark", () =>
   Effect.gen(function* () {
-    const armor = cardFromTemplate("clothed-satiated");
+    const armor = cardFromTemplate("m");
     const card = {
       ...armor,
       armorBonus: "+3",
       footer: "When attacked",
       headerWatermarks: ["Watcher"] as const,
     };
-    const snapshot = captureCardSnapshot(card, armor, "clothed-satiated");
+    const snapshot = captureCardSnapshot(card, armor, "m");
     const file = yield* createEditableCard(snapshot);
     expect(yield* readEditableCard(file)).toEqual(snapshot);
   }),

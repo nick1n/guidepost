@@ -2,27 +2,59 @@ import { describe, expect, it } from "vitest";
 import { armorBannerLabels } from "#lib/kdm/edit/armor-banners.ts";
 import { bodySizeForPreset, cardHeaderBorder, cardTextLimits, type Card } from "#lib/kdm/edit/card-model.ts";
 import { decodeCardShare, encodeCardShare, encodeCardSharePrefix } from "#lib/kdm/edit/share-link.ts";
-import { cardFromTemplate, initialCard, type TemplateId } from "#lib/kdm/edit/templates.ts";
+import { cardFromTemplate, initialCard, templateIds } from "#lib/kdm/edit/templates.ts";
 
 const pack = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const shareDefaultArmorBonus = "+1\n:hit-head: :hit-arms: :hit-body: :hit-waist: :hit-legs:";
-const templateCodes = [
-  ["analyze", "a"],
-  ["crafting-recipe", "c"],
-  ["martyr", "d"],
-  ["glass-mask", "f"],
-  ["guardless", "i"],
-  ["devils-melody", "s"],
-  ["broken-rib", "j"],
-  ["armored-fist", "t"],
-  ["knocked-down-survivors", "r"],
-  ["knocked-down-monster", undefined],
-] satisfies [TemplateId, string | undefined][];
 
 describe("card share links", () => {
+  it("shares the Blank template with a single options character and blank header fields", () => {
+    const card = cardFromTemplate("b");
+    const encoded = encodeCardShare(card);
+    expect(encoded).toBe("b///+/");
+    expect(decodeCardShare(encoded)).toEqual(card);
+  });
+
+  it("round-trips reserved footer space on a card with a blank footer", () => {
+    const card = { ...initialCard, footer: "", reserveFooterSpace: true };
+    expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
+  });
+
+  it.each(["i", "j"] as const)("shares %s with footer space reserved by default", (id) => {
+    const card = cardFromTemplate(id);
+    expect(card.reserveFooterSpace).toBe(true);
+    expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
+
+    const unchecked = { ...card, reserveFooterSpace: undefined };
+    expect(decodeCardShare(encodeCardShare(unchecked))).toEqual(unchecked);
+  });
+
   // Decode literal v1 links independently of the encoder and current editor presets.
+  it.each([
+    ["a_g/", "smog-singers"],
+    ["a_h/", "ancient-butcher"],
+    ["a_o/", "seed-pattern"],
+    ["a_p/", "Armor set"],
+    ["a_q/", "Armor set (white)"],
+  ])("keeps the published background code %s for %s", (link, background) => {
+    const card = decodeCardShare(link);
+    expect(card?.background).toBe(background);
+    if (card) expect(encodeCardShare(card)).toBe(link);
+  });
+
+  it.each([
+    ["av/", "WL"],
+    ["a-Y/", "Red Witches"],
+    ["a-6/", "Knowledge unranked"],
+    ["a-7/", "Clothed & Satiated"],
+  ])("keeps the published ribbon code %s for %s", (link, ribbon) => {
+    const card = decodeCardShare(link);
+    expect(card?.ribbon).toBe(ribbon);
+    if (card) expect(encodeCardShare(card)).toBe(link);
+  });
+
   it("keeps packed colors, watermark bits and extended watermark indices stable", () => {
-    expect(decodeCardShare("a9A9R9i9z(R/Example/+/")).toMatchObject({
+    expect(decodeCardShare("a9A9R9i9z(R/Example/ability/")).toMatchObject({
       title: "Example",
       subtitle: "ability",
       headerTop: "#000000",
@@ -36,112 +68,119 @@ describe("card share links", () => {
   });
 
   it("saves at least one options prefix character on average across single and combined editor changes", () => {
-    const prefixes = templateCodes.flatMap(([id]) => {
-      const baseline = cardFromTemplate(id);
-      const { size, lineHeight } = bodySizeForPreset(baseline);
-      const customSize = { bodySizeStep: "Custom", bodySize: size, lineHeight } as const;
-      const customHeader = {
-        type: baseline.layout ? "Custom recipe" : "Custom",
-        headerBorder: cardHeaderBorder(baseline),
-        headerTop: "#123abc",
-      } as const;
-      const edits: Partial<Card>[] = [
-        { title: "Edited title" },
-        { textOutline: !baseline.textOutline },
-        { alignment: "center" },
-        { typeface: "Arial" },
-        { bodySizeStep: "Small" },
-        { background: "Black" },
-        { ribbon: "Red Witches" },
-        { bodyOffset: 2 },
-        { horizontalOffset: -2 },
-        { letterSpacing: (baseline.letterSpacing ?? 0) + 0.0625 },
-        { paragraphGap: (baseline.paragraphGap ?? 0) + 0.25 },
-        { ...customSize, bodySize: size + 2 },
-        { ...customSize, bodySize: size - 2 },
-        { ...customSize, lineHeight: lineHeight + 0.25 },
-        { ...customSize, lineHeight: lineHeight - 0.25 },
-        customHeader,
-        { ...customSize, bodySize: size + 2, alignment: "center", textOutline: !baseline.textOutline },
-        { ...customHeader, ribbon: "Red Witches", bodyOffset: 2, typeface: "Arial" },
-        { ...customSize, bodySize: size + 1.125, lineHeight: lineHeight + 1.75, bodyOffset: 2, horizontalOffset: -2, letterSpacing: 0 },
-      ];
-      return edits.map((edit) => {
-        const card = { ...baseline, ...edit };
-        const link = encodeCardShare(card);
-        expect(decodeCardShare(link)).toEqual(card);
-        return link.split("/")[0].length;
+    const prefixes = templateIds
+      .filter((id) => id !== "b" && id !== "m")
+      .flatMap((id) => {
+        const baseline = cardFromTemplate(id);
+        const { size, lineHeight } = bodySizeForPreset(baseline);
+        const customSize = { bodySizeStep: "Custom", bodySize: size, lineHeight } as const;
+        const customHeader = {
+          type: baseline.layout ? "Custom recipe" : "Custom",
+          headerBorder: cardHeaderBorder(baseline),
+          headerTop: "#123abc",
+        } as const;
+        const edits: Partial<Card>[] = [
+          { title: "Edited title" },
+          { textOutline: !baseline.textOutline },
+          { alignment: "center" },
+          { typeface: "Arial" },
+          { bodySizeStep: "Small" },
+          { background: "Black" },
+          { ribbon: "Red Witches" },
+          { bodyOffset: 2 },
+          { horizontalOffset: -2 },
+          { letterSpacing: (baseline.letterSpacing ?? 0) + 0.0625 },
+          { paragraphGap: (baseline.paragraphGap ?? 0) + 0.25 },
+          { ...customSize, bodySize: size + 2 },
+          { ...customSize, bodySize: size - 2 },
+          { ...customSize, lineHeight: lineHeight + 0.25 },
+          { ...customSize, lineHeight: lineHeight - 0.25 },
+          customHeader,
+          { ...customSize, bodySize: size + 2, alignment: "center", textOutline: !baseline.textOutline },
+          { ...customHeader, ribbon: "Red Witches", bodyOffset: 2, typeface: "Arial" },
+          { ...customSize, bodySize: size + 1.125, lineHeight: lineHeight + 1.75, bodyOffset: 2, horizontalOffset: -2, letterSpacing: 0 },
+        ];
+        return edits.map((edit) => {
+          const card = { ...baseline, ...edit };
+          const link = encodeCardShare(card);
+          expect(decodeCardShare(link)).toEqual(card);
+          return link.split("/")[0].length;
+        });
       });
-    });
     // The previous codec used 1,039 characters over these 190 template and edit combinations.
     expect(prefixes.reduce((sum, length) => sum + length, 0)).toBeLessThanOrEqual(1039 - prefixes.length);
   });
 
-  it.each([" ", " h", " a", " x", "  h", "+h"])("keeps literal subtitle %j separate from template shortcuts", (subtitle) => {
+  it.each([
+    [" n", "+n"],
+    ["  h", "++h"],
+    ["+n", "%2Bn"],
+    ["~m", "%7Em"],
+  ])("encodes subtitle %j as ordinary URL text", (subtitle, segment) => {
     const card = { ...initialCard, subtitle };
     const encoded = encodeCardShare(card);
-    expect(encoded.split("/")[2]).not.toMatch(/^\+/);
+    expect(encoded.split("/")[2]).toBe(segment);
     expect(decodeCardShare(encoded)).toEqual(card);
   });
 
-  it("uses a plus for the Ability baseline's default subtitle", () => {
+  it("treats whitespace-only fields as empty when sharing an Armor Set", () => {
+    const armor = cardFromTemplate("m");
+    const card = { ...armor, title: "", subtitle: "", content: "", footer: "", armorBonus: undefined };
+    const whitespace = { ...card, title: " ", subtitle: "  ", content: "\t\n", footer: "\n ", armorBonus: " " };
+    expect(encodeCardShare(whitespace)).toBe("m/");
+    expect(decodeCardShare("m/%20/++/%09%0A/%0A+/%20/")).toEqual(card);
+  });
+
+  it("uses a bare plus for each field that matches its preset text", () => {
+    expect(encodeCardShare(initialCard)).toBe("a/+/+/+/+/");
+    expect(decodeCardShare("a/+/+/+/+/")).toEqual(initialCard);
+
     const card = { ...initialCard, subtitle: "ability" };
     const link = encodeCardShare(card);
-    expect(link).toBe(
-      "a/Analyze/+/At+the+start+of+the+survivors'+turn%2C+if+you+are+standing+and+adjacent+to+the+monster%2C+reveal+the+top+:deck-ai:+card%2C+then+place+it+back+on+top+of+the+deck./-+Start+of+the+Survivors'+Turn+-/",
-    );
+    expect(link).toBe("a/+/ability/+/+/");
     expect(decodeCardShare(link)).toEqual(card);
   });
 
-  it.each(templateCodes.filter(([, code]) => code !== undefined))(
-    "uses the one-character baseline for %s even after changing the text",
-    (id, code) => {
-      const card = { ...cardFromTemplate(id), title: "A new title", footer: "" };
-      const encoded = encodeCardShare(card);
-      expect(encoded.split("/")[0]).toBe(code);
-      expect(encoded.split("/")[2]).toBe(id === "analyze" ? "understanding+epiphany" : "+");
-      expect(decodeCardShare(encoded)).toEqual(card);
-    },
-  );
-
-  it("references the monster-turn subtitle with the survivors-turn styling baseline", () => {
-    const card = cardFromTemplate("knocked-down-monster");
-    const encoded = encodeCardShare(card);
-    expect(encoded[0]).toBe("r");
-    expect(encoded.split("/")[2]).toBe("+m");
-    expect(decodeCardShare(encoded)).toEqual(card);
+  it.each(templateIds)("uses template key %s as its share prefix after changing the title", (id) => {
+    const card = { ...cardFromTemplate(id), title: "A new title", footer: "" };
+    const [prefix, , subtitle] = encodeCardShare(card).split("/");
+    expect(prefix).toBe(id);
+    expect(subtitle).toBe(card.subtitle ? "+" : "");
+    expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
   });
 
-  it("omits the all-active armor bonus from the URL and encodes the template's dimmed locations", () => {
-    const armor = cardFromTemplate("clothed-satiated");
+  it("uses the same default marker for the all-active armor bonus and writes dimmed locations literally", () => {
+    const armor = cardFromTemplate("m");
     const allActive = { ...armor, armorBonus: shareDefaultArmorBonus };
-    const shortest = "h/Clothed+%26+Satiated/+/";
-    expect(encodeCardShare(allActive)).toBe(shortest);
-    expect(decodeCardShare(shortest)).toEqual(allActive);
-    expect(encodeCardShare(armor)).toBe("h/Clothed+%26+Satiated/+///%2B1%0A:hit-head:+*:hit-arms:*+:hit-body:+:hit-waist:+*:hit-legs:*/");
+    const defaultLink = "m/+/+///+/";
+    expect(encodeCardShare(allActive)).toBe(defaultLink);
+    expect(decodeCardShare(defaultLink)).toEqual(allActive);
+    expect(encodeCardShare(armor)).toBe("m/+/+///%2B1%0A:hit-head:+*:hit-arms:*+:hit-body:+:hit-waist:+*:hit-legs:*/");
+    expect(decodeCardShare(encodeCardShare(armor))).toEqual(armor);
 
-    for (const card of [armor, { ...armor, armorBonus: "" }, { ...armor, armorBonus: undefined }]) {
-      const link = encodeCardShare(card);
-      expect(link).not.toBe(shortest);
-      expect(decodeCardShare(link)).toEqual(card);
+    for (const armorBonus of ["", undefined]) {
+      expect(encodeCardShare({ ...armor, armorBonus })).toBe("m/+/+/");
     }
+    expect(decodeCardShare("m/+/+/")).toEqual({ ...armor, armorBonus: undefined });
   });
 
   it("escapes delimiters and reserved characters in armor bonus text", () => {
-    const card = { ...cardFromTemplate("clothed-satiated"), armorBonus: "! +1 / ~ #\n:hit-head:\ud800" };
+    const card = { ...cardFromTemplate("m"), armorBonus: "! +1 / ~ #\n:hit-head:\ud800" };
     const link = encodeCardShare(card);
-    expect(link).toBe("h/Clothed+%26+Satiated/+///%21+%2B1+%2F+%7E+%23%0A:hit-head:%ud800/");
+    expect(link).toBe("m/+/+///!+%2B1+%2F+%7E+%23%0A:hit-head:%ud800/");
     expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + link).hash)).toEqual(card);
   });
 
   it.each(["!", "!!"])("preserves %s as literal armor bonus text", (armorBonus) => {
-    const card = { ...cardFromTemplate("clothed-satiated"), armorBonus };
-    expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
+    const card = { ...cardFromTemplate("m"), armorBonus };
+    const link = encodeCardShare(card);
+    expect(link).toBe(`m/+/+///${armorBonus}/`);
+    expect(decodeCardShare(link)).toEqual(card);
   });
 
   it("round-trips the armor layout, a changed armor bonus, and a Watcher watermark", () => {
     const card = {
-      ...cardFromTemplate("clothed-satiated"),
+      ...cardFromTemplate("m"),
       headerBorder: "#b3b3b3",
       headerWatermarks: ["Fighting art", "Watcher"],
       armorBonus: "+2\n:hit-body:",
@@ -152,7 +191,7 @@ describe("card share links", () => {
 
   it("shares every armor banner by its picker value", () => {
     for (const ribbon of Object.values(armorBannerLabels)) {
-      const card = { ...cardFromTemplate("clothed-satiated"), armorBonus: shareDefaultArmorBonus, ribbon };
+      const card = { ...cardFromTemplate("m"), armorBonus: shareDefaultArmorBonus, ribbon };
       const link = encodeCardShare(card);
       expect(link.split("/")[0]).toHaveLength(3);
       expect(decodeCardShare(link)).toEqual(card);
@@ -168,19 +207,9 @@ describe("card share links", () => {
   });
 
   it("keeps surviving banner share codes and rejects removed codes", () => {
-    expect(decodeCardShare("h)Z/Phoenix")?.ribbon).toBe("Phoenix Armor (female)");
-    expect(decodeCardShare("h)j/White+Lion")?.ribbon).toBe("White Lion Armor (male)");
-    for (const slot of ["D", "E", "F", "G", "k"]) expect(decodeCardShare(`h)${slot}/Removed`)).toBeUndefined();
-  });
-
-  it.each([
-    ["~m", "%7Em"],
-    ["+m", "%2Bm"],
-  ])("keeps the literal subtitle %j even when its encoding resembles a template marker", (subtitle, segment) => {
-    const card = { ...cardFromTemplate("glass-mask"), subtitle };
-    const encoded = encodeCardShare(card);
-    expect(encoded.split("/")[2]).toBe(segment);
-    expect(decodeCardShare(encoded)).toEqual(card);
+    expect(decodeCardShare("m)Z/Phoenix")?.ribbon).toBe("Phoenix Armor (female)");
+    expect(decodeCardShare("m)j/White+Lion")?.ribbon).toBe("White Lion Armor (male)");
+    for (const slot of ["D", "E", "F", "G", "k"]) expect(decodeCardShare(`m)${slot}/Removed`)).toBeUndefined();
   });
 
   it("escapes separators, line breaks, Unicode and reserved characters while keeping empty fields", () => {
@@ -216,7 +245,7 @@ describe("card share links", () => {
     expect(encodeCardShare(textOnly, prefix)).toBe(encodeCardShare(card));
   });
 
-  it.each(["analyze", "crafting-recipe"] as const)("keeps a hidden armor bonus local on %s", (template) => {
+  it.each(["a", "c"] as const)("keeps a hidden armor bonus local on %s", (template) => {
     const standard = cardFromTemplate(template);
     const draft = { ...standard, armorBonus: "+2\n:hit-body:" };
     const link = encodeCardShare(draft);
@@ -227,7 +256,7 @@ describe("card share links", () => {
 
   it("accepts maximally escaped text up to the card's input limits", () => {
     const card = {
-      ...cardFromTemplate("clothed-satiated"),
+      ...cardFromTemplate("m"),
       title: "ࠀ".repeat(cardTextLimits.title),
       subtitle: "ࠀ".repeat(cardTextLimits.subtitle),
       content: "ࠀ".repeat(cardTextLimits.content),
@@ -252,7 +281,7 @@ describe("card share links", () => {
 
   it("round trips styling, layout, packed booleans, and numeric typography", () => {
     const card = {
-      ...cardFromTemplate("crafting-recipe"),
+      ...cardFromTemplate("c"),
       title: "Lantern 🏮",
       content: "First\nSecond",
       edgeRules: true,
@@ -328,7 +357,7 @@ describe("card share links", () => {
   });
 
   it("uses one extra character to toggle booleans", () => {
-    const { invertBody: _invertBody, ...survivors } = cardFromTemplate("knocked-down-survivors");
+    const { invertBody: _invertBody, ...survivors } = cardFromTemplate("r");
     const encoded = encodeCardShare({ ...survivors, textOutline: false });
     expect(encoded.split("/")[0]).toBe("rG");
     expect(decodeCardShare(encoded)).toEqual({ ...survivors, textOutline: false });
@@ -362,7 +391,8 @@ describe("card share links", () => {
       "aA!/a/b/c/d/",
       "a/a/b/c/d/e/f",
       "a//",
-      "h/Clothed+%26+Satiated/+/~%2B1/",
+      "h/Clothed+%26+Satiated/Hybrid+Armor+Set/",
+      "m/Clothed+%26+Satiated/Hybrid+Armor+Set/~%2B1/",
       "a(_/a/b/c/d",
       "a/a/%F0/c/d/",
       "a/a/%u0000/c/d/",

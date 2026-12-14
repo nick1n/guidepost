@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 
 describe("changing a reference card header type", () => {
   it.each([
-    ["analyze", "Require", "crafting-recipe"],
-    ["crafting-recipe", "Armor Set", "armor-set"],
-    ["clothed-satiated", "Ability", undefined],
+    ["a", "Require", "crafting-recipe"],
+    ["c", "Armor Set", "armor-set"],
+    ["m", "Ability", undefined],
   ] as const)("switches %s to %s while preserving body fields", (template, type, layout) => {
     const card = { ...cardFromTemplate(template), headerBorder: "#abcdef" };
     const draft = { ...card };
@@ -24,7 +24,7 @@ describe("changing a reference card header type", () => {
   });
 
   it.each(["Custom", "Custom recipe"] as const)("preserves the visible header when choosing %s", (type) => {
-    const card = cardFromTemplate("clothed-satiated");
+    const card = cardFromTemplate("m");
     const changed = applyCardType({ ...card }, type);
 
     expect(changed).toEqual({
@@ -43,15 +43,15 @@ describe("changing a reference card header type", () => {
     ["ability", "Require", "ability"],
     ["A chosen subtitle", "Armor Set", "A chosen subtitle"],
   ] as const)("changes subtitle %s appropriately for %s", (subtitle, type, expected) => {
-    expect(applyCardType({ ...cardFromTemplate("analyze"), subtitle }, type).subtitle).toBe(expected);
+    expect(applyCardType({ ...cardFromTemplate("a"), subtitle }, type).subtitle).toBe(expected);
   });
 });
 
 describe("keeping edits when applying a reference card template", () => {
   it.each([
-    ["analyze", "Require", "clothed-satiated", "broken-rib"],
-    ["crafting-recipe", "Armor Set", "analyze", "crafting-recipe"],
-    ["clothed-satiated", "Ability", "crafting-recipe", "clothed-satiated"],
+    ["a", "Require", "m", "j"],
+    ["c", "Armor Set", "a", "c"],
+    ["m", "Ability", "c", "m"],
   ] satisfies [TemplateId, CardType, TemplateId, TemplateId][])(
     "keeps the %s header changed to %s through %s and %s templates",
     (source, type, firstTemplate, secondTemplate) => {
@@ -77,15 +77,15 @@ describe("keeping edits when applying a reference card template", () => {
   );
 
   it("keeps the chosen preset header across template changes with no effect on the new body or ribbon", () => {
-    const glassMask = cardFromTemplate("glass-mask");
+    const glassMask = cardFromTemplate("f");
     const { headerTop, headerBottom, headerWatermarks } = cardTypes.Strain;
     const strain = { type: "Strain", headerTop, headerBottom, headerWatermarks } as const;
 
-    const analyze = cardFromTemplate("analyze");
+    const analyze = cardFromTemplate("a");
     const first = mergeTemplateEdits(analyze, { ...glassMask, ...strain }, glassMask);
     expect(first.card).toMatchObject({ ...strain, content: analyze.content, ribbon: analyze.ribbon, background: analyze.background });
 
-    const brokenRib = cardFromTemplate("broken-rib");
+    const brokenRib = cardFromTemplate("j");
     const second = mergeTemplateEdits(brokenRib, first.card, first.baseline);
     expect(second.card).toMatchObject({
       ...strain,
@@ -96,8 +96,8 @@ describe("keeping edits when applying a reference card template", () => {
   });
 
   it("keeps individually customized fields and fills untouched fields from the template", () => {
-    const glassMask = cardFromTemplate("glass-mask");
-    const analyze = cardFromTemplate("analyze");
+    const glassMask = cardFromTemplate("f");
+    const analyze = cardFromTemplate("a");
     const merged = mergeTemplateEdits(analyze, { ...glassMask, type: "Custom", headerTop: "#abcdef" }, glassMask);
 
     expect(merged.card).toMatchObject({

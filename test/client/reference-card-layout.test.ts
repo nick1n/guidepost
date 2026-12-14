@@ -34,7 +34,7 @@ describe("reference card layout", () => {
     const text = "alpha beta gamma";
     const content = Array(8).fill(text).join("\n");
     const { rows, diagnostics } = positionBody(context, {
-      ...cardFromTemplate("analyze"),
+      ...cardFromTemplate("a"),
       bodySizeStep: "Autofit",
       availableHeight: 280,
       content,
@@ -48,7 +48,7 @@ describe("reference card layout", () => {
   it("measures subtitle icons and emphasis at their rendered widths", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
-    const card = cardFromTemplate("crafting-recipe");
+    const card = cardFromTemplate("c");
     const icons = layoutCard(context, { ...card, subtitle: ":require:".repeat(9) }, atlas);
     expect(icons.header.subtitle.runs.map(({ text }) => text)).toEqual(Array(9).fill(KD_ICONS.require));
     expect(icons.diagnostics.subtitleOverflow).toBe(false);
@@ -68,7 +68,7 @@ describe("reference card layout", () => {
   it("lays out recipe ingredients below the subtitle band", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
-    const card = cardFromTemplate("crafting-recipe");
+    const card = cardFromTemplate("c");
     const recipe = layoutCard(context, card, atlas);
     const ingredients = recipe.body.rows.filter((row) => row.kind === "line");
 
@@ -82,25 +82,31 @@ describe("reference card layout", () => {
     expect(reference.body.rows.find((row) => row.kind === "line")?.y).toBeGreaterThan(ingredients[0].y);
   });
 
-  it.each(["analyze", "crafting-recipe", "clothed-satiated"] as const)("keeps %s content above the bottom 60 px", (id) => {
+  it.each(["a", "c", "m"] as const)("keeps %s content above the bottom 60 px", (id) => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
     const card = cardFromTemplate(id);
     const withoutFooter = layoutCard(context, { ...card, footer: "" }, atlas);
     const withFooter = layoutCard(context, { ...card, footer: "Timing footer" }, atlas);
+    const reserved = layoutCard(context, { ...card, footer: "  ", reserveFooterSpace: true }, atlas);
 
-    expect(withoutFooter.body.bottom).toBe(id === "analyze" ? 542 : 612);
+    expect(withoutFooter.body.bottom).toBe(612);
     expect(withFooter.body.bottom).toBeLessThan(612);
     expect(withoutFooter.backgroundBottom).toBe(672);
     expect(withFooter.footer.visible || withFooter.recipeFooter).toBeTruthy();
+    expect(reserved.body).toEqual(withFooter.body);
+    expect(reserved.armorBonus).toEqual(withFooter.armorBonus);
+    expect(reserved.footer.visible).toBe(false);
+    expect(reserved.recipeFooter).toBeUndefined();
+    expect(reserved.backgroundBottom).toBe(672);
   });
 
   it("uses the same subtitle font and spacing in all three card layouts", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
     const subtitle = "A card subtitle";
-    const standard = layoutCard(context, { ...cardFromTemplate("analyze"), subtitle }, atlas).header.subtitle.runs;
-    for (const id of ["crafting-recipe", "clothed-satiated"] as const) {
+    const standard = layoutCard(context, { ...cardFromTemplate("a"), subtitle }, atlas).header.subtitle.runs;
+    for (const id of ["c", "m"] as const) {
       const runs = layoutCard(context, { ...cardFromTemplate(id), subtitle }, atlas).header.subtitle.runs;
       expect(runs).toEqual(standard);
     }
@@ -109,7 +115,7 @@ describe("reference card layout", () => {
   it("reserves space above armor rules only when the card has an armor bonus", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
-    const card = cardFromTemplate("clothed-satiated");
+    const card = cardFromTemplate("m");
     const layout = layoutCard(context, card, atlas);
     expect(layout.armorBonus?.value).toBe("+1");
     const locations = layout.armorBonus?.lines.flat().filter(({ text }) => text.trim());
@@ -137,7 +143,7 @@ describe("reference card layout", () => {
   it("reports overflowing armor locations and recovers after shortening them on the same context", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
-    const card = { ...cardFromTemplate("clothed-satiated"), content: "A short rule." };
+    const card = { ...cardFromTemplate("m"), content: "A short rule." };
     const initial = layoutCard(context, card, atlas);
     const overflowing = layoutCard(context, { ...card, armorBonus: "+1\n" + Array(6).fill(":hit-head:").join("\n") }, atlas);
 
@@ -157,7 +163,7 @@ describe("reference card layout", () => {
   it("raises the armor bonus above the rules when a timing footer is present", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
-    const card = { ...cardFromTemplate("clothed-satiated"), content: "A rule.", footer: "- When you are attacked -" };
+    const card = { ...cardFromTemplate("m"), content: "A rule.", footer: "- When you are attacked -" };
     const withFooter = layoutCard(context, card, atlas);
     const withoutFooter = layoutCard(context, { ...card, footer: "" }, atlas);
 
@@ -174,7 +180,7 @@ describe("reference card layout", () => {
   it.each(["", "Timing footer"])("keeps both armor dividers around the rules with footer %j", (footer) => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
-    const card = { ...cardFromTemplate("clothed-satiated"), armorBonus: "+1", content: "A short rule.", edgeRules: true, footer };
+    const card = { ...cardFromTemplate("m"), armorBonus: "+1", content: "A short rule.", edgeRules: true, footer };
 
     for (const bodySizeStep of ["Autofit", "Medium"] as const) {
       const { body, diagnostics } = layoutCard(context, { ...card, bodySizeStep }, atlas);
@@ -191,7 +197,7 @@ describe("reference card layout", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
     const card = {
-      ...cardFromTemplate("clothed-satiated"),
+      ...cardFromTemplate("m"),
       armorBonus: "+1",
       content: "A short rule.",
       alignment: "left" as const,
@@ -209,7 +215,7 @@ describe("reference card layout", () => {
   it("fits armor rules between the shield and footer at an intermediate size", () => {
     const { context } = measurementContext(0.34);
     const card = {
-      ...cardFromTemplate("clothed-satiated"),
+      ...cardFromTemplate("m"),
       armorBonus: "+1",
       bodySizeStep: "Autofit" as const,
       textOutline: true,
@@ -228,7 +234,7 @@ describe("reference card layout", () => {
 
   it("centers the visible text of the Knocked Down survivors card between the header and footer", () => {
     const { context } = measurementContext(0.34);
-    const card = cardFromTemplate("knocked-down-survivors");
+    const card = cardFromTemplate("r");
     const { body, diagnostics } = layoutCard(context, card, {} as CanvasImageSource);
     const lines = body.rows.filter((row) => row.kind === "line");
     const inkTop = lines[0].y - diagnostics.size * 0.7;
@@ -248,7 +254,7 @@ describe("reference card layout", () => {
   it("applies vertical offsets to the tightly fitted Knocked Down survivors card", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
-    const card = cardFromTemplate("knocked-down-survivors");
+    const card = cardFromTemplate("r");
     const original = layoutCard(context, card, atlas);
 
     for (const bodyOffset of [-16, 16]) {
@@ -260,7 +266,7 @@ describe("reference card layout", () => {
   it("reports squeezed headers and overlapping body ink before painting", () => {
     const { context } = measurementContext();
     const card = {
-      ...cardFromTemplate("analyze"),
+      ...cardFromTemplate("a"),
       title: "W".repeat(60),
       subtitle: "W".repeat(90),
       content: "Agyp\nAgyp",
@@ -277,7 +283,7 @@ describe("reference card layout", () => {
 
   it("reuses positioned text on artwork edits and remeasures after fonts reload", () => {
     const { context, measureText } = measurementContext();
-    const card = cardFromTemplate("analyze");
+    const card = cardFromTemplate("a");
     const atlas = {} as CanvasImageSource;
     const initial = layoutCard(context, card, atlas);
     measureText.mockClear();
@@ -294,7 +300,7 @@ describe("reference card layout", () => {
   it("uses fitted paragraph spacing only in Custom mode", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
-    const card = { ...cardFromTemplate("analyze"), fittedParagraphGap: 14, paragraphGap: 29 };
+    const card = { ...cardFromTemplate("a"), fittedParagraphGap: 14, paragraphGap: 29 };
     const custom = layoutCard(context, { ...card, bodySizeStep: "Custom" }, atlas);
     const preset = layoutCard(context, { ...card, bodySizeStep: "Medium" }, atlas);
 

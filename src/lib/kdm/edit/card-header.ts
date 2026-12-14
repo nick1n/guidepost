@@ -2,7 +2,9 @@ import { KD_ICONS, type KdIconName } from "#lib/constants.ts";
 import { parseInline } from "#lib/inline-markdown.ts";
 import { armorBannerColumns, armorBannerSlot } from "./armor-banners";
 import type { CardArtwork } from "./card-assets";
-import { cardHeaderBorder, cardSize, type Card, type Ribbon } from "./card-model";
+import { cardHeaderBorder, cardSize, type Card } from "./card-model";
+import { ribbonArtwork } from "./card-ribbons";
+import { headerWatermarkDefinitions } from "./header-watermarks";
 import {
   armorPortrait,
   bodyPadding,
@@ -13,76 +15,12 @@ import {
   ribbonLeft,
   ribbonStrip,
   ribbonWidth,
-  strainWatermark,
-  watcherWatermark,
 } from "./card-geometry";
 import { drawInlineIconLabel, formatInlineRun, headingFont, setFont, withTypographicQuotes, type Run } from "./body-layout";
 
-const injuryIcons: Partial<Record<Ribbon, KdIconName>> = {
-  "Injury Head": "hit-head",
-  "Injury Body": "hit-body",
-  "Injury Arms": "hit-arms",
-  "Injury Legs": "hit-legs",
-  "Injury Waist": "hit-waist",
-};
-// Slots 1 and 2 are empty because those ribbons are drawn separately.
-const rasterRibbonSlots: Partial<Record<Ribbon, number>> = {
-  Watcher: 0,
-  Strain: 3,
-  BL: 4,
-  DBK: 5,
-  DK: 6,
-  FK: 7,
-  GRM: 8,
-  Homebrew: 9,
-  LG: 10,
-  LK: 11,
-  LT: 12,
-  MH: 13,
-  PNIX: 14,
-  RK: 15,
-  SA: 16,
-  SK: 17,
-  SM: 18,
-  SPID: 19,
-  SPURK: 20,
-  SS: 21,
-  Tyrant: 22,
-  WL: 23,
-  "SM plum": 24,
-  "GRM bronze": 25,
-  "Tyrant amber": 26,
-  "Black Knight": 27,
-  "The King": 28,
-  Luck: 29,
-  "Parasite Queen": 30,
-  Pariah: 31,
-  "Red Witches": 32,
-  "Hollow Heart": 33,
-  "Screaming God": 34,
-  "Screaming Nukealope": 35,
-  Aeneas: 36,
-  "Aeneas (Screaming Antelope)": 37,
-  "Candy & Cola": 38,
-  "Death Drifter": 39,
-  Goth: 40,
-  Preacher: 41,
-  "Smog Singers": 42,
-  "Morgan the Savior": 43,
-  "Snow the Savior": 44,
-  "The Gambler": 45,
-  "Crimson Crocodile": 46,
-};
 const recipeSubtitleTop = 127;
 const headerBorderHeight = 4;
 const headerWatermarkOpacity = 26 / 255;
-const headerWatermarkArtwork = {
-  "Fighting art": { top: 1394, height: 205 },
-  Ability: { top: 1603, height: 203 },
-  Impairment: { top: 1808, height: 203 },
-  Strain: { top: strainWatermark, height: 206 },
-  Watcher: watcherWatermark,
-} satisfies Record<Card["headerWatermarks"][number], { top: number; height: number }>;
 
 function drawPointedRibbon(ctx: CanvasRenderingContext2D, color: string) {
   const ribbon = new Path2D("M107 -1H162V170L134.5 197L107 170Z");
@@ -183,7 +121,7 @@ function drawKnowledgeRibbon(ctx: CanvasRenderingContext2D, rank: string) {
   ctx.fill(new Path2D("M123.5 113H145.5L156.5 132L145.5 151H123.5L112.5 132Z"));
   ctx.fillStyle = "#141a1d";
   ctx.font = "bold 25px Arial, sans-serif";
-  drawRibbonGlyph(ctx, rank === "unranked" ? "-" : rank);
+  drawRibbonGlyph(ctx, rank);
   ctx.restore();
 }
 
@@ -368,7 +306,7 @@ export function drawHeader(
   ctx.save();
   ctx.globalAlpha = headerWatermarkOpacity;
   for (const name of card.headerWatermarks) {
-    const { top, height } = headerWatermarkArtwork[name];
+    const { top, height } = headerWatermarkDefinitions[name];
     ctx.drawImage(atlas, 0, top, cardSize, height, 0, 0, cardSize, watermarkHeight);
   }
   ctx.restore();
@@ -377,37 +315,34 @@ export function drawHeader(
     ctx.fillRect(0, watermarkHeight, cardSize, borderHeight);
   }
 
-  const injuryIcon = injuryIcons[card.ribbon];
+  const artwork = ribbonArtwork.get(card.ribbon);
   const bannerSlot = armorBannerSlot(card.ribbon);
   const banner = bannerSlot !== undefined && armorBanners ? { image: armorBanners, slot: bannerSlot } : undefined;
-  if (banner || card.ribbon === "Clothed & Satiated") {
+  if (banner || artwork === "portrait") {
     const { left, width, height } = armorPortrait;
     const { x, y } = banner
       ? { x: (banner.slot % armorBannerColumns) * width, y: Math.floor(banner.slot / armorBannerColumns) * height }
       : clothedSatiatedPortrait;
     ctx.drawImage(banner?.image ?? atlas, x, y, width, height, left, 0, width, Math.min(height, watermarkHeight));
-  } else if (injuryIcon) {
-    drawInjuryRibbon(ctx, injuryIcon);
-  } else if (card.ribbon.startsWith("Knowledge ")) {
-    drawKnowledgeRibbon(ctx, card.ribbon.slice("Knowledge ".length));
-  } else {
-    const slot = rasterRibbonSlots[card.ribbon];
-    if (slot !== undefined) {
-      const sourceX = (slot % 6) * ribbonWidth;
-      const sourceY = ribbonStrip + Math.floor(slot / 6) * ribbonHeight;
-      const strain = card.ribbon === "Strain";
-      const offset = strain ? 12 : 0;
-      const height = strain ? headerHeight - 3 - offset : ribbonHeight;
-      ctx.drawImage(atlas, sourceX, sourceY, ribbonWidth, height, ribbonLeft, offset, ribbonWidth, height);
-      if (strain) {
-        const artworkTop = 94;
-        const fill = ctx.createLinearGradient(0, 76, 0, artworkTop);
-        fill.addColorStop(0, "#121115");
-        fill.addColorStop(1, "#12111500");
-        ctx.fillStyle = fill;
-        ctx.fillRect(ribbonLeft + 11, 0, 67, artworkTop);
-      }
+  } else if (typeof artwork === "number") {
+    const sourceX = (artwork % 6) * ribbonWidth;
+    const sourceY = ribbonStrip + Math.floor(artwork / 6) * ribbonHeight;
+    const strain = card.ribbon === "Strain";
+    const offset = strain ? 12 : 0;
+    const height = strain ? headerHeight - 3 - offset : ribbonHeight;
+    ctx.drawImage(atlas, sourceX, sourceY, ribbonWidth, height, ribbonLeft, offset, ribbonWidth, height);
+    if (strain) {
+      const artworkTop = 94;
+      const fill = ctx.createLinearGradient(0, 76, 0, artworkTop);
+      fill.addColorStop(0, "#121115");
+      fill.addColorStop(1, "#12111500");
+      ctx.fillStyle = fill;
+      ctx.fillRect(ribbonLeft + 11, 0, 67, artworkTop);
     }
+  } else if (artwork?.[0] === "injury") {
+    drawInjuryRibbon(ctx, artwork[1]);
+  } else if (artwork?.[0] === "knowledge") {
+    drawKnowledgeRibbon(ctx, artwork[1]);
   }
 
   ctx.restore();

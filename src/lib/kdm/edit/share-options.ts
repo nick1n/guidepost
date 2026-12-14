@@ -1,5 +1,16 @@
 import { armorBannerNames, armorBannerSlot } from "./armor-banners";
-import type { Card } from "./card-model";
+import { ribbonsByQuickIndex, ribbonsByShareIndex } from "./card-ribbons";
+import { watermarksByShareIndex } from "./header-watermarks";
+import {
+  bodySizeForPreset,
+  bodySizeSteps,
+  cardHeaderBorder,
+  cardHeaderPreset,
+  cardHeaderPresetFields,
+  customCardType,
+  type Card,
+} from "./card-model";
+import { recipeBackgroundShareEntries } from "./recipe-backgrounds";
 
 const flags = { edgeRules: 1, textOutline: 2, invertBody: 4 };
 const flagCharacters = "ABCDEFGH";
@@ -28,6 +39,7 @@ const optionFields = [
   "letterSpacing",
   "paragraphGap",
   "fittedParagraphGap",
+  "reserveFooterSpace",
 ] as const satisfies readonly (keyof Card)[];
 type Field = (typeof optionFields)[number];
 export type ShareOptions = Pick<Card, Field | keyof typeof flags>;
@@ -35,9 +47,7 @@ export type ShareOptions = Pick<Card, Field | keyof typeof flags>;
 const packedChoiceTag = "9";
 const watermarkTag = "(";
 const armorBannerTag = ")";
-// These bits are independent of picker order. Unlisted marks use the extended encoding.
-const watermarks = ["Ability", "Fighting art", "Impairment", "Strain", "Watcher"] as const satisfies Card["headerWatermarks"];
-const packedWatermarks = watermarks.slice(0, 6);
+const packedWatermarkCount = Math.min(6, watermarksByShareIndex.length);
 const quickCharacters = alphabet.slice(flagCharacters.length, alphabet.indexOf(packedChoiceTag));
 const quickOptions = [
   ["typeface", "Amplitude"],
@@ -75,19 +85,7 @@ const quickOptions = [
   ["type", "Custom recipe"],
   ["layout", "crafting-recipe"],
   ["layout", null],
-  ["ribbon", "None"],
-  ["ribbon", "Watcher"],
-  ["ribbon", "PNIX"],
-  ["ribbon", "SA"],
-  ["ribbon", "WL"],
-  ["ribbon", "DBK"],
-  ["ribbon", "DK"],
-  ["ribbon", "FK"],
-  ["ribbon", "Smog Singers"],
-  ["ribbon", "Crimson Crocodile"],
-  ["ribbon", "Strain"],
-  ["ribbon", "Injury Head"],
-  ["ribbon", "Injury Body"],
+  ...ribbonsByQuickIndex.map((ribbon) => ["ribbon", ribbon] as const),
   ["letterSpacing", -1],
   ["letterSpacing", 0],
   ["letterSpacing", 1],
@@ -95,114 +93,11 @@ const quickOptions = [
   ["paragraphGap", 29],
 ] as const satisfies readonly { [K in Field]: readonly [K, NonNullable<ShareOptions[K]> | null] }[Field][];
 
-// The remaining ribbons and crests use a marker followed by a six-bit choice index.
-const ribbons = [
-  "None",
-  "Watcher",
-  "PNIX",
-  "SA",
-  "WL",
-  "DBK",
-  "DK",
-  "FK",
-  "GRM",
-  "LG",
-  "LK",
-  "LT",
-  "MH",
-  "SM",
-  "SPID",
-  "SPURK",
-  "SS",
-  "Tyrant",
-  "SM plum",
-  "GRM bronze",
-  "Tyrant amber",
-  "Black Knight",
-  "Parasite Queen",
-  "Pariah",
-  "Red Witches",
-  "Hollow Heart",
-  "Screaming God",
-  "Crimson Crocodile",
-  "Smog Singers",
-  "The Gambler",
-  "The King",
-  "BL",
-  "Homebrew",
-  "RK",
-  "Screaming Nukealope",
-  "SK",
-  "Strain",
-  "Luck",
-  "Aeneas",
-  "Aeneas (Screaming Antelope)",
-  "Candy & Cola",
-  "Death Drifter",
-  "Goth",
-  "Preacher",
-  "Morgan the Savior",
-  "Snow the Savior",
-  "Injury Arms",
-  "Injury Body",
-  "Injury Head",
-  "Injury Legs",
-  "Injury Waist",
-  "Knowledge 0",
-  "Knowledge 1",
-  "Knowledge 2",
-  "Knowledge 3",
-  "Knowledge 4",
-  "Knowledge 5",
-  "Knowledge 6",
-  "Knowledge unranked",
-  "Clothed & Satiated",
-] as const satisfies readonly Card["ribbon"][];
-const backgrounds = [
-  "beacon-shield",
-  "butcher",
-  "gold-smoke-knight",
-  "kings-man",
-  "phoenix",
-  "screaming-antelope",
-  "the-hand",
-  "watcher",
-  "white-lion",
-  "dragon-king",
-  "dung-beetle-knight",
-  "flower-knight",
-  "gorm",
-  "lion-god",
-  "lion-knight",
-  "lonely-tree",
-  "manhunter",
-  "slenderman",
-  "spidicules",
-  "sunstalker",
-  "the-tyrant",
-  "black-knight",
-  "frogdog",
-  "parasite-queen",
-  "pariah",
-  "red-witches",
-  "screaming-god",
-  "atnas-the-child-eater",
-  "crimson-crocodile",
-  "gambler",
-  "godhand",
-  "king",
-  "smog-singers",
-  "ancient-butcher",
-  "dung-beetle-baron",
-  "verdant-lord",
-  "wise-one",
-  "infant-sunstalker",
-  "killennium-butcher",
-  "screaming-nukealope",
-  "seed-pattern",
-  "Armor set",
-  "Armor set (white)",
-] as const satisfies readonly Card["background"][];
+// Crests use a marker followed by a six-bit choice index.
+const backgrounds: Card["background"][] = [];
+for (const [index, background] of recipeBackgroundShareEntries) backgrounds[index] = background;
+backgrounds[41] = "Armor set";
+backgrounds[42] = "Armor set (white)";
 
 const utf8 = new TextEncoder();
 const decodeUtf8 = new TextDecoder("utf-8", { fatal: true });
@@ -263,31 +158,20 @@ const numberByTag = new Map<string, { field: NumericField; step: number }>(
 );
 const numericFields = new Set<Field>(numericOptions.map(([, field]) => field));
 
-const headerFields = ["type", "headerTop", "headerBottom", "headerBorder", "headerWatermarks", "layout"] as const;
-type Header = Pick<ShareOptions, (typeof headerFields)[number]>;
-function headerPreset(
-  type: Card["type"],
-  headerTop: string,
-  headerBottom: string,
-  headerWatermarks: Card["headerWatermarks"],
-  layout?: Card["layout"],
-): Header {
-  return { type, headerTop, headerBottom, headerWatermarks, layout };
-}
-
-// Freeze the original named headers instead of reading the editor's current presets.
-const headerPresets = [
-  headerPreset("Ability", "#24acde", "#2365b8", ["Ability"]),
-  headerPreset("Disorder", "#272727", "#2c2e3b", []),
-  headerPreset("Fighting Art", "#f76b5d", "#9a302d", ["Fighting art"]),
-  headerPreset("Impairment", "#93bc58", "#3b4855", ["Impairment"]),
-  headerPreset("Secret Fighting Art", "#f76b5d", "#9a302d", ["Fighting art"]),
-  headerPreset("Severe Injury", "#e74201", "#573845", ["Impairment"]),
-  headerPreset("Strain", "#f76b5d", "#9a302d", ["Fighting art", "Strain"]),
-  headerPreset("Generic", "#2b2b2b", "#3d3d3d", [], "crafting-recipe"),
-  headerPreset("Require", "#2b2b2b", "#85662d", [], "crafting-recipe"),
-  headerPreset("Other", "#2b2b2b", "#2b47a3", [], "crafting-recipe"),
-];
+// The order assigns URL codes independently of the card type picker.
+const headerPresetTypes = [
+  "Ability",
+  "Disorder",
+  "Fighting Art",
+  "Impairment",
+  "Secret Fighting Art",
+  "Severe Injury",
+  "Strain",
+  "Generic",
+  "Require",
+  "Other",
+] satisfies Card["type"][];
+const headerPresets = headerPresetTypes.map(cardHeaderPreset);
 
 function sameOption(value: ShareOptions[Field], previous: ShareOptions[Field]) {
   return value === previous || (Array.isArray(value) && Array.isArray(previous) && value.join() === previous.join());
@@ -334,7 +218,7 @@ function encodeExtendedValue(value: ShareOptions[Field] | null) {
   if (value === null) return "!";
   if (typeof value === "number") return String(value);
   if (Array.isArray(value)) {
-    const indices = value.map((item) => watermarks.findIndex((mark) => mark === item));
+    const indices = value.map((item) => watermarksByShareIndex.findIndex((mark) => mark === item));
     if (indices.every((index) => index >= 0 && index < alphabet.length)) return indices.map((index) => alphabet[index]).join("");
   }
   return "!" + encodeBase64(utf8.encode(JSON.stringify(value)));
@@ -346,7 +230,11 @@ function readExtendedValue(field: Field, value: string): unknown {
     const number = Number(value);
     return Number.isFinite(number) && String(number) === value ? number : undefined;
   }
-  if (field === "headerWatermarks") return Array.from(value, (char) => watermarks[alphabet.indexOf(char)]);
+  if (field === "headerWatermarks") return Array.from(value, (char) => watermarksByShareIndex[alphabet.indexOf(char)]);
+}
+
+function readWatermarkMask(mask: number) {
+  return watermarksByShareIndex.filter((_, index) => index < packedWatermarkCount && mask & (1 << index));
 }
 
 function encodeChanges(card: ShareOptions, baseline: ShareOptions) {
@@ -364,7 +252,7 @@ function encodeChanges(card: ShareOptions, baseline: ShareOptions) {
     }
     if (field === "ribbon" || field === "background") {
       const marker = field === "ribbon" ? "-" : "_";
-      const choices = field === "ribbon" ? ribbons : backgrounds;
+      const choices = field === "ribbon" ? ribbonsByShareIndex : backgrounds;
       const choice = choices.findIndex((option) => option === value);
       if (choice >= 0 && choice < alphabet.length) {
         compact += marker + alphabet[choice];
@@ -388,13 +276,11 @@ function encodeChanges(card: ShareOptions, baseline: ShareOptions) {
       continue;
     }
     if (field === "headerWatermarks" && Array.isArray(value)) {
-      const mask = packedWatermarks.reduce((bits, watermark, index) => bits | (value.includes(watermark) ? 1 << index : 0), 0);
-      if (
-        sameOption(
-          value,
-          packedWatermarks.filter((_, index) => mask & (1 << index)),
-        )
-      ) {
+      const mask = watermarksByShareIndex.reduce(
+        (bits, watermark, index) => bits | (index < packedWatermarkCount && value.includes(watermark) ? 1 << index : 0),
+        0,
+      );
+      if (sameOption(value, readWatermarkMask(mask))) {
         compact += watermarkTag + alphabet[mask];
         continue;
       }
@@ -420,48 +306,28 @@ function encodeChanges(card: ShareOptions, baseline: ShareOptions) {
 function encodePresetChanges(card: ShareOptions, baseline: ShareOptions) {
   const direct = encodeChanges(card, baseline);
   if (direct.length <= 2) return direct;
-  const presetIndex = headerPresets.findIndex((header) => headerFields.every((field) => sameOption(card[field], header[field])));
+  const presetIndex = headerPresets.findIndex((header) => cardHeaderPresetFields.every((field) => sameOption(card[field], header[field])));
   if (presetIndex < 0 || presetIndex >= alphabet.length) return direct;
   const header = headerPresets[presetIndex];
-  const preset = "@" + alphabet[presetIndex] + encodeChanges(card, { ...baseline, ...header, headerBorder: undefined });
+  const preset = "@" + alphabet[presetIndex] + encodeChanges(card, { ...baseline, ...header });
   return preset.length < direct.length ? preset : direct;
 }
-
-const presetBodySizes: Partial<Record<Card["bodySizeStep"], number>> = { Small: 24, Medium: 30, Large: 36, "Extra large": 42 };
-const customTypes = { "crafting-recipe": "Custom recipe", "armor-set": "Armor Set" } satisfies Record<
-  NonNullable<Card["layout"]>,
-  Card["type"]
->;
-const templateBorderColors: Partial<Record<Card["type"], string>> = {
-  Ability: "#232323",
-  Require: "#6b5224",
-  Disorder: "#b3b3b3",
-  "Fighting Art": "#000000",
-  Impairment: "#232323",
-  "Secret Fighting Art": "#000000",
-  "Severe Injury": "#b3b3b3",
-  Strain: "#000000",
-  "Armor Set": "#000000",
-  Custom: "#161419",
-};
 
 type Shortcut = Partial<Pick<ShareOptions, Field>>;
 type LeadingShortcut = { origin: ShareOptions; fields: readonly Field[] };
 
 function leadingShortcuts(baseline: ShareOptions) {
-  const bodySize = presetBodySizes[baseline.bodySizeStep];
-  const lineHeight = bodySize === undefined ? undefined : 33 * (bodySize / 30);
-  const customSize = { bodySizeStep: "Custom", bodySize, lineHeight } as const;
-  const headerBorder = baseline.headerBorder ?? templateBorderColors[baseline.type];
-  const customType = baseline.layout ? customTypes[baseline.layout] : "Custom";
+  const preset = bodySizeSteps.find(({ label }) => label === baseline.bodySizeStep);
+  const size = preset && bodySizeForPreset(baseline, preset);
+  const customSize = size && ({ bodySizeStep: "Custom", bodySize: size.size, lineHeight: size.lineHeight } as const);
   // Reserve these positions even when a particular template does not fill them.
   const shortcuts: (Shortcut | undefined)[] = [
-    lineHeight === undefined ? undefined : customSize,
-    headerBorder === undefined ? undefined : { type: customType, headerBorder },
-    bodySize === undefined ? undefined : { ...customSize, bodySize: bodySize + 2 },
-    bodySize === undefined ? undefined : { ...customSize, bodySize: bodySize - 2 },
-    lineHeight === undefined ? undefined : { ...customSize, lineHeight: lineHeight + 0.25 },
-    lineHeight === undefined ? undefined : { ...customSize, lineHeight: lineHeight - 0.25 },
+    customSize,
+    { type: customCardType(baseline.layout), headerBorder: cardHeaderBorder(baseline) },
+    customSize && { ...customSize, bodySize: customSize.bodySize + 2 },
+    customSize && { ...customSize, bodySize: customSize.bodySize - 2 },
+    customSize && { ...customSize, lineHeight: customSize.lineHeight + 0.25 },
+    customSize && { ...customSize, lineHeight: customSize.lineHeight - 0.25 },
     { bodyOffset: (baseline.bodyOffset ?? 0) + 2 },
     { horizontalOffset: (baseline.horizontalOffset ?? 0) - 2 },
     { letterSpacing: (baseline.letterSpacing ?? 0) + 0.0625 },
@@ -529,7 +395,7 @@ function readOptions(suffix: string, baseline: ShareOptions, shortcuts: Readonly
       changedFlags = flag;
     } else if (char === "-" || char === "_") {
       const field = char === "-" ? "ribbon" : "background";
-      const choices = char === "-" ? ribbons : backgrounds;
+      const choices = char === "-" ? ribbonsByShareIndex : backgrounds;
       const value = choices[alphabet.indexOf(compact[++index])];
       if (value === undefined) return;
       values[field] = value;
@@ -537,15 +403,15 @@ function readOptions(suffix: string, baseline: ShareOptions, shortcuts: Readonly
       if (index !== 0) return;
       const header = headerPresets[alphabet.indexOf(compact[++index])];
       if (!header) return;
-      for (const field of headerFields) values[field] = header[field] ?? null;
+      for (const field of cardHeaderPresetFields) values[field] = header[field] ?? null;
     } else if (char === armorBannerTag) {
       const ribbon = armorBannerNames.get(alphabet.indexOf(compact[++index]));
       if (!ribbon) return;
       values.ribbon = ribbon;
     } else if (char === watermarkTag) {
       const choice = alphabet.indexOf(compact[++index]);
-      if (choice < 0 || choice >= 1 << packedWatermarks.length) return;
-      values.headerWatermarks = packedWatermarks.filter((_, bit) => choice & (1 << bit));
+      if (choice < 0 || choice >= 1 << packedWatermarkCount) return;
+      values.headerWatermarks = readWatermarkMask(choice);
     } else if (char === packedChoiceTag) {
       const choice = alphabet.indexOf(compact[++index]);
       const field = colorOptions[Math.floor(choice / colorsPerField)]?.[1];

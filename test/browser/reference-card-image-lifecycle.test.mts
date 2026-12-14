@@ -46,7 +46,7 @@ await runBrowser(
       await evaluate('document.querySelector(".file-status").textContent.includes("Loading background image")'),
       "The image picker reports a pending decode",
     );
-    await evaluate('applyTemplate("glass-mask"); chooseTemplateAction("Keep my edits")');
+    await evaluate('applyTemplate("f"); chooseTemplateAction("Keep my edits")');
     await evaluate('pendingImages.get("kept.png")()');
     await waitFor('document.querySelector(".file-name")?.textContent === "kept.png"');
     assert(await evaluate('decoded.get("kept.png").width === 10'), "Keeping edits lets a pending image finish on the new template");
@@ -103,7 +103,7 @@ await runBrowser(
 
     await evaluate('uploadImage("replaced.png")');
     await waitFor('pendingImages.has("replaced.png")');
-    await evaluate('applyTemplate("analyze"); chooseTemplateAction("Replace all fields")');
+    await evaluate('applyTemplate("a"); chooseTemplateAction("Replace all fields")');
     await evaluate('pendingImages.get("replaced.png")()');
     await waitFor('decoded.get("replaced.png")?.width === 0');
     assert(

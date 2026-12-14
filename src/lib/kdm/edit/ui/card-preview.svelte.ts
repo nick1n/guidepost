@@ -4,9 +4,11 @@ import { untrack } from "svelte";
 import { armorBannerSlot } from "../armor-banners";
 import { useCardAssets, useOptionalArtwork, type OptionalArtwork } from "../card-assets";
 import { copyCardPng, createCardPng, downloadCardPng } from "../card-download";
-import { cardFilename, type Card } from "../card-model";
+import { cardFilename, hasCardHeader, type Card } from "../card-model";
 import { drawCard } from "../card-renderer";
 import { recipeBackgroundSlot } from "../recipe-backgrounds";
+
+type PngDestination = "save" | "copy";
 
 function createOptionalArtwork(actions: Actions, kind: OptionalArtwork, isNeeded: () => boolean) {
   let image = $state.raw<ImageBitmap>();
@@ -59,7 +61,10 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
   let canvas = $state<HTMLCanvasElement>();
   let atlas = $state<ImageBitmap>();
   const recipes = createOptionalArtwork(actions, "recipes", () => recipeBackgroundSlot(getCard().background) !== undefined);
-  const armorBanners = createOptionalArtwork(actions, "armorBanners", () => armorBannerSlot(getCard().ribbon) !== undefined);
+  const armorBanners = createOptionalArtwork(actions, "armorBanners", () => {
+    const card = getCard();
+    return armorBannerSlot(card.ribbon) !== undefined && hasCardHeader(card);
+  });
   const optionalArtwork = [
     {
       artwork: recipes,
@@ -82,9 +87,9 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
   const artworkLoadingMessage = $derived(atlas ? (optionalArtwork.find(({ artwork }) => artwork.loading)?.loadingMessage ?? "") : "");
   let assetError = $state("");
   let assetFiber: Fiber.Fiber<unknown, unknown> | undefined;
-  let exportError = $state("");
+  let exportError = $state.raw<{ destination: PngDestination; message: string }>();
   let metrics = $state.raw<ReturnType<typeof drawCard>>();
-  let exporting = $state<"save" | "copy">();
+  let exporting = $state<PngDestination>();
   let exportedPreview: { png?: Blob } = {};
   let exportFiber: Fiber.Fiber<unknown, unknown> | undefined;
 
@@ -118,10 +123,10 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
         : undefined;
     if (!artworkReady) ctx?.clearRect(0, 0, element.width, element.height);
     exportedPreview = {};
-    exportError = "";
+    if (untrack(() => exportError?.destination) === "copy") exportError = undefined;
   }
 
-  function exportPng(destination: "save" | "copy") {
+  function exportPng(destination: PngDestination) {
     if (!canvas || !artworkReady || exporting) return;
     // Each paint replaces the cache entry, so an export in flight only updates its own snapshot.
     const preview = exportedPreview;
@@ -136,12 +141,12 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
       exportImage = png.pipe(Effect.flatMap((blob) => downloadCardPng(blob, filename)));
     }
     exporting = destination;
-    exportError = "";
+    exportError = undefined;
     exportFiber = actions.run(
       exportImage.pipe(
         Effect.tapError((error) =>
           Effect.sync(() => {
-            if (preview === exportedPreview) exportError = error.message;
+            if (destination === "save" || preview === exportedPreview) exportError = { destination, message: error.message };
           }),
         ),
         Effect.ensuring(Effect.sync(() => (exporting = undefined))),
@@ -176,7 +181,7 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
       return artworkLoadingMessage;
     },
     get exportError() {
-      return exportError;
+      return exportError?.message;
     },
     paint,
     exportPng,

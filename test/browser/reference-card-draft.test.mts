@@ -2,6 +2,7 @@
 import { runBrowser } from "./support/harness.mts";
 
 const canUnload = 'window.dispatchEvent(new Event("beforeunload", { cancelable: true }))';
+const savedDraftUrl = `${canUnload} && location.href === document.querySelector('input[aria-label="Share link"]').value`;
 
 await runBrowser(
   { name: "reference-card-draft", diagnostics: "document.body.innerText" },
@@ -11,7 +12,7 @@ await runBrowser(
     await waitFor(`${saveButton}?.disabled === false`);
     await evaluate(`
       ${controls}
-      applyTemplate("glass-mask");
+      applyTemplate("f");
       setValue(field("Title"), "My saved Glass Mask");
       setSelect("Body background", "Custom");
     `);
@@ -30,7 +31,7 @@ await runBrowser(
     `);
     await waitFor('document.querySelector(".file-name")?.textContent === "local.png"');
     await evaluate('setValue(field("Opacity", "input[type=range]"), 68)');
-    await waitFor('window.dispatchEvent(new Event("beforeunload", { cancelable: true }))');
+    await waitFor(savedDraftUrl);
     await evaluate("window.beforeDraftReload = true");
     await send("Page.reload");
     await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
@@ -42,7 +43,7 @@ await runBrowser(
         && field("Opacity", "input[type=range]").value === "68"`),
       "Autosave restores the edited card and image placement with the first template option selected",
     );
-    await evaluate('applyTemplate("analyze")');
+    await evaluate('applyTemplate("a")');
     assert(await evaluate(`Boolean(${dialog})`), "Restored drafts still prompt before replacing edits");
     await evaluate('chooseTemplateAction("Cancel")');
 
@@ -94,7 +95,7 @@ await runBrowser(
     await waitFor("Boolean(document.querySelector('button[aria-label=\"Retry background image\"]'))");
     await evaluate(controls);
     await evaluate('setValue(field("Title"), "Edited with missing image")');
-    await waitFor('window.dispatchEvent(new Event("beforeunload", { cancelable: true }))');
+    await waitFor(savedDraftUrl);
     await evaluate("window.beforeDraftReload = true");
     await send("Page.reload");
     await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
@@ -296,7 +297,7 @@ await runBrowser(
     );
     await saveScreenshot("draft-reset-complete-mobile.png");
     await evaluate('setValue(field("Title"), "Edited after reset")');
-    await waitFor('window.dispatchEvent(new Event("beforeunload", { cancelable: true }))');
+    await waitFor(savedDraftUrl);
     await evaluate("window.beforeDraftReload = true");
     await send("Page.reload");
     await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);

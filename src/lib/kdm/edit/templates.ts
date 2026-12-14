@@ -1,15 +1,18 @@
-import { cardDefaults, cardTypeLayout, cardTypes, customCardType, isCustomCardType, type Card } from "./card-model";
+import {
+  cardDefaults,
+  cardHeaderPreset,
+  cardHeaderPresetFields,
+  cardTypes,
+  customCardType,
+  isCustomCardType,
+  type Card,
+} from "./card-model";
 
-type CardTemplate = Partial<Card> & Pick<Card, "type" | "title" | "content"> & { label?: string };
-const presetHeaderFields = [
-  "type",
-  "layout",
-  "headerTop",
-  "headerBottom",
-  "headerBorder",
-  "headerWatermarks",
-] as const satisfies readonly (keyof Card)[];
-
+type CardTemplate = Partial<Card> &
+  Pick<Card, "type" | "title" | "content"> & {
+    label?: string;
+    shareArmorBonus?: string;
+  };
 const knockedDown = {
   type: "Custom",
   title: "Knocked Down",
@@ -20,7 +23,7 @@ const knockedDown = {
 } satisfies CardTemplate;
 
 const cardTemplates = {
-  analyze: {
+  a: {
     type: "Ability",
     title: "Analyze",
     subtitle: "understanding epiphany",
@@ -30,7 +33,8 @@ const cardTemplates = {
     bodySizeStep: "Large",
     edgeRules: true,
   },
-  "clothed-satiated": {
+  m: {
+    shareArmorBonus: "+1\n:hit-head: :hit-arms: :hit-body: :hit-waist: :hit-legs:",
     type: "Armor Set",
     title: "Clothed & Satiated",
     subtitle: "Hybrid Armor Set",
@@ -41,7 +45,33 @@ const cardTemplates = {
     textOutline: false,
     letterSpacing: -0.5,
   },
-  "crafting-recipe": {
+  b: {
+    label: "Blank (Woe Kusarigama)",
+    type: "Custom",
+    title: "",
+    subtitle: "",
+    background: "White",
+    ribbon: "None",
+    typeface: "Nimbus",
+    bodySizeStep: "Autofit",
+    letterSpacing: 0,
+    alignment: "pretty",
+    textOutline: false,
+    content: [
+      "**Deadly 1**",
+      "Gain +1 luck while attacking with this weapon.",
+      "This increases the odds of inflicting critical wounds.",
+      "**Savage**",
+      "After the first critical wound in an attack, cause 1 additional wound. This does not trigger on Impervious hit locations.",
+      "**Clobber 10**",
+      "Gain +10 strength while attempting to wound a Super-Dense hit location.",
+      "**Flinch**",
+      "When you wound with this, the monster gains a **flinch token** if it does not already have one. Limit once per round.",
+      "**Flinch Token**",
+      "When a monster with a flinch token attempts to perform a reaction, cancel that reaction and discard this token. A monster cannot have more than one flinch token.",
+    ].join("\n"),
+  },
+  c: {
     label: "Crafting recipe (Dragon Slayer)",
     type: "Require",
     title: "Dragon Slayer",
@@ -51,14 +81,14 @@ const cardTemplates = {
     alignment: "left",
     letterSpacing: 0,
   },
-  martyr: {
+  d: {
     type: "Disorder",
     title: "Martyr",
     content:
       "You are **guardless**.\nWhen you die during the showdown, nominate another survivor on the showdown board to gain this disorder.",
     footer: "- When you die -",
   },
-  "glass-mask": {
+  f: {
     type: "Fighting Art",
     title: "Glass Mask",
     content:
@@ -66,14 +96,15 @@ const cardTemplates = {
     footer: "- When You Depart -",
     ribbon: "Crimson Crocodile",
   },
-  guardless: {
+  i: {
     type: "Impairment",
     title: "Guardless",
     content: "You may not dodge, block, deflect, or ignore hits.\nAttack rolls can still miss you.",
     bodySizeStep: "Extra large",
     edgeRules: true,
+    reserveFooterSpace: true,
   },
-  "devils-melody": {
+  s: {
     type: "Secret Fighting Art",
     title: "Devil's Melody",
     content:
@@ -81,15 +112,16 @@ const cardTemplates = {
     footer: "- At the start of each round -",
     ribbon: "Smog Singers",
   },
-  "broken-rib": {
+  j: {
     type: "Severe Injury",
     title: "Broken Rib",
     subtitle: "severe body injury",
     content: "*It even hurts to breathe.*\n\nSuffer -1 permanent speed.\n\nThis injury is permanent, and can be recorded multiple times.",
     ribbon: "Injury Body",
     bodySizeStep: "Large",
+    reserveFooterSpace: true,
   },
-  "armored-fist": {
+  t: {
     type: "Strain",
     title: "Armored Fist",
     subtitle: "fighting art, strain",
@@ -98,7 +130,7 @@ const cardTemplates = {
     footer: "- When You Attack -",
     edgeRules: true,
   },
-  "knocked-down-survivors": {
+  r: {
     ...knockedDown,
     label: "Knocked Down (Survivors' Turn)",
     subtitle: "(During Survivors' Turn)",
@@ -107,7 +139,7 @@ const cardTemplates = {
     content: `If you were in the middle of your attack, the remainder of that attack is canceled.\n---\n${knockedDown.content}`,
     footer: "Discard and stand your mini up at the end of the monster's turn.",
   },
-  "knocked-down-monster": {
+  n: {
     ...knockedDown,
     label: "Knocked Down (Monster's Turn)",
     subtitle: "(During Monster's Turn)",
@@ -118,23 +150,26 @@ const cardTemplates = {
 } satisfies Record<string, CardTemplate>;
 
 export type TemplateId = keyof typeof cardTemplates;
-export const templateOptions = (Object.keys(cardTemplates) as TemplateId[]).map((id) => {
+export const templateIds = Object.keys(cardTemplates) as TemplateId[];
+export const templateOptions = templateIds.map((id) => {
   const { type, title, label }: CardTemplate = cardTemplates[id];
   return { id, label: label ?? `${type} (${title})` };
 });
 
+export function templateShareArmorBonus(id: TemplateId) {
+  const template: CardTemplate = cardTemplates[id];
+  return template.shareArmorBonus;
+}
+
 export function cardFromTemplate(id: TemplateId): Card {
-  const { type, label: _label, footer = "", ...fields }: CardTemplate = cardTemplates[id];
-  const { headerTop, headerBottom, headerWatermarks, background, ribbon } = cardTypes[type];
-  const layout = cardTypeLayout(type);
+  const { type, label: _label, shareArmorBonus: _shareArmorBonus, footer = "", ...fields }: CardTemplate = cardTemplates[id];
+  const { background, ribbon } = cardTypes[type];
+  const { layout, headerBorder: _headerBorder, ...header } = cardHeaderPreset(type);
   return {
     ...cardDefaults,
-    headerTop,
-    headerBottom,
-    headerWatermarks,
+    ...header,
     background,
     ribbon,
-    type,
     ...(layout && { layout }),
     subtitle: type.toLowerCase(),
     footer,
@@ -142,14 +177,14 @@ export function cardFromTemplate(id: TemplateId): Card {
   };
 }
 
-export const initialCard = cardFromTemplate("analyze");
+export const initialCard = cardFromTemplate("a");
 
 export function editedCardFields(card: Card, baseline: Card) {
   const keys = Object.keys({ ...baseline, ...card }) as (keyof Card)[];
   const changedType = !isCustomCardType(card.type) && card.type !== baseline.type;
   return keys.filter((key) => {
     // A named preset may share values with the old template but still owns the whole header.
-    if (changedType && presetHeaderFields.some((field) => field === key)) return true;
+    if (changedType && cardHeaderPresetFields.some((field) => field === key)) return true;
     if (key === "headerWatermarks") return card.headerWatermarks.join() !== baseline.headerWatermarks.join();
     return card[key] !== baseline[key];
   });
