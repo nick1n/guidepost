@@ -5,7 +5,6 @@
   import Accordion from "#lib/components/ui/Accordion.svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
   import Select from "#lib/components/ui/Select.svelte";
-  import { on } from "svelte/events";
   import BackgroundImageEditor from "./BackgroundImageEditor.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
@@ -20,10 +19,11 @@
     cardHeaderBorder,
     cardTextLimits,
     cardTypes,
+    applyCardType,
+    customCardType,
     headerWatermarkLabels,
     headerWatermarks,
     isRecipeCardType,
-    isCustomCardType,
     ribbonOptionGroups,
     ribbonOptions,
     type Card,
@@ -39,10 +39,9 @@
     >;
     backgroundEditor: ReturnType<typeof createBackgroundEditor>;
     preview: { size: number; lineHeight: number; paragraphGap: number } | undefined;
-    oninteract: () => void;
   }
 
-  let { draft, backgroundEditor, preview, oninteract }: Props = $props();
+  let { draft, backgroundEditor, preview }: Props = $props();
 
   const cardTypeGroups = Object.entries(
     Object.groupBy(Object.keys(cardTypes) as CardType[], (type) => (isRecipeCardType(type) ? "Crafting recipes" : "Standard cards")),
@@ -66,34 +65,13 @@
   let pendingTemplate: TemplateId | undefined;
   let templateConfirmation: Modal;
 
-  function notifyFieldInteraction({ target }: Event) {
-    if (target instanceof Element && target.closest("input, select, textarea, button, label, summary")) oninteract();
-  }
-
   function setType(type: CardType) {
-    if (isCustomCardType(type)) {
-      card.headerBorder = cardHeaderBorder(card);
-      card.type = type;
-      if (type === "Custom recipe") card.layout = "crafting-recipe";
-      else delete card.layout;
-      return;
-    }
-    if (isRecipeCardType(type)) {
-      card.layout = "crafting-recipe";
-    } else {
-      delete card.layout;
-    }
-    if (!isRecipeCardType(type) && (!card.subtitle.trim() || card.subtitle === card.type.toLowerCase())) {
-      card.subtitle = type.toLowerCase();
-    }
-    const { headerTop, headerBottom, headerWatermarks } = cardTypes[type];
-    Object.assign(card, { type, headerTop, headerBottom, headerWatermarks });
-    delete card.headerBorder;
+    applyCardType(card, type);
   }
 
   function customizeHeader() {
     card.headerBorder = cardHeaderBorder(card);
-    card.type = card.layout === "crafting-recipe" ? "Custom recipe" : "Custom";
+    card.type = customCardType(card.layout);
   }
 
   function setHeaderColor(field: "headerTop" | "headerBottom" | "headerBorder", value: string) {
@@ -185,14 +163,7 @@
 
 <svelte:window onclick={closeWatermarkMenuOutside} onfocusin={closeWatermarkMenuOutside} {onkeydown} />
 
-<div
-  class="controls"
-  inert={!draft.ready}
-  onfocusin={notifyFieldInteraction}
-  {@attach (element) => on(element, "click", notifyFieldInteraction)}
-  oninput={notifyFieldInteraction}
-  onchange={notifyFieldInteraction}
->
+<div class="controls" inert={!draft.ready}>
   <fieldset>
     <legend>Style</legend>
     <label>
@@ -380,6 +351,20 @@
         <input {id} type="text" bind:value={card.subtitle} maxlength={cardTextLimits.subtitle} />
       {/snippet}
     </Field>
+    {#if card.layout === "armor-set"}
+      <Field label="Armor bonus">
+        {#snippet children({ id, describedBy })}
+          <textarea {id} bind:value={card.armorBonus} rows="3" maxlength={cardTextLimits.armorBonus} aria-describedby={describedBy}
+          ></textarea>
+        {/snippet}
+        {#snippet help()}
+          <p>
+            Enter a value such as <code>+1</code> on the first line. Add icons like <code>:hit-head:</code> below it, or use
+            <code>*:hit-arms:*</code> to dim a location.
+          </p>
+        {/snippet}
+      </Field>
+    {/if}
     <Field label="Body">
       {#snippet children({ id, describedBy })}
         <textarea

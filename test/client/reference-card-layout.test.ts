@@ -1,6 +1,6 @@
 import { KD_ICONS } from "#lib/constants.ts";
 import { positionBody } from "#lib/kdm/edit/body-layout.ts";
-import { cardGeometry } from "#lib/kdm/edit/card-geometry.ts";
+import { bodyOutlineScale, cardGeometry, dividerThickness } from "#lib/kdm/edit/card-geometry.ts";
 import { layoutCard } from "#lib/kdm/edit/card-renderer.ts";
 import { cardFromTemplate } from "#lib/kdm/edit/templates.ts";
 import { describe, expect, it, vi } from "vitest";
@@ -65,7 +65,7 @@ describe("reference card layout", () => {
     ]);
   });
 
-  it("lays out recipe ingredients below the subtitle band with room to use the full card", () => {
+  it("lays out recipe ingredients below the subtitle band", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
     const card = cardFromTemplate("crafting-recipe");
@@ -76,11 +76,154 @@ describe("reference card layout", () => {
     expect(ingredients).toHaveLength(2);
     expect(ingredients[0].y - recipe.header.subtitle.y).toBeLessThan(60);
     expect(ingredients[0].runs[0].x).toBe(recipe.header.title.x);
-    expect(recipe.body.bottom).toBe(672);
 
     const reference = layoutCard(context, { ...card, layout: undefined }, atlas);
     expect(reference.header.title.y).toBeGreaterThan(recipe.header.title.y);
     expect(reference.body.rows.find((row) => row.kind === "line")?.y).toBeGreaterThan(ingredients[0].y);
+  });
+
+  it.each(["analyze", "crafting-recipe", "clothed-satiated"] as const)("keeps %s content above the bottom 60 px", (id) => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const card = cardFromTemplate(id);
+    const withoutFooter = layoutCard(context, { ...card, footer: "" }, atlas);
+    const withFooter = layoutCard(context, { ...card, footer: "Timing footer" }, atlas);
+
+    expect(withoutFooter.body.bottom).toBe(id === "analyze" ? 542 : 612);
+    expect(withFooter.body.bottom).toBeLessThan(612);
+    expect(withoutFooter.backgroundBottom).toBe(672);
+    expect(withFooter.footer.visible || withFooter.recipeFooter).toBeTruthy();
+  });
+
+  it("uses the same subtitle font and spacing in all three card layouts", () => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const subtitle = "A card subtitle";
+    const standard = layoutCard(context, { ...cardFromTemplate("analyze"), subtitle }, atlas).header.subtitle.runs;
+    for (const id of ["crafting-recipe", "clothed-satiated"] as const) {
+      const runs = layoutCard(context, { ...cardFromTemplate(id), subtitle }, atlas).header.subtitle.runs;
+      expect(runs).toEqual(standard);
+    }
+  });
+
+  it("reserves space above armor rules only when the card has an armor bonus", () => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const card = cardFromTemplate("clothed-satiated");
+    const layout = layoutCard(context, card, atlas);
+    expect(layout.armorBonus?.value).toBe("+1");
+    const locations = layout.armorBonus?.lines.flat().filter(({ text }) => text.trim());
+    expect(locations?.map(({ text }) => text)).toEqual([
+      KD_ICONS["hit-head"],
+      KD_ICONS["hit-arms"],
+      KD_ICONS["hit-body"],
+      KD_ICONS["hit-waist"],
+      KD_ICONS["hit-legs"],
+    ]);
+    expect(locations?.filter(({ muted }) => muted).map(({ text }) => text)).toEqual([KD_ICONS["hit-arms"], KD_ICONS["hit-legs"]]);
+    expect(layout.armorBonus?.shieldY).toBe(293);
+    expect(layout.footer.visible).toBe(false);
+    expect(layout.body.top).toBeGreaterThan(cardGeometry(card.layout).headerHeight);
+
+    const valueOnly = layoutCard(context, { ...card, armorBonus: "+2" }, atlas);
+    expect(valueOnly.armorBonus).toMatchObject({ value: "+2", lines: [] });
+    expect(valueOnly.body.top).toBeLessThan(layout.body.top);
+
+    const omitted = layoutCard(context, { ...card, armorBonus: "" }, atlas);
+    expect(omitted.armorBonus).toBeUndefined();
+    expect(omitted.body.top).toBe(cardGeometry(card.layout).headerHeight);
+  });
+
+  it("reports overflowing armor locations and recovers after shortening them on the same context", () => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const card = { ...cardFromTemplate("clothed-satiated"), content: "A short rule." };
+    const initial = layoutCard(context, card, atlas);
+    const overflowing = layoutCard(context, { ...card, armorBonus: "+1\n" + Array(6).fill(":hit-head:").join("\n") }, atlas);
+
+    expect(initial.diagnostics.armorBonusOverflow).toBe(false);
+    expect(overflowing.diagnostics.armorBonusOverflow).toBe(true);
+    expect(overflowing.armorBonus).toBeUndefined();
+    expect(overflowing.body.top).toBe(cardGeometry(card.layout).headerHeight);
+    expect(overflowing.body.bottom).toBe(initial.body.bottom);
+
+    const recovered = layoutCard(context, card, atlas);
+    expect(recovered.diagnostics.armorBonusOverflow).toBe(false);
+    expect(recovered.armorBonus).toEqual(initial.armorBonus);
+    expect(recovered.body.rows).toEqual(initial.body.rows);
+    expect(recovered.body.top).toBe(initial.body.top);
+  });
+
+  it("raises the armor bonus above the rules when a timing footer is present", () => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const card = { ...cardFromTemplate("clothed-satiated"), content: "A rule.", footer: "- When you are attacked -" };
+    const withFooter = layoutCard(context, card, atlas);
+    const withoutFooter = layoutCard(context, { ...card, footer: "" }, atlas);
+
+    expect(withFooter.footer.visible).toBe(true);
+    expect(withFooter.armorBonus).toMatchObject({ value: "+1", shieldY: 218 });
+    expect(withFooter.backgroundBottom).toBe(withFooter.footer.top);
+    expect(withoutFooter.footer.visible).toBe(false);
+    expect(withoutFooter.armorBonus).toMatchObject({ value: "+1", shieldY: 264 });
+    const line = withoutFooter.body.rows.find((row) => row.kind === "line")!;
+    const size = withoutFooter.diagnostics.size;
+    expect(line.y - size * 0.7 - (size * bodyOutlineScale) / 2).toBeCloseTo(withoutFooter.body.top + 2);
+  });
+
+  it.each(["", "Timing footer"])("keeps both armor dividers around the rules with footer %j", (footer) => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const card = { ...cardFromTemplate("clothed-satiated"), armorBonus: "+1", content: "A short rule.", edgeRules: true, footer };
+
+    for (const bodySizeStep of ["Autofit", "Medium"] as const) {
+      const { body, diagnostics } = layoutCard(context, { ...card, bodySizeStep }, atlas);
+      const [above, below] = body.rows.filter((row) => row.kind === "edge");
+      const line = body.rows.find((row) => row.kind === "line")!;
+      expect(above.y - dividerThickness / 2).toBeCloseTo(body.top + 2);
+      expect(below.y + dividerThickness / 2).toBeLessThanOrEqual(body.bottom);
+      expect(above.y + dividerThickness / 2).toBeLessThan(line.y - diagnostics.size * 0.7);
+      expect(below.y - dividerThickness / 2).toBeGreaterThan(line.y + diagnostics.size * 0.3);
+    }
+  });
+
+  it.each(["", "Timing footer"])("keeps armor rules in place when the outline is toggled with footer %j", (footer) => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const card = {
+      ...cardFromTemplate("clothed-satiated"),
+      armorBonus: "+1",
+      content: "A short rule.",
+      alignment: "left" as const,
+      footer,
+    };
+
+    for (const bodySizeStep of ["Autofit", "Medium"] as const) {
+      const plain = layoutCard(context, { ...card, bodySizeStep, textOutline: false }, atlas);
+      const outlined = layoutCard(context, { ...card, bodySizeStep, textOutline: true }, atlas);
+      expect(outlined.body.rows).toEqual(plain.body.rows);
+      expect(outlined.diagnostics).toMatchObject({ size: plain.diagnostics.size, fits: true, bodyClipped: false });
+    }
+  });
+
+  it("fits armor rules between the shield and footer at an intermediate size", () => {
+    const { context } = measurementContext(0.34);
+    const card = {
+      ...cardFromTemplate("clothed-satiated"),
+      armorBonus: "+1",
+      bodySizeStep: "Autofit" as const,
+      textOutline: true,
+      content: Array(4).fill("A short rules line.").join("\n"),
+      footer: "- When you are attacked -",
+    };
+    const { body, diagnostics, footer } = layoutCard(context, card, {} as CanvasImageSource);
+    const lines = body.rows.filter((row) => row.kind === "line");
+    const inkTop = lines[0].y - diagnostics.size * 0.7;
+    const inkBottom = lines.at(-1)!.y + diagnostics.size * 0.3;
+
+    expect(diagnostics).toMatchObject({ size: 40, fits: true, bodyClipped: false });
+    expect(inkTop - (diagnostics.size * bodyOutlineScale) / 2).toBeCloseTo(body.top + 2);
+    expect(footer.top - inkBottom).toBeLessThan(24);
   });
 
   it("centers the visible text of the Knocked Down survivors card between the header and footer", () => {

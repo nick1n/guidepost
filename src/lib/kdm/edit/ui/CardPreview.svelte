@@ -52,6 +52,7 @@
   </div>
   <div class="visually-hidden">
     {#if card.subtitle}<p>{card.subtitle}</p>{/if}
+    {#if card.layout === "armor-set" && card.armorBonus}<Markdown text={card.armorBonus} />{/if}
     <Markdown text={card.content} />
     {#if card.footer.trim()}<p>{card.footer}</p>{/if}
   </div>

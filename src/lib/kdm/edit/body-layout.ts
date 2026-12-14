@@ -24,7 +24,7 @@ export function withTypographicQuotes(text: string) {
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 type IconLabel = NonNullable<Extract<InlineSegment, { kind: "icon" }>["label"]>;
-export type Run = { text: string; font: string; spacing: string; italic?: boolean; iconLabel?: IconLabel };
+export type Run = { text: string; font: string; spacing: string; italic?: boolean; iconLabel?: IconLabel; muted?: boolean };
 type MeasuredRun = Run & { width: number };
 type Word = { runs: Run[]; width: number; space?: MeasuredRun };
 type BodyRow =
@@ -334,13 +334,28 @@ type BodyStyle = {
 export type BodyLayoutOptions = BodySize &
   Pick<
     Card,
-    "content" | "typeface" | "alignment" | "textOutline" | "bodyOffset" | "horizontalOffset" | "letterSpacing" | "paragraphGap" | "layout"
+    | "content"
+    | "typeface"
+    | "alignment"
+    | "textOutline"
+    | "bodyOffset"
+    | "horizontalOffset"
+    | "letterSpacing"
+    | "paragraphGap"
+    | "layout"
+    | "edgeRules"
   > & {
     availableHeight: number;
+    bodyTop?: number;
   };
 
+function bodyOutlineInset(options: BodyLayoutOptions, size: number) {
+  // Reserve the stroke on Armor Sets so toggling it keeps the same wrap and placement.
+  return options.textOutline || options.layout === "armor-set" ? (size * bodyOutlineScale) / 2 : 0;
+}
+
 function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
-  const { availableHeight, typeface, alignment, textOutline, bodySizeStep, content } = options;
+  const { availableHeight, typeface, alignment, bodySizeStep, content } = options;
   const { leftTextMargin } = cardGeometry(options.layout);
   const blocks = parseMarkdown(content).map<BodyBlock>((block) =>
     block.kind === "rule" ? block : { kind: "paragraph", lines: block.text.split("\n").map(parseInline) },
@@ -355,7 +370,7 @@ function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
   };
   const styleAtSize = (size: number, lineHeight: number, gap: number): BodyStyle => {
     // Leave room for glyph overhang and for the outline beyond the measured text advance.
-    const inset = bodyPadding + Math.ceil(size / 8 + (textOutline ? (size * bodyOutlineScale) / 2 : 0));
+    const inset = bodyPadding + Math.ceil(size / 8 + bodyOutlineInset(options, size));
     const left = Math.max(inset, leftTextMargin + horizontalOffset);
     const width = alignment === "left" ? cardSize - inset - left : cardSize - 2 * (inset + Math.abs(horizontalOffset));
     return {
@@ -373,6 +388,30 @@ function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
   };
 
   const autofit = bodySizeStep === "Autofit";
+  if (autofit && options.layout === "armor-set") {
+    const smallest = bodySizeForPreset(options, bodySizeSteps[0]);
+    const hasDividers = options.edgeRules || blocks.some((block) => block.kind === "rule");
+    for (let size = bodyTypography.bodySize.max; size >= minimumSize; size--) {
+      const ratio = size / smallest.size;
+      const style = styleAtSize(
+        size,
+        Math.max(bodyTypography.lineHeight.min, smallest.lineHeight * ratio),
+        paragraphGap * Math.min(1, ratio),
+      );
+      const layout = layoutBody(ctx, blocks, style);
+      const baselineSpan = layout.height - layout.heights.edge - layout.heights.line;
+      if (size > minimumSize && (hasDividers ? layout.height : baselineSpan) > availableHeight) continue;
+
+      const measured = { ...layout, rows: layout.rows.map((row) => measureBodyRow(ctx, row)) };
+      const ink = bodyInkBounds(measured.rows, positionBodyRows(measured, 0), {
+        outlineInset: bodyOutlineInset(options, size),
+        edgeRules: options.edgeRules,
+      });
+      if (size === minimumSize || !ink || ink.bottom - ink.top <= availableHeight) {
+        return { layout: measured, left: style.left };
+      }
+    }
+  }
   let stepIndex = bodySizeSteps.length - 1;
   let style = styleAtStep(autofit ? bodySizeSteps[stepIndex] : undefined);
   let layout = layoutBody(ctx, blocks, style);
@@ -423,13 +462,19 @@ function positionBodyRows({ rows, heights }: ReturnType<typeof fitBody>["layout"
   return centers;
 }
 
-function bodyInkBounds(rows: BodyRow[], centers: number[]) {
+function bodyInkBounds(rows: BodyRow[], centers: number[], paint?: { outlineInset: number; edgeRules: boolean }) {
   let inkTop = Infinity;
   let inkBottom = -Infinity;
   for (const [index, row] of rows.entries()) {
-    if (row.kind !== "line") continue;
-    inkTop = Math.min(inkTop, centers[index] + row.inkTop);
-    inkBottom = Math.max(inkBottom, centers[index] + row.inkBottom);
+    const center = centers[index];
+    if (row.kind === "line") {
+      const outline = paint?.outlineInset ?? 0;
+      inkTop = Math.min(inkTop, center + row.inkTop - outline);
+      inkBottom = Math.max(inkBottom, center + row.inkBottom + outline);
+    } else if (paint && (row.kind === "rule" || (row.kind === "edge" && paint.edgeRules))) {
+      inkTop = Math.min(inkTop, center - dividerThickness / 2);
+      inkBottom = Math.max(inkBottom, center + dividerThickness / 2);
+    }
   }
   return inkTop === Infinity ? undefined : { top: inkTop, bottom: inkBottom };
 }
@@ -437,8 +482,9 @@ function bodyInkBounds(rows: BodyRow[], centers: number[]) {
 export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
   const { availableHeight, alignment, textOutline } = options;
   const { headerHeight, bodyVerticalPadding } = cardGeometry(options.layout);
+  const bodyTop = options.bodyTop ?? headerHeight;
   const horizontalOffset = typographyValue(options, "horizontalOffset");
-  const bottom = headerHeight + 2 * bodyVerticalPadding + availableHeight;
+  const bottom = bodyTop + 2 * bodyVerticalPadding + availableHeight;
   const { layout, left: textLeft } = fitBody(ctx, options);
   const { rows, heights, height } = layout;
   const inset = Math.min(height, availableHeight);
@@ -446,15 +492,23 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
   const slack = (availableHeight - inset) / 2;
   const recipe = options.layout === "crafting-recipe";
   const recipeShift = recipe ? clamp(-slack, offset - slack, slack) : 0;
-  const top = (headerHeight + bottom - inset - heights.edge) / 2;
+  const top = (bodyTop + bottom - inset - heights.edge) / 2;
   const centers = positionBodyRows(layout, top + recipeShift);
-  const strokeInset = textOutline ? (layout.size * bodyOutlineScale) / 2 : 0;
+  const outlineInset = bodyOutlineInset(options, layout.size);
+  const strokeInset = textOutline ? outlineInset : 0;
   // Autofit reserves padding and divider space. The warning measures the painted text.
   const ink = bodyInkBounds(rows, centers);
-  const fits = !ink || ink.bottom - ink.top + 2 * strokeInset <= bottom - headerHeight;
-  const centerShift = ink && fits ? (headerHeight + bottom - ink.top - ink.bottom) / 2 : 0;
-  const shift = recipe ? 0 : centerShift + offset;
-  const inkMargin = bodyPadding + strokeInset;
+  const inkHeight = ink ? ink.bottom - ink.top : 0;
+  const fits = !ink || inkHeight + 2 * strokeInset <= bottom - bodyTop;
+  let shift = 0;
+  if (options.layout === "armor-set") {
+    const paint = bodyInkBounds(rows, centers, { outlineInset, edgeRules: options.edgeRules });
+    shift = (paint ? bodyTop + bodyVerticalPadding - paint.top : 0) + offset;
+  } else if (!recipe) {
+    const centerShift = ink && inkHeight + 2 * outlineInset <= bottom - bodyTop ? (bodyTop + bottom - ink.top - ink.bottom) / 2 : 0;
+    shift = centerShift + offset;
+  }
+  const inkMargin = bodyPadding + outlineInset;
   let previousInkBottom = -Infinity;
   let bodyOverlap = false;
   let bodyClipped = false;
@@ -468,7 +522,9 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
       bodyOverlap ||= inkTop < previousInkBottom;
       previousInkBottom = Math.max(previousInkBottom, inkBottom);
       bodyClipped ||=
-        inkTop - strokeInset < headerHeight || inkBottom + strokeInset > bottom || row.inkRight - row.inkLeft > cardSize - 2 * inkMargin;
+        inkTop - strokeInset < bodyTop ||
+        inkBottom + strokeInset > bottom ||
+        row.inkRight - row.inkLeft > cardSize - 2 * (bodyPadding + strokeInset);
       let x = left;
       const runs = row.runs.map((run) => {
         const positionedRun = { ...run, x };
@@ -481,6 +537,7 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
   });
   return {
     rows: positioned,
+    top: bodyTop,
     bottom,
     diagnostics: { fits, bodyOverlap, bodyClipped, size: layout.size, lineHeight: heights.line, paragraphGap: heights.gap },
   };

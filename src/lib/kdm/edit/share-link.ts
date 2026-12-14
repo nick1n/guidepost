@@ -87,6 +87,20 @@ const templateOverrides = {
     bodySizeStep: "Medium",
     edgeRules: false,
   },
+  h: {
+    type: "Armor Set",
+    layout: "armor-set",
+    headerTop: "#aaaaaa",
+    headerBottom: "#565656",
+    headerWatermarks: [],
+    background: "Armor set",
+    bodySizeStep: "Medium",
+    alignment: "center",
+    edgeRules: false,
+    textOutline: false,
+    letterSpacing: -0.5,
+    ribbon: "Clothed & Satiated",
+  },
 } satisfies Record<string, Partial<ShareOptions>>;
 const templateCodecs = new Map(
   Object.entries(templateOverrides).map(([id, overrides]) => [id, createShareOptionCodec({ ...analyzeOptions, ...overrides })]),
@@ -104,8 +118,13 @@ const templateSubtitles = new Map([
   ["t", "fighting art, strain"],
   ["r", "(During Survivors' Turn)"],
   ["m", "(During Monster's Turn)"],
+  ["h", "Hybrid Armor Set"],
 ]);
 const subtitleTemplates = new Map(Array.from(templateSubtitles, ([id, subtitle]) => [subtitle, id]));
+const templateArmorBonuses = new Map([["h", "+1\n:hit-head: :hit-arms: :hit-body: :hit-waist: :hit-legs:"]]);
+// The last field can be omitted for the preset default. Keep blank and unset bonuses explicit.
+const blankArmorBonus = "!";
+const unsetArmorBonus = "!!";
 
 const decodeFields = Schema.decodeUnknownOption(ImportableCardFields);
 // A BMP character can use three percent-escaped UTF-8 bytes. Allow room for the options.
@@ -146,8 +165,21 @@ export function encodeCardSharePrefix(options: ShareOptions): string {
 
 export function encodeCardShare(card: Card, prefix = encodeCardSharePrefix(card)): string {
   const subtitleTemplate = subtitleTemplates.get(card.subtitle);
-  const subtitle = subtitleTemplate ? `+${subtitleTemplate === prefix[0] ? "" : subtitleTemplate}` : encodeText(card.subtitle);
-  return [prefix, encodeText(card.title), subtitle, encodeText(card.content), encodeText(card.footer), ""].join("/");
+  // Reserve a leading + for template shortcuts, including future subtitle IDs.
+  const subtitle = subtitleTemplate
+    ? `+${subtitleTemplate === prefix[0] ? "" : subtitleTemplate}`
+    : encodeText(card.subtitle).replace(/^\+/, "%20");
+  let bonus = card.armorBonus;
+  if (bonus !== undefined && card.layout !== "armor-set") bonus = undefined;
+  let encodedBonus = "";
+  if (bonus !== templateArmorBonuses.get(prefix[0])) {
+    if (bonus === undefined) encodedBonus = unsetArmorBonus;
+    else if (bonus === "") encodedBonus = blankArmorBonus;
+    else encodedBonus = encodeText(bonus).replace(/^!/, "%21");
+  }
+  const segments = [prefix, encodeText(card.title), subtitle, encodeText(card.content), encodeText(card.footer), encodedBonus];
+  while (segments.length > 1 && segments.at(-1) === "") segments.pop();
+  return segments.join("/") + "/";
 }
 
 export function decodeCardShare(hash: string): Card | undefined {
@@ -155,12 +187,17 @@ export function decodeCardShare(hash: string): Card | undefined {
   if (!encoded || encoded.length > maxFragmentLength) return;
 
   try {
-    const segments = encoded.split("/");
-    if (segments.length !== 6 || segments[5] !== "") return;
-    const [prefix, title, subtitle, content, footer] = segments;
+    const segments = (encoded.endsWith("/") ? encoded.slice(0, -1) : encoded).split("/");
+    if (segments.length > 6 || (segments.length > 1 && segments.at(-1) === "")) return;
+    const [prefix, title = "", subtitle = "", content = "", footer = "", bonusSegment] = segments;
+    if ([title, subtitle, content, footer, bonusSegment].some((segment) => segment?.includes("~"))) return;
     const options = templateCodecs.get(prefix[0])?.read(prefix.slice(1));
     if (!options) return;
     const templateSubtitle = subtitle.startsWith("+") ? templateSubtitles.get(subtitle.slice(1) || prefix[0]) : undefined;
+    let armorBonus = templateArmorBonuses.get(prefix[0]);
+    if (bonusSegment === unsetArmorBonus) armorBonus = undefined;
+    else if (bonusSegment === blankArmorBonus) armorBonus = "";
+    else if (bonusSegment !== undefined) armorBonus = decodeText(bonusSegment);
 
     return Option.getOrUndefined(
       decodeFields({
@@ -169,6 +206,7 @@ export function decodeCardShare(hash: string): Card | undefined {
         subtitle: templateSubtitle ?? decodeText(subtitle),
         content: decodeText(content),
         footer: decodeText(footer),
+        ...(armorBonus === undefined ? {} : { armorBonus }),
       }),
     );
   } catch {

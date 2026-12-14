@@ -57,7 +57,7 @@ pnpm test:browser test/browser/collection/interactions.test.mts --url http://loc
 pnpm test:browser --list
 ```
 
-Suites stop at the first failure. Most use `http://127.0.0.1:5173` by default or the local `--url` you provide. Startup, error-page, and recipe-artwork suites require a build and start their own servers. Find reports, screenshots, and available failure diagnostics in `temp/browser-verification/<suite>/`.
+Suites stop at the first failure. Most use `http://127.0.0.1:5173` by default or the local `--url` you provide. Startup, error-page, and reference-card-artwork suites require a build and start their own servers. Find reports, screenshots, and available failure diagnostics in `temp/browser-verification/<suite>/`.
 
 ## Project layout
 
@@ -81,6 +81,17 @@ Suites stop at the first failure. Most use `http://127.0.0.1:5173` by default or
 
 Use [catalog-view.ts](../src/lib/catalog-view.ts) to build the catalog index. Its [catalog modules](../src/lib/kdm/catalog/) own edition resolution, relationships and coverage, and pricing. Use [createHashRoute](../src/lib/app/navigation/hash-route.svelte.ts) for hash navigation and Back/Forward. See [generated files](catalog-workflows.md#generated-files) for catalog source contracts.
 
+## Image assets
+
+After the final export of any new or edited image, optimize it losslessly before building or committing. Pass the finished PNGs explicitly, or use `--changed` to include staged, unstaged and untracked PNGs that Git sees. Add `--check` to report savings without writing files. It exits with status 1 if any file can shrink.
+
+```bash
+pnpm images:optimize static/kdm/edit/armor-banners.png static/kdm/edit/template-layers.png
+pnpm images:optimize --changed --check
+```
+
+The command compares the original and optimized dimensions, decoded RGBA pixels and metadata. It replaces a file only when the verified result is smaller. Repeat after regenerating an atlas. For animated PNGs, 16-bit PNGs and other formats, use a format-specific lossless tool and verify the decoded image, frames and metadata. Keep the original if you cannot verify a lossless reduction.
+
 ## Service worker
 
 Use SvelteKit 3 APIs.
@@ -92,6 +103,6 @@ Use SvelteKit 3 APIs.
 
 Precache assets individually so one missing asset cannot reject installation. The worker caches the app shell and assets, and Dexie owns collection persistence.
 
-The editor loads the recipe background atlas on first field interaction or immediately for a card that needs it. The worker caches it on demand.
+The editor loads the recipe background and armor banner atlases only when the current card uses them. The worker caches both atlases on demand.
 
 The app checks for updates every five minutes while online and visible. A replacement worker precaches the shell and waits for the menu's **New version available** action or for all controlled tabs to close. The menu checks for pending writes before activation and again before reloading its tab.

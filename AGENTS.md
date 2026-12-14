@@ -19,6 +19,7 @@ Read all matching guides and skills before editing. Project contracts take prece
 
 - Preserve unrelated edits, reviewed catalog facts, and the site's theme, copy, and interactions. Never reset the working tree wholesale.
 - Use explicit UTF-8 for text I/O, including scripts and subprocesses. Check bulk diffs for Unicode damage. Omit em dashes and centered dots in user-facing output.
+- Finish every image addition or edit with [lossless optimization](docs/development.md#image-assets). Run `pnpm images:optimize <files...>` on the finished PNGs before building or committing.
 - Keep durable guidance in its existing guide and resolved bugs or check results in tests or PR descriptions.
 - Catalog and news commands use local evidence by default. Every request, retry, and fallback requires `--fetch`. Keep personal workbook cells out of Git.
 - Reuse schemas that fit. Before proposing a new field, read the schema, its readers and writers, and a comparable record. Identify the unmet requirement.
@@ -26,7 +27,7 @@ Read all matching guides and skills before editing. Project contracts take prece
 
 ## Delegation
 
-When authorized, use `gpt-6-luna` high for mechanical work and `gpt-6.1-sol` low for bounded implementation or review. Keep architecture, concurrency, persistence, and subtle Effect work with the primary agent or `gpt-6.1-sol` at higher reasoning. Use available model IDs and explain exceptions. Give isolated agents a self-contained brief. The primary agent integrates and verifies the work.
+Never use Luna for subagents. When authorized, use `gpt-6.1-terra` low for mechanical work and `gpt-6.2-sol` low for bounded implementation or review. Keep architecture, concurrency, persistence, and subtle Effect work with the primary agent or `gpt-6.2-sol` at higher reasoning. Use available model IDs and explain exceptions. Give isolated agents a self-contained brief. The primary agent integrates and verifies the work.
 
 ## Required checks
 

@@ -5,6 +5,11 @@ class CardDownloadError extends Schema.TaggedError<CardDownloadError>()("CardDow
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
+class CardClipboardError extends Schema.TaggedError<CardClipboardError>()("CardClipboardError", {
+  message: Schema.String,
+  cause: Schema.Defect(),
+}) {}
+
 const encodeError = (cause?: unknown) => new CardDownloadError({ message: "The PNG could not be created.", cause });
 
 function snapshotPng(canvas: Pick<HTMLCanvasElement, "toBlob">) {
@@ -68,3 +73,21 @@ export const downloadCardFile = Effect.fn("ReferenceCards.downloadFile")((file: 
 export function downloadCardPng(png: Blob, filename: string) {
   return downloadCardFile(png, filename, "The PNG download could not be started.");
 }
+
+export const copyCardPng = Effect.fn("ReferenceCards.copyPng")((png: Effect.Effect<Blob, CardDownloadError>) =>
+  Effect.tryPromise({
+    try: async (signal) => {
+      // Safari needs the write to begin during the click, before PNG encoding finishes.
+      const encoding = new AbortController();
+      const image = Effect.runPromise(png, { signal: AbortSignal.any([signal, encoding.signal]) });
+      // A denied write may never read the image promise.
+      void image.catch(() => {});
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
+      } finally {
+        encoding.abort();
+      }
+    },
+    catch: (cause) => new CardClipboardError({ message: "Could not copy the image. Use Save PNG to download it.", cause }),
+  }),
+);

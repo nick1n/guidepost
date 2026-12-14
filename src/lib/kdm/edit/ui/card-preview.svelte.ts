@@ -1,27 +1,90 @@
-import type { Actions } from "#lib/app/actions.ts";
+import type { ActionError, Actions } from "#lib/app/actions.ts";
 import { Effect, Fiber } from "effect";
 import { untrack } from "svelte";
-import { useCardAssets, useRecipeArtwork } from "../card-assets";
-import { createCardPng, downloadCardPng } from "../card-download";
+import { armorBannerSlot } from "../armor-banners";
+import { useCardAssets, useOptionalArtwork, type OptionalArtwork } from "../card-assets";
+import { copyCardPng, createCardPng, downloadCardPng } from "../card-download";
 import { cardFilename, type Card } from "../card-model";
 import { drawCard } from "../card-renderer";
 import { recipeBackgroundSlot } from "../recipe-backgrounds";
 
+function createOptionalArtwork(actions: Actions, kind: OptionalArtwork, isNeeded: () => boolean) {
+  let image = $state.raw<ImageBitmap>();
+  let error = $state("");
+  let fiber: Fiber.Fiber<unknown, unknown> | undefined;
+  const needed = $derived(isNeeded());
+
+  function load() {
+    if (fiber) return;
+    fiber = actions.run(
+      useOptionalArtwork(kind, (artwork) => (image = artwork)).pipe(
+        Effect.catch((failure) => {
+          if (!needed) {
+            fiber = undefined;
+            return Effect.void;
+          }
+          error = failure.message;
+          return Effect.fail(failure);
+        }),
+      ),
+    );
+  }
+
+  return {
+    get image() {
+      return needed ? image : undefined;
+    },
+    get ready() {
+      return !needed || !!image;
+    },
+    get loading() {
+      return needed && !image && !error;
+    },
+    get error() {
+      return needed ? error : "";
+    },
+    load,
+    retry() {
+      if (!error) return;
+      fiber = undefined;
+      error = "";
+    },
+    stop() {
+      if (fiber) Effect.runFork(Fiber.interrupt(fiber));
+    },
+  };
+}
+
 export function createCardPreview(actions: Actions, getCard: () => Card) {
   let canvas = $state<HTMLCanvasElement>();
   let atlas = $state<ImageBitmap>();
-  let recipes = $state<ImageBitmap>();
-  let recipeError = $state("");
-  let recipeFiber: Fiber.Fiber<unknown, unknown> | undefined;
-  let recipePreloadAttempted = false;
-  const needsRecipes = $derived(recipeBackgroundSlot(getCard().background) !== undefined);
-  const artworkReady = $derived(!!atlas && (!needsRecipes || !!recipes));
-  const loadingRecipeArtwork = $derived(!!atlas && needsRecipes && !recipes && !recipeError);
+  const recipes = createOptionalArtwork(actions, "recipes", () => recipeBackgroundSlot(getCard().background) !== undefined);
+  const armorBanners = createOptionalArtwork(actions, "armorBanners", () => armorBannerSlot(getCard().ribbon) !== undefined);
+  const optionalArtwork = [
+    {
+      artwork: recipes,
+      loadingMessage: "Loading recipe background…",
+      action: { label: "Retry", ariaLabel: "Retry recipe backgrounds", onclick: recipes.retry },
+    },
+    {
+      artwork: armorBanners,
+      loadingMessage: "Loading armor banner…",
+      action: { label: "Retry", ariaLabel: "Retry armor banners", onclick: armorBanners.retry },
+    },
+  ];
+  const artworkReady = $derived(!!atlas && optionalArtwork.every(({ artwork }) => artwork.ready));
+  const optionalArtworkError = $derived.by(() => {
+    for (const { artwork, action } of optionalArtwork) {
+      const message = artwork.error;
+      if (message) return { message, warning: true, action };
+    }
+  });
+  const artworkLoadingMessage = $derived(atlas ? (optionalArtwork.find(({ artwork }) => artwork.loading)?.loadingMessage ?? "") : "");
   let assetError = $state("");
   let assetFiber: Fiber.Fiber<unknown, unknown> | undefined;
   let exportError = $state("");
   let metrics = $state.raw<ReturnType<typeof drawCard>>();
-  let exporting = $state(false);
+  let exporting = $state<"save" | "copy">();
   let exportedPreview: { png?: Blob } = {};
   let exportFiber: Fiber.Fiber<unknown, unknown> | undefined;
 
@@ -36,60 +99,45 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
     loadAssets();
     return () => {
       if (exportFiber) Effect.runFork(Fiber.interrupt(exportFiber));
-      if (recipeFiber) Effect.runFork(Fiber.interrupt(recipeFiber));
+      for (const { artwork } of optionalArtwork) artwork.stop();
       if (assetFiber) Effect.runFork(Fiber.interrupt(assetFiber));
     };
   }
 
-  function loadRecipes() {
-    if (recipeFiber) return;
-    recipeFiber = actions.run(
-      useRecipeArtwork((image) => (recipes = image)).pipe(
-        Effect.catch((error) => {
-          if (!needsRecipes) {
-            // An optional preload failure leaves the next recipe selection free to try again.
-            recipeFiber = undefined;
-            return Effect.void;
-          }
-          recipeError = error.message;
-          return Effect.fail(error);
-        }),
-      ),
-    );
-  }
-
-  function preloadRecipeArtwork() {
-    if (recipePreloadAttempted) return;
-    recipePreloadAttempted = true;
-    loadRecipes();
-  }
-
   function paint(element: HTMLCanvasElement) {
     canvas = element;
-    if (loadingRecipeArtwork) untrack(loadRecipes);
+    if (atlas) {
+      for (const { artwork } of optionalArtwork) {
+        if (artwork.loading) untrack(artwork.load);
+      }
+    }
     const ctx = element.getContext("2d");
-    metrics = ctx && atlas && artworkReady ? drawCard(ctx, getCard(), { atlas, recipes: needsRecipes ? recipes : undefined }) : undefined;
+    metrics =
+      ctx && atlas && artworkReady
+        ? drawCard(ctx, getCard(), { atlas, recipes: recipes.image, armorBanners: armorBanners.image })
+        : undefined;
     if (!artworkReady) ctx?.clearRect(0, 0, element.width, element.height);
     exportedPreview = {};
   }
 
-  function savePng() {
+  function exportPng(destination: "save" | "copy") {
     if (!canvas || !artworkReady || exporting) return;
-    const filename = cardFilename(getCard().title);
-    // Each paint replaces the cache entry, so a save in flight only updates its own snapshot.
+    // Each paint replaces the cache entry, so an export in flight only updates its own snapshot.
     const preview = exportedPreview;
-    const png = preview.png ? Effect.succeed(preview.png) : createCardPng(canvas);
-    exporting = true;
+    const png = preview.png
+      ? Effect.succeed(preview.png)
+      : createCardPng(canvas).pipe(Effect.tap((blob) => Effect.sync(() => (preview.png = blob))));
+    const filename = cardFilename(getCard().title);
+    const exportImage: Effect.Effect<void, ActionError> =
+      destination === "copy" ? copyCardPng(png) : png.pipe(Effect.flatMap((blob) => downloadCardPng(blob, filename)));
+    exporting = destination;
     exportError = "";
     exportFiber = actions.run(
-      png.pipe(
-        Effect.flatMap((blob) => {
-          preview.png = blob;
-          return downloadCardPng(blob, filename);
-        }),
+      exportImage.pipe(
         Effect.tapError((error) => Effect.sync(() => (exportError = error.message))),
-        Effect.ensuring(Effect.sync(() => (exporting = false))),
+        Effect.ensuring(Effect.sync(() => (exporting = undefined))),
       ),
+      { success: destination === "copy" ? "Image copied." : false },
     );
   }
 
@@ -97,7 +145,7 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
     get artworkReady() {
       return artworkReady;
     },
-    get canSave() {
+    get canExport() {
       return !!canvas && artworkReady && !exporting;
     },
     get exporting() {
@@ -112,23 +160,17 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
     retryAssets() {
       if (assetError) loadAssets();
     },
-    get recipeError() {
-      return needsRecipes ? recipeError : "";
+    get optionalArtworkError() {
+      return optionalArtworkError;
     },
-    get loadingRecipeArtwork() {
-      return loadingRecipeArtwork;
-    },
-    preloadRecipeArtwork,
-    retryRecipeArtwork() {
-      if (!recipeError) return;
-      recipeFiber = undefined;
-      recipeError = "";
+    get artworkLoadingMessage() {
+      return artworkLoadingMessage;
     },
     get exportError() {
       return exportError;
     },
     paint,
-    savePng,
+    exportPng,
     start,
   };
 }

@@ -61,14 +61,37 @@ export function reviewShopLink(item: Item, edition: Edition) {
   return { url, state };
 }
 
+const releaseWindowPattern = /^(\d{4})(?:[ -]Q([1-4]))?$/;
+
+function reviewReleaseWindowStatus(releaseWindow: string | undefined, today: string) {
+  const window = releaseWindow?.match(releaseWindowPattern);
+  if (!window) return "indeterminate";
+
+  const windowYear = window[1]!;
+  const currentYear = today.slice(0, 4);
+  if (windowYear < currentYear) return "released";
+  if (windowYear > currentYear) return "upcoming";
+
+  const quarter = window[2];
+  if (!quarter) return "indeterminate";
+
+  const releaseQuarter = Number(quarter);
+  const currentQuarter = Math.ceil(Number(today.slice(5, 7)) / 3);
+  if (releaseQuarter < currentQuarter) return "released";
+  if (releaseQuarter > currentQuarter) return "upcoming";
+  return "indeterminate";
+}
+
 export function reviewEditionReleased(edition: Edition, today = new Date().toISOString().slice(0, 10)) {
   if (edition.label === "Preorder") return false;
   if (edition.releaseDate) return edition.releaseDate <= today;
-  const window = edition.releaseWindow?.match(/^(\d{4})(?:[ -]Q([1-4]))?$/);
-  if (!window) return false;
-  // An imprecise window confirms a past release only once the entire window has elapsed.
-  const year = today.slice(0, 4);
-  return window[1]! < year || (window[1] === year && !!window[2] && Number(window[2]) * 3 < Number(today.slice(5, 7)));
+  return reviewReleaseWindowStatus(edition.releaseWindow, today) === "released";
+}
+
+export function reviewEditionIsPreorder(edition: Edition, today = new Date().toISOString().slice(0, 10)) {
+  if (edition.label === "Preorder") return true;
+  if (edition.releaseDate) return edition.releaseDate > today;
+  return reviewReleaseWindowStatus(edition.releaseWindow, today) === "upcoming";
 }
 
 export function reviewGameplayFirst(items: readonly CatalogEntry[]) {

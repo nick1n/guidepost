@@ -56,8 +56,11 @@
   ]);
 
   const loadingMessage = $derived.by(() => {
-    if (draft.loadRecovery || preview.assetError || preview.recipeError) return "";
-    if (draft.ready && preview.loadingRecipeArtwork) return "Loading recipe background…";
+    if (draft.loadRecovery || preview.assetError || preview.optionalArtworkError) return "";
+    if (draft.ready) {
+      const artworkLoadingMessage = preview.artworkLoadingMessage;
+      if (artworkLoadingMessage) return artworkLoadingMessage;
+    }
     if (!draft.ready || !preview.artworkReady) return "Loading card editor…";
     if (card.background === "Custom" && draft.restoringImage) return "Restoring background image…";
     return "";
@@ -70,6 +73,7 @@
     if (metrics.titleOverflow) return "Shorten the title to fit the header at full size.";
     if (metrics.subtitleOverflow) return "Shorten the subtitle to fit the header at full size.";
     if (metrics.footerOverflow) return "Shorten the footer text to fit it on the card.";
+    if (metrics.armorBonusOverflow) return "Shorten the armor bonus to fit it on the card.";
     if (!metrics.fits) return "Shorten the body content to fit it on the card.";
     if (metrics.bodyOverlap) return "Increase the line height to keep the body text from overlapping.";
     if (metrics.bodyClipped) return "Adjust the body typography to keep the body text inside the card.";
@@ -98,13 +102,8 @@
         action: { label: "Retry", ariaLabel: "Retry preview assets", onclick: preview.retryAssets },
       };
     }
-    if (preview.recipeError) {
-      return {
-        message: preview.recipeError,
-        warning: true,
-        action: { label: "Retry", ariaLabel: "Retry recipe backgrounds", onclick: preview.retryRecipeArtwork },
-      };
-    }
+    const optionalArtworkError = preview.optionalArtworkError;
+    if (optionalArtworkError) return optionalArtworkError;
     if (preview.exportError) return { message: preview.exportError, warning: true };
     if (card.background === "Custom" && draft.imageError && !draft.restoringImage) {
       return {
@@ -182,21 +181,32 @@
 <div class="workspace">
   <div class="preview-column">
     <header class="card-actions">
-      <CopyField
-        text={shareLink}
-        label="Share link"
-        copyLabel="Copy share link"
-        describedBy={shareHelpId}
-        successMessage="Share link copied."
-        errorMessage={copyErrorMessage}
-        bind:failedText={failedShareLink}
-      />
+      <Button
+        class="image-button"
+        onclick={() => preview.exportPng("copy")}
+        disabled={!draft.ready || !preview.canExport}
+        aria-busy={preview.exporting === "copy"}
+      >
+        <span class="control-icon i-material-symbols:content-copy-outline" aria-hidden="true"></span>
+        Copy image
+      </Button>
+      <div class="share-field">
+        <CopyField
+          text={shareLink}
+          label="Share link"
+          copyLabel="Copy share link"
+          describedBy={shareHelpId}
+          successMessage="Share link copied."
+          errorMessage={copyErrorMessage}
+          bind:failedText={failedShareLink}
+        />
+      </div>
       <Button
         variant="primary"
-        class="save-button"
-        onclick={preview.savePng}
-        disabled={!draft.ready || !preview.canSave}
-        aria-busy={preview.exporting}
+        class="image-button save-button"
+        onclick={() => preview.exportPng("save")}
+        disabled={!draft.ready || !preview.canExport}
+        aria-busy={preview.exporting === "save"}
       >
         <span class="control-icon i-material-symbols:download" aria-hidden="true"></span>
         Save PNG
@@ -204,7 +214,7 @@
     </header>
     <CardPreview {card} {preview} {status} notices={previewNotices} {backgroundEditor} loading={!!loadingMessage} />
   </div>
-  <CardFields {draft} {backgroundEditor} preview={preview.metrics} oninteract={preview.preloadRecipeArtwork} />
+  <CardFields {draft} {backgroundEditor} preview={preview.metrics} />
 </div>
 
 <BackToTop viewportThreshold={0.5} />
@@ -223,24 +233,26 @@
 <style>
   .card-actions {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    max-inline-size: 36rem;
-    margin-inline-start: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    reading-flow: grid-rows;
     margin-block-end: 0.75rem;
     gap: 0.5rem;
   }
 
-  .card-actions :global(.save-button) {
-    --control-primary-foreground: var(--contrast-foreground);
+  .share-field {
+    grid-area: 2 / 1 / auto / -1;
+  }
 
+  .card-actions :global(.image-button) {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     padding-inline: 0.5rem;
     gap: 0.5rem;
   }
 
-  :global(.save-button) .control-icon {
-    display: none;
+  :global(.save-button) {
+    --control-primary-foreground: var(--contrast-foreground);
   }
 
   .workspace {
@@ -250,17 +262,22 @@
   }
 
   .preview-column {
+    container-type: inline-size;
     justify-self: center;
     inline-size: min(100%, 42rem);
   }
 
-  @media (min-width: 30rem) {
-    .card-actions :global(.save-button) {
-      padding-inline: 1rem;
+  @container (inline-size >= 30rem) {
+    .card-actions {
+      grid-template-columns: auto minmax(0, 1fr) auto;
     }
 
-    :global(.save-button) .control-icon {
-      display: inline-block;
+    .share-field {
+      grid-area: auto;
+    }
+
+    .card-actions :global(.image-button) {
+      padding-inline: 1rem;
     }
   }
 

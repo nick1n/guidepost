@@ -23,6 +23,27 @@ await runBrowser(
       await evaluate("location.hash = ''");
       await waitFor("document.querySelectorAll('article').length > 10");
       assert(await evaluate("document.documentElement.scrollHeight > innerHeight"), "Full catalog still scrolls at " + width + "px");
+
+      await evaluate("location.hash = '/content'");
+      await waitFor("document.querySelector('[data-category=content]:not([hidden]) .show-more')");
+      await evaluate(`
+        scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+        new Promise(resolve => setTimeout(resolve, 250))
+      `);
+      const scrollBefore = await evaluate<number>("scrollY");
+      const countBefore = await evaluate<number>("document.querySelectorAll('[data-category=content] article').length");
+      await evaluate(`(() => {
+        const button = document.querySelector('[data-category=content] .show-more');
+        button.focus({ preventScroll: true });
+        button.click();
+      })()`);
+      await waitFor(`document.querySelectorAll('[data-category=content] article').length > ${countBefore}`);
+      await evaluate("new Promise(resolve => setTimeout(resolve, 250))");
+      const scrollAfter = await evaluate<number>("scrollY");
+      assert(
+        Math.abs(scrollAfter - scrollBefore) <= 1,
+        `Loading more preserves scroll at ${width}px (before ${scrollBefore}, after ${scrollAfter})`,
+      );
     }
   },
 );

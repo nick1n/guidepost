@@ -6,6 +6,7 @@ await runBrowser(
   { name: "reference-card-templates", diagnostics: "document.body.innerText" },
   async ({ base, send, evaluate, waitFor, viewport, key, frames, settle, saveScreenshot, assert }) => {
     await viewport(1280);
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: "performance.setResourceTimingBufferSize(2000)" });
     await send("Page.navigate", { url: new URL("/kdm/edit/", base).href });
     await waitFor(`${saveButton}?.disabled === false`);
     await evaluate(controls);
@@ -42,10 +43,17 @@ await runBrowser(
     assert(await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`), "The first down arrow selects Analyze");
     await key("ArrowDown", "ArrowDown", 40);
     assert(
+      await evaluate(`${template}.value === "clothed-satiated" && ${title}.value === "Clothed & Satiated"`),
+      "The second down arrow advances to Clothed & Satiated",
+    );
+    await key("ArrowDown", "ArrowDown", 40);
+    assert(
       await evaluate(`${template}.value === "crafting-recipe" && ${title}.value === "Dragon Slayer"`),
-      "The second down arrow advances to Dragon Slayer",
+      "The third down arrow advances to Dragon Slayer",
     );
     await waitFor(`${saveButton}?.disabled === false`);
+    await key("ArrowUp", "ArrowUp", 38);
+    assert(await evaluate(`${template}.value === "clothed-satiated"`), "Up arrow returns to Clothed & Satiated");
     await key("ArrowUp", "ArrowUp", 38);
     assert(await evaluate(`${template}.value === "analyze" && ${title}.value === "Analyze"`), "Up arrow returns to Analyze");
 
@@ -340,5 +348,176 @@ await runBrowser(
       );
       await saveScreenshot(`${example.title.toLowerCase().replaceAll(" ", "-")}.png`);
     }
+
+    assert(
+      await evaluate(
+        `Array.from(${template}.options).filter(option => option.text.startsWith("Armor Set (")).map(option => option.value).join() === "clothed-satiated"`,
+      ),
+      "Clothed & Satiated is the only Armor Set template",
+    );
+    await evaluate('setSelect("Card type", "Armor Set")');
+    assert(await evaluate('field("Armor bonus", "textarea").value === ""'), "Switching card types leaves an unset armor bonus empty");
+    await evaluate('applyTemplate("clothed-satiated"); chooseTemplateAction("Replace all fields")');
+    await frames();
+    assert(
+      await evaluate(`${title}.value === "Clothed & Satiated"
+        && field("Card type", "select").value === "Armor Set"
+        && field("Ribbon banner", "select").value === "Clothed & Satiated"
+        && field("Body background", "select").value === "Armor set"
+        && field("Armor bonus", "textarea").value === "+1\\n:hit-head: *:hit-arms:* :hit-body: :hit-waist: *:hit-legs:*"
+        && field("Body", "textarea").value === ""
+        && field("Footer", "textarea").value === "" && ${fits}`),
+      "Clothed & Satiated loads its portrait, patterned background, and +1 bonus with blank rules and footer",
+    );
+    assert(
+      await evaluate(`new URL(document.querySelector('main header input[aria-label="Share link"]').value).hash
+        === "#h/Clothed+%26+Satiated/+///%2B1%0A:hit-head:+*:hit-arms:*+:hit-body:+:hit-waist:+*:hit-legs:*/"`),
+      "Clothed & Satiated shares the armor bonus as text and ends with one slash",
+    );
+    assert(
+      await evaluate(`headerLines[0].text === "Hybrid Armor Set" && headerLines[1].text === "Clothed & Satiated"
+        && headerLines[1].y < headerLines[0].y`),
+      "The Armor Set paints the title over the subtitle with the title on the higher line",
+    );
+    assert(
+      await evaluate(`ctx.getImageData(668, 207, 1, 1).data[0] < 225
+        && ctx.getImageData(333, 210, 1, 1).data[0] > 240
+        && ctx.getImageData(22, 671, 1, 1).data[0] < 225`),
+      "The Armor Set filigree reaches both edges of the light background",
+    );
+    assert(
+      await evaluate(`(() => {
+        const locations = [207, 261, 315, 369, 423].map(x => {
+          const pixels = ctx.getImageData(x, 425, 43, 43).data;
+          return pixels.reduce((min, value, index) => index % 4 === 0 ? Math.min(min, value) : min, 255);
+        });
+        const [red, green] = ctx.getImageData(120, 20, 1, 1).data;
+        return red > green + 4 && locations.every((ink, index) => index === 1 || index === 4 ? ink > 140 && ink < 205 : ink < 60);
+      })()`),
+      "Clothed & Satiated keeps its dimmed Arms and Legs",
+    );
+    assert(
+      await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "clothed-satiated.png")'),
+      "The portrait, texture, shield, and location icons export to PNG",
+    );
+    await saveScreenshot("clothed-satiated.png");
+    await viewport(390, 844);
+    await frames();
+    await saveScreenshot("clothed-satiated-mobile.png");
+    await viewport(1280);
+    await evaluate('setSelect("Body background", "Armor set (white)")');
+    await frames();
+    assert(
+      await evaluate(`ctx.getImageData(336, 485, 1, 1).data.every(channel => channel === 255)
+        && ctx.getImageData(0, 207, 1, 1).data[0] < 245
+        && ctx.getImageData(13, 671, 1, 1).data[0] < 245`),
+      "The white Armor Set texture has a pure white field and filigree at both edges",
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The white Armor Set background exports with the card");
+    await evaluate('setSelect("Body background", "Black")');
+    await frames();
+    const shieldEdges = await evaluate<number[]>(
+      `[[305, 293], [398, 373], [280, 415], [289, 294], [380, 294], [336, 414]].map(([x, y]) => ctx.getImageData(x, y, 1, 1).data[0])`,
+    );
+    assert(
+      shieldEdges.slice(0, 3).every((ink) => ink === 0) && shieldEdges.slice(3).every((ink) => ink > 30),
+      `The shield keeps its leaf tips and lower rim without straight edge artifacts on black (${shieldEdges.join(", ")})`,
+    );
+    const shieldSideTips = await evaluate<number[]>(
+      `[[272, 329], [272, 341], [272, 363], [399, 329], [399, 341], [399, 363]].map(([x, y]) => ctx.getImageData(x, y, 1, 1).data[0])`,
+    );
+    assert(
+      shieldSideTips.every((ink) => ink > 8),
+      `The shield restores the three clipped tips on both sides (${shieldSideTips.join(", ")})`,
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The cleaned shield edge exports with the card");
+    await evaluate('setSelect("Body background", "Armor set")');
+    await frames();
+    assert(
+      await evaluate(`field("Ribbon banner", "select").querySelector('optgroup[label="Armor sets"]').children.length === 35
+        && field("Ribbon banner", "select").querySelector('option[value="White Lion Armor (male)"]') !== null
+        && field("Ribbon banner", "select").querySelector('option[value="White Lion Armor (male, CE)"]') === null
+        && !performance.getEntriesByType("resource").some(entry => entry.name.endsWith("/armor-banners.png"))`),
+      "The banner picker includes 35 armor portraits, omits the CE variant, and loads the added artwork on demand",
+    );
+    await evaluate('window.clothedPortrait = ctx.getImageData(84, 0, 81, 205).data; setSelect("Ribbon banner", "Rolling Armor")');
+    await waitFor('performance.getEntriesByType("resource").some(entry => entry.name.endsWith("/armor-banners.png"))');
+    await waitFor(`${saveButton}?.disabled === false`);
+    await frames();
+    assert(
+      await evaluate("ctx.getImageData(84, 0, 81, 205).data.some((value, index) => value !== clothedPortrait[index])"),
+      "Rolling Armor draws its portrait from the on-demand sheet",
+    );
+    await evaluate(`window.rollingPortrait = ctx.getImageData(84, 0, 81, 205).data;
+      setSelect("Ribbon banner", "Silk Armor (male)")`);
+    await frames();
+    const distinctBanner = await evaluate(`ctx.getImageData(84, 0, 81, 205).data.some((value, index) => value !== rollingPortrait[index])`);
+    assert(distinctBanner, "Silk Armor (male) draws its distinct portrait from the same sheet");
+    const bannerRequests = await evaluate<number>(
+      `performance.getEntriesByType("resource").filter(entry => entry.name.endsWith("/armor-banners.png")).length`,
+    );
+    assert(bannerRequests === 1, `Switching armor banners reuses the downloaded sheet (${bannerRequests} requests)`);
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The selected armor banner exports with the card");
+    await evaluate('setSelect("Ribbon banner", "Clothed & Satiated")');
+    await evaluate(`
+      setValue(field("Armor bonus", "textarea"), "+1");
+      setValue(field("Body", "textarea"), "Whenever you are attacked, after hit locations are rolled, you may change 1 hit location dice to the result of your choice.");
+      setValue(field("Footer", "textarea"), "- When You are Attacked -");
+      setSelect("Text size preset", "Autofit");
+    `);
+    await frames();
+    const footerGap = await evaluate<number>(`(() => {
+      const width = 542;
+      const height = 194;
+      const pixels = ctx.getImageData(65, 348, width, height).data;
+      for (let row = height - 1; row >= 0; row--) {
+        for (let column = 0; column < width; column++) {
+          if (pixels[(row * width + column) * 4] < 80) return height - row - 1;
+        }
+      }
+      return height;
+    })()`);
+    assert(footerGap >= 8 && footerGap < 32 && (await evaluate(fits)), `The Armor Set fits the rules with ${footerGap}px above the footer`);
+    await saveScreenshot("armor-set-autofit.png");
+    await evaluate('window.armorAutofitPixels = cardPixels(); setSelect("Text size preset", "Custom")');
+    await frames();
+    assert(
+      await evaluate("cardPixels().every((value, index) => value === armorAutofitPixels[index])"),
+      "Switching Armor Set Autofit to Custom preserves the fitted text and its position",
+    );
+    await evaluate(`
+      setSelect("Text size preset", "Medium");
+      setValue(field("Armor bonus", "textarea"), "+3\\n:hit-body:");
+      setValue(field("Header border"), "#777777");
+    `);
+    await frames();
+    assert(
+      await evaluate(`field("Card type", "select").value === "Armor Set"
+        && field("Footer", "textarea").value === "- When You are Attacked -" && ${fits}`),
+      "Editing the value and header keeps the independent timing footer",
+    );
+    await evaluate(`
+      window.armorValuePixels = () => ctx.getImageData(311, 246, 50, 53).data;
+      window.lightBodyValue = armorValuePixels();
+    `);
+    assert(
+      await evaluate(`(() => {
+        let black = 0;
+        let white = 0;
+        for (let i = 0; i < lightBodyValue.length; i += 4) {
+          const [r, g, b] = lightBodyValue.subarray(i, i + 3);
+          if (r === 0 && g === 0 && b === 0) black++;
+          if (r === 255 && g === 255 && b === 255) white++;
+        }
+        return black > 1000 && white > 100;
+      })()`),
+      "The armor value is white on a solid black shield center",
+    );
+    await evaluate('field("Invert body").click()');
+    await frames();
+    assert(
+      await evaluate('field("Invert body").checked && armorValuePixels().every((value, index) => value === lightBodyValue[index])'),
+      "Inverting the body preserves the shield's white value and black center",
+    );
   },
 );

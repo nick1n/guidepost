@@ -11,7 +11,7 @@
   import Button from "#lib/components/ui/Button.svelte";
   import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
   import { beforeNavigate } from "$app/navigation";
-  import { onDestroy, onMount, untrack } from "svelte";
+  import { flushSync, onDestroy, onMount, untrack } from "svelte";
   import { Effect, Fiber } from "effect";
   import CollectionCard from "#lib/kdm/collection/ui/CollectionCard.svelte";
   import ShopListingDialog from "#lib/kdm/collection/ui/ShopListingDialog.svelte";
@@ -79,6 +79,12 @@
   let swipeFeedbackTimer: Timeout;
   const showSwipeTabs = $derived((dragDistance !== 0 || swipeFeedback) && !categoriesVisible);
   let searchInput: HTMLInputElement | undefined;
+
+  function showMoreItems() {
+    const top = window.scrollY;
+    flushSync(browsing.showMoreItems);
+    window.scrollTo({ top, behavior: "instant" });
+  }
 
   function clearSearchText() {
     browsing.setQuery("");
@@ -405,7 +411,7 @@
                 <p>
                   {browsing.category === "content" ? "Gameplay items first. " : ""}Showing {items.length} of {browsing.filtered.length} items.
                 </p>
-                <button class="show-more" type="button" onclick={browsing.showMoreItems}>Show {browsing.nextCount} more</button>
+                <button class="show-more" type="button" onclick={showMoreItems}>Show {browsing.nextCount} more</button>
               </div>
             {/if}
           {/if}

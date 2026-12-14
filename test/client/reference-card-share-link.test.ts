@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { armorBannerLabels } from "#lib/kdm/edit/armor-banners.ts";
 import { bodySizeForPreset, cardHeaderBorder, cardTextLimits, type Card } from "#lib/kdm/edit/card-model.ts";
 import { decodeCardShare, encodeCardShare, encodeCardSharePrefix } from "#lib/kdm/edit/share-link.ts";
 import { cardFromTemplate, initialCard, type TemplateId } from "#lib/kdm/edit/templates.ts";
 
 const pack = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const shareDefaultArmorBonus = "+1\n:hit-head: :hit-arms: :hit-body: :hit-waist: :hit-legs:";
 const templateCodes = [
   ["analyze", "a"],
   ["crafting-recipe", "c"],
@@ -18,6 +20,21 @@ const templateCodes = [
 ] satisfies [TemplateId, string | undefined][];
 
 describe("card share links", () => {
+  // Decode literal v1 links independently of the encoder and current editor presets.
+  it("keeps packed colors, watermark bits and extended watermark indices stable", () => {
+    expect(decodeCardShare("a9A9R9i9z(R/Example/+/")).toMatchObject({
+      title: "Example",
+      subtitle: "ability",
+      headerTop: "#000000",
+      headerBottom: "#ffffff",
+      headerBorder: "#232323",
+      bodyColor: "#b3b3b3",
+      headerWatermarks: ["Ability", "Watcher"],
+    });
+    expect(decodeCardShare("a~EEDA/")?.headerWatermarks).toEqual(["Watcher", "Strain", "Ability"]);
+    expect(decodeCardShare("aR/")).toMatchObject({ bodySizeStep: "Custom", bodySize: 38, lineHeight: 39.6 });
+  });
+
   it("saves at least one options prefix character on average across single and combined editor changes", () => {
     const prefixes = templateCodes.flatMap(([id]) => {
       const baseline = cardFromTemplate(id);
@@ -60,6 +77,13 @@ describe("card share links", () => {
     expect(prefixes.reduce((sum, length) => sum + length, 0)).toBeLessThanOrEqual(1039 - prefixes.length);
   });
 
+  it.each([" ", " h", " a", " x", "  h", "+h"])("keeps literal subtitle %j separate from template shortcuts", (subtitle) => {
+    const card = { ...initialCard, subtitle };
+    const encoded = encodeCardShare(card);
+    expect(encoded.split("/")[2]).not.toMatch(/^\+/);
+    expect(decodeCardShare(encoded)).toEqual(card);
+  });
+
   it("uses a plus for the Ability baseline's default subtitle", () => {
     const card = { ...initialCard, subtitle: "ability" };
     const link = encodeCardShare(card);
@@ -88,6 +112,67 @@ describe("card share links", () => {
     expect(decodeCardShare(encoded)).toEqual(card);
   });
 
+  it("omits the all-active armor bonus from the URL and encodes the template's dimmed locations", () => {
+    const armor = cardFromTemplate("clothed-satiated");
+    const allActive = { ...armor, armorBonus: shareDefaultArmorBonus };
+    const shortest = "h/Clothed+%26+Satiated/+/";
+    expect(encodeCardShare(allActive)).toBe(shortest);
+    expect(decodeCardShare(shortest)).toEqual(allActive);
+    expect(encodeCardShare(armor)).toBe("h/Clothed+%26+Satiated/+///%2B1%0A:hit-head:+*:hit-arms:*+:hit-body:+:hit-waist:+*:hit-legs:*/");
+
+    for (const card of [armor, { ...armor, armorBonus: "" }, { ...armor, armorBonus: undefined }]) {
+      const link = encodeCardShare(card);
+      expect(link).not.toBe(shortest);
+      expect(decodeCardShare(link)).toEqual(card);
+    }
+  });
+
+  it("escapes delimiters and reserved characters in armor bonus text", () => {
+    const card = { ...cardFromTemplate("clothed-satiated"), armorBonus: "! +1 / ~ #\n:hit-head:\ud800" };
+    const link = encodeCardShare(card);
+    expect(link).toBe("h/Clothed+%26+Satiated/+///%21+%2B1+%2F+%7E+%23%0A:hit-head:%ud800/");
+    expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + link).hash)).toEqual(card);
+  });
+
+  it.each(["!", "!!"])("preserves %s as literal armor bonus text", (armorBonus) => {
+    const card = { ...cardFromTemplate("clothed-satiated"), armorBonus };
+    expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
+  });
+
+  it("round-trips the armor layout, a changed armor bonus, and a Watcher watermark", () => {
+    const card = {
+      ...cardFromTemplate("clothed-satiated"),
+      headerBorder: "#b3b3b3",
+      headerWatermarks: ["Fighting art", "Watcher"],
+      armorBonus: "+2\n:hit-body:",
+      footer: "When attacked",
+    } as const satisfies Card;
+    expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
+  });
+
+  it("shares every armor banner by its picker value", () => {
+    for (const ribbon of Object.values(armorBannerLabels)) {
+      const card = { ...cardFromTemplate("clothed-satiated"), armorBonus: shareDefaultArmorBonus, ribbon };
+      const link = encodeCardShare(card);
+      expect(link.split("/")[0]).toHaveLength(3);
+      expect(decodeCardShare(link)).toEqual(card);
+    }
+  });
+
+  it.each([
+    ["Rolling Armor", "l"],
+    ["Silk Armor (male)", "m"],
+  ] as const)("uses the dedicated banner code for %s", (ribbon, code) => {
+    expect(encodeCardSharePrefix({ ...initialCard, ribbon })).toBe("a)" + code);
+    expect(decodeCardShare("a)" + code + "/")?.ribbon).toBe(ribbon);
+  });
+
+  it("keeps surviving banner share codes and rejects removed codes", () => {
+    expect(decodeCardShare("h)Z/Phoenix")?.ribbon).toBe("Phoenix Armor (female)");
+    expect(decodeCardShare("h)j/White+Lion")?.ribbon).toBe("White Lion Armor (male)");
+    for (const slot of ["D", "E", "F", "G", "k"]) expect(decodeCardShare(`h)${slot}/Removed`)).toBeUndefined();
+  });
+
   it.each([
     ["~m", "%7Em"],
     ["+m", "%2Bm"],
@@ -107,13 +192,13 @@ describe("card share links", () => {
       footer: "",
     };
     const encoded = encodeCardShare(card);
-    expect(encoded).toBe("a/Hit+%2F+miss+%2B+%23+%F0%9F%8F%AE//First%0ASecond%09%25uD800%ud800//");
+    expect(encoded).toBe("a/Hit+%2F+miss+%2B+%23+%F0%9F%8F%AE//First%0ASecond%09%25uD800%ud800/");
     expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + encoded).hash)).toEqual(card);
   });
 
   it("can reuse the options prefix while reading only the edited text", () => {
     const card = { ...initialCard, title: "Edited title", bodyOffset: 2 };
-    const textFields = new Set<string | symbol>(["title", "subtitle", "content", "footer"]);
+    const textFields = new Set<string | symbol>(["title", "subtitle", "content", "footer", "armorBonus"]);
     const prefix = encodeCardSharePrefix(
       new Proxy(card, {
         get(target, field) {
@@ -131,13 +216,23 @@ describe("card share links", () => {
     expect(encodeCardShare(textOnly, prefix)).toBe(encodeCardShare(card));
   });
 
+  it.each(["analyze", "crafting-recipe"] as const)("keeps a hidden armor bonus local on %s", (template) => {
+    const standard = cardFromTemplate(template);
+    const draft = { ...standard, armorBonus: "+2\n:hit-body:" };
+    const link = encodeCardShare(draft);
+    expect(link).toBe(encodeCardShare(standard));
+    expect(decodeCardShare(link)).toEqual(standard);
+    expect(draft.armorBonus).toBe("+2\n:hit-body:");
+  });
+
   it("accepts maximally escaped text up to the card's input limits", () => {
     const card = {
-      ...initialCard,
+      ...cardFromTemplate("clothed-satiated"),
       title: "ࠀ".repeat(cardTextLimits.title),
       subtitle: "ࠀ".repeat(cardTextLimits.subtitle),
       content: "ࠀ".repeat(cardTextLimits.content),
       footer: "ࠀ".repeat(cardTextLimits.footer),
+      armorBonus: "ࠀ".repeat(cardTextLimits.armorBonus),
     };
     expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
   });
@@ -147,6 +242,12 @@ describe("card share links", () => {
     const encoded = encodeCardShare(card);
     expect(encoded.split("/")[3]).toBe(":activation:%7E:movement:+and+:%7E:text%3Dexample");
     expect(decodeCardShare(encoded)).toEqual(card);
+  });
+
+  it("omits every text segment for an empty card", () => {
+    const card = { ...initialCard, title: "", subtitle: "", content: "", footer: "" };
+    expect(encodeCardShare(card)).toBe("a/");
+    expect(decodeCardShare("a/")).toEqual(card);
   });
 
   it("round trips styling, layout, packed booleans, and numeric typography", () => {
@@ -185,9 +286,11 @@ describe("card share links", () => {
   it.each([
     [{ ribbon: "Red Witches" }, 3],
     [{ background: "frogdog" }, 3],
+    [{ background: "Armor set (white)" }, 3],
     [{ headerTop: "#123abc" }, 6],
     [{ headerTop: "#000000" }, 3],
-    [{ headerWatermarks: ["Ability", "Fighting art", "Impairment", "Strain"] }, 3],
+    [{ headerWatermarks: ["Watcher"] }, 3],
+    [{ headerWatermarks: ["Ability", "Fighting art", "Impairment", "Strain", "Watcher"] }, 3],
     [{ bodyOffset: 2 }, 2],
     [{ bodyOffset: -120 }, 4],
     [{ lineHeight: 39.6 }, 6],
@@ -246,7 +349,6 @@ describe("card share links", () => {
       "",
       "#",
       "!",
-      "a",
       "k/a/b/c/d/",
       "z/a/b/c/d/",
       "a-/a/b/c/d/",
@@ -254,11 +356,14 @@ describe("card share links", () => {
       "a~Nnan/a/b/c/d/",
       "a@_/a/b/c/d/",
       "a9/a/b/c/d/",
+      "a9P/",
       "a!Ejq/a/b/c/d/",
       "a;___/a/b/c/d/",
       "aA!/a/b/c/d/",
-      "a/a/b/c",
-      "a/a/b/c/d/e",
+      "a/a/b/c/d/e/f",
+      "a//",
+      "h/Clothed+%26+Satiated/+/~%2B1/",
+      "a(_/a/b/c/d",
       "a/a/%F0/c/d/",
       "a/a/%u0000/c/d/",
       "a~E!" + pack("text in options") + "/a/b/c/d/",

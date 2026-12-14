@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
-import { recipeArtworkPath } from "#lib/kdm/edit/recipe-backgrounds.ts";
+import { ARMOR_BANNER_ARTWORK_PATH, RECIPE_ARTWORK_PATH } from "#lib/constants.ts";
 import { isDeferredAsset } from "../../../src/service-worker/cache-policy.ts";
 
-it("caches the recipe background atlas on use and keeps the standard card layers in the shell", () => {
-  expect(isDeferredAsset(recipeArtworkPath)).toBe(true);
+it("caches optional recipe and armor artwork on use and keeps the standard card layers in the shell", () => {
+  expect(isDeferredAsset(RECIPE_ARTWORK_PATH)).toBe(true);
+  expect(isDeferredAsset(ARMOR_BANNER_ARTWORK_PATH)).toBe(true);
   expect(isDeferredAsset("kdm/edit/template-layers.png")).toBe(false);
 });
 

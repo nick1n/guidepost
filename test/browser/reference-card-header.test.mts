@@ -41,11 +41,11 @@ await runBrowser(
       titleField.dispatchEvent(new Event("input", { bubbles: true }));
     `);
     assert(
-      await evaluate(`headerLines[0].text === "Devil’s Melody" && field("Title", "input").value === "Devil's Melody"`),
+      await evaluate(`headerLines[1].text === "Devil’s Melody" && field("Title", "input").value === "Devil's Melody"`),
       "Title rendering uses the tighter apostrophe glyph and preserves the editable text",
     );
     assert(
-      await evaluate("headerLines.length === 2 && headerLines[0].x === 181 && headerLines[1].x === 182"),
+      await evaluate("headerLines.length === 2 && headerLines[0].x === 182 && headerLines[1].x === 181"),
       "A ribbon keeps the title and subtitle beside it",
     );
     await evaluate('setSelect("Text alignment", "left"); setSelect("Ribbon banner", "None")');
@@ -174,18 +174,20 @@ await runBrowser(
     const cardTypes = await evaluate<string[]>(
       `[...field("Card type", "select").querySelectorAll('optgroup[label="Standard cards"] > option')].map(option => option.value)`,
     );
+    assert(cardTypes.includes("Armor Set"), "Armor Set appears under Standard cards");
+    const typesWithStandardHeaders = cardTypes.filter((type) => type !== "Armor Set");
     for (const [ribbon, alignment, titleX, subtitleX] of [
       ["Watcher", "balanced", 181, 182],
       ["None", "balanced", 336, 336],
       ["None", "left", 68, 68],
     ] as const) {
       await evaluate(`setSelect("Ribbon banner", "${ribbon}"); setSelect("Text alignment", "${alignment}")`);
-      for (const type of cardTypes) {
+      for (const type of typesWithStandardHeaders) {
         await evaluate(`setSelect("Card type", ${JSON.stringify(type)})`);
         assert(await evaluate(`field("Ribbon banner", "select").value === "${ribbon}"`), `${type} keeps the ${ribbon} ribbon choice`);
         assert(
-          await evaluate(`headerLines.length === 2 && headerLines[0].x === ${titleX} && headerLines[0].y === 138
-            && headerLines[1].x === ${subtitleX} && headerLines[1].y === 171`),
+          await evaluate(`headerLines.length === 2 && headerLines[1].x === ${titleX} && headerLines[1].y === 138
+            && headerLines[0].x === ${subtitleX} && headerLines[0].y === 171`),
           `${type} uses the standard header positions with ${ribbon} and ${alignment} alignment`,
         );
       }

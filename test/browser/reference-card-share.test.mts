@@ -1,13 +1,33 @@
 import { runBrowser } from "./support/harness.mts";
-import { controls, saveButton, title } from "./support/reference-card.mts";
+import { canvasSetup, controls, saveButton, title } from "./support/reference-card.mts";
 
 const shareInput = "document.querySelector('main header input[aria-label=\"Share link\"][readonly]')";
 const copyButton = "document.querySelector('button[aria-label=\"Copy share link\"]')";
+const copyImageButton = '[...document.querySelectorAll("main header button")].find(button => button.textContent.trim() === "Copy image")';
 const iconCopyButton = "document.querySelector('button[aria-label=\"Copy activation shortcode\"]')";
 const canUnload = 'window.dispatchEvent(new Event("beforeunload", { cancelable: true }))';
 const denyClipboard = 'navigator.clipboard.writeText = () => Promise.reject(new DOMException("Clipboard denied", "NotAllowedError"))';
 const replacesDraftNotice = "Editing this shared card replaces your local draft.";
 const sharedPreview = `document.querySelector("figcaption .status").textContent.includes(${JSON.stringify(replacesDraftNotice)})`;
+
+const toolbarInOrder = `(() => {
+  const copyImage = ${copyImageButton}.getBoundingClientRect();
+  const share = ${shareInput}.getBoundingClientRect();
+  const copy = ${copyButton}.getBoundingClientRect();
+  const save = ${saveButton}.getBoundingClientRect();
+  return copyImage.right < share.left && Math.abs(share.right - copy.left) < 1 && copy.right < save.left &&
+    Math.abs(copyImage.top - share.top) < 1 && Math.abs(share.top - save.top) < 1;
+})()`;
+
+const shareFieldOnSecondRow = `(() => {
+  const copyImage = ${copyImageButton}.getBoundingClientRect();
+  const share = ${shareInput}.getBoundingClientRect();
+  const copy = ${copyButton}.getBoundingClientRect();
+  const save = ${saveButton}.getBoundingClientRect();
+  return copyImage.right < save.left && Math.abs(copyImage.top - save.top) < 1 &&
+    share.top > Math.max(copyImage.bottom, save.bottom) && Math.abs(share.right - copy.left) < 1 &&
+    Math.abs(share.left - copyImage.left) < 1 && Math.abs(copy.right - save.right) < 1;
+})()`;
 
 const copyFieldStyle = (selector: string) => `(() => {
   const button = ${selector};
@@ -24,6 +44,7 @@ await runBrowser(
     await viewport(1280);
     await send("Page.navigate", { url: editor.href });
     await waitFor(`${saveButton}?.disabled === false && ${copyButton}?.disabled === false`);
+    assert(await evaluate(toolbarInOrder), "Copy image, the share field, and Save PNG appear in order on desktop");
     assert(
       await evaluate(`(() => {
         const save = ${saveButton}.getBoundingClientRect();
@@ -33,6 +54,11 @@ await runBrowser(
       "The toolbar sits above the desktop card and aligns with its right edge",
     );
     await saveScreenshot("desktop.png");
+    await evaluate('document.querySelector(".preview-column").style.maxInlineSize = "360px"');
+    await frames();
+    assert(await evaluate(shareFieldOnSecondRow), "A narrow preview column wraps the share field even on a wide viewport");
+    await evaluate('document.querySelector(".preview-column").style.removeProperty("max-inline-size")');
+    await frames();
 
     await settle(".copy-field");
     const restingBorder = await evaluate<string>(`getComputedStyle(${shareInput}).borderInlineEndColor`);
@@ -76,16 +102,9 @@ await runBrowser(
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await frames();
     assert(
-      await evaluate(`(() => {
-        const share = ${shareInput}.getBoundingClientRect();
-        const copy = ${copyButton}.getBoundingClientRect();
-        const save = ${saveButton}.getBoundingClientRect();
-        return document.documentElement.scrollWidth === innerWidth &&
-          Math.abs(share.right - copy.left) < 1 && copy.right < save.left &&
-          Math.abs(copy.y - save.y) < 1 && share.width >= 96 &&
-          getComputedStyle(${copyButton}.firstElementChild).maskImage !== "none";
-      })()`),
-      "The attached copy icon and link field fit to the left of Save PNG at 320px",
+      await evaluate(`${shareFieldOnSecondRow} && document.documentElement.scrollWidth === innerWidth &&
+        getComputedStyle(${copyButton}.firstElementChild).maskImage !== "none"`),
+      "Copy image and Save PNG share the first row above the full-width share field at 320px",
     );
     await saveScreenshot("mobile.png");
     const editorCopyStyle = await evaluate<string>(copyFieldStyle(copyButton));
@@ -147,13 +166,33 @@ await runBrowser(
     );
     const shared = new URL(await evaluate<string>(`${shareInput}.value`));
     await send("Browser.grantPermissions", { origin: editor.origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
-    await evaluate(`${shareInput}.focus()`);
+    await evaluate(`${copyImageButton}.focus()`);
+    await key("Tab");
+    assert(await evaluate(`document.activeElement === ${saveButton}`), "Save PNG follows Copy image in the compact toolbar");
+    await key("Tab");
+    assert(await evaluate(`document.activeElement === ${shareInput}`), "The share field follows the two image buttons");
     await key("Tab");
     assert(await evaluate(`document.activeElement === ${copyButton}`), "The share field leads to Copy in the keyboard order");
     await key("Enter");
     await waitFor('document.querySelector("header [role=status]").textContent === "Share link copied."');
     assert((await evaluate("navigator.clipboard.readText()")) === shared.href, "Copy writes the current share URL to the clipboard");
     await saveScreenshot("copied-mobile.png");
+
+    await evaluate(canvasSetup);
+    await evaluate(`${copyImageButton}.focus()`);
+    await key("Enter");
+    await waitFor(`${copyImageButton}.disabled === false`);
+    assert(
+      await evaluate(`(async () => {
+        const [item] = await navigator.clipboard.read();
+        return item?.types.includes("image/png") && pngMatchesPreview({ blob: await item.getType("image/png") });
+      })()`),
+      "Copy image writes a PNG matching the edited card preview",
+    );
+    await evaluate('navigator.clipboard.write = () => Promise.reject(new DOMException("Clipboard denied", "NotAllowedError"))');
+    await evaluate(`${copyImageButton}.click()`);
+    await waitFor(`${saveButton}.disabled === false && document.body.innerText.includes("Could not copy the image.")`);
+    await evaluate("delete navigator.clipboard.write");
 
     await evaluate('setValue(field("Title"), "My local draft")');
     await frames();
@@ -207,7 +246,7 @@ await runBrowser(
     const draftLink = await evaluate<string>("location.href");
     await send("Page.navigate", { url: shared.href });
     await waitFor(`${title}?.value === ${sharedTitle} && ${sharedPreview}`);
-    await send("Page.navigate", { url: editor.href + "#invalid-link" });
+    await send("Page.navigate", { url: editor.href + "#a/%ZZ" });
     await waitFor(`${title}?.value === "Adopted draft"`);
     assert(
       await evaluate(`(() => {

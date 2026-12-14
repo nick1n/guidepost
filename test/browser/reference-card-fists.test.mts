@@ -101,10 +101,18 @@ await runBrowser(
       };
     `);
     const strengths = new Map<string, number>();
-    for (const name of ["Shadows", "Fists", "Swords", "Strain"]) {
+    for (const name of ["Shadows", "Fists", "Swords", "Strain", "Watcher"]) {
       await evaluate(`toggleWatermark("${name}")`);
       await frames();
       strengths.set(name, await evaluate<number>("watermarkStrength()"));
+      if (name === "Watcher") {
+        await evaluate('window.watcherHeader = headerPixels(); setValue(field("Header border"), "#cab28b")');
+        await frames();
+        assert(
+          await evaluate("headerPixels().every((value, index) => value === watcherHeader[index])"),
+          "Changing the border leaves the Watcher watermark at the same opacity",
+        );
+      }
       await saveScreenshot(`watermark-${name.toLowerCase()}-desktop.png`);
       await viewport(390, 844);
       await frames();

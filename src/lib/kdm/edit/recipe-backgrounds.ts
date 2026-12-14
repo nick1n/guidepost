@@ -1,7 +1,6 @@
 // The atlas uses 672 × 495 px tiles in group order, read left to right and top to bottom.
 export const recipeBackgroundColumns = 6;
 export const recipeBackgroundHeight = 495;
-export const recipeArtworkPath = "kdm/edit/recipe-crests.png";
 
 const crestLabelsByGroup = {
   Core: {

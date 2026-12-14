@@ -6,6 +6,7 @@ import { editionGameplay, editionMaterials } from "#lib/kdm-data.ts";
 import {
   reviewEditions,
   reviewEquivalentEditions,
+  reviewEditionIsPreorder,
   reviewEditionReleased,
   reviewEntries,
   reviewGameplayFirst,
@@ -625,6 +626,20 @@ describe("review catalog facts", () => {
     expect(reviewEditionReleased(edition, today)).toBe(false);
     expect(reviewEditionReleased({ ...edition, label: "Preorder", releaseWindow: "2025" }, today)).toBe(false);
     expect(reviewEditionReleased({ ...edition, releaseDate: today, releaseWindow: "2027" }, today)).toBe(true);
+  });
+
+  it("only marks explicit preorders and upcoming releases as preorders", () => {
+    const edition = { id: "original", label: "Original", format: "physical" } as const;
+    const today = "2026-07-01";
+    expect(reviewEditionIsPreorder({ ...edition, releaseWindow: "2026" }, today)).toBe(false);
+    expect(reviewEditionIsPreorder({ ...edition, releaseWindow: "2026 Q3" }, today)).toBe(false);
+    expect(reviewEditionIsPreorder({ ...edition, releaseWindow: "2026-Q4" }, today)).toBe(true);
+    expect(reviewEditionIsPreorder({ ...edition, releaseWindow: "2027" }, today)).toBe(true);
+    expect(reviewEditionIsPreorder({ ...edition, releaseWindow: "Unknown" }, today)).toBe(false);
+    expect(reviewEditionIsPreorder(edition, today)).toBe(false);
+    expect(reviewEditionIsPreorder({ ...edition, label: "Preorder" }, today)).toBe(true);
+    expect(reviewEditionIsPreorder({ ...edition, releaseDate: today, releaseWindow: "2027" }, today)).toBe(false);
+    expect(reviewEditionIsPreorder({ ...edition, releaseDate: "2026-07-02" }, today)).toBe(true);
   });
 
   it("groups gameplay first while preserving item order, references, and edition overrides", () => {

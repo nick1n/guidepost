@@ -1,10 +1,12 @@
+import { armorBannerNames, armorBannerSlot } from "./armor-banners";
 import type { Card } from "./card-model";
 
 const flags = { edgeRules: 1, textOutline: 2, invertBody: 4 };
 const flagCharacters = "ABCDEFGH";
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-// Field indices, choice order, and one-character assignments are part of the link format.
+// Unversioned links are v1. Append to these tables only. Reserve a new prefix
+// for incompatible changes so the v1 decoder can still read published links.
 const optionFields = [
   "type",
   "headerTop",
@@ -31,6 +33,11 @@ type Field = (typeof optionFields)[number];
 export type ShareOptions = Pick<Card, Field | keyof typeof flags>;
 
 const packedChoiceTag = "9";
+const watermarkTag = "(";
+const armorBannerTag = ")";
+// These bits are independent of picker order. Unlisted marks use the extended encoding.
+const watermarks = ["Ability", "Fighting art", "Impairment", "Strain", "Watcher"] as const satisfies Card["headerWatermarks"];
+const packedWatermarks = watermarks.slice(0, 6);
 const quickCharacters = alphabet.slice(flagCharacters.length, alphabet.indexOf(packedChoiceTag));
 const quickOptions = [
   ["typeface", "Amplitude"],
@@ -149,6 +156,7 @@ const ribbons = [
   "Knowledge 5",
   "Knowledge 6",
   "Knowledge unranked",
+  "Clothed & Satiated",
 ] as const satisfies readonly Card["ribbon"][];
 const backgrounds = [
   "beacon-shield",
@@ -192,8 +200,9 @@ const backgrounds = [
   "killennium-butcher",
   "screaming-nukealope",
   "seed-pattern",
+  "Armor set",
+  "Armor set (white)",
 ] as const satisfies readonly Card["background"][];
-const watermarks = ["Ability", "Fighting art", "Impairment", "Strain"] as const satisfies Card["headerWatermarks"];
 
 const utf8 = new TextEncoder();
 const decodeUtf8 = new TextDecoder("utf-8", { fatal: true });
@@ -222,8 +231,8 @@ const colorOptions = [
   ["+", "headerBorder"],
   [",", "bodyColor"],
 ] as const satisfies readonly (readonly [string, Field])[];
-// Tag 9 packs a canonical watermark set or one of twelve colors per color field.
-const watermarkMasks = 1 << watermarks.length;
+// A six-bit choice reserves two bits for the field and four for the palette index.
+const colorsPerField = 16;
 const commonColors = [
   "#000000",
   "#ffffff",
@@ -326,7 +335,7 @@ function encodeExtendedValue(value: ShareOptions[Field] | null) {
   if (typeof value === "number") return String(value);
   if (Array.isArray(value)) {
     const indices = value.map((item) => watermarks.findIndex((mark) => mark === item));
-    if (indices.every((index) => index >= 0)) return indices.map((index) => alphabet[index]).join("");
+    if (indices.every((index) => index >= 0 && index < alphabet.length)) return indices.map((index) => alphabet[index]).join("");
   }
   return "!" + encodeBase64(utf8.encode(JSON.stringify(value)));
 }
@@ -349,7 +358,7 @@ function encodeChanges(card: ShareOptions, baseline: ShareOptions) {
     if (sameOption(value, previous)) continue;
 
     const quickIndex = quickOptions.findIndex(([key, preset]) => key === field && preset === (value ?? null));
-    if (quickIndex >= 0) {
+    if (quickIndex >= 0 && quickIndex < quickCharacters.length) {
       compact += quickCharacters[quickIndex];
       continue;
     }
@@ -357,27 +366,36 @@ function encodeChanges(card: ShareOptions, baseline: ShareOptions) {
       const marker = field === "ribbon" ? "-" : "_";
       const choices = field === "ribbon" ? ribbons : backgrounds;
       const choice = choices.findIndex((option) => option === value);
-      if (choice >= 0) {
+      if (choice >= 0 && choice < alphabet.length) {
         compact += marker + alphabet[choice];
         continue;
+      }
+      if (field === "ribbon" && typeof value === "string") {
+        const slot = armorBannerSlot(value);
+        const code = slot === undefined ? undefined : alphabet[slot];
+        if (code !== undefined) {
+          compact += armorBannerTag + code;
+          continue;
+        }
       }
     }
     const colorIndex = colorOptions.findIndex(([, key]) => key === field);
     if (colorIndex >= 0 && typeof value === "string" && /^#[\da-f]{6}$/.test(value)) {
       const common = commonColors.findIndex((color) => color === value);
-      if (common >= 0) compact += packedChoiceTag + alphabet[watermarkMasks + colorIndex * commonColors.length + common];
+      const code = alphabet[colorIndex * colorsPerField + common];
+      if (common >= 0 && common < colorsPerField && code) compact += packedChoiceTag + code;
       else compact += colorOptions[colorIndex][0] + encodeColor(value);
       continue;
     }
     if (field === "headerWatermarks" && Array.isArray(value)) {
-      const mask = watermarks.reduce((bits, watermark, index) => bits | (value.includes(watermark) ? 1 << index : 0), 0);
+      const mask = packedWatermarks.reduce((bits, watermark, index) => bits | (value.includes(watermark) ? 1 << index : 0), 0);
       if (
         sameOption(
           value,
-          watermarks.filter((_, index) => mask & (1 << index)),
+          packedWatermarks.filter((_, index) => mask & (1 << index)),
         )
       ) {
-        compact += packedChoiceTag + alphabet[mask];
+        compact += watermarkTag + alphabet[mask];
         continue;
       }
     }
@@ -403,13 +421,17 @@ function encodePresetChanges(card: ShareOptions, baseline: ShareOptions) {
   const direct = encodeChanges(card, baseline);
   if (direct.length <= 2) return direct;
   const presetIndex = headerPresets.findIndex((header) => headerFields.every((field) => sameOption(card[field], header[field])));
-  if (presetIndex < 0) return direct;
+  if (presetIndex < 0 || presetIndex >= alphabet.length) return direct;
   const header = headerPresets[presetIndex];
   const preset = "@" + alphabet[presetIndex] + encodeChanges(card, { ...baseline, ...header, headerBorder: undefined });
   return preset.length < direct.length ? preset : direct;
 }
 
 const presetBodySizes: Partial<Record<Card["bodySizeStep"], number>> = { Small: 24, Medium: 30, Large: 36, "Extra large": 42 };
+const customTypes = { "crafting-recipe": "Custom recipe", "armor-set": "Armor Set" } satisfies Record<
+  NonNullable<Card["layout"]>,
+  Card["type"]
+>;
 const templateBorderColors: Partial<Record<Card["type"], string>> = {
   Ability: "#232323",
   Require: "#6b5224",
@@ -419,6 +441,7 @@ const templateBorderColors: Partial<Record<Card["type"], string>> = {
   "Secret Fighting Art": "#000000",
   "Severe Injury": "#b3b3b3",
   Strain: "#000000",
+  "Armor Set": "#000000",
   Custom: "#161419",
 };
 
@@ -430,10 +453,11 @@ function leadingShortcuts(baseline: ShareOptions) {
   const lineHeight = bodySize === undefined ? undefined : 33 * (bodySize / 30);
   const customSize = { bodySizeStep: "Custom", bodySize, lineHeight } as const;
   const headerBorder = baseline.headerBorder ?? templateBorderColors[baseline.type];
+  const customType = baseline.layout ? customTypes[baseline.layout] : "Custom";
   // Reserve these positions even when a particular template does not fill them.
   const shortcuts: (Shortcut | undefined)[] = [
     lineHeight === undefined ? undefined : customSize,
-    headerBorder === undefined ? undefined : { type: baseline.layout ? "Custom recipe" : "Custom", headerBorder },
+    headerBorder === undefined ? undefined : { type: customType, headerBorder },
     bodySize === undefined ? undefined : { ...customSize, bodySize: bodySize + 2 },
     bodySize === undefined ? undefined : { ...customSize, bodySize: bodySize - 2 },
     lineHeight === undefined ? undefined : { ...customSize, lineHeight: lineHeight + 0.25 },
@@ -514,16 +538,20 @@ function readOptions(suffix: string, baseline: ShareOptions, shortcuts: Readonly
       const header = headerPresets[alphabet.indexOf(compact[++index])];
       if (!header) return;
       for (const field of headerFields) values[field] = header[field] ?? null;
+    } else if (char === armorBannerTag) {
+      const ribbon = armorBannerNames.get(alphabet.indexOf(compact[++index]));
+      if (!ribbon) return;
+      values.ribbon = ribbon;
+    } else if (char === watermarkTag) {
+      const choice = alphabet.indexOf(compact[++index]);
+      if (choice < 0 || choice >= 1 << packedWatermarks.length) return;
+      values.headerWatermarks = packedWatermarks.filter((_, bit) => choice & (1 << bit));
     } else if (char === packedChoiceTag) {
       const choice = alphabet.indexOf(compact[++index]);
-      if (choice < 0) return;
-      if (choice < watermarkMasks) {
-        values.headerWatermarks = watermarks.filter((_, bit) => choice & (1 << bit));
-      } else {
-        const offset = choice - watermarkMasks;
-        const [, field] = colorOptions[Math.floor(offset / commonColors.length)];
-        values[field] = commonColors[offset % commonColors.length];
-      }
+      const field = colorOptions[Math.floor(choice / colorsPerField)]?.[1];
+      const value = commonColors[choice % colorsPerField];
+      if (!field || !value) return;
+      values[field] = value;
     } else if (color) {
       const value = readColor(compact.slice(index + 1, index + 5));
       if (value === undefined) return;

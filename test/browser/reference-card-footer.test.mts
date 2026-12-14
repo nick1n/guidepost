@@ -9,6 +9,15 @@ await runBrowser(
     await send("Page.navigate", { url: new URL("/kdm/edit/", base).href });
     await waitFor(`${saveButton}?.disabled === false`);
     await evaluate(canvasSetup);
+    await evaluate('setSelect("Body background", "White")');
+    await frames();
+    const white = await evaluate<number[]>("Array.from(ctx.getImageData(8, 300, 1, 1).data)");
+    assert(
+      white.every((channel) => channel === 255),
+      `The White background renders as opaque white (RGBA ${white.join(", ")})`,
+    );
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG preserves the pure white background");
+    await evaluate('setSelect("Body background", "Paper")');
     await evaluate(
       'window.edgeRules = field("Add dividers above and below the content", "input"); if (!edgeRules.checked) edgeRules.click()',
     );

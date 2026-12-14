@@ -1,4 +1,4 @@
-import { cardDefaults, cardTypes, isCustomCardType, type Card } from "./card-model";
+import { cardDefaults, cardTypeLayout, cardTypes, customCardType, isCustomCardType, type Card } from "./card-model";
 
 type CardTemplate = Partial<Card> & Pick<Card, "type" | "title" | "content"> & { label?: string };
 const presetHeaderFields = [
@@ -30,10 +30,20 @@ const cardTemplates = {
     bodySizeStep: "Large",
     edgeRules: true,
   },
+  "clothed-satiated": {
+    type: "Armor Set",
+    title: "Clothed & Satiated",
+    subtitle: "Hybrid Armor Set",
+    ribbon: "Clothed & Satiated",
+    content: "",
+    armorBonus: "+1\n:hit-head: *:hit-arms:* :hit-body: :hit-waist: *:hit-legs:*",
+    alignment: "center",
+    textOutline: false,
+    letterSpacing: -0.5,
+  },
   "crafting-recipe": {
     label: "Crafting recipe (Dragon Slayer)",
     type: "Require",
-    layout: "crafting-recipe",
     title: "Dragon Slayer",
     subtitle: ":require: Paint required",
     content: "3x organ\n5x iron",
@@ -116,6 +126,7 @@ export const templateOptions = (Object.keys(cardTemplates) as TemplateId[]).map(
 export function cardFromTemplate(id: TemplateId): Card {
   const { type, label: _label, footer = "", ...fields }: CardTemplate = cardTemplates[id];
   const { headerTop, headerBottom, headerWatermarks, background, ribbon } = cardTypes[type];
+  const layout = cardTypeLayout(type);
   return {
     ...cardDefaults,
     headerTop,
@@ -124,6 +135,7 @@ export function cardFromTemplate(id: TemplateId): Card {
     background,
     ribbon,
     type,
+    ...(layout && { layout }),
     subtitle: type.toLowerCase(),
     footer,
     ...fields,
@@ -145,7 +157,11 @@ export function editedCardFields(card: Card, baseline: Card) {
 
 export function mergeTemplateEdits(template: Card, card: Card, baseline: Card) {
   const edited = editedCardFields(card, baseline);
-  const carryEdits = (source: Card): Card => ({ ...template, ...Object.fromEntries(edited.map((key) => [key, source[key]])) });
+  const carryEdits = (source: Card): Card => {
+    const next = { ...template, ...Object.fromEntries(edited.map((key) => [key, source[key]])) };
+    if (isCustomCardType(next.type)) next.type = customCardType(next.layout);
+    return next;
+  };
   // Retain the old baseline for carried fields so their edits survive subsequent template changes.
   return { card: carryEdits(card), baseline: carryEdits(baseline) };
 }

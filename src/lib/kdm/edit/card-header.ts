@@ -1,15 +1,20 @@
 import { KD_ICONS, type KdIconName } from "#lib/constants.ts";
 import { parseInline } from "#lib/inline-markdown.ts";
+import { armorBannerColumns, armorBannerSlot } from "./armor-banners";
+import type { CardArtwork } from "./card-assets";
 import { cardHeaderBorder, cardSize, type Card, type Ribbon } from "./card-model";
 import {
+  armorPortrait,
   bodyPadding,
   cardGeometry,
+  clothedSatiatedPortrait,
   headerHeight,
   ribbonHeight,
   ribbonLeft,
   ribbonStrip,
   ribbonWidth,
   strainWatermark,
+  watcherWatermark,
 } from "./card-geometry";
 import { drawInlineIconLabel, formatInlineRun, headingFont, setFont, withTypographicQuotes, type Run } from "./body-layout";
 
@@ -76,6 +81,7 @@ const headerWatermarkArtwork = {
   Ability: { top: 1603, height: 203 },
   Impairment: { top: 1808, height: 203 },
   Strain: { top: strainWatermark, height: 206 },
+  Watcher: watcherWatermark,
 } satisfies Record<Card["headerWatermarks"][number], { top: number; height: number }>;
 
 function drawPointedRibbon(ctx: CanvasRenderingContext2D, color: string) {
@@ -231,11 +237,13 @@ export function layoutHeader(ctx: CanvasRenderingContext2D, card: Card) {
     return { runs, width, x: left, y, maxWidth, align: centered ? "center" : "left", overflow: width > maxWidth };
   };
   const recipe = card.layout === "crafting-recipe";
-  const size = recipe ? 30 : 24;
-  const typeface = recipe ? "Nimbus" : "Amplitude";
-  const spacing = recipe ? 0 : -1;
+  const armor = card.layout === "armor-set";
+  const size = 24;
+  const typeface = "Amplitude";
+  const spacing = -1;
+  const iconSize = recipe ? 30 : size;
   const titleY = recipe ? 105 : 138;
-  const titleSize = 52;
+  const titleSize = armor ? 55 : 52;
   const titleFont = { font: `${titleSize}px ${headingFont}`, spacing: "0px" };
   ctx.save();
   ctx.textBaseline = "alphabetic";
@@ -256,10 +264,10 @@ export function layoutHeader(ctx: CanvasRenderingContext2D, card: Card) {
   let textDescent = -Infinity;
   const subtitle = parseInline(card.subtitle).map((segment) => {
     const icon = segment.kind === "icon";
-    let glyphSize = size;
+    let glyphSize = icon ? iconSize : size;
     if (icon) glyphSize *= recipe && segment.value === "lantern" ? 1.1 : 0.67;
     const run = formatInlineRun(segment, glyphSize, typeface, spacing);
-    if (icon) return measureBadge(ctx, run, size * (recipe ? 0.58 : 0.5), badgeCenter);
+    if (icon) return measureBadge(ctx, run, iconSize * (recipe ? 0.58 : 0.5), badgeCenter);
 
     setFont(ctx, run);
     const metrics = ctx.measureText(run.text);
@@ -329,12 +337,20 @@ function drawHeaderText(ctx: CanvasRenderingContext2D, line: HeaderTextLine, out
   ctx.restore();
 }
 
-export function drawHeader(ctx: CanvasRenderingContext2D, card: Card, atlas: CanvasImageSource, text: ReturnType<typeof layoutHeader>) {
+export function drawHeader(
+  ctx: CanvasRenderingContext2D,
+  card: Card,
+  { atlas, armorBanners }: CardArtwork,
+  text: ReturnType<typeof layoutHeader>,
+) {
   const geometry = cardGeometry(card.layout);
   const recipe = card.layout === "crafting-recipe";
-  const watermarkHeight = headerHeight - headerBorderHeight;
+  const armor = card.layout === "armor-set";
+  const paintHeight = armor ? geometry.headerHeight : headerHeight;
+  const borderHeight = armor ? 2 : headerBorderHeight;
+  const watermarkHeight = paintHeight - borderHeight;
   ctx.save();
-  ctx.scale(1, geometry.headerHeight / headerHeight);
+  ctx.scale(1, geometry.headerHeight / paintHeight);
   if (recipe) {
     const subtitleTop = (recipeSubtitleTop * headerHeight) / geometry.headerHeight;
     ctx.fillStyle = card.headerTop;
@@ -342,11 +358,12 @@ export function drawHeader(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
     ctx.fillStyle = card.headerBottom;
     ctx.fillRect(0, subtitleTop, cardSize, headerHeight - subtitleTop);
   } else {
-    const gradient = ctx.createLinearGradient(0, 25, 0, watermarkHeight);
+    const gradient = ctx.createLinearGradient(0, armor ? 0 : 25, 0, watermarkHeight);
     gradient.addColorStop(0, card.headerTop);
+    if (armor) gradient.addColorStop(0.42, `color-mix(in srgb, ${card.headerTop}, ${card.headerBottom})`);
     gradient.addColorStop(1, card.headerBottom);
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, cardSize, headerHeight);
+    ctx.fillRect(0, 0, cardSize, paintHeight);
   }
   ctx.save();
   ctx.globalAlpha = headerWatermarkOpacity;
@@ -357,11 +374,19 @@ export function drawHeader(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
   ctx.restore();
   if (!recipe) {
     ctx.fillStyle = cardHeaderBorder(card);
-    ctx.fillRect(0, watermarkHeight, cardSize, headerBorderHeight);
+    ctx.fillRect(0, watermarkHeight, cardSize, borderHeight);
   }
 
   const injuryIcon = injuryIcons[card.ribbon];
-  if (injuryIcon) {
+  const bannerSlot = armorBannerSlot(card.ribbon);
+  const banner = bannerSlot !== undefined && armorBanners ? { image: armorBanners, slot: bannerSlot } : undefined;
+  if (banner || card.ribbon === "Clothed & Satiated") {
+    const { left, width, height } = armorPortrait;
+    const { x, y } = banner
+      ? { x: (banner.slot % armorBannerColumns) * width, y: Math.floor(banner.slot / armorBannerColumns) * height }
+      : clothedSatiatedPortrait;
+    ctx.drawImage(banner?.image ?? atlas, x, y, width, height, left, 0, width, Math.min(height, watermarkHeight));
+  } else if (injuryIcon) {
     drawInjuryRibbon(ctx, injuryIcon);
   } else if (card.ribbon.startsWith("Knowledge ")) {
     drawKnowledgeRibbon(ctx, card.ribbon.slice("Knowledge ".length));
@@ -391,7 +416,7 @@ export function drawHeader(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
     ctx.fillRect(0, geometry.headerHeight - headerBorderHeight, cardSize, headerBorderHeight);
   }
   ctx.fillStyle = "#fff";
-  drawHeaderText(ctx, text.title, titleOutline);
   drawHeaderText(ctx, text.subtitle, subtitleOutline);
+  drawHeaderText(ctx, text.title, titleOutline);
   ctx.letterSpacing = "0px";
 }

@@ -4,6 +4,7 @@ import {
   bodySizeSteps,
   bodyTextColors,
   bodyTypefaces,
+  cardLayouts,
   cardTextLimits,
   cardTypes,
   headerWatermarks,
@@ -19,8 +20,9 @@ const CardFields = Schema.Struct({
   subtitle: Schema.String,
   content: Schema.String,
   footer: Schema.String,
+  armorBonus: Schema.optional(Schema.String),
   background: Schema.Literals(backgrounds),
-  layout: Schema.optional(Schema.Literal("crafting-recipe")),
+  layout: Schema.optional(Schema.Literals(cardLayouts)),
   type: Schema.Literals(Object.keys(cardTypes) as Card["type"][]),
   headerTop: color,
   headerBottom: color,
@@ -50,6 +52,7 @@ export const ImportableCardFields = Schema.Struct({
   subtitle: Schema.String.check(Schema.isMaxLength(cardTextLimits.subtitle)),
   content: Schema.String.check(Schema.isMaxLength(cardTextLimits.content)),
   footer: Schema.String.check(Schema.isMaxLength(cardTextLimits.footer)),
+  armorBonus: Schema.optional(Schema.String.check(Schema.isMaxLength(cardTextLimits.armorBonus))),
 });
 
 export const SnapshotImage = Schema.Struct({

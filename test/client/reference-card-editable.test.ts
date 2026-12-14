@@ -98,3 +98,18 @@ it.effect("round-trips a custom recipe border", () =>
     expect(yield* readEditableCard(file)).toEqual(snapshot);
   }),
 );
+
+it.effect("keeps the armor layout and bonus in an editable card with the Watcher watermark", () =>
+  Effect.gen(function* () {
+    const armor = cardFromTemplate("clothed-satiated");
+    const card = {
+      ...armor,
+      armorBonus: "+3",
+      footer: "When attacked",
+      headerWatermarks: ["Watcher"] as const,
+    };
+    const snapshot = captureCardSnapshot(card, armor, "clothed-satiated");
+    const file = yield* createEditableCard(snapshot);
+    expect(yield* readEditableCard(file)).toEqual(snapshot);
+  }),
+);

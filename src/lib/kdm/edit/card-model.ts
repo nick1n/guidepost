@@ -1,8 +1,9 @@
 import { clamp } from "#lib/helpers.ts";
+import { armorBannerLabels } from "./armor-banners";
 import { recipeBackgroundOptionGroups } from "./recipe-backgrounds";
 
 export const cardSize = 672;
-export const cardTextLimits = { title: 90, subtitle: 90, content: 2500, footer: 90 } as const;
+export const cardTextLimits = { title: 90, subtitle: 90, content: 2500, footer: 90, armorBonus: 90 } as const;
 
 const ribbonLabelsByGroup = {
   Core: {
@@ -64,6 +65,10 @@ const ribbonLabelsByGroup = {
     "Morgan the Savior": "Morgan the Savior",
     "Snow the Savior": "Snow the Savior",
   },
+  "Armor sets": {
+    ...armorBannerLabels,
+    "Clothed & Satiated": "Clothed & Satiated",
+  },
   Injuries: {
     "Injury Arms": "Injury Arms",
     "Injury Body": "Injury Body",
@@ -96,8 +101,8 @@ export const ribbonOptionGroups = Object.entries(ribbonLabelsByGroup).map(([labe
 export const ribbonOptions = [{ value: "None", label: "None" } as const, ...ribbonOptionGroups.flatMap(({ options }) => options)];
 
 const standardBackgroundGroups = {
-  Basic: ["Paper", "White", "Black"],
-  "Card textures": ["Disorder", "Injury"],
+  Basic: ["White", "Black"],
+  "Card textures": ["Paper", "Disorder", "Injury", "Armor set", "Armor set (white)"],
 } as const;
 export const backgroundOptionGroups = [
   ...Object.entries(standardBackgroundGroups).map(([label, backgrounds]) => ({
@@ -119,6 +124,7 @@ export const headerWatermarkLabels = {
   "Fighting art": "Fists",
   Impairment: "Shadows",
   Strain: "Strain",
+  Watcher: "Watcher",
 } as const;
 type HeaderWatermark = keyof typeof headerWatermarkLabels;
 export const headerWatermarks = Object.keys(headerWatermarkLabels) as HeaderWatermark[];
@@ -147,6 +153,7 @@ const recipeCardTypes = {
   Require: { ...recipeStyle, headerBottom: "#85662d", headerBorder: "#6b5224" },
   Other: { ...recipeStyle, headerBottom: "#2b47a3", headerBorder: "#223988" },
 } satisfies Record<string, CardTypeStyle>;
+export const cardLayouts = ["crafting-recipe", "armor-set"] as const;
 
 export function isRecipeCardType(type: CardType): type is keyof typeof recipeCardTypes | "Custom recipe" {
   return type === "Custom recipe" || Object.hasOwn(recipeCardTypes, type);
@@ -154,6 +161,17 @@ export function isRecipeCardType(type: CardType): type is keyof typeof recipeCar
 
 export function isCustomCardType(type: CardType) {
   return type === "Custom" || type === "Custom recipe";
+}
+
+export function cardTypeLayout(type: CardType): Card["layout"] {
+  if (isRecipeCardType(type)) return "crafting-recipe";
+  if (type === "Armor Set") return "armor-set";
+}
+
+export function customCardType(layout: Card["layout"]) {
+  if (layout === "crafting-recipe") return "Custom recipe";
+  if (layout === "armor-set") return "Armor Set";
+  return "Custom";
 }
 
 export const cardTypes = {
@@ -192,6 +210,14 @@ export const cardTypes = {
     headerWatermarks: ["Impairment"],
   },
   Strain: { ...fightingArtStyle, background: "White", ribbon: "Strain", headerWatermarks: ["Fighting art", "Strain"] },
+  "Armor Set": {
+    headerTop: "#aaaaaa",
+    headerBottom: "#565656",
+    headerBorder: "#000000",
+    background: "Armor set",
+    ribbon: "None",
+    headerWatermarks: [],
+  },
   ...recipeCardTypes,
   Custom: {
     headerTop: "#695984",
@@ -237,7 +263,7 @@ export type Card = Omit<CardTypeStyle, "headerBorder"> &
     title: string;
     subtitle: string;
     content: string;
-    layout?: "crafting-recipe";
+    layout?: (typeof cardLayouts)[number];
     headerBorder?: string;
     bodyColor: string;
     bodyTextColor: keyof typeof bodyTextColors;
@@ -250,25 +276,28 @@ export type Card = Omit<CardTypeStyle, "headerBorder"> &
     edgeRules: boolean;
     textOutline: boolean;
     footer: string;
+    armorBonus?: string;
   };
 
-export function cardHeaderBorder(card: Pick<Card, "type" | "layout" | "headerBottom" | "headerBorder">) {
-  if (card.headerBorder) return card.headerBorder;
-  // Older custom recipes derive the border from their subtitle band.
-  if ((card.layout === "crafting-recipe" && !isRecipeCardType(card.type)) || card.type === "Custom recipe") {
-    const channels = card.headerBottom.slice(1).match(/../g) ?? [];
-    return (
-      "#" +
-      channels
-        .map((channel) =>
-          Math.round(parseInt(channel, 16) * 0.8)
-            .toString(16)
-            .padStart(2, "0"),
-        )
-        .join("")
-    );
-  }
-  return cardTypes[card.type].headerBorder;
+export function cardHeaderBorder(card: Pick<Card, "type" | "headerBorder">) {
+  return card.headerBorder ?? cardTypes[card.type].headerBorder;
+}
+
+function cardTypeChanges(card: Card, type: CardType) {
+  const layout = cardTypeLayout(type);
+  if (isCustomCardType(type)) return { type, layout, headerBorder: cardHeaderBorder(card) };
+
+  const subtitle =
+    !isRecipeCardType(type) && (!card.subtitle.trim() || card.subtitle === card.type.toLowerCase()) ? type.toLowerCase() : card.subtitle;
+  const { headerTop, headerBottom, headerWatermarks } = cardTypes[type];
+  return { type, layout, subtitle, headerTop, headerBottom, headerWatermarks, headerBorder: undefined };
+}
+
+export function applyCardType(card: Card, type: CardType) {
+  Object.assign(card, cardTypeChanges(card, type));
+  if (card.layout === undefined) delete card.layout;
+  if (card.headerBorder === undefined) delete card.headerBorder;
+  return card;
 }
 
 export const cardDefaults = {
