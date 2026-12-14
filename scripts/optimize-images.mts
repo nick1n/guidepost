@@ -57,10 +57,8 @@ for (const file of files) {
   const source = await readFile(file);
   const result = compress(source);
   const savings = source.length - result.length;
-  console.log(`${file}: ${source.length} -> ${result.length} bytes (${values.check ? "available" : "saved"} ${savings})`);
-  if (!savings) continue;
-  if (values.check) process.exitCode = 1;
-  else {
+  if (savings && values.check) process.exitCode = 1;
+  else if (savings) {
     const temporary = file + "." + randomUUID() + ".tmp";
     try {
       await writeFile(temporary, result, { flag: "wx" });
@@ -69,4 +67,5 @@ for (const file of files) {
       await rm(temporary, { force: true });
     }
   }
+  console.log(`${file}: ${source.length} -> ${result.length} bytes (${values.check ? "available" : "saved"} ${savings})`);
 }

@@ -118,6 +118,7 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
         : undefined;
     if (!artworkReady) ctx?.clearRect(0, 0, element.width, element.height);
     exportedPreview = {};
+    exportError = "";
   }
 
   function exportPng(destination: "save" | "copy") {
@@ -127,14 +128,22 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
     const png = preview.png
       ? Effect.succeed(preview.png)
       : createCardPng(canvas).pipe(Effect.tap((blob) => Effect.sync(() => (preview.png = blob))));
-    const filename = cardFilename(getCard().title);
-    const exportImage: Effect.Effect<void, ActionError> =
-      destination === "copy" ? copyCardPng(png) : png.pipe(Effect.flatMap((blob) => downloadCardPng(blob, filename)));
+    let exportImage: Effect.Effect<void, ActionError>;
+    if (destination === "copy") {
+      exportImage = copyCardPng(png);
+    } else {
+      const filename = cardFilename(getCard().title);
+      exportImage = png.pipe(Effect.flatMap((blob) => downloadCardPng(blob, filename)));
+    }
     exporting = destination;
     exportError = "";
     exportFiber = actions.run(
       exportImage.pipe(
-        Effect.tapError((error) => Effect.sync(() => (exportError = error.message))),
+        Effect.tapError((error) =>
+          Effect.sync(() => {
+            if (preview === exportedPreview) exportError = error.message;
+          }),
+        ),
         Effect.ensuring(Effect.sync(() => (exporting = undefined))),
       ),
       { success: destination === "copy" ? "Image copied." : false },

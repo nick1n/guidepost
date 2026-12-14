@@ -191,7 +191,22 @@ await runBrowser(
     );
     await evaluate('navigator.clipboard.write = () => Promise.reject(new DOMException("Clipboard denied", "NotAllowedError"))');
     await evaluate(`${copyImageButton}.click()`);
-    await waitFor(`${saveButton}.disabled === false && document.body.innerText.includes("Could not copy the image.")`);
+    const previewStatus = 'document.querySelector("figcaption [role=status]").textContent';
+    const titleWarning = `${previewStatus} === "Shorten the title to fit the header at full size."`;
+    await waitFor(`${saveButton}.disabled === false && ${previewStatus}.includes("Could not copy the image.")`);
+    await evaluate('setValue(field("Title"), "W".repeat(90))');
+    await waitFor(titleWarning);
+
+    await evaluate(`navigator.clipboard.write = () => new Promise((resolve, reject) => {
+      window.rejectClipboard = () => reject(new DOMException("Clipboard denied", "NotAllowedError"));
+    });
+    ${copyImageButton}.click()`);
+    await waitFor('typeof window.rejectClipboard === "function"');
+    await evaluate('setValue(field("Title"), "W".repeat(89))');
+    await frames();
+    await evaluate("window.rejectClipboard()");
+    await waitFor(`${saveButton}.disabled === false`);
+    assert(await evaluate(titleWarning), "A late image copy failure leaves the newer card's title warning visible");
     await evaluate("delete navigator.clipboard.write");
 
     await evaluate('setValue(field("Title"), "My local draft")');
