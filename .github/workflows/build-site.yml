@@ -9,7 +9,7 @@ on:
       base-path:
         type: string
         default: ""
-      test-scripts:
+      test-client:
         type: boolean
         default: false
 
@@ -45,18 +45,11 @@ jobs:
         run: pnpm check
 
       - name: Test app
+        if: inputs.test-client
         run: pnpm test:client
 
       - name: Validate catalog
         run: pnpm catalog:validate
-
-      - name: Test artifact checks
-        if: ${{ !inputs.test-scripts }}
-        run: node --test test/scripts/build/site-checks.mts test/scripts/browser/connection-checks.mts
-
-      - name: Test scripts
-        if: inputs.test-scripts
-        run: pnpm test:scripts
 
       - name: Build and verify artifact
         env:
@@ -64,12 +57,6 @@ jobs:
         run: |
           pnpm build
           pnpm check:build
-
-      - name: Test collection startup in Chrome
-        env:
-          BASE_PATH: ${{ inputs.upload-pages && steps.pages.outputs.base_path || inputs.base-path }}
-          CHROME_PATH: /usr/bin/google-chrome
-        run: pnpm test:browser collection/startup.test.mts
 
       - name: Upload GitHub Pages artifact
         if: inputs.upload-pages

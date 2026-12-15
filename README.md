@@ -42,7 +42,7 @@ The site uses SvelteKit, Svelte, and TypeScript, with Effect for workflows and D
 
 ## Known warnings
 
-Keep the `@unocss/svelte-scoped` patch until upstream fixes source maps, SvelteKit hook registration, and streamed HTML checks. See [artifact checks](docs/development.md#deployment-and-dependencies) for integration upgrades.
+Keep the `@unocss/svelte-scoped` patch until upstream fixes source maps and streamed HTML checks. See [artifact checks](docs/development.md#deployment-and-dependencies) for integration upgrades.
 
 The CSS validator may report `Unknown property: 'corner-shape'` in [AttackProfile.svelte](src/lib/kdm/showdown/ui/AttackProfile.svelte).
 Supporting browsers use `corner-shape: squircle`; others keep the `border-radius` fallback. Investigate other warnings separately.
