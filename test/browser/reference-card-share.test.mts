@@ -152,7 +152,7 @@ await runBrowser(
     );
     await evaluate(`${title}.focus()`);
     await evaluate('setValue(field("Vertical offset (px)"), 2)');
-    await waitFor(`new URL(${shareInput}.value).hash.startsWith("#aq/")`);
+    await waitFor(`new URL(${shareInput}.value).hash.split("/")[0].length === 3`);
     await waitFor(`location.href === ${shareInput}.value`);
     assert(
       await evaluate(`window.restoreReplaceState();

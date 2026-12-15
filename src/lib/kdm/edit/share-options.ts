@@ -12,12 +12,9 @@ import {
 } from "./card-model";
 import { recipeBackgroundShareEntries } from "./recipe-backgrounds";
 
-const flags = { edgeRules: 1, textOutline: 2, invertBody: 4 };
-const flagCharacters = "ABCDEFGH";
-const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-// Unversioned links are v1. Append to these tables only. Reserve a new prefix
-// for incompatible changes so the v1 decoder can still read published links.
+// Table positions assign link codes. Add new fields at the end.
 const optionFields = [
   "type",
   "headerTop",
@@ -39,16 +36,15 @@ const optionFields = [
   "letterSpacing",
   "paragraphGap",
   "fittedParagraphGap",
-  "reserveFooterSpace",
 ] as const satisfies readonly (keyof Card)[];
 type Field = (typeof optionFields)[number];
-export type ShareOptions = Pick<Card, Field | keyof typeof flags>;
+export type ShareOptions = Pick<Card, Field>;
 
 const packedChoiceTag = "9";
 const watermarkTag = "(";
 const armorBannerTag = ")";
 const packedWatermarkCount = Math.min(6, watermarksByShareIndex.length);
-const quickCharacters = alphabet.slice(flagCharacters.length, alphabet.indexOf(packedChoiceTag));
+const quickCharacters = alphabet.slice(0, alphabet.indexOf(packedChoiceTag));
 const quickOptions = [
   ["typeface", "Amplitude"],
   ["typeface", "Nimbus"],
@@ -85,7 +81,8 @@ const quickOptions = [
   ["type", "Custom recipe"],
   ["layout", "crafting-recipe"],
   ["layout", null],
-  ...ribbonsByQuickIndex.map((ribbon) => ["ribbon", ribbon] as const),
+  // Keep the published ribbon block at 13 slots so later style codes retain their positions.
+  ...ribbonsByQuickIndex.slice(0, 13).map((ribbon) => ["ribbon", ribbon] as const),
   ["letterSpacing", -1],
   ["letterSpacing", 0],
   ["letterSpacing", 1],
@@ -158,7 +155,7 @@ const numberByTag = new Map<string, { field: NumericField; step: number }>(
 );
 const numericFields = new Set<Field>(numericOptions.map(([, field]) => field));
 
-// The order assigns URL codes independently of the card type picker.
+// This order assigns link codes. Preset values come from the card model.
 const headerPresetTypes = [
   "Ability",
   "Disorder",
@@ -170,7 +167,7 @@ const headerPresetTypes = [
   "Generic",
   "Require",
   "Other",
-] satisfies Card["type"][];
+] as const;
 const headerPresets = headerPresetTypes.map(cardHeaderPreset);
 
 function sameOption(value: ShareOptions[Field], previous: ShareOptions[Field]) {
@@ -296,11 +293,7 @@ function encodeChanges(card: ShareOptions, baseline: ShareOptions) {
     extended += "~" + alphabet[index] + encodeExtendedValue(value ?? null);
   }
 
-  const changedFlags =
-    (card.edgeRules !== baseline.edgeRules ? flags.edgeRules : 0) |
-    (card.textOutline !== baseline.textOutline ? flags.textOutline : 0) |
-    (!!card.invertBody !== !!baseline.invertBody ? flags.invertBody : 0);
-  return compact + (changedFlags ? flagCharacters[changedFlags] : "") + extended;
+  return compact + extended;
 }
 
 function encodePresetChanges(card: ShareOptions, baseline: ShareOptions) {
@@ -362,19 +355,13 @@ function encodeOptions(card: ShareOptions, baseline: ShareOptions, shortcuts: Re
 
 type ChangesByField = Partial<Record<Field, unknown>>;
 
-function applyChanges(baseline: ShareOptions, changedFlags: number, values: ChangesByField) {
+function applyChanges(baseline: ShareOptions, values: ChangesByField) {
   const card: Record<string, unknown> = { ...baseline, headerWatermarks: [...baseline.headerWatermarks] };
   for (const [field, value] of Object.entries(values)) {
     if (value === null) delete card[field];
     else card[field] = value;
   }
   if (card.background === "Custom") return;
-  if (changedFlags & flags.edgeRules) card.edgeRules = !baseline.edgeRules;
-  if (changedFlags & flags.textOutline) card.textOutline = !baseline.textOutline;
-  if (changedFlags & flags.invertBody) {
-    if (baseline.invertBody) delete card.invertBody;
-    else card.invertBody = true;
-  }
   return card;
 }
 
@@ -384,16 +371,11 @@ function readOptions(suffix: string, baseline: ShareOptions, shortcuts: Readonly
   const [compact, ...extended] = (shortcut ? suffix.slice(1) : suffix).split("~");
 
   const values: ChangesByField = {};
-  let changedFlags = 0;
   for (let index = 0; index < compact.length; index++) {
     const char = compact[index];
-    const flag = flagCharacters.indexOf(char);
     const color = colorByTag.get(char);
     const number = numberByTag.get(char);
-    if (flag >= 0) {
-      if (index !== compact.length - 1) return;
-      changedFlags = flag;
-    } else if (char === "-" || char === "_") {
+    if (char === "-" || char === "_") {
       const field = char === "-" ? "ribbon" : "background";
       const choices = char === "-" ? ribbonsByShareIndex : backgrounds;
       const value = choices[alphabet.indexOf(compact[++index])];
@@ -444,10 +426,13 @@ function readOptions(suffix: string, baseline: ShareOptions, shortcuts: Readonly
     values[field] = value;
   }
 
-  return applyChanges(origin, changedFlags, values);
+  return applyChanges(origin, values);
 }
 
-export function createShareOptionCodec(baseline: ShareOptions) {
+export function createShareOptionCodec(template: ShareOptions) {
+  const baseline = Object.fromEntries(
+    optionFields.filter((field) => Object.hasOwn(template, field)).map((field) => [field, template[field]]),
+  ) as ShareOptions;
   const shortcuts = leadingShortcuts(baseline);
   return {
     encode: (card: ShareOptions) => encodeOptions(card, baseline, shortcuts),

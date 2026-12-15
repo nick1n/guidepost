@@ -15,9 +15,11 @@ describe("card share links", () => {
     expect(decodeCardShare(encoded)).toEqual(card);
   });
 
-  it("round-trips reserved footer space on a card with a blank footer", () => {
-    const card = { ...initialCard, footer: "", reserveFooterSpace: true };
-    expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
+  it("adds one URL character to reserve footer space on the Blank template", () => {
+    const card = { ...cardFromTemplate("b"), reserveFooterSpace: true };
+    const link = encodeCardShare(card);
+    expect(link).toBe("BI///+/");
+    expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + link).hash)).toEqual(card);
   });
 
   it.each(["i", "j"] as const)("shares %s with footer space reserved by default", (id) => {
@@ -26,7 +28,24 @@ describe("card share links", () => {
     expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
 
     const unchecked = { ...card, reserveFooterSpace: undefined };
+    expect(encodeCardShare(unchecked)).toBe(encodeCardShare(card).replace(id, id.toUpperCase() + "I"));
     expect(decodeCardShare(encodeCardShare(unchecked))).toEqual(unchecked);
+  });
+
+  it("keeps the same template text and prefix length when adding a footer toggle to other edits", () => {
+    const card = { ...cardFromTemplate("i"), typeface: "Arial", textOutline: false, lineHeight: 39.6 } as const;
+    const unchecked = { ...card, reserveFooterSpace: undefined };
+    const [prefix, ...text] = encodeCardShare(card).split("/");
+    const [uncheckedPrefix, ...uncheckedText] = encodeCardShare(unchecked).split("/");
+    expect(uncheckedPrefix[0]).toBe(prefix[0]);
+    expect(uncheckedPrefix).toHaveLength(prefix.length);
+    expect(uncheckedText).toEqual(text);
+    expect(decodeCardShare(encodeCardShare(unchecked))).toEqual(unchecked);
+  });
+
+  it("shares an explicitly unchecked footer the same way as an unset footer", () => {
+    const card = cardFromTemplate("b");
+    expect(encodeCardShare({ ...card, reserveFooterSpace: false })).toBe(encodeCardShare(card));
   });
 
   // Decode literal v1 links independently of the encoder and current editor presets.
@@ -43,7 +62,7 @@ describe("card share links", () => {
   });
 
   it.each([
-    ["av/", "WL"],
+    ["an/", "WL"],
     ["a-Y/", "Red Witches"],
     ["a-6/", "Knowledge unranked"],
     ["a-7/", "Clothed & Satiated"],
@@ -64,11 +83,32 @@ describe("card share links", () => {
       headerWatermarks: ["Ability", "Watcher"],
     });
     expect(decodeCardShare("a~EEDA/")?.headerWatermarks).toEqual(["Watcher", "Strain", "Ability"]);
-    expect(decodeCardShare("aR/")).toMatchObject({ bodySizeStep: "Custom", bodySize: 38, lineHeight: 39.6 });
+    expect(decodeCardShare("aJ/")).toMatchObject({ bodySizeStep: "Custom", bodySize: 38, lineHeight: 39.6 });
+  });
+
+  it("keeps published template text and header presets fixed", () => {
+    expect(decodeCardShare("a/+/+/+/+/")).toMatchObject({
+      title: "Analyze",
+      subtitle: "understanding epiphany",
+      footer: "- Start of the Survivors' Turn -",
+      type: "Ability",
+      headerTop: "#24acde",
+      headerBottom: "#2365b8",
+      headerWatermarks: ["Ability"],
+    });
+    const card = decodeCardShare("c@C/+/+/+/");
+    expect(card).toMatchObject({
+      title: "Dragon Slayer",
+      type: "Fighting Art",
+      headerTop: "#f76b5d",
+      headerBottom: "#9a302d",
+      headerWatermarks: ["Fighting art"],
+    });
+    expect(card?.layout).toBeUndefined();
   });
 
   it("saves at least one options prefix character on average across single and combined editor changes", () => {
-    const prefixes = templateIds
+    const links = templateIds
       .filter((id) => id !== "b" && id !== "m")
       .flatMap((id) => {
         const baseline = cardFromTemplate(id);
@@ -104,11 +144,13 @@ describe("card share links", () => {
           const card = { ...baseline, ...edit };
           const link = encodeCardShare(card);
           expect(decodeCardShare(link)).toEqual(card);
-          return link.split("/")[0].length;
+          return link;
         });
       });
     // The previous codec used 1,039 characters over these 190 template and edit combinations.
-    expect(prefixes.reduce((sum, length) => sum + length, 0)).toBeLessThanOrEqual(1039 - prefixes.length);
+    expect(links.reduce((sum, link) => sum + link.split("/")[0].length, 0)).toBeLessThanOrEqual(1039 - links.length);
+    // Include the text segments, where a different template can cost more than it saves in the prefix.
+    expect(links.reduce((sum, link) => sum + link.length, 0)).toBeLessThanOrEqual(2654);
   });
 
   it.each([
@@ -307,7 +349,7 @@ describe("card share links", () => {
     };
     const encoded = encodeCardShare(card);
     const [options, title] = encoded.split("/");
-    expect(options[0]).toBe("c");
+    expect(options[0].toLowerCase()).toBe("c");
     expect(title).toBe("Lantern+%F0%9F%8F%AE");
     expect(decodeCardShare("#" + encoded)).toEqual(card);
   });
@@ -354,7 +396,7 @@ describe("card share links", () => {
   it("stores a custom font-size edit and its inherited line height in one character", () => {
     const card = { ...initialCard, bodySizeStep: "Custom", bodySize: 38, lineHeight: 39.6 } as const;
     const encoded = encodeCardShare(card);
-    expect(encoded.split("/")[0]).toBe("aR");
+    expect(encoded.split("/")[0]).toBe("aJ");
     expect(decodeCardShare(encoded)).toEqual(card);
   });
 
@@ -373,8 +415,32 @@ describe("card share links", () => {
   it("uses one extra character to toggle booleans", () => {
     const { invertBody: _invertBody, ...survivors } = cardFromTemplate("r");
     const encoded = encodeCardShare({ ...survivors, textOutline: false });
-    expect(encoded.split("/")[0]).toBe("rG");
+    expect(encoded.split("/")[0]).toBe("RG");
     expect(decodeCardShare(encoded)).toEqual({ ...survivors, textOutline: false });
+  });
+
+  it("uses one shared character for every checkbox combination that reserves footer space", () => {
+    const baseline = cardFromTemplate("b");
+    for (const edgeRules of [baseline.edgeRules, !baseline.edgeRules]) {
+      for (const textOutline of [baseline.textOutline, !baseline.textOutline]) {
+        for (const invertBody of [undefined, true]) {
+          const card = { ...baseline, edgeRules, textOutline, invertBody, reserveFooterSpace: true };
+          const link = encodeCardShare(card);
+          expect(link.split("/")[0]).toHaveLength(2);
+          expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + link).hash)).toEqual(card);
+        }
+      }
+    }
+  });
+
+  it("starts style codes at A independently of the checkbox mask", () => {
+    const card = { ...cardFromTemplate("b"), typeface: "Amplitude" } as const;
+    expect(encodeCardShare(card)).toBe("bA///+/");
+    expect(decodeCardShare("bA///+/")).toEqual(card);
+
+    const reserved = { ...card, reserveFooterSpace: true };
+    expect(encodeCardShare(reserved)).toBe("BIA///+/");
+    expect(decodeCardShare("BIA///+/")).toEqual(reserved);
   });
 
   it("drops custom image data and uses a built-in background", () => {
@@ -403,6 +469,9 @@ describe("card share links", () => {
       "a!Ejq/a/b/c/d/",
       "a;___/a/b/c/d/",
       "aA!/a/b/c/d/",
+      "B/",
+      "BA/",
+      "BQ/",
       "a/a/b/c/d/e/f",
       "a//",
       "h/Clothed+%26+Satiated/Hybrid+Armor+Set/",

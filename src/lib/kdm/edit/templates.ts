@@ -11,7 +11,6 @@ import {
 type CardTemplate = Partial<Card> &
   Pick<Card, "type" | "title" | "content"> & {
     label?: string;
-    shareArmorBonus?: string;
   };
 const knockedDown = {
   type: "Custom",
@@ -34,7 +33,6 @@ const cardTemplates = {
     edgeRules: true,
   },
   m: {
-    shareArmorBonus: "+1\n:hit-head: :hit-arms: :hit-body: :hit-waist: :hit-legs:",
     type: "Armor Set",
     title: "Clothed & Satiated",
     subtitle: "Hybrid Armor Set",
@@ -156,13 +154,8 @@ export const templateOptions = templateIds.map((id) => {
   return { id, label: label ?? `${type} (${title})` };
 });
 
-export function templateShareArmorBonus(id: TemplateId) {
-  const template: CardTemplate = cardTemplates[id];
-  return template.shareArmorBonus;
-}
-
 export function cardFromTemplate(id: TemplateId): Card {
-  const { type, label: _label, shareArmorBonus: _shareArmorBonus, footer = "", ...fields }: CardTemplate = cardTemplates[id];
+  const { type, label: _label, footer = "", ...fields }: CardTemplate = cardTemplates[id];
   const { background, ribbon } = cardTypes[type];
   const { layout, headerBorder: _headerBorder, ...header } = cardHeaderPreset(type);
   return {
