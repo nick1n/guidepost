@@ -1,8 +1,10 @@
 <script lang="ts">
   import { getActions } from "#lib/app/actions.ts";
+  import { COPY_SUCCESS_DURATION } from "#lib/constants.ts";
   import { Effect, Fiber, Schema } from "effect";
   import { onDestroy } from "svelte";
   import Button from "./Button.svelte";
+  import CopyIcon from "./CopyIcon.svelte";
 
   class ClipboardCopyError extends Schema.TaggedError<ClipboardCopyError>()("ClipboardCopyError", {
     message: Schema.String,
@@ -57,7 +59,7 @@
         Effect.tap(() =>
           Effect.sync(() => {
             copiedText = value;
-            resetFeedback = setTimeout(() => (copiedText = undefined), 2_000);
+            resetFeedback = setTimeout(() => (copiedText = undefined), COPY_SUCCESS_DURATION);
           }),
         ),
         Effect.tapError(() => Effect.sync(() => (failedText = value))),
@@ -78,16 +80,7 @@
     onfocus={(event) => event.currentTarget.select()}
   />
   <Button class="copy-button" aria-label={copyLabel} {onclick} disabled={!text} aria-busy={copying}>
-    {#key failed ? "error" : copied}
-      <span
-        class={[
-          "control-icon icon-change",
-          failed && "copy-error i-material-symbols:warning-outline",
-          !failed && (copied ? "i-material-symbols:check" : "i-material-symbols:content-copy-outline"),
-        ]}
-        aria-hidden="true"
-      ></span>
-    {/key}
+    <CopyIcon {copied} {failed} />
   </Button>
   <span class="visually-hidden" role="status">{copied ? successMessage : ""}</span>
 </div>
@@ -115,10 +108,6 @@
     border-inline-start-width: 0;
     border-start-start-radius: 0;
     border-end-start-radius: 0;
-  }
-
-  .copy-error {
-    color: var(--red-2);
   }
 
   @media (hover: hover) {

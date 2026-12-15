@@ -1,7 +1,8 @@
 import { KD_ICONS } from "#lib/constants.ts";
 import { positionBody } from "#lib/kdm/edit/body-layout.ts";
-import { bodyOutlineScale, cardGeometry, dividerThickness } from "#lib/kdm/edit/card-geometry.ts";
-import { layoutCard } from "#lib/kdm/edit/card-renderer.ts";
+import { bodyOutlineScale, bodyPadding, cardGeometry, dividerThickness } from "#lib/kdm/edit/card-geometry.ts";
+import { cardSize } from "#lib/kdm/edit/card-model.ts";
+import { drawCard, layoutCard } from "#lib/kdm/edit/card-renderer.ts";
 import { cardFromTemplate } from "#lib/kdm/edit/templates.ts";
 import { describe, expect, it, vi } from "vitest";
 
@@ -94,11 +95,54 @@ describe("reference card layout", () => {
     expect(withFooter.body.bottom).toBeLessThan(612);
     expect(withoutFooter.backgroundBottom).toBe(672);
     expect(withFooter.footer.visible || withFooter.recipeFooter).toBeTruthy();
-    expect(reserved.body).toEqual(withFooter.body);
+    expect(reserved.body.rows).toEqual(withFooter.body.rows);
     expect(reserved.armorBonus).toEqual(withFooter.armorBonus);
     expect(reserved.footer.visible).toBe(false);
     expect(reserved.recipeFooter).toBeUndefined();
     expect(reserved.backgroundBottom).toBe(672);
+  });
+
+  it.each([
+    { footer: "", reserveFooterSpace: true, bodyOffset: 120 },
+    { footer: "", reserveFooterSpace: false, bodyOffset: 120 },
+    { footer: "Timing footer", reserveFooterSpace: true, bodyOffset: 120 },
+    { footer: "", reserveFooterSpace: false, bodyOffset: -120 },
+  ])("preserves line height past the body boundary with options %j", (options) => {
+    const { context } = measurementContext();
+    const atlas = {} as ImageBitmap;
+    const fillText = vi.fn<(text: string, x: number, y: number) => void>();
+    const rect = vi.fn();
+    Object.assign(context, { clearRect: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), rect, fillText, clip: vi.fn() });
+    const card = {
+      ...cardFromTemplate("i"),
+      ...options,
+      title: "",
+      subtitle: "",
+      background: "White" as const,
+      textOutline: false,
+      content: [...Array(8).fill("A rule."), "Last rule."].join("\n"),
+      bodySizeStep: "Custom" as const,
+      bodySize: 42,
+      lineHeight: 46.3,
+    };
+    const unshifted = layoutCard(context, { ...card, bodyOffset: 0 }, atlas);
+    const lines = unshifted.body.rows.filter((row) => row.kind === "line");
+    const lastLine = lines.at(-1)!;
+    const expectedY = lastLine.y + card.bodyOffset;
+
+    if (card.bodyOffset < 0) {
+      expect(lines[0].y + card.bodyOffset - card.bodySize * 0.7).toBeLessThan(unshifted.body.top);
+    } else {
+      expect(expectedY + card.bodySize * 0.3).toBeGreaterThan(unshifted.body.bottom);
+    }
+    expect(drawCard(context, card, { atlas })).toMatchObject({ size: 42, lineHeight: 46.3, bodyClipped: false });
+    expect(rect).toHaveBeenLastCalledWith(bodyPadding, 0, cardSize - 2 * bodyPadding, cardSize);
+    expect(fillText).toHaveBeenLastCalledWith("Last rule.", lastLine.runs[0].x, expectedY);
+    const bodyBaselines = fillText.mock.calls.slice(-9).map(([, , y]) => y);
+    expect(bodyBaselines).toHaveLength(9);
+    for (const [index, y] of bodyBaselines.slice(1).entries()) {
+      expect(y - bodyBaselines[index]).toBeCloseTo(card.lineHeight);
+    }
   });
 
   it("uses the same subtitle font and spacing in all three card layouts", () => {
@@ -248,16 +292,17 @@ describe("reference card layout", () => {
       { ...card, content: card.content + "\nAn extra line.\nAnother extra line." },
       {} as CanvasImageSource,
     );
-    expect(longer.diagnostics).toMatchObject({ fits: false, bodyClipped: true });
+    expect(longer.diagnostics.fits).toBe(false);
+    expect(longer.diagnostics.size).toBe(diagnostics.size);
   });
 
-  it("applies vertical offsets to the tightly fitted Knocked Down survivors card", () => {
+  it("applies the requested vertical offsets to the Knocked Down survivors card", () => {
     const { context } = measurementContext();
     const atlas = {} as CanvasImageSource;
     const card = cardFromTemplate("r");
     const original = layoutCard(context, card, atlas);
 
-    for (const bodyOffset of [-16, 16]) {
+    for (const bodyOffset of [-32, 32]) {
       const shifted = layoutCard(context, { ...card, bodyOffset }, atlas);
       expect(shifted.body.rows.map(({ y }) => y)).toEqual(original.body.rows.map(({ y }) => y + bodyOffset));
     }
@@ -279,6 +324,15 @@ describe("reference card layout", () => {
     expect(layout.diagnostics).toMatchObject({ fits: true, bodyOverlap: true, titleOverflow: true, subtitleOverflow: true });
     expect(layout.body.rows.filter((row) => row.kind === "line")).toHaveLength(2);
     expect(layout.footer.lines.every((line) => line.y > layout.body.bottom)).toBe(true);
+  });
+
+  it("allows slight overlap between measured lines before warning", () => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const card = { ...cardFromTemplate("a"), content: "Agyp\nAgyp", bodySizeStep: "Custom" as const, bodySize: 42 };
+
+    expect(layoutCard(context, { ...card, lineHeight: 40.5 }, atlas).diagnostics.bodyOverlap).toBe(false);
+    expect(layoutCard(context, { ...card, lineHeight: 39 }, atlas).diagnostics.bodyOverlap).toBe(true);
   });
 
   it("reuses positioned text on artwork edits and remeasures after fonts reload", () => {

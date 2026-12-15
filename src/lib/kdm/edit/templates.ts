@@ -39,7 +39,7 @@ const cardTemplates = {
     ribbon: "Clothed & Satiated",
     content: "",
     armorBonus: "+1\n:hit-head: *:hit-arms:* :hit-body: :hit-waist: *:hit-legs:*",
-    alignment: "center",
+    alignment: "pretty",
     textOutline: false,
     letterSpacing: -0.5,
   },

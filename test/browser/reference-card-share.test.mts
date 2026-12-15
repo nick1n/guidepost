@@ -175,12 +175,21 @@ await runBrowser(
     await key("Enter");
     await waitFor('document.querySelector("header [role=status]").textContent === "Share link copied."');
     assert((await evaluate("navigator.clipboard.readText()")) === shared.href, "Copy writes the current share URL to the clipboard");
+    const shareSuccessMask = await evaluate<string>(`getComputedStyle(${copyButton}.firstElementChild).maskImage`);
     await saveScreenshot("copied-mobile.png");
 
     await evaluate(canvasSetup);
+    const imageCopyIcon = `getComputedStyle(${copyImageButton}.firstElementChild)`;
+    const imageIdleMask = await evaluate<string>(`${imageCopyIcon}.maskImage`);
     await evaluate(`${copyImageButton}.focus()`);
     await key("Enter");
     await waitFor(`${copyImageButton}.disabled === false`);
+    assert(
+      shareSuccessMask !== "none" &&
+        shareSuccessMask !== imageIdleMask &&
+        (await evaluate(`${imageCopyIcon}.maskImage`)) === shareSuccessMask,
+      "Copy image shows the same success icon as Copy share link",
+    );
     assert(
       await evaluate(`(async () => {
         const [item] = await navigator.clipboard.read();
@@ -188,13 +197,22 @@ await runBrowser(
       })()`),
       "Copy image writes a PNG matching the edited card preview",
     );
+    await waitFor(`${imageCopyIcon}.maskImage === ${JSON.stringify(imageIdleMask)}`);
     await evaluate('navigator.clipboard.write = () => Promise.reject(new DOMException("Clipboard denied", "NotAllowedError"))');
     await evaluate(`${copyImageButton}.click()`);
     const previewStatus = 'document.querySelector("figcaption [role=status]").textContent';
     const titleWarning = `${previewStatus} === "Shorten the title to fit the header at full size."`;
     await waitFor(`${saveButton}.disabled === false && ${previewStatus}.includes("Could not copy the image.")`);
+    const imageErrorMask = await evaluate<string>(`${imageCopyIcon}.maskImage`);
+    assert(
+      imageErrorMask !== "none" &&
+        imageErrorMask !== imageIdleMask &&
+        (await evaluate(`${imageCopyIcon}.color !== getComputedStyle(${copyImageButton}).color`)),
+      "A failed image copy shows a colored warning icon",
+    );
     await evaluate('setValue(field("Title"), "W".repeat(90))');
     await waitFor(titleWarning);
+    assert((await evaluate(`${imageCopyIcon}.maskImage`)) === imageIdleMask, "Editing the card clears the failed copy icon");
 
     await evaluate(`navigator.clipboard.write = () => new Promise((resolve, reject) => {
       window.rejectClipboard = () => reject(new DOMException("Clipboard denied", "NotAllowedError"));
@@ -206,6 +224,7 @@ await runBrowser(
     await evaluate("window.rejectClipboard()");
     await waitFor(`${saveButton}.disabled === false`);
     assert(await evaluate(titleWarning), "A late image copy failure leaves the newer card's title warning visible");
+    assert((await evaluate(`${imageCopyIcon}.maskImage`)) === imageIdleMask, "A late failure leaves the newer card's copy icon idle");
     await evaluate("delete navigator.clipboard.write");
 
     await evaluate('setValue(field("Title"), "My local draft")');

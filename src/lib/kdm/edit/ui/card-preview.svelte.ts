@@ -1,4 +1,5 @@
 import type { ActionError, Actions } from "#lib/app/actions.ts";
+import { COPY_SUCCESS_DURATION } from "#lib/constants.ts";
 import { Effect, Fiber } from "effect";
 import { untrack } from "svelte";
 import { armorBannerSlot } from "../armor-banners";
@@ -88,6 +89,8 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
   let assetError = $state("");
   let assetFiber: Fiber.Fiber<unknown, unknown> | undefined;
   let exportError = $state.raw<{ destination: PngDestination; message: string }>();
+  let copiedImage = $state(false);
+  let resetCopyFeedback: ReturnType<typeof setTimeout> | undefined;
   let metrics = $state.raw<ReturnType<typeof drawCard>>();
   let exporting = $state<PngDestination>();
   let exportedPreview: { png?: Blob } = {};
@@ -103,6 +106,7 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
   function start() {
     loadAssets();
     return () => {
+      clearTimeout(resetCopyFeedback);
       if (exportFiber) Effect.runFork(Fiber.interrupt(exportFiber));
       for (const { artwork } of optionalArtwork) artwork.stop();
       if (assetFiber) Effect.runFork(Fiber.interrupt(assetFiber));
@@ -123,6 +127,7 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
         : undefined;
     if (!artworkReady) ctx?.clearRect(0, 0, element.width, element.height);
     exportedPreview = {};
+    copiedImage = false;
     if (untrack(() => exportError?.destination) === "copy") exportError = undefined;
   }
 
@@ -135,7 +140,17 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
       : createCardPng(canvas).pipe(Effect.tap((blob) => Effect.sync(() => (preview.png = blob))));
     let exportImage: Effect.Effect<void, ActionError>;
     if (destination === "copy") {
-      exportImage = copyCardPng(png);
+      clearTimeout(resetCopyFeedback);
+      copiedImage = false;
+      exportImage = copyCardPng(png).pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            if (preview !== exportedPreview) return;
+            copiedImage = true;
+            resetCopyFeedback = setTimeout(() => (copiedImage = false), COPY_SUCCESS_DURATION);
+          }),
+        ),
+      );
     } else {
       const filename = cardFilename(getCard().title);
       exportImage = png.pipe(Effect.flatMap((blob) => downloadCardPng(blob, filename)));
@@ -182,6 +197,12 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
     },
     get exportError() {
       return exportError?.message;
+    },
+    get copiedImage() {
+      return copiedImage;
+    },
+    get copyFailed() {
+      return exportError?.destination === "copy";
     },
     paint,
     exportPng,

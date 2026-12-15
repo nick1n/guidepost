@@ -176,20 +176,12 @@ function getBodyLayout(ctx: CanvasRenderingContext2D, layouts: CardLayouts, opti
   return measured;
 }
 
-function drawBody(
-  ctx: CanvasRenderingContext2D,
-  card: Card,
-  artwork: CardArtwork,
-  { body, headerHeight, backgroundBottom }: Pick<ReturnType<typeof layoutCard>, "body" | "headerHeight" | "backgroundBottom">,
-) {
-  const darkBackground = drawBodyBackground(ctx, card, artwork, headerHeight, backgroundBottom);
-  const textColor = card.background === "Custom" ? card.bodyTextColor : "auto";
-  const lightText = (textColor === "light" || (textColor === "auto" && darkBackground)) !== !!card.invertBody;
+function drawBody(ctx: CanvasRenderingContext2D, card: Card, body: ReturnType<typeof positionBody>, lightText: boolean) {
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.beginPath();
-  ctx.rect(bodyPadding, body.top, cardSize - 2 * bodyPadding, body.bottom - body.top);
+  ctx.rect(bodyPadding, 0, cardSize - 2 * bodyPadding, cardSize);
   ctx.clip();
   ctx.strokeStyle = lightText ? "#000e" : "#fffe";
   ctx.lineWidth = body.diagnostics.size * bodyOutlineScale;
@@ -211,12 +203,13 @@ function drawBody(
       }
     } else if (row.kind === "rule" || (row.kind === "edge" && card.edgeRules)) {
       ctx.fillStyle = lightText ? "#f5f0fa50" : "#131b2018";
-      ctx.fillRect(dividerMargin, row.y - dividerThickness / 2, cardSize - 2 * dividerMargin, dividerThickness);
+      const top = Math.max(row.y - dividerThickness / 2, body.top);
+      const bottom = Math.min(row.y + dividerThickness / 2, body.bottom);
+      if (bottom > top) ctx.fillRect(dividerMargin, top, cardSize - 2 * dividerMargin, bottom - top);
     }
   }
 
   ctx.restore();
-  return lightText;
 }
 
 const standardFooterStyle = {
@@ -454,36 +447,33 @@ function drawArmorShield(ctx: CanvasRenderingContext2D, atlas: CanvasImageSource
   ctx.save();
   ctx.translate((cardSize - width) / 2, shieldY);
 
-  // The GIMP layer cuts through three tips on each side. Round them off with the existing edge pixels.
+  // Continue the three cropped leaf contours from two pixels inside each atlas edge.
   const tips = new Path2D();
-  for (const [tipTop, tipBottom] of [
-    [34, 38],
-    [45, 52],
-    [64, 75],
-  ]) {
-    tips.moveTo(1, tipTop);
-    tips.lineTo(0, tipTop);
-    tips.bezierCurveTo(-2.5, tipTop + 1, -2.5, tipBottom - 1, 0, tipBottom);
-    tips.lineTo(1, tipBottom);
-    tips.closePath();
-  }
-  for (const sourceX of [0, width - 1]) {
+  tips.moveTo(3, 35.7);
+  tips.quadraticCurveTo(0.5, 35.2, -1.5, 35.9);
+  tips.quadraticCurveTo(1, 36.6, 2.8, 38.7);
+  tips.moveTo(3, 45.5);
+  tips.bezierCurveTo(-0.5, 45.8, -2, 48, -2.5, 52.3);
+  tips.quadraticCurveTo(0, 49.8, 3, 49.7);
+  tips.moveTo(3, 64);
+  tips.bezierCurveTo(-1.5, 66.7, -2, 71.6, 3, 74.2);
+  ctx.fillStyle = "#e5e5e5";
+  ctx.strokeStyle = "#606060";
+  ctx.lineWidth = 1.35;
+  for (const side of [0, width]) {
     ctx.save();
-    if (sourceX > 0) {
-      ctx.translate(width, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.clip(tips);
-    ctx.drawImage(atlas, sourceX, top, 1, height, -2, 0, 3, height);
+    ctx.translate(side, 0);
+    if (side) ctx.scale(-1, 1);
+    ctx.fill(tips);
+    ctx.stroke(tips);
     ctx.restore();
   }
 
   // Trim the faint lines in the outer pixel of the sprite around the leaves and rim.
   const outline = new Path2D();
-  outline.rect(1, 1, width - 2, height - 2);
+  outline.rect(2, 1, width - 4, height - 2);
   outline.rect(7, 0, 19, 1);
   outline.rect(97, 0, 21, 1);
-  outline.rect(0, 33, width, 45);
   outline.rect(34, height - 1, 60, 1);
   ctx.clip(outline);
   ctx.drawImage(atlas, 0, top, width, height, 0, 0, width, height);
@@ -592,7 +582,8 @@ function layoutFooter(
     (recipe ? recipeFooterTop : baseFooterTop) - Math.max(0, footerLines.length - 1) * (recipe ? recipeFooterLineHeight : footerLineHeight);
   const footerFits = footerTop >= bodyStart + 2 * bodyVerticalPadding;
   const hasFooter = footerFits && footerLines.length > 0;
-  const footerSpace = hasFooter || (!footer && !!card.reserveFooterSpace);
+  const reserveEmptyFooter = !footer && !!card.reserveFooterSpace;
+  const footerSpace = hasFooter || reserveEmptyFooter;
   const bodyBottom = footerSpace ? Math.min(footerTop, bottomBleedStart) : bottomBleedStart;
   const backgroundBottom = hasFooter && !recipe ? footerTop : cardSize;
   const armor = card.layout === "armor-set";
@@ -600,6 +591,7 @@ function layoutFooter(
   const x = align === "left" ? dividerMargin : cardSize / 2;
   return {
     footerSpace,
+    reserveEmptyFooter,
     bodyBottom,
     backgroundBottom,
     footerOverflow: !footerFits,
@@ -638,10 +630,15 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
     layouts.header = cachedHeader;
   }
   const header = cachedHeader.measured;
-  const { footer, recipeFooter, footerSpace, bodyBottom, backgroundBottom, footerOverflow } = layoutFooter(ctx, card, layouts, {
-    bodyStart,
-    bodyVerticalPadding,
-  });
+  const { footer, recipeFooter, footerSpace, reserveEmptyFooter, bodyBottom, backgroundBottom, footerOverflow } = layoutFooter(
+    ctx,
+    card,
+    layouts,
+    {
+      bodyStart,
+      bodyVerticalPadding,
+    },
+  );
   const armor = card.layout === "armor-set";
   const {
     armorBonus,
@@ -656,6 +653,7 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
   });
   const body = getBodyLayout(ctx, layouts, {
     availableHeight: rulesBottom - bodyTop - 2 * bodyVerticalPadding,
+    fitBottom: reserveEmptyFooter ? bottomBleedStart : undefined,
     bodyTop,
     layout: card.layout,
     content: card.content,
@@ -696,9 +694,12 @@ export function drawCard(ctx: CanvasRenderingContext2D, card: Card, artwork: Car
   const layout = layoutCard(ctx, card, atlas);
   ctx.clearRect(0, 0, cardSize, cardSize);
   if (layout.headerHeight) drawHeader(ctx, card, artwork, layout.header);
-  const lightText = drawBody(ctx, card, artwork, layout);
+  const darkBackground = drawBodyBackground(ctx, card, artwork, layout.headerHeight, layout.backgroundBottom);
+  const textColor = card.background === "Custom" ? card.bodyTextColor : "auto";
+  const lightText = (textColor === "light" || (textColor === "auto" && darkBackground)) !== !!card.invertBody;
   if (layout.armorBonus) drawArmorBonus(ctx, atlas, layout.armorBonus, lightText);
   if (layout.recipeFooter) drawRecipeFooter(ctx, layout.recipeFooter);
   else if (layout.footer.visible) drawFooter(ctx, layout.footer);
+  drawBody(ctx, card, layout.body, lightText);
   return layout.diagnostics;
 }

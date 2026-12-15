@@ -50,6 +50,7 @@
     Object.groupBy(Object.keys(cardTypes) as CardType[], (type) => (isRecipeCardType(type) ? "Crafting recipes" : "Standard cards")),
   );
   const typographyFields = ["bodySize", "letterSpacing", "lineHeight", "horizontalOffset", "bodyOffset", "paragraphGap"] as const;
+  type TypographyField = (typeof typographyFields)[number];
   const card = $derived(draft.card);
   let watermarkMenu = $state<HTMLDetailsElement>();
   const watermarkSummary = $derived.by(() => {
@@ -99,16 +100,29 @@
     watermarkMenu.querySelector("summary")?.focus();
   }
 
-  function typographyInput(field: "bodySize" | "lineHeight") {
-    return field === "bodySize" ? activeSize.size : Number(activeSize.lineHeight.toFixed(4));
+  function isPresetTypographyField(field: TypographyField) {
+    return field === "bodySize" || field === "lineHeight";
   }
 
-  function setTypographyInput(field: "bodySize" | "lineHeight", input: HTMLInputElement, commit = false) {
+  function typographyInput(field: TypographyField) {
+    if (field === "bodySize") return activeSize.size;
+    if (field === "lineHeight") return Number(activeSize.lineHeight.toFixed(4));
+    if (field === "paragraphGap") return bodyParagraphGap(card);
+    return card[field];
+  }
+
+  function setTypographyInput(field: TypographyField, input: HTMLInputElement, commit = false) {
     const entered = input.valueAsNumber;
+    const hasNumber = Number.isFinite(entered);
+    if (!isPresetTypographyField(field)) {
+      if (!commit) setBodySpacing(card, field, hasNumber ? entered : undefined);
+      return;
+    }
+
     const { min, max } = bodyTypography[field];
-    const valid = Number.isFinite(entered) && entered >= min && entered <= max;
+    const valid = hasNumber && entered >= min && entered <= max;
     if ((!valid && !commit) || entered === typographyInput(field)) return;
-    const value = Number.isFinite(entered) ? Math.max(min, Math.min(max, entered)) : cardDefaults[field];
+    const value = hasNumber ? Math.max(min, Math.min(max, entered)) : cardDefaults[field];
     setMainTextSize("Custom");
     card[field] = value;
     if (commit) input.value = String(value);
@@ -302,32 +316,18 @@
           </Select>
         </label>
         {#each typographyFields as field (field)}
-          {@const { label, min, max, step } = bodyTypography[field]}
-          {@const isPresetField = field === "bodySize" || field === "lineHeight"}
+          {@const { label, ...limits } = bodyTypography[field]}
+          {@const isPresetField = isPresetTypographyField(field)}
           <label class={[isPresetField && "preset-field", field === "lineHeight" && "last-field"]}>
             <span class="label-text">{label} (px)</span>
-            {#if isPresetField}
-              <input
-                type="number"
-                {min}
-                {max}
-                step={field === "lineHeight" ? "any" : step}
-                value={typographyInput(field)}
-                oninput={(event) => setTypographyInput(field, event.currentTarget)}
-                onchange={(event) => setTypographyInput(field, event.currentTarget, true)}
-              />
-            {:else}
-              <input
-                type="number"
-                {min}
-                {max}
-                step={field === "paragraphGap" ? "any" : step}
-                placeholder="Auto"
-                bind:value={
-                  () => (field === "paragraphGap" ? bodyParagraphGap(card) : card[field]), (value) => setBodySpacing(card, field, value)
-                }
-              />
-            {/if}
+            <input
+              type="number"
+              {...limits}
+              placeholder={isPresetField ? undefined : "Auto"}
+              value={typographyInput(field)}
+              oninput={(event) => setTypographyInput(field, event.currentTarget)}
+              onchange={(event) => setTypographyInput(field, event.currentTarget, true)}
+            />
           </label>
         {/each}
       </div>

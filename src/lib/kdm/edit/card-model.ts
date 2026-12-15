@@ -132,10 +132,10 @@ export const cardTypes = {
 
 export const bodyTypography = {
   bodySize: { label: "Font size", min: 16, max: 42, step: 0.125 },
-  lineHeight: { label: "Line height", min: 17.6, max: 64, step: 0.25 },
+  lineHeight: { label: "Line height", min: 17.6, max: 64, step: 0.1 },
   bodyOffset: { label: "Vertical offset", min: -120, max: 120, step: 0.25 },
   horizontalOffset: { label: "Horizontal offset", min: -24, max: 24, step: 0.25 },
-  letterSpacing: { label: "Letter spacing", min: -3, max: 3, step: 0.0625 },
+  letterSpacing: { label: "Letter spacing", min: -3, max: 3, step: 0.05 },
   paragraphGap: { label: "Paragraph gap", min: 0, max: 64, step: 0.25 },
 };
 type TypographyField = keyof typeof bodyTypography;

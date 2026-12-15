@@ -7,6 +7,8 @@ export const DURATION_FAST = 180;
 /** Hold threshold in milliseconds, also supplied to the hold ripple's CSS animation. */
 export const DURATION_HOLD = 600;
 
+export const COPY_SUCCESS_DURATION = 2_000;
+
 export const KD_ICONS = {
   activation: "q",
   affinity: "_",

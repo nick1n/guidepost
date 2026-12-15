@@ -5,6 +5,7 @@
   import { getActions } from "#lib/app/actions.ts";
   import BackToTop from "#lib/components/BackToTop.svelte";
   import CopyField from "#lib/components/ui/CopyField.svelte";
+  import CopyIcon from "#lib/components/ui/CopyIcon.svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
   import { onMount, untrack } from "svelte";
   import { on } from "svelte/events";
@@ -187,7 +188,7 @@
         disabled={!draft.ready || !preview.canExport}
         aria-busy={preview.exporting === "copy"}
       >
-        <span class="control-icon i-material-symbols:content-copy-outline" aria-hidden="true"></span>
+        <CopyIcon copied={preview.copiedImage} failed={preview.copyFailed} />
         Copy image
       </Button>
       <div class="share-field">

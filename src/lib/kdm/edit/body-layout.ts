@@ -347,6 +347,7 @@ export type BodyLayoutOptions = BodySize &
   > & {
     availableHeight: number;
     bodyTop?: number;
+    fitBottom?: number;
   };
 
 function bodyOutlineSpacing({ textOutline, layout, bodySizeStep }: BodyLayoutOptions, size: number) {
@@ -493,6 +494,7 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
   const bodyTop = options.bodyTop ?? headerHeight;
   const horizontalOffset = typographyValue(options, "horizontalOffset");
   const bottom = bodyTop + 2 * bodyVerticalPadding + availableHeight;
+  const fitBottom = options.fitBottom ?? bottom;
   const { layout, left: textLeft } = fitBody(ctx, options);
   const { rows, heights, height } = layout;
   const inset = Math.min(height, availableHeight);
@@ -506,7 +508,7 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
   // Autofit reserves padding and divider space. The warning measures the painted text.
   const ink = bodyInkBounds(rows, centers);
   const inkHeight = ink ? ink.bottom - ink.top : 0;
-  const fits = !ink || inkHeight + 2 * strokeInset <= bottom - bodyTop;
+  const fits = !ink || inkHeight + 2 * strokeInset <= fitBottom - bodyTop;
   let shift = 0;
   if (options.layout === "armor-set") {
     const paint = bodyInkBounds(rows, centers, { outlineInset, edgeRules: options.edgeRules });
@@ -516,6 +518,8 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
     shift = centerShift + offset;
   }
   const inkMargin = bodyPadding + outlineInset;
+  // Glyph bounds can overlap slightly while the lines still read clearly.
+  const overlapTolerance = 2;
   let previousInkBottom = -Infinity;
   let bodyOverlap = false;
   let bodyClipped = false;
@@ -526,11 +530,11 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
       const left = clamp(inkMargin - row.inkLeft, preferredLeft, cardSize - inkMargin - row.inkRight);
       const inkTop = middle + row.inkTop;
       const inkBottom = middle + row.inkBottom;
-      bodyOverlap ||= inkTop < previousInkBottom;
+      bodyOverlap ||= previousInkBottom - inkTop > overlapTolerance;
       previousInkBottom = Math.max(previousInkBottom, inkBottom);
       bodyClipped ||=
-        inkTop - strokeInset < bodyTop ||
-        inkBottom + strokeInset > bottom ||
+        inkTop - strokeInset < 0 ||
+        inkBottom + strokeInset > cardSize ||
         row.inkRight - row.inkLeft > cardSize - 2 * (bodyPadding + strokeInset);
       let x = left;
       const runs = row.runs.map((run) => {
@@ -545,7 +549,7 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
   return {
     rows: positioned,
     top: bodyTop,
-    bottom,
+    bottom: fitBottom,
     diagnostics: { fits, bodyOverlap, bodyClipped, size: layout.size, lineHeight: heights.line, paragraphGap: heights.gap },
   };
 }
