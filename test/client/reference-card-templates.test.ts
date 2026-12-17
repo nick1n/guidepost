@@ -1,5 +1,5 @@
-import { cardHeaderBorder, cardTypes, applyCardType, type CardType } from "#lib/kdm/edit/card-model.ts";
-import { cardFromTemplate, mergeTemplateEdits, type TemplateId } from "#lib/kdm/edit/templates.ts";
+import { cardHeaderBorder, cardTypes, applyCardType, type CardType } from "#lib/kdm/edit/model/card.ts";
+import { cardFromTemplate, mergeTemplateEdits, type TemplateId } from "#lib/kdm/edit/model/templates.ts";
 import { describe, expect, it } from "vitest";
 
 describe("changing a reference card header type", () => {

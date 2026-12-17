@@ -9,14 +9,14 @@
   import Modal from "#lib/components/ui/Modal.svelte";
   import { onMount, untrack } from "svelte";
   import { on } from "svelte/events";
-  import type { Card } from "#lib/kdm/edit/card-model.ts";
-  import { encodeCardShare, encodeCardSharePrefix } from "#lib/kdm/edit/share-link.ts";
-  import { createBackgroundEditor } from "#lib/kdm/edit/ui/background-editor.svelte.ts";
-  import CardFields from "#lib/kdm/edit/ui/CardFields.svelte";
-  import CardFileActions from "#lib/kdm/edit/ui/CardFileActions.svelte";
-  import CardPreview, { type PreviewNotice, type PreviewStatus } from "#lib/kdm/edit/ui/CardPreview.svelte";
-  import { createCardPreview } from "#lib/kdm/edit/ui/card-preview.svelte.ts";
-  import { createEditorStore } from "#lib/kdm/edit/state/editor-store.svelte.ts";
+  import type { Card } from "../model/card";
+  import { encodeCardShare, encodeCardSharePrefix } from "../share/link";
+  import { createBackgroundEditor } from "./background-editor.svelte.ts";
+  import CardFields from "./CardFields.svelte";
+  import CardFileActions from "./CardFileActions.svelte";
+  import CardPreview, { type PreviewNotice, type PreviewStatus } from "./CardPreview.svelte";
+  import { createCardPreview } from "./card-preview.svelte.ts";
+  import { createEditorStore } from "../state/editor-store.svelte.ts";
 
   interface Props {
     sharedCard: Card | undefined;

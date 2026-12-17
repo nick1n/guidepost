@@ -1,5 +1,6 @@
 export const ARMOR_BANNER_ARTWORK_PATH = "kdm/edit/armor-banners.png";
 export const RECIPE_ARTWORK_PATH = "kdm/edit/recipe-crests.png";
+export const BASE64URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 /** Keep in sync with the --duration-fast CSS custom property in src/app.css. */
 export const DURATION_FAST = 180;

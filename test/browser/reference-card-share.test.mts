@@ -119,7 +119,7 @@ await runBrowser(
     await evaluate('setSelect("Text alignment", "balanced")');
     await waitFor(`${shareInput}.value === ${JSON.stringify(initialLink)}`);
     await evaluate('setSelect("Card type", "Disorder")');
-    await waitFor(`new URL(${shareInput}.value).hash.startsWith("#a@B/")`);
+    await waitFor(`new URL(${shareInput}.value).hash.startsWith("#AiB/")`);
     assert(
       await evaluate(`${shareInput}.value !== ${JSON.stringify(initialLink)}`),
       "Changing card type shares the whole header in two characters",

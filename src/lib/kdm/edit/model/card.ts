@@ -1,34 +1,20 @@
 import { clamp } from "#lib/helpers.ts";
-import type { Ribbon } from "./card-ribbons";
+import type { Ribbon } from "./ribbons";
 import type { HeaderWatermark } from "./header-watermarks";
-import { recipeBackgroundOptionGroups } from "./recipe-backgrounds";
+import type { Background } from "./backgrounds";
+export { backgrounds, type Background } from "./backgrounds";
 
-export { ribbonOptionGroups, ribbonOptions } from "./card-ribbons";
-export { headerWatermarkLabels, headerWatermarks } from "./header-watermarks";
+export { ribbonOptionGroups, ribbonOptions } from "./ribbons";
+export { headerWatermarks } from "./header-watermarks";
 
 export const cardSize = 672;
 export const cardTextLimits = { title: 90, subtitle: 90, content: 2500, footer: 90, armorBonus: 90 } as const;
 
-const standardBackgroundGroups = {
-  Basic: ["White", "Black"],
-  "Card textures": ["Paper", "Disorder", "Injury", "Armor set", "Armor set (white)"],
-} as const;
-export const backgroundOptionGroups = [
-  ...Object.entries(standardBackgroundGroups).map(([label, backgrounds]) => ({
-    label,
-    options: backgrounds.map((value) => ({ value, label: value })),
-  })),
-  ...recipeBackgroundOptionGroups,
-];
-const backgroundOptions = backgroundOptionGroups.flatMap(({ options }) => [...options]);
-export const backgrounds = [...backgroundOptions.map(({ value }) => value), "Custom"] as const;
-
-export function backgroundLabel(background: Background) {
-  return backgroundOptions.find(({ value }) => value === background)?.label ?? background;
-}
 export const bodyTypefaces = ["Amplitude", "Nimbus", "Arial"] as const;
 export const bodyTextColors = { auto: "Auto", light: "Light", dark: "Dark" } as const;
-export type Background = (typeof backgrounds)[number];
+export const bodyAlignments = { balanced: "Balanced", center: "Centered", left: "Left", pretty: "Pretty" } as const;
+export const alignmentValues = Object.keys(bodyAlignments) as (keyof typeof bodyAlignments)[];
+export const textColorValues = Object.keys(bodyTextColors) as (keyof typeof bodyTextColors)[];
 type BodyTypeface = (typeof bodyTypefaces)[number];
 
 type CardTypeStyle = {
@@ -44,10 +30,10 @@ const fightingArtStyle = {
   headerBottom: "#9a302d",
   headerBorder: "#000000",
   background: "Paper",
-  ribbon: "Watcher",
-  headerWatermarks: ["Fighting art"],
+  ribbon: "The Watcher",
+  headerWatermarks: ["Fists"],
 } as const;
-const recipeStyle = { headerTop: "#2b2b2b", background: "beacon-shield", ribbon: "None", headerWatermarks: [] } as const;
+const recipeStyle = { headerTop: "#2b2b2b", background: "Beacon Shield", ribbon: "None", headerWatermarks: [] } as const;
 const recipeCardTypes = {
   Generic: { ...recipeStyle, headerBottom: "#3d3d3d", headerBorder: "#2b2b2b" },
   Require: { ...recipeStyle, headerBottom: "#85662d", headerBorder: "#6b5224" },
@@ -80,15 +66,15 @@ export const cardTypes = {
     headerBottom: "#2365b8",
     headerBorder: "#232323",
     background: "Paper",
-    ribbon: "Watcher",
-    headerWatermarks: ["Ability"],
+    ribbon: "The Watcher",
+    headerWatermarks: ["Swords"],
   },
   Disorder: {
     headerTop: "#272727",
     headerBottom: "#2c2e3b",
     headerBorder: "#b3b3b3",
     background: "Disorder",
-    ribbon: "Watcher",
+    ribbon: "The Watcher",
     headerWatermarks: [],
   },
   "Fighting Art": fightingArtStyle,
@@ -97,8 +83,8 @@ export const cardTypes = {
     headerBottom: "#3b4855",
     headerBorder: "#232323",
     background: "White",
-    ribbon: "Watcher",
-    headerWatermarks: ["Impairment"],
+    ribbon: "The Watcher",
+    headerWatermarks: ["Shadows"],
   },
   "Secret Fighting Art": fightingArtStyle,
   "Severe Injury": {
@@ -107,9 +93,9 @@ export const cardTypes = {
     headerBorder: "#b3b3b3",
     background: "Injury",
     ribbon: "Injury Head",
-    headerWatermarks: ["Impairment"],
+    headerWatermarks: ["Shadows"],
   },
-  Strain: { ...fightingArtStyle, background: "White", ribbon: "Strain", headerWatermarks: ["Fighting art", "Strain"] },
+  Strain: { ...fightingArtStyle, background: "White", ribbon: "Strain", headerWatermarks: ["Fists", "Strain"] },
   "Armor Set": {
     headerTop: "#aaaaaa",
     headerBottom: "#565656",
@@ -137,6 +123,7 @@ export const bodyTypography = {
   horizontalOffset: { label: "Horizontal offset", min: -24, max: 24, step: 0.25 },
   letterSpacing: { label: "Letter spacing", min: -3, max: 3, step: 0.05 },
   paragraphGap: { label: "Paragraph gap", min: 0, max: 64, step: 0.25 },
+  bleedMargin: { label: "Bleed margin", min: 0, max: 150, step: 1 },
 };
 type TypographyField = keyof typeof bodyTypography;
 export const bodyTypographyDefaults = {
@@ -146,6 +133,7 @@ export const bodyTypographyDefaults = {
   horizontalOffset: 0,
   letterSpacing: -1,
   paragraphGap: 29,
+  bleedMargin: 60,
 } satisfies Record<TypographyField, number>;
 
 export const bodySizeSteps = [
@@ -154,7 +142,7 @@ export const bodySizeSteps = [
   { label: "Large", offset: 6 },
   { label: "Extra large", offset: 12 },
 ] as const;
-type BodySizeStep = (typeof bodySizeSteps)[number]["label"];
+export const bodySizeOptions = ["Autofit", ...bodySizeSteps.map(({ label }) => label), "Custom"] as const;
 
 export type CardType = keyof typeof cardTypes;
 export type Card = Omit<CardTypeStyle, "headerBorder"> &
@@ -170,9 +158,9 @@ export type Card = Omit<CardTypeStyle, "headerBorder"> &
     invertBody?: boolean;
     backgroundImage?: { bitmap: ImageBitmap; source: Blob; name: string; x: number; y: number; scale: number; opacity: number };
     typeface: BodyTypeface;
-    bodySizeStep: BodySizeStep | "Autofit" | "Custom";
+    bodySizeStep: (typeof bodySizeOptions)[number];
     fittedParagraphGap?: number;
-    alignment: "balanced" | "pretty" | "center" | "left";
+    alignment: keyof typeof bodyAlignments;
     edgeRules: boolean;
     textOutline: boolean;
     reserveFooterSpace?: boolean;
@@ -270,11 +258,15 @@ export function typographyValue(card: Partial<Record<TypographyField, number>>, 
   return clamp(min, value, max);
 }
 
-export function cardFilename(title: string, extension: "png" | "json" = "png") {
+export function cardFilename({ type, title }: Pick<Card, "type" | "title">, extension: "png" | "json") {
+  if (extension === "png") {
+    const name = title.replace(/[<>:"/\\|?*]/g, "-").trim();
+    return `${[type, name].filter(Boolean).join(" - ")}.png`;
+  }
   const name = title
     .trim()
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "");
-  return `${name || "reference-card"}.${extension}`;
+  return `${name || "reference-card"}.json`;
 }

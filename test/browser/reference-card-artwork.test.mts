@@ -56,7 +56,7 @@ try {
       );
       assert(await evaluate(previewHasPixels), "The standard card is drawn before switching backgrounds");
 
-      await evaluate('setSelect("Body background", "beacon-shield")');
+      await evaluate('setSelect("Body background", "Beacon Shield")');
       await waitFor(retryButton);
       assert(await evaluate(`${saveButton}.disabled`), "An unavailable recipe atlas disables recipe export");
       assert(!(await evaluate(previewHasPixels)), "An unavailable recipe atlas clears the previous card from the canvas");
@@ -72,7 +72,7 @@ try {
         downloadThroughput: -1,
         uploadThroughput: -1,
       });
-      await evaluate('setSelect("Body background", "beacon-shield")');
+      await evaluate('setSelect("Body background", "Beacon Shield")');
       await waitFor(retryButton);
       await evaluate(`${retryButton}.click()`);
       await waitFor('document.querySelector(".status")?.textContent.includes("Loading recipe background…")');
@@ -122,13 +122,13 @@ try {
         "Focusing and editing the title, changing standard backgrounds, and saving leave the recipe atlas unloaded",
       );
 
-      await evaluate('setSelect("Body background", "beacon-shield")');
+      await evaluate('setSelect("Body background", "Beacon Shield")');
       await waitFor(`${requests} > 0 && ${ready}`);
       await waitFor(cached);
       assert((await evaluate(requests)) === 1, "The first recipe background selection loads the atlas once");
       assert(await evaluate(previewHasPixels), "The downloaded artwork renders the recipe preview");
 
-      await evaluate('setSelect("Body background", "screaming-nukealope")');
+      await evaluate('setSelect("Body background", "Screaming Nukealope")');
       await frames();
       assert((await evaluate(requests)) === 1, "Changing recipe backgrounds reuses the loaded atlas");
 

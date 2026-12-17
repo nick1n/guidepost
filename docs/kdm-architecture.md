@@ -152,12 +152,19 @@ The exchange-rate adapter validates network and cached responses and stores the 
 rates usable in memory. The service worker preserves this cache across app updates, and the adapter works before worker activation.
 No scheduled background refresh is used.
 
-## Reference card draft
+## Reference card editor
 
-The reference card route composes the editor fields, preview, and file actions. The [card model](../src/lib/kdm/edit/card-model.ts)
-defines the editable fields and defaults. The [renderer](../src/lib/kdm/edit/card-renderer.ts) uses the
-[header module](../src/lib/kdm/edit/card-header.ts) for header artwork and text placement and the
-[body layout module](../src/lib/kdm/edit/body-layout.ts) for wrapping and autofit. The
+The [editor](../src/lib/kdm/edit/) groups card definitions and snapshots in `model/`, canvas layout and drawing in
+`render/`, and downloads, editable files, and the PNG worker in `files/`. The [share link codec](../src/lib/kdm/edit/share/link.ts)
+handles URL fragments. Its option encoders share the model's typography steps. Components and preview controllers live
+in `ui/`, and `state/` owns the draft lifecycle.
+
+### Reference card draft
+
+The reference card route composes the editor fields, preview, and file actions. The [card model](../src/lib/kdm/edit/model/card.ts)
+defines the editable fields and defaults. The [renderer](../src/lib/kdm/edit/render/renderer.ts) uses the
+[header module](../src/lib/kdm/edit/render/header.ts) for header artwork and text placement and the
+[body layout module](../src/lib/kdm/edit/render/body-layout.ts) for wrapping and autofit. The
 [preview controller](../src/lib/kdm/edit/ui/card-preview.svelte.ts) owns the canvas and its PNG cache, which is invalidated on repaint.
 
 The [editor store](../src/lib/kdm/edit/state/editor-store.svelte.ts) owns the current card, its template baseline, and autosave status.
@@ -165,10 +172,10 @@ On a local visit it loads its Dexie adapter on browser mount and restores the dr
 Opening a shared link leaves the local draft intact. The first edit replaces the draft with the edited card,
 and that history entry then reloads from local storage. The
 [draft adapter](../src/lib/kdm/edit/state/dexie-draft.ts) reads and writes the single `current` key without secondary indexes.
-The versioned record stores a [card snapshot](../src/lib/kdm/edit/card-snapshot.ts) with editable fields, template metadata,
+The versioned record stores a [card snapshot](../src/lib/kdm/edit/model/snapshot.ts) with editable fields, template metadata,
 and the source image and placement. The editor restores fields immediately and decodes the live canvas bitmap separately. A decode
 failure leaves the source in the snapshot for retry and keeps the other fields editable and autosaving.
-The [editable card file](../src/lib/kdm/edit/editable-card.ts) uses the same snapshot in versioned JSON with base64 image
+The [editable card file](../src/lib/kdm/edit/files/editable-card.ts) uses the same snapshot in versioned JSON with base64 image
 bytes. Import validates the file before the user confirms replacing the open card.
 
 Autosave coalesces edits and serializes writes. The first shared-card edit replaces the current draft in one transaction.

@@ -3,7 +3,7 @@
   import FilePicker from "#lib/components/ui/FilePicker.svelte";
   import Select from "#lib/components/ui/Select.svelte";
   import Slider from "#lib/components/ui/Slider.svelte";
-  import { bodyTextColors, type Card } from "../card-model";
+  import { bodyTextColors, type Card } from "../model/card";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
   interface Props extends Pick<Card, "bodyColor" | "bodyTextColor"> {
     editor: ReturnType<typeof createBackgroundEditor>;

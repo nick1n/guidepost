@@ -8,12 +8,12 @@
   import BackgroundImageEditor from "./BackgroundImageEditor.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
+  import { backgroundOptionGroups } from "../model/backgrounds";
   import {
-    backgroundLabel,
-    backgroundOptionGroups,
+    bodyAlignments,
     bodyParagraphGap,
     bodySizeForPreset,
-    bodySizeSteps,
+    bodySizeOptions,
     bodyTypefaces,
     bodyTypography,
     cardDefaults,
@@ -22,18 +22,16 @@
     cardTypes,
     applyCardType,
     customCardType,
-    headerWatermarkLabels,
     headerWatermarks,
     isRecipeCardType,
     ribbonOptionGroups,
-    ribbonOptions,
     setBodySizeStep,
     setBodySpacing,
     type Card,
     type CardType,
-  } from "../card-model";
+  } from "../model/card";
   import type { createEditorStore } from "../state/editor-store.svelte.ts";
-  import { templateOptions, type TemplateId } from "../templates";
+  import { templateOptions, type TemplateId } from "../model/templates";
 
   interface Props {
     draft: Pick<
@@ -49,19 +47,24 @@
   const cardTypeGroups = Object.entries(
     Object.groupBy(Object.keys(cardTypes) as CardType[], (type) => (isRecipeCardType(type) ? "Crafting recipes" : "Standard cards")),
   );
-  const typographyFields = ["bodySize", "letterSpacing", "lineHeight", "horizontalOffset", "bodyOffset", "paragraphGap"] as const;
+  const typographyFields = [
+    "bodySize",
+    "letterSpacing",
+    "lineHeight",
+    "horizontalOffset",
+    "bodyOffset",
+    "paragraphGap",
+    "bleedMargin",
+  ] as const;
   type TypographyField = (typeof typographyFields)[number];
   const card = $derived(draft.card);
   let watermarkMenu = $state<HTMLDetailsElement>();
   const watermarkSummary = $derived.by(() => {
     const selected = card.headerWatermarks;
     if (selected.length === 0) return "None";
-    return selected.length === 1 ? headerWatermarkLabels[selected[0]] : `${selected.length} selected`;
+    return selected.length === 1 ? selected[0] : `${selected.length} selected`;
   });
-  const ribbonLabel = $derived(ribbonOptions.find(({ value }) => value === card.ribbon)?.label);
-  const bodyBackgroundLabel = $derived(
-    card.background === "Custom" && backgroundEditor.image ? "Custom image" : backgroundLabel(card.background),
-  );
+  const bodyBackgroundLabel = $derived(card.background === "Custom" && backgroundEditor.image ? "Custom image" : card.background);
   const presetSize = $derived(bodySizeForPreset(card));
   const activeSize = $derived(card.bodySizeStep === "Autofit" ? (preview ?? presetSize) : presetSize);
   const matchingTemplate = $derived(draft.hasEdits() ? "" : draft.template);
@@ -108,6 +111,7 @@
     if (field === "bodySize") return activeSize.size;
     if (field === "lineHeight") return Number(activeSize.lineHeight.toFixed(4));
     if (field === "paragraphGap") return bodyParagraphGap(card);
+    if (field === "bleedMargin") return card.bleedMargin ?? cardDefaults.bleedMargin;
     return card[field];
   }
 
@@ -175,7 +179,7 @@
         {/each}
       </Select>
     </label>
-    <Accordion class="editor-accordion" title="Card header" detail={`${ribbonLabel ?? ""}, ${card.type}`}>
+    <Accordion class="editor-accordion" title="Card header" detail={`${card.ribbon}, ${card.type}`}>
       <div class="section-fields">
         <label>
           <span class="label-text">Ribbon banner</span>
@@ -183,8 +187,8 @@
             <option value="None">None</option>
             {#each ribbonOptionGroups as group (group.label)}
               <optgroup label={group.label}>
-                {#each group.options as { value, label } (value)}
-                  <option {value}>{label}</option>
+                {#each group.options as ribbon (ribbon)}
+                  <option value={ribbon}>{ribbon}</option>
                 {/each}
               </optgroup>
             {/each}
@@ -214,7 +218,7 @@
             >
               <div class="watermark-options">
                 {#each headerWatermarks as watermark (watermark)}
-                  <Field label={headerWatermarkLabels[watermark]} inline>
+                  <Field label={watermark} inline>
                     {#snippet children({ id })}
                       <KdCheckbox
                         {id}
@@ -251,8 +255,8 @@
             <option value="Custom">Custom</option>
             {#each backgroundOptionGroups as { label, options } (label)}
               <optgroup {label}>
-                {#each options as { value, label } (value)}
-                  <option {value}>{label}</option>
+                {#each options as background (background)}
+                  <option value={background}>{background}</option>
                 {/each}
               </optgroup>
             {/each}
@@ -299,20 +303,17 @@
         <label>
           <span class="label-text">Text size preset</span>
           <Select variant="dark" bind:value={() => card.bodySizeStep, setMainTextSize}>
-            <option value="Autofit">Autofit</option>
-            {#each bodySizeSteps as { label } (label)}
+            {#each bodySizeOptions as label (label)}
               <option value={label}>{label}</option>
             {/each}
-            <option value="Custom">Custom</option>
           </Select>
         </label>
         <label>
           <span class="label-text">Text alignment</span>
           <Select variant="dark" bind:value={card.alignment}>
-            <option value="balanced">Balanced</option>
-            <option value="center">Centered</option>
-            <option value="left">Left</option>
-            <option value="pretty">Pretty</option>
+            {#each Object.entries(bodyAlignments) as [value, label] (value)}
+              <option {value}>{label}</option>
+            {/each}
           </Select>
         </label>
         {#each typographyFields as field (field)}

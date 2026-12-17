@@ -1,13 +1,11 @@
 import { KD_ICONS, type KdIconName } from "#lib/constants.ts";
 import { parseInline } from "#lib/inline-markdown.ts";
-import { armorBannerColumns, armorBannerSlot } from "./armor-banners";
-import type { CardArtwork } from "./card-assets";
-import { cardHeaderBorder, cardSize, type Card } from "./card-model";
-import { ribbonArtwork } from "./card-ribbons";
-import { headerWatermarkDefinitions } from "./header-watermarks";
+import type { CardArtwork } from "./assets";
+import { cardHeaderBorder, cardSize, typographyValue, type Card } from "../model/card";
+import { isArmorBanner, ribbons } from "../model/ribbons";
+import { headerWatermarkDefinitions } from "../model/header-watermarks";
 import {
   armorPortrait,
-  bodyPadding,
   cardGeometry,
   clothedSatiatedPortrait,
   headerHeight,
@@ -15,12 +13,13 @@ import {
   ribbonLeft,
   ribbonStrip,
   ribbonWidth,
-} from "./card-geometry";
+} from "./geometry";
 import { drawInlineIconLabel, formatInlineRun, headingFont, setFont, withTypographicQuotes, type Run } from "./body-layout";
 
 const recipeSubtitleTop = 127;
-const headerBorderHeight = 4;
+const headerBorderHeight = 3;
 const headerWatermarkOpacity = 26 / 255;
+const armorBannerColumns = 8;
 
 function drawPointedRibbon(ctx: CanvasRenderingContext2D, color: string) {
   const ribbon = new Path2D("M107 -1H162V170L134.5 197L107 170Z");
@@ -165,23 +164,22 @@ function measureBadge(ctx: CanvasRenderingContext2D, run: Run, radius: number, c
 
 export function layoutHeader(ctx: CanvasRenderingContext2D, card: Card) {
   const geometry = cardGeometry(card.layout);
-  const { leftTextMargin } = geometry;
+  const bodyPadding = typographyValue(card, "bleedMargin");
   const hasRibbon = card.ribbon !== "None";
   const centered = !hasRibbon && card.alignment !== "left";
-  const x = centered ? cardSize / 2 : hasRibbon ? 181 : leftTextMargin;
+  const x = centered ? cardSize / 2 : hasRibbon ? Math.max(181, bodyPadding) : bodyPadding;
   const line = (runs: HeaderTextRun[], left: number, y: number): HeaderTextLine => {
-    const maxWidth = centered ? cardSize - 2 * bodyPadding : cardSize - left - 38;
+    const maxWidth = centered ? cardSize - 2 * bodyPadding : cardSize - left - bodyPadding;
     const width = runs.reduce((total, run) => total + run.width, 0);
     return { runs, width, x: left, y, maxWidth, align: centered ? "center" : "left", overflow: width > maxWidth };
   };
   const recipe = card.layout === "crafting-recipe";
-  const armor = card.layout === "armor-set";
   const size = 24;
   const typeface = "Amplitude";
   const spacing = -1;
   const iconSize = recipe ? 30 : size;
   const titleY = recipe ? 105 : 138;
-  const titleSize = armor ? 55 : 52;
+  const titleSize = 52;
   const titleFont = { font: `${titleSize}px ${headingFont}`, spacing: "0px" };
   ctx.save();
   ctx.textBaseline = "alphabetic";
@@ -283,25 +281,23 @@ export function drawHeader(
 ) {
   const geometry = cardGeometry(card.layout);
   const recipe = card.layout === "crafting-recipe";
-  const armor = card.layout === "armor-set";
-  const paintHeight = armor ? geometry.headerHeight : headerHeight;
-  const borderHeight = armor ? 2 : headerBorderHeight;
-  const watermarkHeight = paintHeight - borderHeight;
+  const headerScale = geometry.headerHeight / headerHeight;
+  const watermarkHeight = (geometry.headerHeight - headerBorderHeight) / headerScale;
   ctx.save();
-  ctx.scale(1, geometry.headerHeight / paintHeight);
+  ctx.scale(1, headerScale);
   if (recipe) {
-    const subtitleTop = (recipeSubtitleTop * headerHeight) / geometry.headerHeight;
+    const subtitleTop = recipeSubtitleTop / headerScale;
     ctx.fillStyle = card.headerTop;
     ctx.fillRect(0, 0, cardSize, subtitleTop);
     ctx.fillStyle = card.headerBottom;
     ctx.fillRect(0, subtitleTop, cardSize, headerHeight - subtitleTop);
   } else {
-    const gradient = ctx.createLinearGradient(0, armor ? 0 : 25, 0, watermarkHeight);
+    const gradient = ctx.createLinearGradient(0, 0, 0, watermarkHeight);
     gradient.addColorStop(0, card.headerTop);
-    if (armor) gradient.addColorStop(0.42, `color-mix(in srgb, ${card.headerTop}, ${card.headerBottom})`);
+    gradient.addColorStop(0.42, `color-mix(in oklch, ${card.headerTop}, ${card.headerBottom})`);
     gradient.addColorStop(1, card.headerBottom);
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, cardSize, paintHeight);
+    ctx.fillRect(0, 0, cardSize, headerHeight);
   }
   ctx.save();
   ctx.globalAlpha = headerWatermarkOpacity;
@@ -312,12 +308,11 @@ export function drawHeader(
   ctx.restore();
   if (!recipe) {
     ctx.fillStyle = cardHeaderBorder(card);
-    ctx.fillRect(0, watermarkHeight, cardSize, borderHeight);
+    ctx.fillRect(0, watermarkHeight, cardSize, headerBorderHeight);
   }
 
-  const artwork = ribbonArtwork.get(card.ribbon);
-  const bannerSlot = armorBannerSlot(card.ribbon);
-  const banner = bannerSlot !== undefined && armorBanners ? { image: armorBanners, slot: bannerSlot } : undefined;
+  const artwork = ribbons.get(card.ribbon)?.artwork;
+  const banner = isArmorBanner(artwork) && armorBanners ? { image: armorBanners, slot: artwork[1] } : undefined;
   if (banner || artwork === "portrait") {
     const { left, width, height } = armorPortrait;
     const { x, y } = banner
@@ -351,7 +346,13 @@ export function drawHeader(
     ctx.fillRect(0, geometry.headerHeight - headerBorderHeight, cardSize, headerBorderHeight);
   }
   ctx.fillStyle = "#fff";
+  const margin = typographyValue(card, "bleedMargin");
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(margin, margin, cardSize - 2 * margin, cardSize - 2 * margin);
+  ctx.clip();
   drawHeaderText(ctx, text.subtitle, subtitleOutline);
   drawHeaderText(ctx, text.title, titleOutline);
+  ctx.restore();
   ctx.letterSpacing = "0px";
 }

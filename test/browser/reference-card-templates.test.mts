@@ -216,7 +216,7 @@ await runBrowser(
         && field("Body typeface", "select").value === "Amplitude"
         && field("Subtitle").value === ":require: Paint required"
         && field("Body", "textarea").value === "3x organ\\n5x iron"
-        && field("Body background", "select").value === "beacon-shield"
+        && field("Body background", "select").value === "Beacon Shield"
         && ${fits}`),
       "The crafting recipe template loads editable text and fits the card",
     );
@@ -232,20 +232,20 @@ await runBrowser(
           const select = field("Body background", "select");
           const counts = { Core: 9, EOD1: 12, EOD2: 6, GCE: 7, COD: 4, Vignettes: 3 };
           return Object.entries(counts).every(([label, count]) => select.querySelector('optgroup[label="' + label + '"]').children.length === count)
-            && select.querySelector('optgroup[label="GCE"] option[value="seed-pattern"]')?.text === "Seed Pattern"
+            && select.querySelector('optgroup[label="GCE"] option[value="Seed Pattern"]')?.text === "Seed Pattern"
             && !select.querySelector('option[value="Settlement"], option[value="Catarium"]');
         })()`,
       ),
       "The background picker groups all 41 backgrounds by release and includes Seed Pattern in GCE",
     );
-    await evaluate('setSelect("Body background", "seed-pattern")');
+    await evaluate('setSelect("Body background", "Seed Pattern")');
     await frames();
     const seedPattern = await evaluate<number[]>(artwork);
     assert(
       seedPattern.some((value, index) => index % 4 === 0 && value > 10) && seedPattern.some((value, index) => value !== coreCrest[index]),
       "Seed Pattern paints its own artwork",
     );
-    await evaluate('setSelect("Body background", "screaming-nukealope")');
+    await evaluate('setSelect("Body background", "Screaming Nukealope")');
     await frames();
     const vignetteCrest = await evaluate<number[]>(artwork);
     assert(
@@ -258,7 +258,7 @@ await runBrowser(
       (await evaluate<number[]>(artwork)).every((value, index) => index % 4 === 3 || value === 0),
       "Black is a solid background",
     );
-    await evaluate('setSelect("Body background", "beacon-shield")');
+    await evaluate('setSelect("Body background", "Beacon Shield")');
     await viewport(1280);
     await frames();
     await saveScreenshot("crafting-recipe-desktop.png");
@@ -286,7 +286,7 @@ await runBrowser(
       "The recipe subtitle paints black circles behind both icons and keeps the editable Markdown",
     );
     assert(
-      await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "dragon-slayer.png")'),
+      await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "Require - Dragon Slayer.png")'),
       "The recipe PNG matches the preview including the subtitle badges and the Core 1.5 crest",
     );
     await viewport(1280);
@@ -296,7 +296,7 @@ await runBrowser(
         subtitle: ":lantern: Bone Smith",
         body: "1x bone",
         type: "Generic",
-        background: "beacon-shield",
+        background: "Beacon Shield",
         band: [61, 61, 61],
         border: [43, 43, 43],
       },
@@ -305,7 +305,7 @@ await runBrowser(
         subtitle: ":lantern: Catarium",
         body: "1x eye of cat",
         type: "Generic",
-        background: "white-lion",
+        background: "White Lion",
         band: [61, 61, 61],
         border: [43, 43, 43],
       },
@@ -314,7 +314,7 @@ await runBrowser(
         subtitle: ":require: Oxidation required",
         body: "1x beacon shield\n2x iron\n1x hide",
         type: "Other",
-        background: "beacon-shield",
+        background: "Beacon Shield",
         band: [43, 71, 163],
         border: [34, 57, 136],
       },
@@ -346,7 +346,8 @@ await runBrowser(
             });
             return (rows[0] + rows.at(-1)) / 2 + 127;
           }
-          return Math.abs(inkCenter(90, 35) - 149.5) <= 1.5 && Math.abs(inkCenter(135, 400) - 151.5) <= 1.5;
+          const left = field("Bleed margin (px)").valueAsNumber;
+          return Math.abs(inkCenter(left, 35) - 149.5) <= 1.5 && Math.abs(inkCenter(left + 45, 400) - 151.5) <= 1.5;
         })()`),
         `${example.title} centers the icon and places the subtitle ink two pixels lower`,
       );
@@ -384,7 +385,7 @@ await runBrowser(
       "The Armor Set paints the title over the subtitle with the title on the higher line",
     );
     assert(
-      await evaluate(`ctx.getImageData(668, 207, 1, 1).data[0] < 225
+      await evaluate(`ctx.getImageData(668, 209, 1, 1).data[0] < 225
         && ctx.getImageData(333, 210, 1, 1).data[0] > 240
         && ctx.getImageData(22, 671, 1, 1).data[0] < 225`),
       "The Armor Set filigree reaches both edges of the light background",
@@ -401,7 +402,7 @@ await runBrowser(
       "Clothed & Satiated keeps its dimmed Arms and Legs",
     );
     assert(
-      await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "clothed-satiated.png")'),
+      await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "Armor Set - Clothed & Satiated.png")'),
       "The portrait, texture, shield, and location icons export to PNG",
     );
     await saveScreenshot("clothed-satiated.png");
@@ -413,8 +414,8 @@ await runBrowser(
     await frames();
     assert(
       await evaluate(`ctx.getImageData(336, 485, 1, 1).data.every(channel => channel === 255)
-        && ctx.getImageData(0, 207, 1, 1).data[0] < 245
-        && ctx.getImageData(13, 671, 1, 1).data[0] < 245`),
+        && ctx.getImageData(0, 209, 1, 1).data[0] < 245
+        && ctx.getImageData(22, 671, 1, 1).data[0] < 245`),
       "The white Armor Set texture has a pure white field and filigree at both edges",
     );
     assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The white Armor Set background exports with the card");

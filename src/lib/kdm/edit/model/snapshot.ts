@@ -1,8 +1,9 @@
 import { Schema } from "effect";
 import {
   backgrounds,
-  bodySizeSteps,
-  bodyTextColors,
+  alignmentValues,
+  bodySizeOptions,
+  textColorValues,
   bodyTypefaces,
   cardLayouts,
   cardTextLimits,
@@ -10,7 +11,7 @@ import {
   headerWatermarks,
   ribbonOptions,
   type Card,
-} from "./card-model";
+} from "./card";
 import { templateIds, type TemplateId } from "./templates";
 
 const optionalNumber = Schema.optional(Schema.Finite);
@@ -28,13 +29,13 @@ const CardFields = Schema.Struct({
   headerBottom: color,
   headerBorder: Schema.optional(color),
   headerWatermarks: Schema.Array(Schema.Literals(headerWatermarks)),
-  ribbon: Schema.Literals(ribbonOptions.map(({ value }) => value)),
+  ribbon: Schema.Literals(ribbonOptions),
   bodyColor: color,
-  bodyTextColor: Schema.Literals(Object.keys(bodyTextColors) as Card["bodyTextColor"][]),
+  bodyTextColor: Schema.Literals(textColorValues),
   invertBody: Schema.optional(Schema.Boolean),
   typeface: Schema.Literals(bodyTypefaces),
-  bodySizeStep: Schema.Literals([...bodySizeSteps.map(({ label }) => label), "Autofit", "Custom"]),
-  alignment: Schema.Literals(["balanced", "pretty", "center", "left"]),
+  bodySizeStep: Schema.Literals(bodySizeOptions),
+  alignment: Schema.Literals(alignmentValues),
   edgeRules: Schema.Boolean,
   textOutline: Schema.Boolean,
   reserveFooterSpace: Schema.optional(Schema.Boolean),
@@ -45,6 +46,7 @@ const CardFields = Schema.Struct({
   letterSpacing: optionalNumber,
   paragraphGap: optionalNumber,
   fittedParagraphGap: optionalNumber,
+  bleedMargin: optionalNumber,
 });
 
 export const ImportableCardFields = Schema.Struct({

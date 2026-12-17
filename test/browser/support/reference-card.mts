@@ -73,7 +73,9 @@ export const canvasSetup = `
     if (y < 209) headerLines.push({ text, x, y, align: this.textAlign });
     else if (this.font.includes("Card Silverado Medium")) {
       const width = Math.min(this.measureText(text).width, args[0] ?? Infinity);
-      footerLines.push({ text, x, y, width, align: this.textAlign });
+      const transform = this.getTransform();
+      const left = this.textAlign === "center" ? x - width / 2 : x;
+      footerLines.push({ text, x: transform.a * left + transform.e, y, width: width * transform.a });
     }
     fillText.call(this, text, x, y, ...args);
   };

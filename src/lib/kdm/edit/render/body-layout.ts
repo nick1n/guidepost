@@ -2,8 +2,8 @@ import { KD_ICONS, type KdIconName } from "#lib/constants.ts";
 import { clamp } from "#lib/helpers.ts";
 import { parseInline, type InlineSegment } from "#lib/inline-markdown.ts";
 import { parseMarkdown } from "#lib/markdown.ts";
-import { bodySizeForPreset, bodySizeSteps, bodyTypography, cardSize, typographyValue, type BodySize, type Card } from "./card-model";
-import { bodyOutlineScale, bodyPadding, cardGeometry, dividerThickness } from "./card-geometry";
+import { bodySizeForPreset, bodySizeSteps, bodyTypography, cardSize, typographyValue, type BodySize, type Card } from "../model/card";
+import { bodyOutlineScale, cardGeometry, dividerThickness } from "./geometry";
 
 export const headingFont = '"Card Silverado Medium", "Times New Roman", serif';
 export const amplitudeFont = '"Card Amplitude", Arial, sans-serif';
@@ -338,6 +338,7 @@ export type BodyLayoutOptions = BodySize &
     | "typeface"
     | "alignment"
     | "textOutline"
+    | "bleedMargin"
     | "bodyOffset"
     | "horizontalOffset"
     | "letterSpacing"
@@ -364,12 +365,12 @@ function bodyOutlineSpacing({ textOutline, layout, bodySizeStep }: BodyLayoutOpt
 
 function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
   const { availableHeight, typeface, alignment, bodySizeStep, content } = options;
-  const { leftTextMargin } = cardGeometry(options.layout);
   const blocks = parseMarkdown(content).map<BodyBlock>((block) =>
     block.kind === "rule" ? block : { kind: "paragraph", lines: block.text.split("\n").map(parseInline) },
   );
   const paragraphGap = typographyValue(options, "paragraphGap");
   const horizontalOffset = typographyValue(options, "horizontalOffset");
+  const bodyPadding = typographyValue(options, "bleedMargin");
   const minimumSize = bodyTypography.bodySize.min;
   const baseStyle = {
     alignment,
@@ -380,7 +381,7 @@ function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
   const styleAtSize = (size: number, lineHeight: number, gap: number): BodyStyle => {
     const strokePadding = bodyOutlineSpacing(options, size).wrap;
     const inset = bodyPadding + Math.ceil(size / 8 + strokePadding);
-    const left = Math.max(inset, leftTextMargin + horizontalOffset);
+    const left = Math.max(inset, bodyPadding + horizontalOffset);
     const width = alignment === "left" ? cardSize - inset - left : cardSize - 2 * (inset + Math.abs(horizontalOffset));
     return {
       ...baseStyle,
@@ -493,6 +494,7 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
   const { headerHeight, bodyVerticalPadding } = cardGeometry(options.layout);
   const bodyTop = options.bodyTop ?? headerHeight;
   const horizontalOffset = typographyValue(options, "horizontalOffset");
+  const bodyPadding = typographyValue(options, "bleedMargin");
   const bottom = bodyTop + 2 * bodyVerticalPadding + availableHeight;
   const fitBottom = options.fitBottom ?? bottom;
   const { layout, left: textLeft } = fitBody(ctx, options);

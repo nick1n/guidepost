@@ -5,8 +5,8 @@
   import FilePicker from "#lib/components/ui/FilePicker.svelte";
   import { Effect, Fiber } from "effect";
   import { onMount } from "svelte";
-  import type { CardSnapshot } from "../card-snapshot";
-  import { downloadEditableCard, readEditableCard } from "../editable-card";
+  import type { CardSnapshot } from "../model/snapshot";
+  import { downloadEditableCard, readEditableCard } from "../files/editable-card";
   import type { createEditorStore } from "../state/editor-store.svelte.ts";
 
   interface Props {

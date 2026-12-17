@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
-import { cardFilename } from "./card-model";
-import { downloadCardFile } from "./card-download";
-import { CardSnapshot, ImportableCardFields, SnapshotImage } from "./card-snapshot";
+import { cardFilename } from "../model/card";
+import { downloadCardFile } from "./download";
+import { CardSnapshot, ImportableCardFields, SnapshotImage } from "../model/snapshot";
 
 const EditableCard = Schema.Struct({
   ...CardSnapshot.fields,
@@ -54,5 +54,5 @@ export const readEditableCard = Effect.fn("ReferenceCards.readEditableCard")(fun
 
 export const downloadEditableCard = Effect.fn("ReferenceCards.downloadEditableCard")(function* (snapshot: CardSnapshot) {
   const file = yield* createEditableCard(snapshot);
-  yield* downloadCardFile(file, cardFilename(snapshot.card.title, "json"), "The editable card download could not be started.");
+  yield* downloadCardFile(file, cardFilename(snapshot.card, "json"), "The editable card download could not be started.");
 });

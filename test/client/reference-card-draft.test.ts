@@ -5,7 +5,7 @@ import { Effect } from "effect";
 import { vi } from "vitest";
 import { Database } from "#lib/app/database.ts";
 import { createDraftStore } from "#lib/kdm/edit/state/dexie-draft.ts";
-import { cardFromTemplate } from "#lib/kdm/edit/templates.ts";
+import { cardFromTemplate } from "#lib/kdm/edit/model/templates.ts";
 import { databaseFixture } from "./fixtures/database.ts";
 
 const database = databaseFixture();

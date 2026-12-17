@@ -8,8 +8,8 @@ Guidepost is a personal hub for board game companion tools.
 
 - In **Collection**, look up products, compare editions, and mark what you own or want. See which game contents come with the products you own, and import or export your collection as a spreadsheet.
 - In **Hunt**, draw event cards, choose the artwork, and share a link to a card.
-- **Showdown** is still a work in progress. Try it to track survivor turns during the first story's showdown.
 - In the **Reference card editor**, make your own card and save it as an image.
+- **Showdown** is still a work in progress. Try it to track survivor turns during the first story's showdown.
 
 Guidepost saves your collection and card draft in your browser. Visit the collection once while online to make the catalog available offline. For more tips, see [Using Guidepost](docs/using-guidepost.md).
 

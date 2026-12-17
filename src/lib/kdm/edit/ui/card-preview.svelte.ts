@@ -2,12 +2,12 @@ import type { ActionError, Actions } from "#lib/app/actions.ts";
 import { COPY_SUCCESS_DURATION } from "#lib/constants.ts";
 import { Effect, Fiber } from "effect";
 import { untrack } from "svelte";
-import { armorBannerSlot } from "../armor-banners";
-import { useCardAssets, useOptionalArtwork, type OptionalArtwork } from "../card-assets";
-import { copyCardPng, createCardPng, downloadCardPng } from "../card-download";
-import { cardFilename, hasCardHeader, type Card } from "../card-model";
-import { drawCard } from "../card-renderer";
-import { recipeBackgroundSlot } from "../recipe-backgrounds";
+import { isArmorBanner, ribbons } from "../model/ribbons";
+import { useCardAssets, useOptionalArtwork, type OptionalArtwork } from "../render/assets";
+import { copyCardPng, createCardPng, downloadCardPng } from "../files/download";
+import { cardFilename, hasCardHeader, type Card } from "../model/card";
+import { drawCard } from "../render/renderer";
+import { backgroundByName } from "../model/backgrounds";
 
 type PngDestination = "save" | "copy";
 
@@ -61,10 +61,10 @@ function createOptionalArtwork(actions: Actions, kind: OptionalArtwork, isNeeded
 export function createCardPreview(actions: Actions, getCard: () => Card) {
   let canvas = $state<HTMLCanvasElement>();
   let atlas = $state<ImageBitmap>();
-  const recipes = createOptionalArtwork(actions, "recipes", () => recipeBackgroundSlot(getCard().background) !== undefined);
+  const recipes = createOptionalArtwork(actions, "recipes", () => backgroundByName.get(getCard().background)?.recipeSlot !== undefined);
   const armorBanners = createOptionalArtwork(actions, "armorBanners", () => {
     const card = getCard();
-    return armorBannerSlot(card.ribbon) !== undefined && hasCardHeader(card);
+    return isArmorBanner(ribbons.get(card.ribbon)?.artwork) && hasCardHeader(card);
   });
   const optionalArtwork = [
     {
@@ -152,7 +152,7 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
         ),
       );
     } else {
-      const filename = cardFilename(getCard().title);
+      const filename = cardFilename(getCard(), "png");
       exportImage = png.pipe(Effect.flatMap((blob) => downloadCardPng(blob, filename)));
     }
     exporting = destination;

@@ -1,8 +1,7 @@
-import { cardSize, type Card } from "./card-model";
-import { headerWatermarkDefinitions } from "./header-watermarks";
+import { cardSize, type Card } from "../model/card";
+import { headerWatermarkDefinitions } from "../model/header-watermarks";
 
 export const headerHeight = 209;
-export const armorHeaderHeight = 207;
 export const paperArtworkHeight = cardSize - headerHeight;
 export const baseFooterHeight = 130;
 export const baseFooterTop = cardSize - baseFooterHeight;
@@ -23,21 +22,20 @@ export const armorBonusGeometry = {
   rulesFooterGap: 8,
   footerLiftAtBase: 46,
 };
-export const armorTexture = { top: armorShield.top + armorShield.height, height: cardSize - armorHeaderHeight };
+// The atlas uses the original 207 px Armor Set header to size its texture strips.
+export const armorTexture = { top: armorShield.top + armorShield.height, height: cardSize - 207 };
 export const armorWhiteTextureTop = armorTexture.top + armorTexture.height;
 export const ribbonLeft = 95;
-export const dividerMargin = 72;
 export const dividerThickness = 2;
 export const bodyPadding = 60;
 export const bleedMargin = 60;
 export const bottomBleedStart = cardSize - bleedMargin;
 export const bodyOutlineScale = 0.16;
 
-const referenceGeometry = { headerHeight, leftTextMargin: 68, bodyVerticalPadding: 12 };
-const recipeGeometry = { headerHeight: 177, leftTextMargin: 90, bodyVerticalPadding: 3 };
+const referenceGeometry = { headerHeight, bodyVerticalPadding: 12 };
+const recipeGeometry = { headerHeight: 177, bodyVerticalPadding: 3 };
 const armorGeometry = {
   ...referenceGeometry,
-  headerHeight: armorHeaderHeight,
   bodyVerticalPadding: 2,
 };
 

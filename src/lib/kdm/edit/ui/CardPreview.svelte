@@ -12,9 +12,8 @@
   import Button from "#lib/components/ui/Button.svelte";
   import Markdown from "#lib/components/Markdown.svelte";
   import { on } from "svelte/events";
-  import { bleedMargin } from "../card-geometry";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
-  import { cardSize, type Card } from "../card-model";
+  import { cardSize, typographyValue, type Card } from "../model/card";
   import type { createCardPreview } from "./card-preview.svelte.ts";
 
   interface Props {
@@ -29,7 +28,7 @@
   let { card, preview, backgroundEditor, status, notices, loading }: Props = $props();
 
   const hasCustomImage = $derived(card.background === "Custom" && !!card.backgroundImage);
-  const bleedPercent = `${(bleedMargin / cardSize) * 100}%`;
+  const bleedPercent = $derived(`${(typographyValue(card, "bleedMargin") / cardSize) * 100}%`);
   let showBleed = $state(false);
 </script>
 

@@ -1,13 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { armorBannerLabels } from "#lib/kdm/edit/armor-banners.ts";
-import { bodySizeForPreset, cardHeaderBorder, cardTextLimits, type Card } from "#lib/kdm/edit/card-model.ts";
-import { decodeCardShare, encodeCardShare, encodeCardSharePrefix } from "#lib/kdm/edit/share-link.ts";
-import { cardFromTemplate, initialCard, templateIds } from "#lib/kdm/edit/templates.ts";
+import { ribbonOptionGroups, ribbonOptions, ribbons } from "#lib/kdm/edit/model/ribbons.ts";
+import {
+  applyCardType,
+  backgrounds,
+  bodySizeForPreset,
+  bodySizeSteps,
+  bodyTextColors,
+  bodyTypefaces,
+  bodyTypography,
+  cardHeaderBorder,
+  cardLayouts,
+  cardTextLimits,
+  cardTypes,
+  headerWatermarks,
+  type Card,
+  type CardType,
+} from "#lib/kdm/edit/model/card.ts";
+import { decodeCardShare, encodeCardShare, encodeCardSharePrefix } from "#lib/kdm/edit/share/link.ts";
+import { cardFromTemplate, initialCard, templateIds } from "#lib/kdm/edit/model/templates.ts";
 
 const pack = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const shareDefaultArmorBonus = "+1\n:hit-head: :hit-arms: :hit-body: :hit-waist: :hit-legs:";
+const unreservedPrefix = /^[A-Za-z0-9._~-]+$/;
+
+function expectShareRoundTrip(card: Card) {
+  const prefix = encodeCardSharePrefix(card);
+  expect(prefix).toMatch(unreservedPrefix);
+  const link = encodeCardShare(card);
+  expect(link.split("/")[0]).toBe(prefix);
+  expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + link).hash)).toEqual(card);
+}
 
 describe("card share links", () => {
+  it.each([0, 82])("encodes a %i px bleed margin as a compact numeric option", (bleedMargin) => {
+    const card = { ...cardFromTemplate("b"), bleedMargin };
+    const link = encodeCardShare(card);
+    expect(link.split("/")[0]).toMatch(/^Be[A-Za-z0-9_-]+$/);
+    expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + link).hash)).toEqual(card);
+  });
+
   it("shares the Blank template with a single options character and blank header fields", () => {
     const card = cardFromTemplate("b");
     const encoded = encodeCardShare(card);
@@ -32,13 +63,12 @@ describe("card share links", () => {
     expect(decodeCardShare(encodeCardShare(unchecked))).toEqual(unchecked);
   });
 
-  it("keeps the same template text and prefix length when adding a footer toggle to other edits", () => {
+  it("keeps the same template text when adding a footer toggle to other edits", () => {
     const card = { ...cardFromTemplate("i"), typeface: "Arial", textOutline: false, lineHeight: 39.6 } as const;
     const unchecked = { ...card, reserveFooterSpace: undefined };
     const [prefix, ...text] = encodeCardShare(card).split("/");
     const [uncheckedPrefix, ...uncheckedText] = encodeCardShare(unchecked).split("/");
-    expect(uncheckedPrefix[0]).toBe(prefix[0]);
-    expect(uncheckedPrefix).toHaveLength(prefix.length);
+    expect(uncheckedPrefix).toHaveLength(prefix.length + 1);
     expect(uncheckedText).toEqual(text);
     expect(decodeCardShare(encodeCardShare(unchecked))).toEqual(unchecked);
   });
@@ -48,11 +78,11 @@ describe("card share links", () => {
     expect(encodeCardShare({ ...card, reserveFooterSpace: false })).toBe(encodeCardShare(card));
   });
 
-  // Decode literal v1 links independently of the encoder and current editor presets.
+  // Decode literal links independently of the encoder and current editor presets.
   it.each([
-    ["a_g/", "smog-singers"],
-    ["a_h/", "ancient-butcher"],
-    ["a_o/", "seed-pattern"],
+    ["a_g/", "Smog Singers"],
+    ["a_h/", "Ancient Butcher"],
+    ["a_o/", "Seed Pattern"],
     ["a_p/", "Armor set"],
     ["a_q/", "Armor set (white)"],
   ])("keeps the published background code %s for %s", (link, background) => {
@@ -62,9 +92,9 @@ describe("card share links", () => {
   });
 
   it.each([
-    ["an/", "WL"],
+    ["an/", "White Lion"],
     ["a-Y/", "Red Witches"],
-    ["a-6/", "Knowledge unranked"],
+    ["a-6/", "Knowledge (-)"],
     ["a-7/", "Clothed & Satiated"],
   ])("keeps the published ribbon code %s for %s", (link, ribbon) => {
     const card = decodeCardShare(link);
@@ -73,17 +103,31 @@ describe("card share links", () => {
   });
 
   it("keeps packed colors, watermark bits and extended watermark indices stable", () => {
-    expect(decodeCardShare("a9A9R9i9z(R/Example/ability/")).toMatchObject({
+    expect(decodeCardShare("a9A9R9i9z.TR/Example/ability/")).toMatchObject({
       title: "Example",
       subtitle: "ability",
       headerTop: "#000000",
       headerBottom: "#ffffff",
       headerBorder: "#232323",
       bodyColor: "#b3b3b3",
-      headerWatermarks: ["Ability", "Watcher"],
+      headerWatermarks: ["Swords", "Watcher"],
     });
-    expect(decodeCardShare("a~EEDA/")?.headerWatermarks).toEqual(["Watcher", "Strain", "Ability"]);
+    expect(decodeCardShare("a~EEDA/")?.headerWatermarks).toEqual(["Watcher", "Strain", "Swords"]);
     expect(decodeCardShare("aJ/")).toMatchObject({ bodySizeStep: "Custom", bodySize: 38, lineHeight: 39.6 });
+  });
+
+  it("round-trips an escaped option tag after a checkbox with unchanged text encoding", () => {
+    const card = {
+      ...initialCard,
+      reserveFooterSpace: true,
+      headerWatermarks: ["Watcher"],
+      content: ":activation:~:movement: and :~:text=example",
+    } as const;
+    const link = encodeCardShare(card);
+    const [prefix, , , content] = link.split("/");
+    expect(prefix).toMatch(unreservedPrefix);
+    expect(content).toBe(":activation:%7E:movement:+and+:%7E:text%3Dexample");
+    expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + link).hash)).toEqual(card);
   });
 
   it("keeps published template text and header presets fixed", () => {
@@ -94,20 +138,62 @@ describe("card share links", () => {
       type: "Ability",
       headerTop: "#24acde",
       headerBottom: "#2365b8",
-      headerWatermarks: ["Ability"],
+      headerWatermarks: ["Swords"],
     });
-    const card = decodeCardShare("c@C/+/+/+/");
+    const card = decodeCardShare("CiC/+/+/+/");
     expect(card).toMatchObject({
       title: "Dragon Slayer",
       type: "Fighting Art",
       headerTop: "#f76b5d",
       headerBottom: "#9a302d",
-      headerWatermarks: ["Fighting art"],
+      headerWatermarks: ["Fists"],
     });
     expect(card?.layout).toBeUndefined();
   });
 
-  it("saves at least one options prefix character on average across single and combined editor changes", () => {
+  it.each(Object.entries(bodyTypography))("shares %s at the editor limits and adjacent steps", (field, { min, max, step }) => {
+    for (const value of [min, Number((min + step).toFixed(4)), Number((max - step).toFixed(4)), max]) {
+      const card = { ...initialCard, [field]: value };
+      const prefix = encodeCardSharePrefix(card);
+      expect(prefix).toMatch(unreservedPrefix);
+      expect(prefix).not.toContain("~");
+      expect(decodeCardShare(encodeCardShare(card, prefix))).toEqual(card);
+    }
+  });
+
+  it.each(Object.entries(bodyTypography))("packs small %s changes alongside another option", (field, { step }) => {
+    const origin = initialCard[field as keyof typeof bodyTypography] ?? 0;
+    for (const steps of [-2, -1, 1, 2]) {
+      const card = { ...initialCard, typeface: "Arial", [field]: Number((origin + steps * step).toFixed(4)) } as const;
+      expect(encodeCardSharePrefix(card).length).toBeLessThanOrEqual(4);
+      expectShareRoundTrip(card);
+    }
+  });
+
+  it("preserves imported precision between editor steps", () => {
+    const card = { ...initialCard, lineHeight: 39.85, letterSpacing: -0.9375, bodySize: 30.01234, fittedParagraphGap: 12.345 };
+    expect(encodeCardSharePrefix(card)).toContain("~");
+    expectShareRoundTrip(card);
+  });
+
+  it("shares every editor menu choice with an unreserved options prefix", () => {
+    const choices = {
+      background: backgrounds.filter((value) => value !== "Custom"),
+      ribbon: ribbonOptions,
+      typeface: bodyTypefaces,
+      bodySizeStep: ["Autofit", ...bodySizeSteps.map(({ label }) => label), "Custom"],
+      bodyTextColor: Object.keys(bodyTextColors) as Card["bodyTextColor"][],
+      alignment: ["balanced", "pretty", "center", "left"],
+      layout: [undefined, ...cardLayouts],
+      headerWatermarks: [...headerWatermarks.map((value) => [value]), []],
+    } satisfies Partial<{ [Field in keyof Card]: ReadonlyArray<Card[Field]> }>;
+    for (const [field, values] of Object.entries(choices)) {
+      for (const value of values) expectShareRoundTrip({ ...initialCard, [field]: value });
+    }
+    for (const type of Object.keys(cardTypes) as CardType[]) expectShareRoundTrip(applyCardType({ ...initialCard }, type));
+  });
+
+  it("keeps shares compact across single and combined editor changes", () => {
     const links = templateIds
       .filter((id) => id !== "b" && id !== "m")
       .flatMap((id) => {
@@ -129,28 +215,36 @@ describe("card share links", () => {
           { ribbon: "Red Witches" },
           { bodyOffset: 2 },
           { horizontalOffset: -2 },
-          { letterSpacing: (baseline.letterSpacing ?? 0) + 0.0625 },
-          { paragraphGap: (baseline.paragraphGap ?? 0) + 0.25 },
+          { letterSpacing: (baseline.letterSpacing ?? 0) + bodyTypography.letterSpacing.step },
+          { paragraphGap: (baseline.paragraphGap ?? 0) + bodyTypography.paragraphGap.step },
           { ...customSize, bodySize: size + 2 },
           { ...customSize, bodySize: size - 2 },
-          { ...customSize, lineHeight: lineHeight + 0.25 },
-          { ...customSize, lineHeight: lineHeight - 0.25 },
+          { ...customSize, lineHeight: Number((lineHeight + bodyTypography.lineHeight.step).toFixed(4)) },
+          { ...customSize, lineHeight: Number((lineHeight - bodyTypography.lineHeight.step).toFixed(4)) },
           customHeader,
           { ...customSize, bodySize: size + 2, alignment: "center", textOutline: !baseline.textOutline },
           { ...customHeader, ribbon: "Red Witches", bodyOffset: 2, typeface: "Arial" },
-          { ...customSize, bodySize: size + 1.125, lineHeight: lineHeight + 1.75, bodyOffset: 2, horizontalOffset: -2, letterSpacing: 0 },
+          {
+            ...customSize,
+            bodySize: size + 1.125,
+            lineHeight: Number((lineHeight + 18 * bodyTypography.lineHeight.step).toFixed(4)),
+            bodyOffset: 2,
+            horizontalOffset: -2,
+            letterSpacing: 0,
+          },
         ];
         return edits.map((edit) => {
           const card = { ...baseline, ...edit };
           const link = encodeCardShare(card);
+          expect(link.split("/")[0]).toMatch(unreservedPrefix);
           expect(decodeCardShare(link)).toEqual(card);
           return link;
         });
       });
-    // The previous codec used 1,039 characters over these 190 template and edit combinations.
-    expect(links.reduce((sum, link) => sum + link.split("/")[0].length, 0)).toBeLessThanOrEqual(1039 - links.length);
+    // These 190 edits follow the same step sizes as the editor controls.
+    expect(links.reduce((sum, link) => sum + link.split("/")[0].length, 0)).toBeLessThanOrEqual(520);
     // Include the text segments, where a different template can cost more than it saves in the prefix.
-    expect(links.reduce((sum, link) => sum + link.length, 0)).toBeLessThanOrEqual(2654);
+    expect(links.reduce((sum, link) => sum + link.length, 0)).toBeLessThanOrEqual(2541);
   });
 
   it.each([
@@ -187,6 +281,7 @@ describe("card share links", () => {
     const card = { ...cardFromTemplate(id), title: "A new title", footer: "" };
     const [prefix, , subtitle] = encodeCardShare(card).split("/");
     expect(prefix).toBe(id);
+    expect(prefix).toMatch(unreservedPrefix);
     expect(subtitle).toBe(card.subtitle ? "+" : "");
     expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
   });
@@ -238,7 +333,7 @@ describe("card share links", () => {
     const card = {
       ...cardFromTemplate("m"),
       headerBorder: "#b3b3b3",
-      headerWatermarks: ["Fighting art", "Watcher"],
+      headerWatermarks: ["Fists", "Watcher"],
       armorBonus: "+2\n:hit-body:",
       footer: "When attacked",
     } as const satisfies Card;
@@ -246,7 +341,14 @@ describe("card share links", () => {
   });
 
   it("shares every armor banner by its picker value", () => {
-    for (const ribbon of Object.values(armorBannerLabels)) {
+    const armorOptions = ribbonOptionGroups.find(({ label }) => label === "Armor sets")?.options ?? [];
+    expect(armorOptions).toHaveLength(35);
+    expect(armorOptions).toContain("Clothed & Satiated");
+    expect(ribbons.get("Clothed & Satiated")?.artwork).toBe("portrait");
+
+    for (const ribbon of armorOptions) {
+      if (ribbon === "Clothed & Satiated") continue;
+      expect(ribbons.get(ribbon)?.artwork).toEqual(["armor", expect.any(Number)]);
       const card = { ...cardFromTemplate("m"), armorBonus: shareDefaultArmorBonus, ribbon };
       const link = encodeCardShare(card);
       expect(link.split("/")[0]).toHaveLength(3);
@@ -255,17 +357,20 @@ describe("card share links", () => {
   });
 
   it.each([
-    ["Rolling Armor", "l"],
-    ["Silk Armor (male)", "m"],
-  ] as const)("uses the dedicated banner code for %s", (ribbon, code) => {
-    expect(encodeCardSharePrefix({ ...initialCard, ribbon })).toBe("a)" + code);
-    expect(decodeCardShare("a)" + code + "/")?.ribbon).toBe(ribbon);
+    ["Phoenix Armor (female)", "Z", 25],
+    ["White Lion Armor (male)", "j", 35],
+    ["Rolling Armor", "l", 37],
+    ["Silk Armor (male)", "m", 38],
+  ] as const)("preserves the banner code and artwork slot for %s", (ribbon, code, slot) => {
+    expect(ribbons.get(ribbon)?.artwork).toEqual(["armor", slot]);
+    expect(encodeCardSharePrefix({ ...initialCard, ribbon })).toBe("Ak" + code);
+    expect(decodeCardShare("Ak" + code + "/")?.ribbon).toBe(ribbon);
   });
 
   it("keeps surviving banner share codes and rejects removed codes", () => {
-    expect(decodeCardShare("m)Z/Phoenix")?.ribbon).toBe("Phoenix Armor (female)");
-    expect(decodeCardShare("m)j/White+Lion")?.ribbon).toBe("White Lion Armor (male)");
-    for (const slot of ["D", "E", "F", "G", "k"]) expect(decodeCardShare(`m)${slot}/Removed`)).toBeUndefined();
+    expect(decodeCardShare("MkZ/Phoenix")?.ribbon).toBe("Phoenix Armor (female)");
+    expect(decodeCardShare("Mkj/White+Lion")?.ribbon).toBe("White Lion Armor (male)");
+    for (const slot of ["D", "E", "F", "G", "k"]) expect(decodeCardShare(`Mk${slot}/Removed`)).toBeUndefined();
   });
 
   it("escapes separators, line breaks, Unicode and reserved characters while keeping empty fields", () => {
@@ -359,7 +464,7 @@ describe("card share links", () => {
     { typeface: "Arial" },
     { alignment: "left" },
     { background: "White" },
-    { ribbon: "WL" },
+    { ribbon: "White Lion" },
     { letterSpacing: 0 },
   ] as const)("adds one character for the common option change %j", (override) => {
     const card = { ...initialCard, ...override };
@@ -370,15 +475,15 @@ describe("card share links", () => {
 
   it.each([
     [{ ribbon: "Red Witches" }, 3],
-    [{ background: "frogdog" }, 3],
+    [{ background: "Frogdog" }, 3],
     [{ background: "Armor set (white)" }, 3],
     [{ headerTop: "#123abc" }, 6],
     [{ headerTop: "#000000" }, 3],
     [{ headerWatermarks: ["Watcher"] }, 3],
-    [{ headerWatermarks: ["Ability", "Fighting art", "Impairment", "Strain", "Watcher"] }, 3],
+    [{ headerWatermarks: ["Swords", "Fists", "Shadows", "Strain", "Watcher"] }, 3],
     [{ bodyOffset: 2 }, 2],
     [{ bodyOffset: -120 }, 4],
-    [{ lineHeight: 39.6 }, 6],
+    [{ lineHeight: 39.6 }, 4],
   ] as const)("stores the exact option change %j in a prefix of %i characters", (override, length) => {
     const card = { ...initialCard, ...override };
     const encoded = encodeCardShare(card);
@@ -386,10 +491,111 @@ describe("card share links", () => {
     expect(decodeCardShare(encoded)).toEqual(card);
   });
 
-  it("stores a named header change in two characters", () => {
+  it.each([
+    [{ headerTop: "#ababab" }, 4],
+    [{ headerTop: "#aabbcc" }, 5],
+    [{ headerTop: "#ababab", typeface: "Arial", bodyOffset: 2 }, 6],
+    [{ headerTop: "#aabbcc", alignment: "left", textOutline: !initialCard.textOutline }, 7],
+    [{ bodyOffset: 2, horizontalOffset: -2 }, 2],
+    [{ bodyOffset: 3.25, horizontalOffset: -3.25 }, 4],
+    [{ bodySizeStep: "Custom", bodySize: 39.125, lineHeight: 41.4 }, 4],
+    [{ headerTop: "#121212", headerBottom: "#343434" }, 6],
+    [{ headerTop: "#121212", headerBottom: "#343434", headerBorder: "#565656", bodyColor: "#787878" }, 9],
+    [{ headerTop: "#123abc", headerBottom: "#133bbe" }, 9],
+  ] as const)("compactly shares common edits %j without changing the text", (override, maxLength) => {
+    const baseline = { ...initialCard, title: "Hit / miss + #", content: "First\nSecond" };
+    const card = { ...baseline, ...override };
+    const link = encodeCardShare(card);
+    const [prefix, ...text] = link.split("/");
+    expect(prefix.length).toBeLessThanOrEqual(maxLength);
+    expect(prefix).toMatch(unreservedPrefix);
+    expect(text).toEqual(encodeCardShare(baseline).split("/").slice(1));
+    expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + link).hash)).toEqual(card);
+  });
+
+  it.each(templateIds)("shares center alignment for template %s in at most two prefix characters", (id) => {
+    const baseline = { ...cardFromTemplate(id), title: "Hit / miss + #", content: "First\nSecond" };
+    const card = { ...baseline, alignment: "center" } as const;
+    const link = encodeCardShare(card);
+    const [prefix, ...text] = link.split("/");
+    expect(prefix.length).toBeLessThanOrEqual(2);
+    expect(prefix).toMatch(unreservedPrefix);
+    expect(text).toEqual(encodeCardShare(baseline).split("/").slice(1));
+    expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + link).hash)).toEqual(card);
+  });
+
+  it.each([{ bodyOffset: 2 }, { horizontalOffset: -2 }, { bodyOffset: 2, horizontalOffset: -2 }])(
+    "packs custom typography with offsets %j and preserves escaped text",
+    (offsets) => {
+      const baseline = { ...initialCard, title: "Hit / miss + #", content: "First\nSecond" };
+      for (const letterSpacing of [baseline.letterSpacing, 0]) {
+        const card = {
+          ...baseline,
+          ...offsets,
+          bodySizeStep: "Custom",
+          bodySize: 39.125,
+          lineHeight: 41.4,
+          letterSpacing,
+        } as const;
+        const link = encodeCardShare(card);
+        const [prefix, ...text] = link.split("/");
+        expect(prefix.length).toBeLessThanOrEqual(4);
+        expect(prefix).toMatch(unreservedPrefix);
+        expect(text).toEqual(encodeCardShare(baseline).split("/").slice(1));
+        expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + link).hash)).toEqual(card);
+        expectShareRoundTrip({ ...card, typeface: "Arial", alignment: "center", reserveFooterSpace: true });
+        expectShareRoundTrip({ ...card, bleedMargin: 67 });
+      }
+    },
+  );
+
+  it.each([
+    [{ headerTop: "#123abc", headerBottom: "#123abc", headerBorder: "#123abc", bodyColor: "#123abc" }, 7],
+    [{ headerTop: "#123abc", headerBottom: "#789abc", headerBorder: "#de6789", bodyColor: "#cdef12" }, 18],
+    [{ letterSpacing: -0.95 }, 3],
+    [{ bodySizeStep: "Custom", bodySize: 37.125, lineHeight: 42.125, bodyOffset: 2, horizontalOffset: -2, letterSpacing: 0 }, 16],
+    [{ typeface: "Arial", alignment: "left", bodyTextColor: "dark", bodySizeStep: "Small" }, 3],
+    [{ bodySize: 32.5, bodyOffset: 6, horizontalOffset: -6, paragraphGap: 34 }, 7],
+  ] as const)("compactly shares the edits %j", (override, maxLength) => {
+    const card = { ...initialCard, ...override };
+    const share = encodeCardShare(card);
+    expect(decodeCardShare(new URL("https://example.com/kdm/edit/#" + share).hash)).toEqual(card);
+    expect(share.split("/")[0].length).toBeLessThanOrEqual(maxLength);
+    expect(share.split("/")[0]).toMatch(unreservedPrefix);
+  });
+
+  it("packs three numeric typography deltas together", () => {
+    const card = {
+      ...initialCard,
+      bodyOffset: 2.25,
+      horizontalOffset: -2.25,
+      paragraphGap: (initialCard.paragraphGap ?? 0) + bodyTypography.paragraphGap.step,
+    };
+    const share = encodeCardShare(card);
+    expect(decodeCardShare(share)).toEqual(card);
+    expect(share.split("/")[0].length).toBeLessThanOrEqual(6);
+  });
+
+  it.each(templateIds)("shares an outline toggle for template %s in one prefix character", (id) => {
+    const baseline = cardFromTemplate(id);
+    const card = { ...baseline, textOutline: !baseline.textOutline };
+    const link = encodeCardShare(card);
+    expect(link.split("/")[0]).toHaveLength(1);
+    expect(decodeCardShare(link)).toEqual(card);
+  });
+
+  it.each(templateIds)("shares an edge rules toggle for template %s in one prefix character", (id) => {
+    const baseline = cardFromTemplate(id);
+    const card = { ...baseline, edgeRules: !baseline.edgeRules };
+    const link = encodeCardShare(card);
+    expect(link.split("/")[0]).toHaveLength(1);
+    expect(decodeCardShare(link)).toEqual(card);
+  });
+
+  it("stores a named header change in a three-character prefix", () => {
     const card = { ...initialCard, type: "Disorder", headerTop: "#272727", headerBottom: "#2c2e3b", headerWatermarks: [] } as const;
     const encoded = encodeCardShare(card);
-    expect(encoded.split("/")[0]).toBe("a@B");
+    expect(encoded.split("/")[0]).toBe("AiB");
     expect(decodeCardShare(encoded)).toEqual(card);
   });
 
@@ -408,8 +614,8 @@ describe("card share links", () => {
   });
 
   it("preserves the order and multiplicity of watermarks from imported cards", () => {
-    const card = { ...initialCard, headerWatermarks: ["Strain", "Ability", "Strain"] } as const;
-    expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
+    const card = { ...initialCard, headerWatermarks: ["Strain", "Swords", "Strain"] } as const;
+    expectShareRoundTrip(card);
   });
 
   it("uses one extra character to toggle booleans", () => {
@@ -453,6 +659,11 @@ describe("card share links", () => {
     expect(decodeCardShare(encodeCardShare(card))).toEqual(initialCard);
   });
 
+  it.each(["a@B/", "m)Z/Phoenix", "a9A9R9i9z(R/Example/ability/", "a[yk/", "a]aZ/", "$/"])(
+    "rejects a literal reserved character in the options prefix %s",
+    (link) => expect(decodeCardShare(link)).toBeUndefined(),
+  );
+
   it("rejects malformed, unknown, and invalid values", () => {
     for (const hash of [
       "",
@@ -464,11 +675,34 @@ describe("card share links", () => {
       "a~Z1/a/b/c/d/",
       "a~Nnan/a/b/c/d/",
       "a@_/a/b/c/d/",
+      "Ai_/a/b/c/d/",
+      "aA./",
+      "aA._/",
       "a9/a/b/c/d/",
       "a9P/",
-      "a!Ejq/a/b/c/d/",
-      "a;___/a/b/c/d/",
-      "aA!/a/b/c/d/",
+      "a3AAAAAAAAAAAAAAA/",
+      "a3AAAAAAAAAAAAAAA.A/",
+      "a4/",
+      "a4_/",
+      "a5/",
+      "A6/",
+      "A6A/",
+      "a8_/",
+      "a[/",
+      "a[A/",
+      "Ag/",
+      "AgA/",
+      "a]/",
+      "a]A/",
+      "Ah/",
+      "AhA/",
+      "a|B/",
+      "AfB/",
+      "a'PAA/",
+      "ATPAA/",
+      "AQEjq/a/b/c/d/",
+      "AZ___/a/b/c/d/",
+      "aA.A/a/b/c/d/",
       "B/",
       "BA/",
       "BQ/",
@@ -476,11 +710,11 @@ describe("card share links", () => {
       "a//",
       "h/Clothed+%26+Satiated/Hybrid+Armor+Set/",
       "m/Clothed+%26+Satiated/Hybrid+Armor+Set/~%2B1/",
-      "a(_/a/b/c/d",
+      "Aj_/a/b/c/d",
       "a/a/%F0/c/d/",
       "a/a/%u0000/c/d/",
-      "a~E!" + pack("text in options") + "/a/b/c/d/",
-      "a~F!" + pack("Custom") + "/a/b/c/d/",
+      "a~E.A" + pack("text in options") + "/a/b/c/d/",
+      "a~F.A" + pack("Custom") + "/a/b/c/d/",
     ]) {
       expect(decodeCardShare(hash), hash).toBeUndefined();
     }

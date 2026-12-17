@@ -177,7 +177,7 @@ await runBrowser(
     assert(cardTypes.includes("Armor Set"), "Armor Set appears under Standard cards");
     const typesWithStandardHeaders = cardTypes.filter((type) => type !== "Armor Set");
     for (const [ribbon, alignment, titleX, subtitleX] of [
-      ["Watcher", "balanced", 181, 182],
+      ["The Watcher", "balanced", 181, 182],
       ["None", "balanced", 336, 336],
       ["None", "left", 68, 68],
     ] as const) {

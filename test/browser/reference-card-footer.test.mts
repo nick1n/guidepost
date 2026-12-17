@@ -47,13 +47,16 @@ await runBrowser(
       `Hiding the outer dividers changes only two thin bands (rows: ${changedRows.join(", ")})`,
     );
     // Use text that renders in one call per line for the wrapping checks.
+    await evaluate(
+      'window.footerMargin = field("Bleed margin (px)").valueAsNumber; window.footerWidth = cardCanvas.width - 2 * footerMargin',
+    );
     const shortFooter = "After the attack";
     await evaluate(`setFooter(${JSON.stringify(shortFooter)})`);
     assert(
       await evaluate("footerTop() === 542 && footerLines.length === 1 && footerLines[0].y === 583"),
       "A short footer keeps its panel height and expected text baseline",
     );
-    const longFooter = "After the last fighter finishes their attack, move one space and recover a token.";
+    const longFooter = "After the last fighter finishes their attack,\nmove one space and recover a token.";
     const exportPending = await evaluate(`
       window.shortPreview = cardPixels();
       window.shortExport = saveCardPng();
@@ -68,9 +71,9 @@ await runBrowser(
     await frames();
     await saveScreenshot("mobile.png");
     assert(
-      await evaluate(`footerLines.length > 1 && footerLines.map(line => line.text).join(" ") === ${JSON.stringify(longFooter)}
-        && footerLines.every(line => line.x === 336 && line.width <= 528)`),
-      "A long footer wraps at word boundaries within the card margins",
+      await evaluate(`footerLines.map(line => line.text).join("\\n") === ${JSON.stringify(longFooter)}
+        && footerLines.every(line => line.width <= footerWidth + 0.01 && Math.abs(line.x + line.width / 2 - 336) < 0.01)`),
+      "A long footer fits each explicit line within the card margins",
     );
     assert(
       await evaluate("footerTop() < 542 && footerLines[0].y > footerTop() && footerLines.at(-1).y === 583"),
@@ -81,11 +84,11 @@ await runBrowser(
       "The expanded footer retains the original bottom edge of the artwork",
     );
     assert(
-      await evaluate('pngMatchesPreview(shortExport, shortPreview, "analyze.png")'),
+      await evaluate('pngMatchesPreview(shortExport, shortPreview, "Ability - Analyze.png")'),
       "A pending PNG export preserves the filename and preview pixels at the time Save was clicked",
     );
     assert(
-      await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "updated-title.png")'),
+      await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "Ability - Updated title.png")'),
       "The next 672 px PNG uses the updated title and matches the edited preview",
     );
     const pngError = 'document.querySelector(".status").textContent.includes("The PNG could not be created.")';
@@ -102,7 +105,10 @@ await runBrowser(
     assert(await evaluate(pngError), "A PNG export failure remains visible when the card was edited during export");
     await evaluate('setValue(field("Title"), "Retried PNG"); delete cardCanvas.toBlob');
     assert(await evaluate(pngError), "Editing the preview keeps a failed PNG export visible");
-    assert(await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "retried-png.png")'), "Retrying Save PNG uses the new preview");
+    assert(
+      await evaluate('pngMatchesPreview(saveCardPng(), cardPixels(), "Ability - Retried PNG.png")'),
+      "Retrying Save PNG uses the new preview",
+    );
     assert(await evaluate(`!(${pngError})`), "Retrying Save PNG clears its old error");
     await evaluate(`
       setFooter(${JSON.stringify(shortFooter)});
@@ -124,27 +130,24 @@ await runBrowser(
     }
     await evaluate('field("Invert body").click()');
     await evaluate(`setFooter(${JSON.stringify(longFooter)})`);
-    await evaluate('window.balancedFirstWidth = footerLines[0].width; setSelect("Text alignment", "center")');
-    assert(
-      await evaluate('footerLines[0].width > balancedFirstWidth && footerLines.every(line => line.align === "center")'),
-      "Centered fits more words in the first line than Balanced for uneven wraps",
-    );
-    await evaluate('window.centeredLastWidth = footerLines.at(-1).width; setSelect("Text alignment", "pretty")');
-    assert(
-      await evaluate(
-        'footerLines.at(-1).width > centeredLastWidth && footerLines.every(line => line.align === "center" && line.width <= 528)',
-      ),
-      "Pretty gives the short final footer line more room",
-    );
+    for (const alignment of ["balanced", "center", "pretty"]) {
+      await evaluate(`setSelect("Text alignment", ${JSON.stringify(alignment)})`);
+      assert(
+        await evaluate("footerLines.length === 2 && footerLines.every(line => Math.abs(line.x + line.width / 2 - 336) < 0.01)"),
+        `The ${alignment} alignment centers both footer lines`,
+      );
+    }
     await evaluate('setSelect("Text alignment", "left")');
     assert(
-      await evaluate('footerLines.length > 1 && footerLines.every(line => line.align === "left" && line.x === 72)'),
-      "Left aligns both wrapped footer lines to the same inset",
+      await evaluate("footerLines.length === 2 && footerLines.every(line => line.x === footerMargin)"),
+      "Left aligns both footer lines to the same inset",
     );
     await evaluate(`setFooter("W".repeat(90))`);
     assert(
-      await evaluate(`footerLines.map(line => line.text).join("") === "W".repeat(90) && footerLines.every(line => line.width <= 528)`),
-      "An unbroken footer also wraps within the card margins",
+      await evaluate(
+        `footerLines.length === 1 && footerLines[0].text === "W".repeat(90) && Math.abs(footerLines[0].width - footerWidth) < 0.01`,
+      ),
+      "An unbroken footer scales to the available width on one line",
     );
     await evaluate(`setFooter("Monster's attack. Lion's instinct.")`);
     assert(
@@ -180,7 +183,7 @@ await runBrowser(
       window.cardTextRuns = [];
       const paint = ctx.fillText;
       ctx.fillText = function(text, x, y, ...rest) {
-        cardTextRuns.push({ text, y, font: this.font });
+        cardTextRuns.push({ text, y, font: this.font, width: this.measureText(text).width * this.getTransform().a });
         return paint.call(this, text, x, y, ...rest);
       };
       setValue(field("Title"), ":craft: **Updated title**");
@@ -214,6 +217,7 @@ await runBrowser(
     await frames();
     await evaluate(`
       window.recipeBody = ctx.getImageData(0, 599, 672, 73).data;
+      window.recipeInset = ctx.getImageData(612, 517, 60, 82).data;
       setFooter(":craft: 1");
     `);
     await frames();
@@ -224,8 +228,8 @@ await runBrowser(
           return red > 180 && green > 150 && blue < 90;
         };
         const hasInk = (x, width) => ctx.getImageData(x, 563, width, 26).data.some((red, i) => i % 4 === 0 && red < 115);
-        return gold(671, 554) && gold(671, 598) && gold(532, 576)
-          && !gold(532, 554) && !gold(531, 576) && !gold(671, 599)
+        return gold(611, 554) && gold(611, 598) && gold(532, 576)
+          && !gold(532, 554) && !gold(531, 576) && !gold(611, 599)
           && hasInk(554, 24) && hasInk(587, 14);
       })()`),
       "A crafting footer draws the gold right-edge banner with the craft icon and number",
@@ -256,7 +260,7 @@ await runBrowser(
         const first = cardTextRuns.find(run => run.text === "First line");
         const second = cardTextRuns.find(run => run.text === "Second longer line");
         const rightPadding = ctx.getImageData(612, 517, 60, 82).data;
-        return second?.y > first?.y && rightPadding.every((value, i) => value === [210, 181, 43, 255][i % 4]);
+        return second?.y > first?.y && rightPadding.every((value, i) => value === recipeInset[i]);
       })()`),
       "Recipe footer line breaks grow the banner upward and leave a 60 px right inset",
     );
@@ -265,10 +269,10 @@ await runBrowser(
     assert(
       await evaluate(`(() => {
         const lines = cardTextRuns.filter(run => /^W+$/.test(run.text));
-        return new Set(lines.map(({ y }) => y)).size > 1 && lines.map(({ text }) => text).join("") === "W".repeat(60);
+        return lines.length === 1 && lines[0].text === "W".repeat(60) && lines[0].width <= footerWidth + 0.01;
       })()`),
-      "An unbroken recipe footer wraps without dropping text",
+      "An unbroken recipe footer scales without dropping text",
     );
-    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "PNG export includes the wrapped recipe footer");
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "PNG export includes the scaled recipe footer");
   },
 );

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import Header from "#lib/app/Header.svelte";
   import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
-  import { decodeCardShare } from "#lib/kdm/edit/share-link.ts";
+  import { decodeCardShare } from "#lib/kdm/edit/share/link.ts";
   import CardEditor from "#lib/kdm/edit/ui/CardEditor.svelte";
 
   const title = "Reference Editor";

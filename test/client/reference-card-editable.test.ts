@@ -1,9 +1,9 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { cardTextLimits } from "#lib/kdm/edit/card-model.ts";
-import { captureCardSnapshot, restoreCardSnapshot } from "#lib/kdm/edit/card-snapshot.ts";
-import { createEditableCard, readEditableCard } from "#lib/kdm/edit/editable-card.ts";
-import { cardFromTemplate, initialCard } from "#lib/kdm/edit/templates.ts";
+import { cardTextLimits } from "#lib/kdm/edit/model/card.ts";
+import { captureCardSnapshot, restoreCardSnapshot } from "#lib/kdm/edit/model/snapshot.ts";
+import { createEditableCard, readEditableCard } from "#lib/kdm/edit/files/editable-card.ts";
+import { cardFromTemplate, initialCard } from "#lib/kdm/edit/model/templates.ts";
 
 it.effect("round-trips an editable snapshot with the original background bytes and template baseline", () =>
   Effect.gen(function* () {
@@ -60,7 +60,7 @@ it.effect("preserves the recipe layout and built-in artwork through editable exp
     const restored = restoreCardSnapshot(yield* readEditableCard(file));
 
     expect(restored.template).toBe("c");
-    expect(restored.card).toMatchObject({ title: "My recipe", layout: "crafting-recipe", background: "beacon-shield" });
+    expect(restored.card).toMatchObject({ title: "My recipe", layout: "crafting-recipe", background: "Beacon Shield" });
     expect(restored.baseline).toEqual(recipe);
   }),
 );

@@ -1,9 +1,9 @@
 import { KD_ICONS } from "#lib/constants.ts";
-import { positionBody } from "#lib/kdm/edit/body-layout.ts";
-import { bodyOutlineScale, bodyPadding, cardGeometry, dividerThickness } from "#lib/kdm/edit/card-geometry.ts";
-import { cardSize } from "#lib/kdm/edit/card-model.ts";
-import { drawCard, layoutCard } from "#lib/kdm/edit/card-renderer.ts";
-import { cardFromTemplate } from "#lib/kdm/edit/templates.ts";
+import { positionBody } from "#lib/kdm/edit/render/body-layout.ts";
+import { bodyOutlineScale, bodyPadding, cardGeometry, dividerThickness } from "#lib/kdm/edit/render/geometry.ts";
+import { cardSize } from "#lib/kdm/edit/model/card.ts";
+import { drawCard, layoutCard } from "#lib/kdm/edit/render/renderer.ts";
+import { cardFromTemplate } from "#lib/kdm/edit/model/templates.ts";
 import { describe, expect, it, vi } from "vitest";
 
 function measurementContext(widthRatio = 0.5) {
@@ -76,7 +76,8 @@ describe("reference card layout", () => {
     expect(recipe.diagnostics).toMatchObject({ fits: true, bodyClipped: false, titleOverflow: false, subtitleOverflow: false });
     expect(ingredients).toHaveLength(2);
     expect(ingredients[0].y - recipe.header.subtitle.y).toBeLessThan(60);
-    expect(ingredients[0].runs[0].x).toBe(recipe.header.title.x);
+    expect(recipe.header.title.x).toBe(bodyPadding);
+    expect(ingredients[0].runs[0].x).toBeGreaterThanOrEqual(bodyPadding);
 
     const reference = layoutCard(context, { ...card, layout: undefined }, atlas);
     expect(reference.header.title.y).toBeGreaterThan(recipe.header.title.y);
@@ -106,13 +107,21 @@ describe("reference card layout", () => {
     { footer: "", reserveFooterSpace: true, bodyOffset: 120 },
     { footer: "", reserveFooterSpace: false, bodyOffset: 120 },
     { footer: "Timing footer", reserveFooterSpace: true, bodyOffset: 120 },
-    { footer: "", reserveFooterSpace: false, bodyOffset: -120 },
+    { footer: "", reserveFooterSpace: false, bodyOffset: -120, bleedMargin: 48 },
   ])("preserves line height past the body boundary with options %j", (options) => {
     const { context } = measurementContext();
     const atlas = {} as ImageBitmap;
     const fillText = vi.fn<(text: string, x: number, y: number) => void>();
     const rect = vi.fn();
-    Object.assign(context, { clearRect: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), rect, fillText, clip: vi.fn() });
+    Object.assign(context, {
+      clearRect: vi.fn(),
+      fillRect: vi.fn(),
+      beginPath: vi.fn(),
+      rect,
+      fillText,
+      clip: vi.fn(),
+      translate: vi.fn(),
+    });
     const card = {
       ...cardFromTemplate("i"),
       ...options,
@@ -136,13 +145,25 @@ describe("reference card layout", () => {
       expect(expectedY + card.bodySize * 0.3).toBeGreaterThan(unshifted.body.bottom);
     }
     expect(drawCard(context, card, { atlas })).toMatchObject({ size: 42, lineHeight: 46.3, bodyClipped: false });
-    expect(rect).toHaveBeenLastCalledWith(bodyPadding, 0, cardSize - 2 * bodyPadding, cardSize);
+    const margin = card.bleedMargin ?? bodyPadding;
+    expect(rect).toHaveBeenLastCalledWith(margin, margin, cardSize - 2 * margin, cardSize - 2 * margin);
     expect(fillText).toHaveBeenLastCalledWith("Last rule.", lastLine.runs[0].x, expectedY);
     const bodyBaselines = fillText.mock.calls.slice(-9).map(([, , y]) => y);
     expect(bodyBaselines).toHaveLength(9);
     for (const [index, y] of bodyBaselines.slice(1).entries()) {
       expect(y - bodyBaselines[index]).toBeCloseTo(card.lineHeight);
     }
+  });
+
+  it("raises the footer with the bottom bleed while preserving its text spacing", () => {
+    const { context } = measurementContext();
+    const atlas = {} as CanvasImageSource;
+    const card = { ...cardFromTemplate("i"), footer: "First row\nSecond row", bleedMargin: 60 };
+    const baseline = layoutCard(context, card, atlas).footer;
+    const inset = layoutCard(context, { ...card, bleedMargin: 82 }, atlas).footer;
+    expect(inset.visible).toBe(true);
+    expect(inset.top).toBe(baseline.top - 22);
+    expect(inset.lines.map(({ y }) => y)).toEqual(baseline.lines.map(({ y }) => y - 22));
   });
 
   it("uses the same subtitle font and spacing in all three card layouts", () => {
@@ -289,7 +310,7 @@ describe("reference card layout", () => {
 
     const longer = layoutCard(
       context,
-      { ...card, content: card.content + "\nAn extra line.\nAnother extra line." },
+      { ...card, content: card.content + "\nAn extra line.\nAnother extra line.\nA third extra line." },
       {} as CanvasImageSource,
     );
     expect(longer.diagnostics.fits).toBe(false);

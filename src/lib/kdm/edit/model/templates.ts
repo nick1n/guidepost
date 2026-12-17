@@ -1,12 +1,4 @@
-import {
-  cardDefaults,
-  cardHeaderPreset,
-  cardHeaderPresetFields,
-  cardTypes,
-  customCardType,
-  isCustomCardType,
-  type Card,
-} from "./card-model";
+import { cardDefaults, cardHeaderPreset, cardHeaderPresetFields, cardTypes, customCardType, isCustomCardType, type Card } from "./card";
 
 type CardTemplate = Partial<Card> &
   Pick<Card, "type" | "title" | "content"> & {
