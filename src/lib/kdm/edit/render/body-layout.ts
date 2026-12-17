@@ -3,7 +3,7 @@ import { clamp } from "#lib/helpers.ts";
 import { parseInline, type InlineSegment } from "#lib/inline-markdown.ts";
 import { parseMarkdown } from "#lib/markdown.ts";
 import { bodySizeForPreset, bodySizeSteps, bodyTypography, cardSize, typographyValue, type BodySize, type Card } from "../model/card";
-import { bodyOutlineScale, cardGeometry, dividerThickness } from "./geometry";
+import { bodyOutlineScale, cardGeometry, dividerThickness, horizontalTextMargin } from "./geometry";
 
 export const headingFont = '"Card Silverado Medium", "Times New Roman", serif';
 export const amplitudeFont = '"Card Amplitude", Arial, sans-serif';
@@ -355,10 +355,9 @@ function bodyOutlineSpacing({ textOutline, layout, bodySizeStep }: BodyLayoutOpt
   const armorSet = layout === "armor-set";
   const flexibleSize = bodySizeStep === "Autofit" || bodySizeStep === "Custom";
   const stroke = (size * bodyOutlineScale) / 2;
-  const clearance = textOutline || armorSet || flexibleSize ? stroke : 0;
   return {
-    wrap: armorSet || !flexibleSize ? clearance : 0,
-    clearance,
+    wrap: armorSet || !flexibleSize ? stroke : 0,
+    clearance: stroke,
     paint: textOutline ? stroke : 0,
   };
 }
@@ -370,7 +369,7 @@ function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
   );
   const paragraphGap = typographyValue(options, "paragraphGap");
   const horizontalOffset = typographyValue(options, "horizontalOffset");
-  const bodyPadding = typographyValue(options, "bleedMargin");
+  const bodyPadding = horizontalTextMargin(options);
   const minimumSize = bodyTypography.bodySize.min;
   const baseStyle = {
     alignment,
@@ -494,7 +493,7 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
   const { headerHeight, bodyVerticalPadding } = cardGeometry(options.layout);
   const bodyTop = options.bodyTop ?? headerHeight;
   const horizontalOffset = typographyValue(options, "horizontalOffset");
-  const bodyPadding = typographyValue(options, "bleedMargin");
+  const bodyPadding = horizontalTextMargin(options);
   const bottom = bodyTop + 2 * bodyVerticalPadding + availableHeight;
   const fitBottom = options.fitBottom ?? bottom;
   const { layout, left: textLeft } = fitBody(ctx, options);

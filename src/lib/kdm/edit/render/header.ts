@@ -4,7 +4,16 @@ import type { CardArtwork } from "./assets";
 import { cardHeaderBorder, cardSize, typographyValue, type Card } from "../model/card";
 import { isArmorBanner, portraitSlot, ribbons } from "../model/ribbons";
 import { watermarkSourceHeight, watermarkTop } from "../model/header-watermarks";
-import { armorPortrait, cardGeometry, headerHeight, ribbonHeight, ribbonLeft, ribbonPosition, ribbonWidth } from "./geometry";
+import {
+  armorPortrait,
+  cardGeometry,
+  headerHeight,
+  horizontalTextMargin,
+  ribbonHeight,
+  ribbonLeft,
+  ribbonPosition,
+  ribbonWidth,
+} from "./geometry";
 import { drawInlineIconLabel, formatInlineRun, headingFont, setFont, withTypographicQuotes, type Run } from "./body-layout";
 
 const recipeSubtitleTop = 127;
@@ -154,7 +163,7 @@ function measureBadge(ctx: CanvasRenderingContext2D, run: Run, radius: number, c
 
 export function layoutHeader(ctx: CanvasRenderingContext2D, card: Card) {
   const geometry = cardGeometry(card.layout);
-  const bodyPadding = typographyValue(card, "bleedMargin");
+  const bodyPadding = horizontalTextMargin(card);
   const hasRibbon = card.ribbon !== "None";
   const centered = !hasRibbon && card.alignment !== "left";
   const x = centered ? cardSize / 2 : hasRibbon ? Math.max(181, bodyPadding) : bodyPadding;
@@ -164,7 +173,7 @@ export function layoutHeader(ctx: CanvasRenderingContext2D, card: Card) {
     return { runs, width, x: left, y, maxWidth, align: centered ? "center" : "left", overflow: width > maxWidth };
   };
   const recipe = card.layout === "crafting-recipe";
-  const size = 24;
+  const size = recipe ? 32 : 24;
   const typeface = "Amplitude";
   const spacing = -1;
   const iconSize = recipe ? 30 : size;
@@ -204,14 +213,14 @@ export function layoutHeader(ctx: CanvasRenderingContext2D, card: Card) {
     return { ...run, width: metrics.width };
   });
   ctx.restore();
-  const subtitleY = recipe ? badgeCenter + (Number.isFinite(textAscent) ? (textAscent - textDescent) / 2 : capCenter) + 2 : 171;
+  const subtitleY = recipe ? badgeCenter + (Number.isFinite(textAscent) ? (textAscent - textDescent) / 2 : capCenter) : 171;
   return {
     title: line(title, x, titleY),
     subtitle: line(subtitle, x + (!recipe && hasRibbon ? 1 : 0), subtitleY),
   };
 }
 
-function drawHeaderText(ctx: CanvasRenderingContext2D, line: HeaderTextLine, outline: typeof titleOutline) {
+function drawHeaderText(ctx: CanvasRenderingContext2D, line: HeaderTextLine, outline?: typeof titleOutline) {
   const { runs, x, y, width, maxWidth, align } = line;
   if (!runs.length) return;
   const positioned = runs.length > 1 || !!runs[0].badge;
@@ -249,16 +258,18 @@ function drawHeaderText(ctx: CanvasRenderingContext2D, line: HeaderTextLine, out
       left += run.width;
     }
   };
-  ctx.save();
-  ctx.strokeStyle = outline.stroke;
-  ctx.lineWidth = outline.width;
-  ctx.lineJoin = "round";
-  ctx.shadowColor = outline.shadow;
-  ctx.shadowBlur = outline.blur;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = outline.offset;
-  paint(ctx.strokeText);
-  ctx.restore();
+  if (outline) {
+    ctx.save();
+    ctx.strokeStyle = outline.stroke;
+    ctx.lineWidth = outline.width;
+    ctx.lineJoin = "round";
+    ctx.shadowColor = outline.shadow;
+    ctx.shadowBlur = outline.blur;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = outline.offset;
+    paint(ctx.strokeText);
+    ctx.restore();
+  }
   paint(ctx.fillText);
   ctx.restore();
 }
@@ -335,9 +346,10 @@ export function drawHeader(
   const margin = typographyValue(card, "bleedMargin");
   ctx.save();
   ctx.beginPath();
-  ctx.rect(margin, margin, cardSize - 2 * margin, cardSize - 2 * margin);
+  const horizontalMargin = horizontalTextMargin(card);
+  ctx.rect(horizontalMargin, margin, cardSize - 2 * horizontalMargin, cardSize - 2 * margin);
   ctx.clip();
-  drawHeaderText(ctx, text.subtitle, subtitleOutline);
+  drawHeaderText(ctx, text.subtitle, recipe && !card.textOutline ? undefined : subtitleOutline);
   drawHeaderText(ctx, text.title, titleOutline);
   ctx.restore();
   ctx.letterSpacing = "0px";

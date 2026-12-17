@@ -65,7 +65,7 @@ const cardTemplates = {
     label: "Crafting recipe (Dragon Slayer)",
     type: "Require",
     title: "Dragon Slayer",
-    subtitle: ":require: Paint required",
+    subtitle: ":require:  Paint required",
     content: "3x organ\n5x iron",
     bodyColor: "#000000",
     alignment: "left",

@@ -14,6 +14,7 @@ import {
   cardGeometry,
   dividerThickness,
   footerLineHeight,
+  horizontalTextMargin,
   paperArtworkHeight,
 } from "./geometry";
 import {
@@ -175,10 +176,8 @@ function drawBody(ctx: CanvasRenderingContext2D, card: Card, body: ReturnType<ty
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.beginPath();
-  const margin = typographyValue(card, "bleedMargin");
-  ctx.rect(margin, margin, cardSize - 2 * margin, cardSize - 2 * margin);
-  ctx.clip();
+  const margin = horizontalTextMargin(card);
+  clipToCardContent(ctx, typographyValue(card, "bleedMargin"), margin);
   ctx.strokeStyle = lightText ? "#000e" : "#fffe";
   ctx.lineWidth = body.diagnostics.size * bodyOutlineScale;
   ctx.lineJoin = "round";
@@ -364,9 +363,9 @@ function drawFooterLine(ctx: CanvasRenderingContext2D, { runs, x, y }: { runs: R
   ctx.restore();
 }
 
-function clipToCardContent(ctx: CanvasRenderingContext2D, margin: number) {
+function clipToCardContent(ctx: CanvasRenderingContext2D, margin: number, horizontalMargin = margin) {
   ctx.beginPath();
-  ctx.rect(margin, margin, cardSize - 2 * margin, cardSize - 2 * margin);
+  ctx.rect(horizontalMargin, margin, cardSize - 2 * horizontalMargin, cardSize - 2 * margin);
   ctx.clip();
 }
 
@@ -401,10 +400,10 @@ function drawRecipeFooter(
   ctx: CanvasRenderingContext2D,
   { top, height, lines }: NonNullable<ReturnType<typeof layoutCard>["recipeFooter"]>,
   margin: number,
+  horizontalMargin: number,
 ) {
   const gold = "#d2b52b";
   ctx.save();
-  clipToCardContent(ctx, margin);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   let contentWidth = 0;
@@ -422,15 +421,16 @@ function drawRecipeFooter(
       return { run, icon, x, baseline };
     });
   });
-  const maxContentWidth = cardSize - 2 * margin;
+  const maxContentWidth = cardSize - 2 * horizontalMargin;
   const scale = maxContentWidth / Math.max(maxContentWidth, contentWidth);
-  const bannerWidth = Math.max(140, contentWidth * scale + recipeFooterLeftPadding + margin);
+  const bannerWidth = Math.max(140 - margin, contentWidth * scale + recipeFooterLeftPadding) + horizontalMargin;
 
   ctx.fillStyle = gold;
   ctx.beginPath();
   ctx.roundRect(cardSize - bannerWidth, top, bannerWidth, height, [recipeFooterHeight / 2, 0, 0, recipeFooterHeight / 2]);
   ctx.fill();
 
+  clipToCardContent(ctx, margin, horizontalMargin);
   ctx.translate(cardSize - bannerWidth + recipeFooterLeftPadding, top + recipeFooterHeight / 2);
   if (scale < 1) ctx.scale(scale, 1);
   for (const [index, line] of measuredLines.entries()) {
@@ -719,7 +719,7 @@ export function drawCard(ctx: CanvasRenderingContext2D, card: Card, artwork: Car
   const lightText = (textColor === "light" || (textColor === "auto" && darkBackground)) !== !!card.invertBody;
   const margin = typographyValue(card, "bleedMargin");
   if (layout.armorBonus) drawArmorBonus(ctx, atlas, layout.armorBonus, lightText, margin);
-  if (layout.recipeFooter) drawRecipeFooter(ctx, layout.recipeFooter, margin);
+  if (layout.recipeFooter) drawRecipeFooter(ctx, layout.recipeFooter, margin, horizontalTextMargin(card));
   else if (layout.footer.visible) drawFooter(ctx, layout.footer, margin);
   drawBody(ctx, card, layout.body, lightText);
   return layout.diagnostics;
