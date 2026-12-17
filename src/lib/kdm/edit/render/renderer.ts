@@ -29,7 +29,13 @@ import {
   type BodyLayoutOptions,
   type Run,
 } from "./body-layout";
-import { recipeBackgroundColumns, recipeBackgroundHeight, backgroundByName } from "../model/backgrounds";
+import {
+  backgroundArtwork,
+  backgroundArtworkHeight,
+  recipeBackgroundColumns,
+  recipeBackgroundHeight,
+  recipeIndex,
+} from "../model/backgrounds";
 import { drawHeader, layoutHeader } from "./header";
 
 const footerFont = `42px ${headingFont}`;
@@ -56,15 +62,11 @@ function drawBodyBackground(
   headerHeight: number,
   bottom: number,
 ) {
-  const background = backgroundByName.get(card.background);
-  const artwork = background?.artwork;
-  const recipeSlot = background?.recipeSlot;
+  const artwork = backgroundArtwork[card.background];
+  const tile = recipeIndex.get(card.background);
   const height = bottom - headerHeight;
   const dark =
-    card.background === "Black" ||
-    recipeSlot !== undefined ||
-    artwork !== undefined ||
-    (card.background === "Custom" && isDark(card.bodyColor));
+    card.background === "Black" || tile !== undefined || artwork !== undefined || (card.background === "Custom" && isDark(card.bodyColor));
   ctx.fillStyle = dark ? "#000" : "#e8eded";
   if (card.background === "White") ctx.fillStyle = "#fff";
   if (card.background === "Custom") ctx.fillStyle = card.bodyColor;
@@ -93,10 +95,10 @@ function drawBodyBackground(
   } else if (card.background === "Armor set" || card.background === "Armor set (white)") {
     const top = card.background === "Armor set (white)" ? armorWhiteTextureTop : armorTexture.top;
     ctx.drawImage(atlas, 0, top, cardSize, Math.min(height, armorTexture.height), 0, headerHeight, cardSize, height);
-  } else if (recipeSlot !== undefined && recipes) {
+  } else if (tile !== undefined && recipes) {
     const visibleHeight = Math.min(height, recipeBackgroundHeight);
-    const sourceX = (recipeSlot % recipeBackgroundColumns) * cardSize;
-    const sourceBottom = (Math.floor(recipeSlot / recipeBackgroundColumns) + 1) * recipeBackgroundHeight;
+    const sourceX = (tile % recipeBackgroundColumns) * cardSize;
+    const sourceBottom = (Math.floor(tile / recipeBackgroundColumns) + 1) * recipeBackgroundHeight;
     ctx.drawImage(
       recipes,
       sourceX,
@@ -109,11 +111,12 @@ function drawBodyBackground(
       visibleHeight,
     );
   } else if (artwork && headerHeight === 0) {
-    ctx.drawImage(atlas, 0, artwork.top, cardSize, artwork.height, 0, 0, cardSize, height);
+    const artworkHeight = bottom === cardSize ? backgroundArtworkHeight : height;
+    ctx.drawImage(atlas, 0, artwork.top, cardSize, backgroundArtworkHeight, 0, (height - artworkHeight) / 2, cardSize, artworkHeight);
   } else if (artwork) {
     // Use the original artwork scale, cropping or extending below as the footer changes.
     const frameHeight = baseFooterTop - headerHeight;
-    const scale = Math.max(1, frameHeight / (2 * Math.min(artwork.center, artwork.height - artwork.center)));
+    const scale = Math.max(1, frameHeight / (2 * Math.min(artwork.center, backgroundArtworkHeight - artwork.center)));
     const sourceHeight = frameHeight / scale;
     const sourceWidth = cardSize / scale;
     const sourceLeft = (cardSize - sourceWidth) / 2;
@@ -127,7 +130,7 @@ function drawBodyBackground(
         sourceLeft,
         artwork.top + tail,
         sourceWidth,
-        artwork.height - tail,
+        backgroundArtworkHeight - tail,
         0,
         baseFooterTop,
         cardSize,

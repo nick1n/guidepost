@@ -2,24 +2,14 @@ import { KD_ICONS, type KdIconName } from "#lib/constants.ts";
 import { parseInline } from "#lib/inline-markdown.ts";
 import type { CardArtwork } from "./assets";
 import { cardHeaderBorder, cardSize, typographyValue, type Card } from "../model/card";
-import { isArmorBanner, ribbons } from "../model/ribbons";
-import { headerWatermarkDefinitions } from "../model/header-watermarks";
-import {
-  armorPortrait,
-  cardGeometry,
-  clothedSatiatedPortrait,
-  headerHeight,
-  ribbonHeight,
-  ribbonLeft,
-  ribbonStrip,
-  ribbonWidth,
-} from "./geometry";
+import { isArmorBanner, portraitSlot, ribbons } from "../model/ribbons";
+import { watermarkSourceHeight, watermarkTop } from "../model/header-watermarks";
+import { armorPortrait, cardGeometry, headerHeight, ribbonHeight, ribbonLeft, ribbonPosition, ribbonWidth } from "./geometry";
 import { drawInlineIconLabel, formatInlineRun, headingFont, setFont, withTypographicQuotes, type Run } from "./body-layout";
 
 const recipeSubtitleTop = 127;
 const headerBorderHeight = 3;
 const headerWatermarkOpacity = 26 / 255;
-const armorBannerColumns = 8;
 
 function drawPointedRibbon(ctx: CanvasRenderingContext2D, color: string) {
   const ribbon = new Path2D("M107 -1H162V170L134.5 197L107 170Z");
@@ -302,8 +292,7 @@ export function drawHeader(
   ctx.save();
   ctx.globalAlpha = headerWatermarkOpacity;
   for (const name of card.headerWatermarks) {
-    const { top, height } = headerWatermarkDefinitions[name];
-    ctx.drawImage(atlas, 0, top, cardSize, height, 0, 0, cardSize, watermarkHeight);
+    ctx.drawImage(atlas, 0, watermarkTop[name], cardSize, watermarkSourceHeight, 0, 0, cardSize, watermarkHeight);
   }
   ctx.restore();
   if (!recipe) {
@@ -311,21 +300,18 @@ export function drawHeader(
     ctx.fillRect(0, watermarkHeight, cardSize, headerBorderHeight);
   }
 
-  const artwork = ribbons.get(card.ribbon)?.artwork;
+  const artwork = ribbons.get(card.ribbon);
   const banner = isArmorBanner(artwork) && armorBanners ? { image: armorBanners, slot: artwork[1] } : undefined;
   if (banner || artwork === "portrait") {
     const { left, width, height } = armorPortrait;
-    const { x, y } = banner
-      ? { x: (banner.slot % armorBannerColumns) * width, y: Math.floor(banner.slot / armorBannerColumns) * height }
-      : clothedSatiatedPortrait;
+    const { x, y } = banner ? { x: banner.slot * width, y: 0 } : ribbonPosition(portraitSlot);
     ctx.drawImage(banner?.image ?? atlas, x, y, width, height, left, 0, width, Math.min(height, watermarkHeight));
   } else if (typeof artwork === "number") {
-    const sourceX = (artwork % 6) * ribbonWidth;
-    const sourceY = ribbonStrip + Math.floor(artwork / 6) * ribbonHeight;
+    const { x, y } = ribbonPosition(artwork);
     const strain = card.ribbon === "Strain";
     const offset = strain ? 12 : 0;
     const height = strain ? headerHeight - 3 - offset : ribbonHeight;
-    ctx.drawImage(atlas, sourceX, sourceY, ribbonWidth, height, ribbonLeft, offset, ribbonWidth, height);
+    ctx.drawImage(atlas, x, y, ribbonWidth, height, ribbonLeft, offset, ribbonWidth, height);
     if (strain) {
       const artworkTop = 94;
       const fill = ctx.createLinearGradient(0, 76, 0, artworkTop);

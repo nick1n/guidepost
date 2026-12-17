@@ -1,18 +1,21 @@
 import { cardSize, type Card } from "../model/card";
-import { headerWatermarkDefinitions } from "../model/header-watermarks";
+import { watermarkSourceHeight, watermarkTop } from "../model/header-watermarks";
 
-export const headerHeight = 209;
+export const headerHeight = 208;
 export const paperArtworkHeight = cardSize - headerHeight;
 export const baseFooterHeight = 130;
 export const baseFooterTop = cardSize - baseFooterHeight;
 export const footerLineHeight = 43;
 export const ribbonWidth = 102;
 export const ribbonHeight = 202;
-export const ribbonStrip = 2011;
+const ribbonStrip = 2011;
+const ribbonColumns = 6;
 export const armorPortrait = { width: 81, height: 205, left: 84 };
-export const clothedSatiatedPortrait = { x: 5 * ribbonWidth, y: ribbonStrip + 7 * ribbonHeight };
-const watcherWatermark = headerWatermarkDefinitions.Watcher;
-export const armorShield = { top: watcherWatermark.top + watcherWatermark.height, width: 125, height: 123 };
+export function ribbonPosition(slot: number) {
+  return { x: (slot % ribbonColumns) * ribbonWidth, y: ribbonStrip + Math.floor(slot / ribbonColumns) * ribbonHeight };
+}
+
+export const armorShield = { top: watermarkTop.Watcher + watermarkSourceHeight, width: 125, height: 123 };
 export const armorBonusGeometry = {
   shieldTop: 264,
   shieldTopWithoutRules: 293,

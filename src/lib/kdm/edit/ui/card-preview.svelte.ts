@@ -7,7 +7,7 @@ import { useCardAssets, useOptionalArtwork, type OptionalArtwork } from "../rend
 import { copyCardPng, createCardPng, downloadCardPng } from "../files/download";
 import { cardFilename, hasCardHeader, type Card } from "../model/card";
 import { drawCard } from "../render/renderer";
-import { backgroundByName } from "../model/backgrounds";
+import { recipeIndex } from "../model/backgrounds";
 
 type PngDestination = "save" | "copy";
 
@@ -61,10 +61,10 @@ function createOptionalArtwork(actions: Actions, kind: OptionalArtwork, isNeeded
 export function createCardPreview(actions: Actions, getCard: () => Card) {
   let canvas = $state<HTMLCanvasElement>();
   let atlas = $state<ImageBitmap>();
-  const recipes = createOptionalArtwork(actions, "recipes", () => backgroundByName.get(getCard().background)?.recipeSlot !== undefined);
+  const recipes = createOptionalArtwork(actions, "recipes", () => recipeIndex.has(getCard().background));
   const armorBanners = createOptionalArtwork(actions, "armorBanners", () => {
     const card = getCard();
-    return isArmorBanner(ribbons.get(card.ribbon)?.artwork) && hasCardHeader(card);
+    return isArmorBanner(ribbons.get(card.ribbon)) && hasCardHeader(card);
   });
   const optionalArtwork = [
     {

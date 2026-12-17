@@ -80,12 +80,16 @@ describe("card share links", () => {
 
   // Decode literal links independently of the encoder and current editor presets.
   it.each([
-    ["a_g/", "Smog Singers"],
-    ["a_h/", "Ancient Butcher"],
-    ["a_o/", "Seed Pattern"],
+    ["a_V/", "Atnas the Child Eater"],
+    ["a_a/", "Seed Pattern"],
+    ["a_b/", "Smog Singers"],
+    ["a_c/", "Black Knight"],
+    ["a_h/", "Screaming God"],
+    ["a_i/", "Ancient Butcher"],
+    ["a_o/", "Screaming Nukealope"],
     ["a_p/", "Armor set"],
     ["a_q/", "Armor set (white)"],
-  ])("keeps the published background code %s for %s", (link, background) => {
+  ])("uses the background code %s for %s", (link, background) => {
     const card = decodeCardShare(link);
     expect(card?.background).toBe(background);
     if (card) expect(encodeCardShare(card)).toBe(link);
@@ -93,17 +97,18 @@ describe("card share links", () => {
 
   it.each([
     ["an/", "White Lion"],
-    ["a-Y/", "Red Witches"],
-    ["a-6/", "Knowledge (-)"],
-    ["a-7/", "Clothed & Satiated"],
-  ])("keeps the published ribbon code %s for %s", (link, ribbon) => {
+    ["a-n/", "Black Lion"],
+    ["a-b/", "Red Witches"],
+    ["a-z/", "Knowledge (-)"],
+    ["a-t/", "Clothed & Satiated"],
+  ])("uses the ribbon code %s for %s", (link, ribbon) => {
     const card = decodeCardShare(link);
     expect(card?.ribbon).toBe(ribbon);
     if (card) expect(encodeCardShare(card)).toBe(link);
   });
 
   it("keeps packed colors, watermark bits and extended watermark indices stable", () => {
-    expect(decodeCardShare("a9A9R9i9z.TR/Example/ability/")).toMatchObject({
+    expect(decodeCardShare("a9A9R9i9z.TY/Example/ability/")).toMatchObject({
       title: "Example",
       subtitle: "ability",
       headerTop: "#000000",
@@ -112,7 +117,7 @@ describe("card share links", () => {
       bodyColor: "#b3b3b3",
       headerWatermarks: ["Swords", "Watcher"],
     });
-    expect(decodeCardShare("a~EEDA/")?.headerWatermarks).toEqual(["Watcher", "Strain", "Swords"]);
+    expect(decodeCardShare("a~EECD/")?.headerWatermarks).toEqual(["Watcher", "Strain", "Swords"]);
     expect(decodeCardShare("aJ/")).toMatchObject({ bodySizeStep: "Custom", bodySize: 38, lineHeight: 39.6 });
   });
 
@@ -340,15 +345,44 @@ describe("card share links", () => {
     expect(decodeCardShare(encodeCardShare(card))).toEqual(card);
   });
 
+  it("assigns main ribbon slots in picker order", () => {
+    expect(ribbonOptionGroups.map(({ label }) => label)).toEqual([
+      "Core",
+      "EOD1",
+      "GCE",
+      "EOD2",
+      "Saviors",
+      "Wanderers",
+      "Other",
+      "Armor sets",
+      "Injuries",
+      "Knowledge",
+    ]);
+    const groups = ribbonOptionGroups.filter(({ options }) => typeof ribbons.get(options[0]) === "number");
+    const alphabetical = (a: string, b: string) => a.localeCompare(b, "en");
+    let slot = 0;
+    for (const { options } of groups) {
+      expect(options).toEqual([...options].sort(alphabetical));
+      for (const name of options) expect(ribbons.get(name)).toBe(slot++);
+    }
+    expect(slot).toBe(45);
+  });
+
+  it("rejects slots beyond the packed ribbon and armor lists", () => {
+    expect(decodeCardShare("a-7/")).toBeUndefined();
+    expect(decodeCardShare("Mki/Removed")).toBeUndefined();
+  });
+
   it("shares every armor banner by its picker value", () => {
     const armorOptions = ribbonOptionGroups.find(({ label }) => label === "Armor sets")?.options ?? [];
     expect(armorOptions).toHaveLength(35);
     expect(armorOptions).toContain("Clothed & Satiated");
-    expect(ribbons.get("Clothed & Satiated")?.artwork).toBe("portrait");
+    expect(ribbons.get("Clothed & Satiated")).toBe("portrait");
 
+    let slot = 0;
     for (const ribbon of armorOptions) {
       if (ribbon === "Clothed & Satiated") continue;
-      expect(ribbons.get(ribbon)?.artwork).toEqual(["armor", expect.any(Number)]);
+      expect(ribbons.get(ribbon)).toEqual(["armor", slot++]);
       const card = { ...cardFromTemplate("m"), armorBonus: shareDefaultArmorBonus, ribbon };
       const link = encodeCardShare(card);
       expect(link.split("/")[0]).toHaveLength(3);
@@ -357,20 +391,19 @@ describe("card share links", () => {
   });
 
   it.each([
-    ["Phoenix Armor (female)", "Z", 25],
-    ["White Lion Armor (male)", "j", 35],
-    ["Rolling Armor", "l", 37],
-    ["Silk Armor (male)", "m", 38],
-  ] as const)("preserves the banner code and artwork slot for %s", (ribbon, code, slot) => {
-    expect(ribbons.get(ribbon)?.artwork).toEqual(["armor", slot]);
+    ["Phoenix Armor (female)", "V", 21],
+    ["White Lion Armor (male)", "h", 33],
+    ["Rolling Armor", "Z", 25],
+    ["Silk Armor (male)", "d", 29],
+  ] as const)("uses the packed banner code and artwork slot for %s", (ribbon, code, slot) => {
+    expect(ribbons.get(ribbon)).toEqual(["armor", slot]);
     expect(encodeCardSharePrefix({ ...initialCard, ribbon })).toBe("Ak" + code);
     expect(decodeCardShare("Ak" + code + "/")?.ribbon).toBe(ribbon);
   });
 
-  it("keeps surviving banner share codes and rejects removed codes", () => {
-    expect(decodeCardShare("MkZ/Phoenix")?.ribbon).toBe("Phoenix Armor (female)");
-    expect(decodeCardShare("Mkj/White+Lion")?.ribbon).toBe("White Lion Armor (male)");
-    for (const slot of ["D", "E", "F", "G", "k"]) expect(decodeCardShare(`Mk${slot}/Removed`)).toBeUndefined();
+  it("uses consecutive armor slots across the full sheet", () => {
+    expect(decodeCardShare("MkD/Cycloid")?.ribbon).toBe("Cycloid Armor (female)");
+    expect(decodeCardShare("MkZ/Rolling")?.ribbon).toBe("Rolling Armor");
   });
 
   it("escapes separators, line breaks, Unicode and reserved characters while keeping empty fields", () => {
@@ -480,7 +513,7 @@ describe("card share links", () => {
     [{ headerTop: "#123abc" }, 6],
     [{ headerTop: "#000000" }, 3],
     [{ headerWatermarks: ["Watcher"] }, 3],
-    [{ headerWatermarks: ["Swords", "Fists", "Shadows", "Strain", "Watcher"] }, 3],
+    [{ headerWatermarks }, 3],
     [{ bodyOffset: 2 }, 2],
     [{ bodyOffset: -120 }, 4],
     [{ lineHeight: 39.6 }, 4],

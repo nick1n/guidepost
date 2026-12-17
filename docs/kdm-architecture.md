@@ -159,6 +159,31 @@ The [editor](../src/lib/kdm/edit/) groups card definitions and snapshots in `mod
 handles URL fragments. Its option encoders share the model's typography steps. Components and preview controllers live
 in `ui/`, and `state/` owns the draft lifecycle.
 
+### Artwork and share codes
+
+Share links encode [backgrounds](../src/lib/kdm/edit/model/backgrounds.ts) and
+[ribbons](../src/lib/kdm/edit/model/ribbons.ts) by position. Inserting a choice can make old links show the
+wrong artwork. Drafts and JSON store names, so only renames and removals need a migration.
+
+Each category has 64 compact codes (0?63). Shortcuts still occupy a slot. Beyond 63, the
+[encoder](../src/lib/kdm/edit/share/options.ts) uses a longer code containing the name.
+
+| Category      | Contents                                                 | Used | Free |
+| ------------- | -------------------------------------------------------- | ---: | ---: |
+| Backgrounds   | 41 crests + 2 armor textures                             |   43 |   21 |
+| Main ribbons  | 45 ribbons + 1 portrait + 5 injuries + 8 knowledge ranks |   59 |    5 |
+| Armor banners | 34 banners                                               |   34 |   30 |
+
+#### Adding EOD2 artwork while preserving old links
+
+1. Before editing, freeze the current code assignments and shortcuts in the encoder and decoder.
+   Save example links from the release you support. Unversioned links that reused a code are ambiguous.
+2. Append the new background at code 43 and ribbon at 59. Never reuse retired codes.
+3. Add both items to EOD2. Repack `recipe-crests.png` and `template-layers.png` in picker order.
+   Keep the portrait after the last main ribbon. Verify each tile and [optimize the PNGs](development.md#image-assets).
+4. Test old and new links, restore a draft, import older JSON, and compare the preview with the exported PNG.
+   Update the table. This addition leaves 20 background codes and 4 main ribbon codes free.
+
 ### Reference card draft
 
 The reference card route composes the editor fields, preview, and file actions. The [card model](../src/lib/kdm/edit/model/card.ts)

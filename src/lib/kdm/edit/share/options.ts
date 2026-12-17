@@ -1,5 +1,5 @@
-import { isArmorBanner, ribbons } from "../model/ribbons";
-import { headerWatermarkDefinitions, watermarksByShareIndex } from "../model/header-watermarks";
+import { armorBanners, mainRibbons } from "../model/ribbons";
+import { headerWatermarks } from "../model/header-watermarks";
 import {
   alignmentValues,
   bodySizeOptions,
@@ -13,7 +13,7 @@ import {
   customCardType,
   type Card,
 } from "../model/card";
-import { backgroundByName } from "../model/backgrounds";
+import { armorBackgrounds, recipeBackgrounds } from "../model/backgrounds";
 import { BASE64URL_ALPHABET as alphabet } from "#lib/constants.ts";
 import { encodeColors, isCompactColor, readColors } from "./colors";
 import { encodeCustomSize, encodeNumbers, isNumericField, readCustomSize, readNumbers, steppedValue } from "./numbers";
@@ -47,15 +47,8 @@ export type ShareOptions = Pick<Card, Field>;
 
 const watermarkTag = "(";
 const armorBannerTag = ")";
-const packedWatermarkCount = Math.min(6, watermarksByShareIndex.length);
+const packedWatermarkCount = Math.min(6, headerWatermarks.length);
 const typographyTags = "5678";
-
-const ribbonCodes = new Map<Card["ribbon"], string>([["None", "-A"]]);
-for (const [name, { artwork, shareIndex }] of ribbons) {
-  const tag = isArmorBanner(artwork) ? armorBannerTag : "-";
-  ribbonCodes.set(name, tag + alphabet[shareIndex]);
-}
-const ribbonsByCode = new Map(Array.from(ribbonCodes, ([name, code]) => [code, name]));
 
 // This order assigns link codes. Preset values come from the card model.
 const headerPresetTypes = [
@@ -71,11 +64,6 @@ const headerPresetTypes = [
   "Other",
 ] as const;
 const headerPresets = headerPresetTypes.map(cardHeaderPreset);
-
-const backgroundsByShareIndex: Card["background"][] = [];
-for (const [name, { shareIndex }] of backgroundByName) {
-  if (shareIndex !== undefined) backgroundsByShareIndex[shareIndex] = name;
-}
 
 // The first four groups can also be packed together as a typography code.
 const menus = [
@@ -125,6 +113,19 @@ for (const [field, choices] of shortCodes) {
   codesByField.set(field, codes);
 }
 
+const backgrounds = [...recipeBackgrounds, ...armorBackgrounds];
+
+for (const [field, tag, names] of [
+  ["ribbon", "-", mainRibbons],
+  ["ribbon", armorBannerTag, armorBanners],
+  ["background", "_", backgrounds],
+] as const) {
+  const codes = codesByField.get(field)!;
+  names.forEach((name, slot) => {
+    if (slot < alphabet.length && !codes.has(name)) codes.set(name, tag + alphabet[slot]);
+  });
+}
+
 function encodeMenus(card: ShareOptions, baseline: ShareOptions) {
   let changed = 0;
   let packed = 0;
@@ -165,7 +166,7 @@ function encodeExtendedValue(value: ShareOptions[Field] | null) {
   if (value === null) return "!";
   if (typeof value === "number") return String(value);
   if (typeof value === "object") {
-    const indices = value.map((item) => headerWatermarkDefinitions[item].shareIndex);
+    const indices = value.map((item) => headerWatermarks.indexOf(item));
     if (indices.every((index) => index >= 0 && index < alphabet.length)) return indices.map((index) => alphabet[index]).join("");
   }
   return "!" + encodeBase64(utf8.encode(JSON.stringify(value)));
@@ -177,11 +178,11 @@ function readExtendedValue(field: Field, value: string): unknown {
     const number = Number(value);
     return Number.isFinite(number) && String(number) === value ? number : undefined;
   }
-  if (field === "headerWatermarks") return Array.from(value, (char) => watermarksByShareIndex[alphabet.indexOf(char)]);
+  if (field === "headerWatermarks") return Array.from(value, (char) => headerWatermarks[alphabet.indexOf(char)]);
 }
 
 function readWatermarkMask(mask: number) {
-  return watermarksByShareIndex.filter((_, index) => index < packedWatermarkCount && mask & (1 << index));
+  return headerWatermarks.filter((_, index) => index < packedWatermarkCount && mask & (1 << index));
 }
 
 function encodeChanges(card: ShareOptions, baseline: ShareOptions) {
@@ -201,23 +202,9 @@ function encodeChanges(card: ShareOptions, baseline: ShareOptions) {
       if (isNumericField(field)) skipped.add(field);
       continue;
     }
-    if (field === "ribbon") {
-      const code = ribbonCodes.get(card.ribbon);
-      if (code) {
-        compact += code;
-        continue;
-      }
-    }
-    if (field === "background") {
-      const choice = backgroundByName.get(card.background)?.shareIndex;
-      if (choice !== undefined) {
-        compact += "_" + alphabet[choice];
-        continue;
-      }
-    }
     if (isCompactColor(field, value) || isNumericField(field)) continue;
     if (field === "headerWatermarks" && Array.isArray(value)) {
-      const mask = watermarksByShareIndex.reduce(
+      const mask = headerWatermarks.reduce(
         (bits, watermark, index) => bits | (index < packedWatermarkCount && value.includes(watermark) ? 1 << index : 0),
         0,
       );
@@ -338,11 +325,12 @@ function readOptions(suffix: string, baseline: ShareOptions, shortcuts: Readonly
       }
       if (packed) return;
     } else if (char === "-" || char === armorBannerTag) {
-      const ribbon = ribbonsByCode.get(char + compact[++index]);
+      const slots = char === armorBannerTag ? armorBanners : mainRibbons;
+      const ribbon = slots[alphabet.indexOf(compact[++index])];
       if (!ribbon) return;
       values.ribbon = ribbon;
     } else if (char === "_") {
-      const value = backgroundsByShareIndex[alphabet.indexOf(compact[++index])];
+      const value = backgrounds[alphabet.indexOf(compact[++index])];
       if (value === undefined) return;
       values.background = value;
     } else if (char === "@") {
