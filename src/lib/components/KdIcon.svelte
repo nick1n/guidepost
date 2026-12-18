@@ -11,17 +11,19 @@
   }
 
   let { i, label, text, num, class: className }: Props = $props();
+  const deckCode = $derived(i.startsWith("deck-") && i !== "deck-lantern" ? i.slice("deck-".length).toUpperCase() : undefined);
+  const glyph = $derived(deckCode ? "deck" : i);
 </script>
 
 <span
-  class={["kd-icon", className]}
+  class={["kd-icon", i === "endeavor" && "kd-icon-endeavor", className]}
   role={label ? "img" : undefined}
   aria-label={label}
   aria-hidden={label ? undefined : "true"}
-  data-text={text || undefined}
+  data-text={text || deckCode || undefined}
   data-num={num ?? undefined}
 >
-  {KD_ICONS[i]}
+  {KD_ICONS[glyph]}
 </span>
 
 <style>
@@ -49,6 +51,12 @@
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
 
+      &.kd-icon-endeavor {
+        background: radial-gradient(circle closest-side, #fff 85%, transparent 85%);
+        color: #272727;
+        -webkit-text-stroke: 0.05em #ffffff60;
+      }
+
       &[data-num],
       &[data-text] {
         position: relative;
@@ -58,12 +66,13 @@
           position: absolute;
           place-items: center;
           inset: 0;
-          padding-left: 0.15em;
+          padding-left: 0.22em;
           content: attr(data-text);
           color: var(--kd-icon-text, var(--background));
           font-size: 0.65em;
           line-height: var(--line-height-none);
           font-family: var(--font-sans);
+          white-space: nowrap;
         }
       }
 

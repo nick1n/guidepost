@@ -5,7 +5,8 @@ const highlightPattern = /==((?:[^=\r\n]|=(?!=))*)==/g;
 const labeledIconPattern = /^(armor|deck)-([a-z0-9]{1,2})$/;
 
 export type InlineSegment = (
-  { kind: "text" | "strong" | "em"; value: string } | { kind: "icon"; value: KdIconName; label?: { text: string } | { num: number } }
+  | { kind: "text" | "strong" | "em"; value: string }
+  | { kind: "icon"; value: KdIconName; label?: { text: string } | { num: number }; ariaLabel?: string }
 ) & { highlighted?: boolean };
 
 interface InlineSpan {
@@ -15,6 +16,7 @@ interface InlineSpan {
 
 function parseIcon(token: string): InlineSegment {
   const name = token.slice(1, -1);
+  if (name === "reaction") return { kind: "icon", value: "reflex", ariaLabel: "reaction" };
   if (Object.hasOwn(KD_ICONS, name)) return { kind: "icon", value: name as KdIconName };
   const custom = labeledIconPattern.exec(name);
   if (!custom) return { kind: "text", value: token };

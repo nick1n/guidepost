@@ -59,7 +59,7 @@ type BodyBlock =
 
 function parseBody(content: string) {
   const blocks: BodyBlock[] = [];
-  for (const block of parseMarkdown(content)) {
+  for (const block of parseMarkdown(content, "paragraphs")) {
     if (block.kind === "rule") {
       blocks.push(block);
       continue;

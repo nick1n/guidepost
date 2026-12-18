@@ -79,7 +79,7 @@
   <meta name="description" content="A reference for the named KD Icons font glyphs." />
 </svelte:head>
 
-<main>
+<main class="scrollbar-stable">
   <Header title="KD Icons" subtitle={`${iconCount} named icons, grouped and listed.`} />
 
   <label class="filter">

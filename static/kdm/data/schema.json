@@ -288,33 +288,8 @@
         "turn-end"
       ]
     },
-    "sources": {
-      "enum": [
-        "butcher",
-        "core",
-        "dragon-king",
-        "dung-beetle-knight",
-        "flower-knight",
-        "gce",
-        "gigalion",
-        "godhand",
-        "gold-smoke-knight",
-        "the-king",
-        "kings-man",
-        "lion-god",
-        "lion-knight",
-        "manhunter",
-        "parasite-queen",
-        "pariah",
-        "phoenix",
-        "screaming-antelope",
-        "screaming-god",
-        "spidicules",
-        "tyrant",
-        "watcher",
-        "white-lion"
-      ]
-    },
+
+    "sources": { "type": "string", "pattern": "^[0-9a-z-:]+$" },
     "sizes": { "enum": ["1x1", "2x2", "3x3", "4x4", "2x1", "1x3", "1x4", "2x3"] },
     "nodes": { "enum": [1, 2, 3, 4] },
     "phases": { "enum": ["showdown", "hunt", "settlement"] },
@@ -475,11 +450,6 @@
         "badge",
         "balm",
         "bone",
-        "music",
-        "education",
-        "symposium-consequence",
-        "hovel-consequence",
-        "forbidden-dance-consequence",
         "bow",
         "cleaver",
         "cloth",
@@ -497,6 +467,7 @@
         "diamond",
         "dragon-king",
         "dung",
+        "education",
         "emotion",
         "faith",
         "family-consequence",
@@ -508,6 +479,7 @@
         "flammable",
         "flower-knight",
         "flower",
+        "forbidden-dance-consequence",
         "fragile",
         "frogdog",
         "fungus",
@@ -523,6 +495,7 @@
         "hollow",
         "holy",
         "home",
+        "hovel-consequence",
         "impairment",
         "indomitable",
         "inner-lantern-consequence",
@@ -544,12 +517,14 @@
         "messenger",
         "metal",
         "milestone",
+        "music",
         "noisy",
         "novel",
         "order",
         "organ",
         "other",
         "oven-consequence",
+        "paint-consequence",
         "perfect",
         "permanent-injury",
         "phoenix",
@@ -583,6 +558,7 @@
         "sunstalker",
         "survivor-status",
         "sword",
+        "symposium-consequence",
         "thrown",
         "tool",
         "two-handed",
@@ -859,7 +835,7 @@
     "per": { "enum": ["campaign", "round", "showdown", "hunt", "year", "lifetime"] },
     "targets": {
       "oneOf": [
-        { "enum": ["hunters", "survivors", "self", "other-hunters", "monster", "settlement"] },
+        { "enum": ["hunters", "survivors", "saviors", "self", "other-hunters", "monster", "settlement"] },
         { "type": "object", "properties": { "grid": { "$ref": "#/$defs/grid-def" } }, "additionalProperties": false }
       ]
     },
@@ -1173,6 +1149,7 @@
       "properties": {
         "r": {
           "oneOf": [
+            { "type": "string" },
             { "type": "integer", "$comment": "For single roll result" },
             {
               "type": "array",
@@ -1248,7 +1225,6 @@
         "hook": { "$ref": "#/$defs/hook" },
         "hooks": { "$ref": "#/$defs/hooks" }
       },
-      "required": ["cost"],
       "additionalProperties": false
     },
 

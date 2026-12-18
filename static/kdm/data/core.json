@@ -24,13 +24,6 @@
       "consequences": true,
       "hooks": [{ "gain": ["require:heat", "keyword:oven-consequence"] }, { "on": "depart", "gain": "attr:survival" }]
     },
-    "innovation:clan-of-death": {
-      "name": "Clan of Death",
-      "icon": "game-icons:triple-skulls",
-      "keywords": ["home", "family-consequence"],
-      "description": "The enduring strength of your clan passes through generations.\nAll newborn survivors gain:\n+1 Accuracy +1 Strength +1 Evasion",
-      "hook": { "on": "newborn", "gain": ["attr:accuracy", "attr:strength", "attr:evasion"] }
-    },
     "innovation:nightmare-training": {
       "name": "Nightmare Training",
       "icon": { "game-icons": "fist", "mirror": "x", "rotate": "-75deg" },
@@ -154,6 +147,70 @@
           "draw": { "deck:resource-basic": { "/": ["attr:death-count", 10], "rounding": "down" } }
         }
       ]
+    },
+    "innovation:clan-of-death": {
+      "name": "Clan of Death",
+      "icon": "game-icons:triple-skulls",
+      "keywords": ["home", "family-consequence"],
+      "description": "The enduring strength of your clan passes through generations.\n\nAll newborn survivors gain:\n+1\n: Accuracy\n+1\n: Strength\n+1\n: Evasion",
+      "hook": { "on": "newborn", "gain": ["attr:accuracy", "attr:strength", "attr:evasion"] }
+    },
+    "innovation:band": {
+      "name": "Band",
+      "icon": "game-icons:musical-notes",
+      "source": "survivors-of-death-3",
+      "keywords": ["music", "forbidden-dance-consequence"],
+      "description": "When a survivor uses :deck-sf: **Synchronized Strike**, if their wound attempt fails, they may spend 1 survival to ignore it and make another wound attempt. Limit once per attack.",
+      "consequences": true,
+      "action": {
+        "action:concert-tour": {
+          "name": "**Concert Tour**",
+          "description": "If 2+ survivors **depart** with an instrument this lantern year, all hearing **departing survivors** gain +1 movement token. Limit once per settlement phase.",
+          "cost": [{ "token": "endeavor", "x": 2 }],
+          "hooks": ["TODO"]
+        }
+      }
+    },
+    "innovation:sculpture": {
+      "name": "Sculpture",
+      "icon": "game-icons:stone-bust",
+      "source": "core",
+      "keywords": ["art", "paint-consequence"],
+      "consequences": true,
+      "action": {
+        "action:create-statue": {
+          "name": "Create an Inspirational Statue",
+          "description": "Skip the next hunt and lose a fighting art. Record this fighting art on the Settlement Record Sheet. A settlement can only have one Inspirational Statue. (You cannot make another! Secret fighting arts are not fighting arts!)",
+          "cost": ["endeavor"],
+          "hooks": ["TODO"]
+        },
+        "action:study-statue": {
+          "name": "Study the Inspirational Statue",
+          "description": "Roll 1d10. On a 6+, gain the recorded fighting art.",
+          "cost": ["endeavor"],
+          "hooks": ["TODO"]
+        }
+      }
+    },
+    "innovation:lucid-dreams": {
+      "name": "Lucid Dreams",
+      "icon": "game-icons:star-swirl",
+      "source": "legendary-character-snow-the-savior",
+      "keywords": ["home", "hovel-consequence"],
+      "highlight": "Survival Limit +2",
+      "description": "This innovation cannot be gained while there is a **Keeper of Dreams** in the settlement.\n==Survival Limit +2==\nOnce per settlement phase, a **savior** may gain the requisite amount of Hunt XP to gain one of the following benefits:\n| 2XP | Materialize. Gain a random dream rare gear. |\n| 3XP | Actualize. Gain :deck-sf: **Dreamform**. |\n| 6XP | Manifest. Draw the top card of the settlement's innovation deck and gain it. |",
+      "hook": { "gain": { "attr:survival-limit": 2 } },
+      "action": {
+        "action:lucid-dreams": {
+          "select": "saviors",
+          "prompts": [
+            { "r": "2XP", "q": "Materialize. Gain a random dream rare gear." },
+            { "r": "3XP", "q": "Actualize. Gain :deck-sf: **Dreamform**." },
+            { "r": "6XP", "q": "Manifest. Draw the top card of the settlement's innovation deck and gain it." }
+          ],
+          "hooks": ["TODO"]
+        }
+      }
     }
   }
 }

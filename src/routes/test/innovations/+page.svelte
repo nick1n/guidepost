@@ -1,9 +1,13 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import InlineMarkdown from "#lib/components/InlineMarkdown.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
+  import Markdown from "#lib/components/Markdown.svelte";
+  import MarkdownTable from "#lib/components/MarkdownTable.svelte";
   import type { KdIconName } from "#lib/constants.ts";
   import { pluralize } from "#lib/helpers.ts";
   import type { PageProps } from "./$types";
+  import Header from "#lib/app/Header.svelte";
 
   let { data }: PageProps = $props();
 
@@ -11,6 +15,20 @@
     "flower-knight": { label: "Flower Knight", icon: "monster-flower-knight" },
     spidicules: { label: "Spidicules", icon: "monster-spidicules" },
   };
+
+  function fitActionHeader(heading: HTMLHeadingElement) {
+    const probe = heading.querySelector(".wrap-probe");
+    if (!(probe instanceof HTMLElement)) return;
+
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(probe);
+      const textHeight = probe.getBoundingClientRect().height - parseFloat(style.paddingBlockStart) - parseFloat(style.paddingBlockEnd);
+      heading.classList.toggle("stack-cost", textHeight > parseFloat(style.lineHeight) * 1.5);
+      heading.classList.add("fit-header");
+    });
+    observer.observe(probe);
+    return () => observer.disconnect();
+  }
 
   function tiltOnHover(slot: HTMLDivElement) {
     const canTilt = window.matchMedia("(any-hover: hover) and (prefers-reduced-motion: no-preference)");
@@ -48,8 +66,7 @@
 </svelte:head>
 
 <main>
-  <a href={resolve("/")}>Back to Guidepost</a>
-  <h1>Innovation cards</h1>
+  <Header title="Innovation cards"></Header>
 
   <div class="cards">
     {#each data.cards as card (card.id)}
@@ -79,38 +96,34 @@
           {/if}
 
           {#if card.highlight}
-            <p class="highlight">{@render rules(card.highlight)}</p>
+            <p class="highlight full-width"><InlineMarkdown text={card.highlight} /></p>
           {/if}
           {#if card.description}
-            <p class="passive">{@render rules(card.description)}</p>
+            <div class="passive"><Markdown text={card.description} /></div>
           {/if}
 
           {#each card.actions as action (action.headingId)}
             <section class="action" aria-labelledby={action.headingId}>
-              <h3 id={action.headingId}>
-                {#if action.endeavors > 0}
-                  <span class="cost" role="img" aria-label={pluralize(action.endeavors, "endeavor")}>
-                    {#each Array.from({ length: action.endeavors }, (_, index) => index + 1) as token (token)}
-                      <KdIcon i="endeavor" />
-                    {/each}
-                  </span>
+              <h3 id={action.headingId} style:--endeavors={action.endeavors} {@attach action.endeavors > 1 ? fitActionHeader : undefined}>
+                {#if action.endeavors > 1}
+                  <span class="action-title wrap-probe" aria-hidden="true"><InlineMarkdown text={action.name} /></span>
                 {/if}
-                <span>{@render rules(action.name)}</span>
+                <span class={["action-header", action.endeavors > 1 && "measured"]}>
+                  {#if action.endeavors > 0}
+                    <span class="cost" role="img" aria-label={pluralize(action.endeavors, "endeavor")}>
+                      {#each Array.from({ length: action.endeavors }, (_, index) => index + 1) as token (token)}
+                        <KdIcon i="endeavor" />
+                      {/each}
+                    </span>
+                  {/if}
+                  <span class="action-title"><InlineMarkdown text={action.name} /></span>
+                </span>
               </h3>
               {#if action.description}
-                <p class="action-description">{@render rules(action.description)}</p>
+                <div class="action-description"><Markdown text={action.description} /></div>
               {/if}
               {#if action.prompts}
-                <table aria-labelledby={action.headingId}>
-                  <tbody>
-                    {#each action.prompts as { position, label, text } (position)}
-                      <tr>
-                        <th scope="row">{label}</th>
-                        <td>{@render rules(text)}</td>
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
+                <div class="action-table"><MarkdownTable rows={action.prompts} labelledBy={action.headingId} /></div>
               {/if}
             </section>
           {/each}
@@ -119,23 +132,6 @@
     {/each}
   </div>
 </main>
-
-{#snippet rules(value: string)}
-  {#each value.matchAll(/\*\*([^*]+)\*\*|\*([^*]+)\*|:(?:reaction|story):|[^*:]+|./gs) as match (match.index)}
-    {@const [part, bold, italic] = match}
-    {#if part === ":reaction:"}
-      <KdIcon i="reflex" label="reaction" />
-    {:else if part === ":story:"}
-      <KdIcon i="story" label="story event" />
-    {:else if bold}
-      <strong>{bold}</strong>
-    {:else if italic}
-      <em>{italic}</em>
-    {:else}
-      {part}
-    {/if}
-  {/each}
-{/snippet}
 
 <style>
   main {
@@ -163,9 +159,20 @@
   }
 
   .cards {
+    --card-width: 18rem;
+    --card-gap: 1rem;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    max-inline-size: var(--card-width);
+    margin-inline: auto;
+    gap: var(--card-gap);
+  }
+
+  @media (min-width: 38rem) {
+    .cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      max-inline-size: calc(2 * var(--card-width) + var(--card-gap));
+    }
   }
 
   .card-slot {
@@ -173,8 +180,14 @@
   }
 
   article {
+    --kd-icon-text: var(--contrast-foreground);
     --paper: color-mix(in oklch, var(--grey-1) 78%, var(--innovation-action));
     --art-ink: color-mix(in oklch, var(--grey-8) 76%, var(--innovation-highlight));
+    --label-shadow: 0 1px 1px #32270f99;
+    --markdown-highlight-shadow: var(--label-shadow);
+    --markdown-table-divider: color-mix(var(--innovation-highlight) 50%, transparent);
+    --markdown-table-stripe: color-mix(var(--innovation-highlight) 12%, transparent);
+    --markdown-table-label: var(--art-ink);
     --card-padding: 0.875rem;
     padding: var(--card-padding);
     transform: perspective(55rem);
@@ -256,7 +269,35 @@
     border: 2px solid var(--innovation-action);
     border-radius: var(--radius-control);
     background: var(--innovation-highlight);
+    color: var(--contrast-foreground);
     font-weight: var(--font-bold);
+    text-shadow: var(--label-shadow);
+  }
+
+  .cards :global(.markdown-bonuses) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0;
+    gap: 0.75rem;
+    list-style: none;
+  }
+
+  .cards :global(.markdown-bonuses li) {
+    display: grid;
+    justify-items: center;
+    gap: 0.25rem;
+    text-align: center;
+  }
+
+  .cards :global(.markdown-bonus-amount) {
+    display: grid;
+    place-items: center;
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+    padding-inline: 0.25rem;
+    border: var(--border-width) solid currentColor;
+    background: #fff;
   }
 
   .passive + .action,
@@ -265,59 +306,89 @@
   }
 
   h3 {
-    display: flex;
-    align-items: center;
+    --endeavor-size: 1.125rem;
+    /* The endeavor glyph advances 1093 units in the 1000-unit KD Icons em. */
+    --endeavor-width: calc(1.093 * var(--endeavor-size));
+    --endeavor-gap: 2px;
+    --stacked-cost-width: calc(1rem + var(--endeavor-width));
+    --cost-width: calc(1rem + var(--endeavors) * var(--endeavor-width) + (var(--endeavors) - 1) * var(--endeavor-gap));
+
+    display: grid;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
     border-radius: var(--radius-control);
     background: var(--innovation-highlight);
     line-height: var(--line-height-snug);
   }
 
-  h3 > span {
+  .action-title {
     padding-inline: 0.5rem;
     padding-block: calc(0.375rem + 1px) calc(0.375rem - 1px);
+    text-shadow: var(--label-shadow);
+  }
+
+  .wrap-probe {
+    visibility: hidden;
+    /* Measure the title with the horizontal cost so changing its width cannot flip the query. */
+    grid-area: 1 / 1;
+    min-block-size: calc(var(--endeavor-size) + 0.75rem);
+    padding-inline-start: calc(0.5rem + var(--cost-width));
+  }
+
+  .action-header {
+    display: flex;
+    grid-area: 1 / 1;
+    align-items: center;
+    color: var(--contrast-foreground);
+  }
+
+  .measured {
+    container: action-header / size;
+  }
+
+  h3:global(.fit-header) .wrap-probe {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+  }
+
+  h3:global(.fit-header) .measured {
+    container-type: normal;
   }
 
   .cost {
-    display: inline-flex;
+    display: flex;
     flex: none;
     align-items: center;
     align-self: stretch;
+    justify-content: center;
+    inline-size: var(--cost-width);
+    min-block-size: calc(var(--endeavor-size) + 0.75rem);
+    padding-block-start: 2px;
+    gap: var(--endeavor-gap);
     background: var(--innovation-action);
-    font-size: 1.125rem;
+    font-size: var(--endeavor-size);
   }
 
-  .cost :global(.kd-icon) {
-    background: radial-gradient(circle closest-side, var(--contrast-foreground) 85%, transparent 85%);
+  @container action-header (height >= calc(1.5lh + 0.75rem)) and (height >= 2.375rem) {
+    .cost {
+      flex-direction: column;
+      inline-size: var(--stacked-cost-width);
+    }
+  }
+
+  h3:global(.stack-cost) .cost {
+    flex-direction: column;
+    inline-size: var(--stacked-cost-width);
   }
 
   .action-description {
     padding: 0.5rem 0.375rem 0;
-    white-space: pre-line;
   }
 
-  table {
-    inline-size: 100%;
+  .action-table {
     margin-block-start: 0.25rem;
-    border-collapse: collapse;
-    text-align: start;
-  }
-
-  tr + tr {
-    border-block-start: var(--border-width) solid color-mix(var(--innovation-highlight) 50%, transparent);
-  }
-
-  th,
-  td {
-    padding: 0.25rem 0.375rem;
-    vertical-align: top;
-  }
-
-  th {
-    inline-size: 2.5rem;
-    color: var(--art-ink);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   @media (any-hover: hover) and (prefers-reduced-motion: no-preference) {

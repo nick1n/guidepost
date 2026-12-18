@@ -12,11 +12,6 @@ export type Keyword =
   | "badge"
   | "balm"
   | "bone"
-  | "music"
-  | "education"
-  | "symposium-consequence"
-  | "hovel-consequence"
-  | "forbidden-dance-consequence"
   | "bow"
   | "cleaver"
   | "cloth"
@@ -34,6 +29,7 @@ export type Keyword =
   | "diamond"
   | "dragon-king"
   | "dung"
+  | "education"
   | "emotion"
   | "faith"
   | "family-consequence"
@@ -45,6 +41,7 @@ export type Keyword =
   | "flammable"
   | "flower-knight"
   | "flower"
+  | "forbidden-dance-consequence"
   | "fragile"
   | "frogdog"
   | "fungus"
@@ -60,6 +57,7 @@ export type Keyword =
   | "hollow"
   | "holy"
   | "home"
+  | "hovel-consequence"
   | "impairment"
   | "indomitable"
   | "inner-lantern-consequence"
@@ -81,12 +79,14 @@ export type Keyword =
   | "messenger"
   | "metal"
   | "milestone"
+  | "music"
   | "noisy"
   | "novel"
   | "order"
   | "organ"
   | "other"
   | "oven-consequence"
+  | "paint-consequence"
   | "perfect"
   | "permanent-injury"
   | "phoenix"
@@ -120,6 +120,7 @@ export type Keyword =
   | "sunstalker"
   | "survivor-status"
   | "sword"
+  | "symposium-consequence"
   | "thrown"
   | "tool"
   | "two-handed"
@@ -480,7 +481,7 @@ export type Status =
   | "stinky"
   | "terrified";
 export type Targets =
-  | ("hunters" | "survivors" | "self" | "other-hunters" | "monster" | "settlement")
+  | ("hunters" | "survivors" | "saviors" | "self" | "other-hunters" | "monster" | "settlement")
   | {
       grid?: GridDef;
     };
@@ -598,7 +599,7 @@ export type Addition =
  */
 export type Additions = Addition[];
 export type Prompt = Prompt1 & {
-  r?: number | number[];
+  r?: string | number | number[];
   q?: string;
   type?: "scavenge" | "intimacy";
   select?: Targets;
@@ -646,30 +647,7 @@ export type Costs = (
     }
 )[];
 export type EntityScopes = "survivor" | "arc" | "hunter" | "wanderer" | "settlement" | "monster" | "global" | "gear" | "payload";
-export type Sources =
-  | "butcher"
-  | "core"
-  | "dragon-king"
-  | "dung-beetle-knight"
-  | "flower-knight"
-  | "gce"
-  | "gigalion"
-  | "godhand"
-  | "gold-smoke-knight"
-  | "the-king"
-  | "kings-man"
-  | "lion-god"
-  | "lion-knight"
-  | "manhunter"
-  | "parasite-queen"
-  | "pariah"
-  | "phoenix"
-  | "screaming-antelope"
-  | "screaming-god"
-  | "spidicules"
-  | "tyrant"
-  | "watcher"
-  | "white-lion";
+export type Sources = string;
 export type ResourceTypes = "indomitable" | "basic" | "monster" | "strange" | "vermin";
 export type Rule =
   | "accessory"
@@ -1003,7 +981,7 @@ export interface ActionDef {
   name?: string;
   description?: string;
   type?: ActionTypes;
-  cost: Costs;
+  cost?: Costs;
   optional?: Costs;
   select?: Targets;
   require?: string | Condition | RequirePrefixed;
@@ -1325,30 +1303,7 @@ export interface ResourceCard {
  */
 export interface TerrainCard {
   name: string;
-  source?:
-    | "butcher"
-    | "core"
-    | "dragon-king"
-    | "dung-beetle-knight"
-    | "flower-knight"
-    | "gce"
-    | "gigalion"
-    | "godhand"
-    | "gold-smoke-knight"
-    | "the-king"
-    | "kings-man"
-    | "lion-god"
-    | "lion-knight"
-    | "manhunter"
-    | "parasite-queen"
-    | "pariah"
-    | "phoenix"
-    | "screaming-antelope"
-    | "screaming-god"
-    | "spidicules"
-    | "tyrant"
-    | "watcher"
-    | "white-lion";
+  source?: string;
   size: "1x1" | "2x2" | "3x3" | "4x4" | "2x1" | "1x3" | "1x4" | "2x3";
   amount?: number | ("x" | "1d10" | "1d6" | "1d5" | "2d10" | "all") | AttributePrefixed | Calc;
   cost?: Costs;

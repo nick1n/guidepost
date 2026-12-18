@@ -1,10 +1,12 @@
 <script lang="ts">
-  let { title, subtitle }: { title: string; subtitle: string } = $props();
+  let { title, subtitle }: { title: string; subtitle?: string } = $props();
 </script>
 
 <header>
   <h1>{title}</h1>
-  <p>{subtitle}</p>
+  {#if subtitle}
+    <p>{subtitle}</p>
+  {/if}
 </header>
 
 <style>
