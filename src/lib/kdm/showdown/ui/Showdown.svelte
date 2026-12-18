@@ -1,3 +1,14 @@
+<script module lang="ts">
+  const designs = [
+    { name: "Obsidian", className: "obsidian" },
+    { name: "Folio", className: "folio" },
+    { name: "Signal", className: "signal" },
+    { name: "Vigil", className: "vigil" },
+  ] as const;
+  const alignments = { left: "start", center: "center", right: "end", free: "nearest" } as const;
+  const monsterTokenIndex = { movement: 0, evasion: 4, toughness: 5, luck: 6 };
+</script>
+
 <script lang="ts">
   import { clamp } from "#lib/helpers.ts";
   import { prefersReducedMotion } from "svelte/motion";
@@ -27,14 +38,6 @@
   } from "#lib/kdm/showdown/sheet.ts";
   import { survivors } from "#lib/kdm/showdown/fixtures.ts";
 
-  const designs = [
-    { name: "Obsidian", className: "obsidian" },
-    { name: "Folio", className: "folio" },
-    { name: "Signal", className: "signal" },
-    { name: "Vigil", className: "vigil" },
-  ] as const;
-  const alignments = { left: "start", center: "center", right: "end", free: "nearest" } as const;
-
   let { variant = 1 }: { variant?: number } = $props();
   setGearDrag({ current: null, selection: null });
   let design = $derived(designs[variant - 1]);
@@ -62,7 +65,6 @@
   let { snap, borderLightness, foregroundLightness, backgroundLightness, brightenZachary } = $derived(display.settings);
   let monsterStats = $state({ life: 8, movement: 6, toughness: 6, damage: 0, speed: 0 });
   let monsterTokens = $state(makeTokens(7));
-  const monsterTokenIndex = { movement: 0, evasion: 4, toughness: 5, luck: 6 };
   let monsterMovement = $derived((monsterStats.movement || 0) + tokenNet(monsterTokens[monsterTokenIndex.movement]));
   let monsterDefense = $derived({
     toughness: (monsterStats.toughness ?? 0) + tokenNet(monsterTokens[monsterTokenIndex.toughness]),

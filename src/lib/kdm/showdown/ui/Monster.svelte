@@ -1,3 +1,54 @@
+<script module lang="ts">
+  const tokens = ["Movement", "Speed", "Accuracy", "Damage", "Evasion", "Toughness", "Luck"];
+  const statNames = [
+    { name: "Movement", key: "movement" },
+    { name: "Toughness", key: "toughness" },
+    { name: "Speed", key: "speed" },
+    { name: "Damage", key: "damage" },
+  ] as const;
+
+  const board = { columns: 22, rows: 16, tile: 10 };
+  const gridX = Array.from({ length: board.columns + 1 }, (_, i) => i * board.tile);
+  const gridY = Array.from({ length: board.rows + 1 }, (_, i) => i * board.tile);
+  const monsterTiles = [
+    { column: 10, row: 7 },
+    { column: 11, row: 7 },
+    { column: 10, row: 8 },
+    { column: 11, row: 8 },
+  ];
+  const setupDistance = 6;
+  const setupTiles = tilesAtDistance(setupDistance);
+
+  const bloodthirsty = "Mood - Bloodthirsty";
+  const enraged = "Mood - Enraged";
+  const actions = [
+    { name: "Intimidate - :star: brain damage", mood: false },
+    { name: "Mood - Alert", mood: true },
+    { name: bloodthirsty, mood: true },
+    { name: enraged, mood: true },
+    { name: "Mood - Ground Fighting", mood: true },
+    // "Persistent Injury - Beast's Temple",
+    // "Persistent Injury - Broken Foot",
+    // "Persistent Injury - Lost Ding Dong",
+    // "Persistent Injury - Lost Hand",
+    // "Persistent Injury - No Jaw",
+    // "Persistent Injury - Organ Trail",
+    // "Persistent Injury - Ruptured Tendon",
+  ] as const;
+  const damageTokenIndex = tokens.indexOf("Damage");
+
+  function tilesAtDistance(distance: number) {
+    return Array.from({ length: board.columns * board.rows }, (_, index) => ({
+      column: index % board.columns,
+      row: Math.floor(index / board.columns),
+    })).filter(
+      ({ column, row }) =>
+        Math.min(...monsterTiles.map((monsterTile) => Math.abs(column - monsterTile.column) + Math.abs(row - monsterTile.row))) ===
+        distance,
+    );
+  }
+</script>
+
 <script lang="ts">
   import Counter from "#lib/kdm/ui/Counter.svelte";
   import HoldRipple from "#lib/components/gestures/HoldRipple.svelte";
@@ -106,41 +157,6 @@
     knockedDown = !knockedDown;
   }
 
-  const tokens = ["Movement", "Speed", "Accuracy", "Damage", "Evasion", "Toughness", "Luck"];
-  const statNames = [
-    { name: "Movement", key: "movement" },
-    { name: "Toughness", key: "toughness" },
-    { name: "Speed", key: "speed" },
-    { name: "Damage", key: "damage" },
-  ] as const;
-
-  const board = { columns: 22, rows: 16, tile: 10 };
-  const monsterTiles = [
-    { column: 10, row: 7 },
-    { column: 11, row: 7 },
-    { column: 10, row: 8 },
-    { column: 11, row: 8 },
-  ];
-  const setupDistance = 6;
-  const setupTiles = tilesAtDistance(setupDistance);
-
-  const bloodthirsty = "Mood - Bloodthirsty";
-  const enraged = "Mood - Enraged";
-  const actions = [
-    { name: "Intimidate - :star: brain damage", mood: false },
-    { name: "Mood - Alert", mood: true },
-    { name: bloodthirsty, mood: true },
-    { name: enraged, mood: true },
-    { name: "Mood - Ground Fighting", mood: true },
-    // "Persistent Injury - Beast's Temple",
-    // "Persistent Injury - Broken Foot",
-    // "Persistent Injury - Lost Ding Dong",
-    // "Persistent Injury - Lost Hand",
-    // "Persistent Injury - No Jaw",
-    // "Persistent Injury - Organ Trail",
-    // "Persistent Injury - Ruptured Tendon",
-  ] as const;
-  const damageTokenIndex = tokens.indexOf("Damage");
   let moodCounts = $state<Record<string, number>>({});
   let activeMoods = $derived(
     actions
@@ -164,16 +180,6 @@
     moodCounts[name] = next;
   }
 
-  function tilesAtDistance(distance: number) {
-    return Array.from({ length: board.columns * board.rows }, (_, index) => ({
-      column: index % board.columns,
-      row: Math.floor(index / board.columns),
-    })).filter(
-      ({ column, row }) =>
-        Math.min(...monsterTiles.map((monsterTile) => Math.abs(column - monsterTile.column) + Math.abs(row - monsterTile.row))) ===
-        distance,
-    );
-  }
   function moodLabel(name: string) {
     if (name !== bloodthirsty) return;
     const count = moodCounts[name] ?? 0;
@@ -444,8 +450,8 @@
               {/each}
             </g>
             <g class="grid-lines" shape-rendering="crispEdges" opacity=".8">
-              {#each Array.from({ length: 23 }, (_, i) => i * 10) as x (x)}<line x1={x} x2={x} y1="0" y2="160" />{/each}
-              {#each Array.from({ length: 17 }, (_, i) => i * 10) as y (y)}<line x1="0" x2="220" y1={y} y2={y} />{/each}
+              {#each gridX as x (x)}<line x1={x} x2={x} y1="0" y2={board.rows * board.tile} />{/each}
+              {#each gridY as y (y)}<line x1="0" x2={board.columns * board.tile} y1={y} y2={y} />{/each}
             </g>
             <circle class="monster-marker" cx="110" cy="80" r="10" />
           </svg>

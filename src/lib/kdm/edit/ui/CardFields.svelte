@@ -1,3 +1,24 @@
+<script module lang="ts">
+  import { cardTypes, cardTypeLayout, isActionLayout, isRecipeCardType, type CardType } from "../model/card";
+
+  const cardTypeGroups = Object.entries(
+    Object.groupBy(Object.keys(cardTypes) as CardType[], (type) => {
+      if (isActionLayout(cardTypeLayout(type))) return "Actions";
+      return isRecipeCardType(type) ? "Crafting recipes" : "Standard cards";
+    }),
+  );
+  const typographyFields = [
+    "bodySize",
+    "letterSpacing",
+    "lineHeight",
+    "horizontalOffset",
+    "bodyOffset",
+    "paragraphGap",
+    "bleedMargin",
+  ] as const;
+  type TypographyField = (typeof typographyFields)[number];
+</script>
+
 <script lang="ts">
   import Field from "#lib/components/ui/Field.svelte";
   import { resolve } from "$app/paths";
@@ -20,19 +41,14 @@
     cardAccentColor,
     cardColor,
     cardTextLimits,
-    cardTypes,
     applyCardType,
     customCardType,
     headerWatermarks,
-    isRecipeCardType,
-    isActionLayout,
     usesStackedHeader,
-    cardTypeLayout,
     ribbonOptionGroups,
     setBodySizeStep,
     setBodySpacing,
     type Card,
-    type CardType,
     type CardColorField,
   } from "../model/card";
   import type { createEditorStore } from "../state/editor-store.svelte.ts";
@@ -49,22 +65,6 @@
 
   let { draft, backgroundEditor, preview }: Props = $props();
 
-  const cardTypeGroups = Object.entries(
-    Object.groupBy(Object.keys(cardTypes) as CardType[], (type) => {
-      if (isActionLayout(cardTypeLayout(type))) return "Actions";
-      return isRecipeCardType(type) ? "Crafting recipes" : "Standard cards";
-    }),
-  );
-  const typographyFields = [
-    "bodySize",
-    "letterSpacing",
-    "lineHeight",
-    "horizontalOffset",
-    "bodyOffset",
-    "paragraphGap",
-    "bleedMargin",
-  ] as const;
-  type TypographyField = (typeof typographyFields)[number];
   const card = $derived(draft.card);
   const actionLayout = $derived(isActionLayout(card.layout));
   const stackedHeader = $derived(usesStackedHeader(card.layout));

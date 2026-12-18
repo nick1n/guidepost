@@ -1,7 +1,10 @@
+<script module lang="ts">
+  const marks = { Settlement: "lantern", Hunt: "movement", Showdown: "swords" } as const;
+</script>
+
 <script lang="ts">
   import KdIcon from "#lib/components/KdIcon.svelte";
   import type { KdIconName } from "#lib/constants.ts";
-  const marks = { Settlement: "lantern", Hunt: "movement", Showdown: "swords" } as const;
   let { phase, context, title, subject }: { phase: keyof typeof marks; context: string; title: string; subject?: KdIconName } = $props();
 </script>
 

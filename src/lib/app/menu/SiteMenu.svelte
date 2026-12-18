@@ -1,6 +1,8 @@
 <script module lang="ts">
   import type { InterfaceDensity } from "#lib/app/preferences/preference-store.ts";
 
+  const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
+
   const densities: { value: InterfaceDensity; label: string; minBlockSize: string }[] = [
     { value: "compact", label: "Compact", minBlockSize: "2rem" },
     { value: "default", label: "Default", minBlockSize: "2.75rem" },
@@ -59,7 +61,6 @@
   const dates = getDatePreferences();
   const glass = getGlassPreferences();
   const money = getCurrencyPreferences();
-  const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
   const log = getNotificationLog();
   const actions = getActions();
   interface Props {

@@ -1,3 +1,33 @@
+<script module lang="ts">
+  const foundingStoneRule =
+    "Spend :activation: to sling the stone from anywhere on the board! **Archive** this card for 1 automatic hit that only inflicts a critical wound.";
+  const attackCost = ["activation"] as const;
+  const listNames = [
+    "Fighting Arts",
+    "Disorders",
+    "Abilities",
+    "Impairments & Injuries",
+    "Resources",
+    "Per Lifetimes",
+    "Cursed Gear",
+    "Showdown History",
+  ];
+  const armor = [
+    { name: "Insanity", icon: undefined, injuries: ["Light"] },
+    { name: "Head", icon: "location-head", injuries: ["Heavy"] },
+    { name: "Arms", icon: "location-arms", injuries: ["Light", "Heavy"] },
+    { name: "Body", icon: "location-body", injuries: ["Light", "Heavy"] },
+    { name: "Waist", icon: "location-waist", injuries: ["Light", "Heavy"] },
+    { name: "Legs", icon: "location-legs", injuries: ["Light", "Heavy"] },
+  ] as const;
+  const tracks = [
+    { name: "Hunt XP", max: 16, marks: [2, 6, 10, 15, 16], milestones: ["Age I", "Age II", "Age III", "Age IV", "Retired"] },
+    { name: "Courage", max: 9, marks: [3, 9], milestones: ["Bold", "See the Truth"] },
+    { name: "Understanding", max: 9, marks: [3, 9], milestones: ["Insight", "White Secret"] },
+    { name: "Weapon Proficiency", max: 8, marks: [3, 8], milestones: ["Specialist", "Master"] },
+  ];
+</script>
+
 <script lang="ts">
   import Counter from "#lib/kdm/ui/Counter.svelte";
   import HoldRipple from "#lib/components/gestures/HoldRipple.svelte";
@@ -66,9 +96,6 @@
       }))
       .filter(({ survivor }) => survivor !== sheet),
   );
-  const foundingStoneRule =
-    "Spend :activation: to sling the stone from anywhere on the board! **Archive** this card for 1 automatic hit that only inflicts a critical wound.";
-  const attackCost = ["activation"] as const;
   let showMore = $state(false);
   const sections = setSectionControls(new SectionControls((title) => ontogglesection(title)));
 
@@ -121,16 +148,6 @@
   function removeTrinketRow() {
     if (trinketRows > 1 && !lastTrinketRowOccupied) sheet.gear.splice(-3);
   }
-  const listNames = [
-    "Fighting Arts",
-    "Disorders",
-    "Abilities",
-    "Impairments & Injuries",
-    "Resources",
-    "Per Lifetimes",
-    "Cursed Gear",
-    "Showdown History",
-  ];
   let entries = $state<Record<string, ListEntry[]>>(Object.fromEntries(listNames.map((name) => [name, []])));
   function toggleGearSize() {
     compactGear = !compactGear;
@@ -238,21 +255,6 @@
     sheet.life = value;
     updateDeath(sheet);
   }
-
-  const armor = [
-    { name: "Insanity", icon: undefined, injuries: ["Light"] },
-    { name: "Head", icon: "location-head", injuries: ["Heavy"] },
-    { name: "Arms", icon: "location-arms", injuries: ["Light", "Heavy"] },
-    { name: "Body", icon: "location-body", injuries: ["Light", "Heavy"] },
-    { name: "Waist", icon: "location-waist", injuries: ["Light", "Heavy"] },
-    { name: "Legs", icon: "location-legs", injuries: ["Light", "Heavy"] },
-  ] as const;
-  const tracks = [
-    { name: "Hunt XP", max: 16, marks: [2, 6, 10, 15, 16], milestones: ["Age I", "Age II", "Age III", "Age IV", "Retired"] },
-    { name: "Courage", max: 9, marks: [3, 9], milestones: ["Bold", "See the Truth"] },
-    { name: "Understanding", max: 9, marks: [3, 9], milestones: ["Insight", "White Secret"] },
-    { name: "Weapon Proficiency", max: 8, marks: [3, 8], milestones: ["Specialist", "Master"] },
-  ];
 </script>
 
 {#snippet statistics()}
