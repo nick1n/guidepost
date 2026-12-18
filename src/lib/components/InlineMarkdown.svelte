@@ -1,19 +1,29 @@
 <script lang="ts">
-  import { parseInline } from "#lib/inline-markdown.ts";
+  import { parseInlineSpans, type InlineSegment } from "#lib/inline-markdown.ts";
   import KdIcon from "./KdIcon.svelte";
 
   let { text }: { text: string } = $props();
-  const segments = $derived(parseInline(text));
+  const spans = $derived(parseInlineSpans(text));
 </script>
 
-{#each segments as segment}
-  {#if segment.kind === "strong"}
-    <strong>{segment.value}</strong>
-  {:else if segment.kind === "em"}
-    <em>{segment.value}</em>
-  {:else if segment.kind === "icon"}
-    <KdIcon i={segment.value} {...segment.label} />
+{#snippet renderSegments(segments: InlineSegment[])}
+  {#each segments as segment (segment)}
+    {#if segment.kind === "strong"}
+      <strong>{segment.value}</strong>
+    {:else if segment.kind === "em"}
+      <em>{segment.value}</em>
+    {:else if segment.kind === "icon"}
+      <KdIcon i={segment.value} {...segment.label} />
+    {:else}
+      {segment.value}
+    {/if}
+  {/each}
+{/snippet}
+
+{#each spans as span (span)}
+  {#if span.highlighted}
+    <mark>{@render renderSegments(span.segments)}</mark>
   {:else}
-    {segment.value}
+    {@render renderSegments(span.segments)}
   {/if}
 {/each}

@@ -21,13 +21,13 @@ const CardFields = Schema.Struct({
   subtitle: Schema.String,
   content: Schema.String,
   footer: Schema.String,
-  armorBonus: Schema.optional(Schema.String),
+  additionalText: Schema.optional(Schema.String),
   background: Schema.Literals(backgrounds),
   layout: Schema.optional(Schema.Literals(cardLayouts)),
   type: Schema.Literals(Object.keys(cardTypes) as Card["type"][]),
-  headerTop: color,
-  headerBottom: color,
-  headerBorder: Schema.optional(color),
+  primaryColor: color,
+  secondaryColor: color,
+  accentColor: Schema.optional(color),
   headerWatermarks: Schema.Array(Schema.Literals(headerWatermarks)),
   ribbon: Schema.Literals(ribbonOptions),
   bodyColor: color,
@@ -55,7 +55,7 @@ export const ImportableCardFields = Schema.Struct({
   subtitle: Schema.String.check(Schema.isMaxLength(cardTextLimits.subtitle)),
   content: Schema.String.check(Schema.isMaxLength(cardTextLimits.content)),
   footer: Schema.String.check(Schema.isMaxLength(cardTextLimits.footer)),
-  armorBonus: Schema.optional(Schema.String.check(Schema.isMaxLength(cardTextLimits.armorBonus))),
+  additionalText: Schema.optional(Schema.String.check(Schema.isMaxLength(cardTextLimits.additionalText))),
 });
 
 export const SnapshotImage = Schema.Struct({

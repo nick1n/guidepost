@@ -92,7 +92,7 @@ it.effect("round-trips body inversion with the selected background", () =>
 it.effect("round-trips a custom recipe border", () =>
   Effect.gen(function* () {
     const recipe = cardFromTemplate("c");
-    const card = { ...recipe, type: "Custom recipe" as const, headerBorder: "#123456" };
+    const card = { ...recipe, type: "Custom recipe" as const, accentColor: "#123456" };
     const snapshot = captureCardSnapshot(card, recipe, "c");
     const file = yield* createEditableCard(snapshot);
     expect(yield* readEditableCard(file)).toEqual(snapshot);
@@ -104,12 +104,39 @@ it.effect("keeps the armor layout and bonus in an editable card with the Watcher
     const armor = cardFromTemplate("m");
     const card = {
       ...armor,
-      armorBonus: "+3",
+      additionalText: "+3",
       footer: "When attacked",
       headerWatermarks: ["Watcher"] as const,
     };
     const snapshot = captureCardSnapshot(card, armor, "m");
     const file = yield* createEditableCard(snapshot);
     expect(yield* readEditableCard(file)).toEqual(snapshot);
+  }),
+);
+
+it.effect("preserves action details and roll tables through editable export", () =>
+  Effect.gen(function* () {
+    for (const id of ["v", "y"] as const) {
+      const action = cardFromTemplate(id);
+      const snapshot = captureCardSnapshot(
+        { ...action, subtitle: ":endeavor: " + action.subtitle, primaryColor: "#a24412", secondaryColor: "#345678" },
+        action,
+        id,
+      );
+      const file = yield* createEditableCard(snapshot);
+      expect(yield* readEditableCard(file)).toEqual(snapshot);
+    }
+  }),
+);
+
+it.effect("exports current card and baseline fields without key mapping", () =>
+  Effect.gen(function* () {
+    const card = { ...cardFromTemplate("x"), additionalText: "Action detail", accentColor: "#123456" };
+    const baseline = { ...cardFromTemplate("m"), additionalText: "+3", accentColor: "#654321" };
+    const snapshot = captureCardSnapshot(card, baseline, "m");
+    const file = yield* createEditableCard(snapshot);
+    const json = JSON.parse(yield* Effect.promise(() => file.text()));
+    expect(json.card).toEqual(snapshot.card);
+    expect(json.baseline).toEqual(snapshot.baseline);
   }),
 );

@@ -38,7 +38,7 @@ export const recipeBackgrounds = Object.values(recipeGroups).flat();
 export const armorBackgrounds = ["Armor set", "Armor set (white)"] as const;
 export const backgroundOptionGroups = [
   { label: "Basic", options: ["White", "Black"] },
-  { label: "Card textures", options: ["Paper", "Disorder", "Injury", ...armorBackgrounds] },
+  { label: "Card textures", options: ["Paper", "Innovation", "Disorder", "Injury", ...armorBackgrounds] },
   ...Object.entries(recipeGroups).map(([label, options]) => ({ label, options })),
 ] as const;
 export const backgrounds = [...backgroundOptionGroups.flatMap(({ options }) => options), "Custom"] as const;

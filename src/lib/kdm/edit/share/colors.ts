@@ -1,7 +1,7 @@
 import { BASE64URL_ALPHABET as alphabet } from "#lib/constants.ts";
 import type { ShareOptions } from "./options";
 
-const colorFields = ["headerTop", "headerBottom", "headerBorder", "bodyColor"] as const;
+const colorFields = ["primaryColor", "secondaryColor", "accentColor", "bodyColor"] as const;
 const rawTags = "!*+,";
 const paletteTag = "9";
 const groupTag = "3";
@@ -167,8 +167,8 @@ function readPackedColors(compact: string, index: number, choice: number): Retur
       if (channel < 0 || channel > 255) return;
       second = (second << 8) | channel;
     }
-    values.headerTop = rgb(first);
-    values.headerBottom = rgb(second);
+    values.primaryColor = rgb(first);
+    values.secondaryColor = rgb(second);
     return { index: index + 6, values };
   }
 

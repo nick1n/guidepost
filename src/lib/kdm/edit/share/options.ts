@@ -7,7 +7,7 @@ import {
   textColorValues,
   bodySizeForPreset,
   bodySizeSteps,
-  cardHeaderBorder,
+  cardAccentColor,
   cardHeaderPreset,
   cardHeaderPresetFields,
   customCardType,
@@ -21,9 +21,9 @@ import { encodeCustomSize, encodeNumbers, isNumericField, readCustomSize, readNu
 // Table positions assign link codes. Add new fields at the end.
 const optionFields = [
   "type",
-  "headerTop",
-  "headerBottom",
-  "headerBorder",
+  "primaryColor",
+  "secondaryColor",
+  "accentColor",
   "headerWatermarks",
   "background",
   "ribbon",
@@ -113,7 +113,7 @@ for (const [field, choices] of shortCodes) {
   codesByField.set(field, codes);
 }
 
-const backgrounds = [...recipeBackgrounds, ...armorBackgrounds];
+const backgrounds = [...recipeBackgrounds, ...armorBackgrounds, "Innovation"] as const;
 
 for (const [field, tag, names] of [
   ["ribbon", "-", mainRibbons],
@@ -234,7 +234,7 @@ function leadingShortcuts(baseline: ShareOptions) {
   // Reserve these positions even when a particular template does not fill them.
   const shortcuts: (Shortcut | undefined)[] = [
     customSize,
-    { type: customCardType(baseline.layout), headerBorder: cardHeaderBorder(baseline) },
+    { type: customCardType(baseline.layout), accentColor: cardAccentColor(baseline) },
     customSize && { ...customSize, bodySize: customSize.bodySize + 2 },
     customSize && { ...customSize, bodySize: customSize.bodySize - 2 },
     customSize && { ...customSize, lineHeight: steppedValue("lineHeight", customSize.lineHeight, 1) },

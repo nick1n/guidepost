@@ -24,15 +24,66 @@ export function withTypographicQuotes(text: string) {
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 type IconLabel = NonNullable<Extract<InlineSegment, { kind: "icon" }>["label"]>;
-export type Run = { text: string; font: string; spacing: string; italic?: boolean; iconLabel?: IconLabel; muted?: boolean };
+export type Run = {
+  highlighted?: boolean;
+  text: string;
+  font: string;
+  spacing: string;
+  italic?: boolean;
+  iconLabel?: IconLabel;
+  muted?: boolean;
+};
 type MeasuredRun = Run & { width: number };
 type Word = { runs: Run[]; width: number; space?: MeasuredRun };
 type BodyRow =
-  | { kind: "line"; runs: MeasuredRun[]; width: number; inkLeft: number; inkRight: number; inkTop: number; inkBottom: number }
-  | { kind: "gap" | "rule" | "edge" };
+  | {
+      kind: "line";
+      runs: (MeasuredRun & { x: number })[];
+      width: number;
+      fixedLeft?: number;
+      shaded?: boolean;
+      inkLeft: number;
+      inkRight: number;
+      inkTop: number;
+      inkBottom: number;
+    }
+  | { kind: "rule"; label?: string; labelSize: number }
+  | { kind: "gap" | "edge" | "table-rule" | "table-padding" };
 type WrappedLine = { kind: "line"; words: Word[]; start: number; end: number };
-type WrappedRow = WrappedLine | Exclude<BodyRow, { kind: "line" }>;
-type BodyBlock = { kind: "paragraph"; lines: InlineSegment[][] } | { kind: "rule" };
+type TableLine = { kind: "table-line"; shaded: boolean; columns: { line: WrappedLine; x: number }[]; left: number };
+type WrappedRow = WrappedLine | TableLine | Exclude<BodyRow, { kind: "line" }>;
+type BodyBlock =
+  | { kind: "paragraph"; lines: InlineSegment[][] }
+  | { kind: "table"; rows: [InlineSegment[], InlineSegment[]][] }
+  | { kind: "rule"; label?: string };
+
+function parseBody(content: string) {
+  const blocks: BodyBlock[] = [];
+  for (const block of parseMarkdown(content)) {
+    if (block.kind === "rule") {
+      blocks.push(block);
+      continue;
+    }
+    let previous: BodyBlock | undefined;
+    for (const line of block.text.split("\n")) {
+      const cells = /^\|([^|]+)\|([^|]+)\|$/.exec(line);
+      if (cells && cells[1].trim() && cells[2].trim()) {
+        if (previous?.kind !== "table") {
+          previous = { kind: "table", rows: [] };
+          blocks.push(previous);
+        }
+        previous.rows.push([parseInline(cells[1].trim()), parseInline(cells[2].trim())]);
+      } else {
+        if (previous?.kind !== "paragraph") {
+          previous = { kind: "paragraph", lines: [] };
+          blocks.push(previous);
+        }
+        previous.lines.push(parseInline(line));
+      }
+    }
+  }
+  return blocks;
+}
 
 export function setFont(ctx: CanvasRenderingContext2D, { font, spacing }: Pick<Run, "font" | "spacing">) {
   ctx.font = font;
@@ -68,9 +119,21 @@ function inlineIconScale(name: KdIconName) {
   return name === "story" ? 1.25 : 1;
 }
 
+export function drawInlineHighlight(ctx: CanvasRenderingContext2D, x: number, top: number, width: number, height: number) {
+  const fill = ctx.fillStyle;
+  ctx.fillStyle = "#f5c24466";
+  ctx.fillRect(x, top, width, height);
+  ctx.fillStyle = fill;
+}
+
 export function formatInlineRun(segment: InlineSegment, size: number, typeface: keyof typeof inlineFonts, letterSpacing: number): Run {
   if (segment.kind === "icon") {
-    const run = { text: KD_ICONS[segment.value], font: `${size * inlineIconScale(segment.value)}px "KD Icons"`, spacing: "0px" };
+    const run = {
+      highlighted: segment.highlighted,
+      text: KD_ICONS[segment.value],
+      font: `${size * inlineIconScale(segment.value)}px "KD Icons"`,
+      spacing: "0px",
+    };
     return segment.label ? { ...run, iconLabel: segment.label } : run;
   }
   const strong = segment.kind === "strong";
@@ -78,13 +141,14 @@ export function formatInlineRun(segment: InlineSegment, size: number, typeface: 
   const font = `${italic ? "italic " : ""}${strong ? 700 : 400} ${size}px ${inlineFonts[typeface]}`;
   // The source templates use wider, heavier emphasis than the browser's synthetic bold face.
   const spacing = `${letterSpacing + (strong ? size / 36 : 0)}px`;
-  return { text: segment.value, font, spacing, italic };
+  return { text: segment.value, font, spacing, italic, highlighted: segment.highlighted };
 }
 
 function measureWords(ctx: CanvasRenderingContext2D, segments: InlineSegment[], style: BodyStyle, spaceWidths: Map<string, number>) {
   const { size, typeface, letterSpacing } = style;
   const words: Word[] = [];
   let word: Word | undefined;
+  let highlightedGap: boolean | undefined;
   for (const segment of segments) {
     const icon = segment.kind === "icon";
     const run = formatInlineRun(segment, size, typeface, letterSpacing);
@@ -92,6 +156,7 @@ function measureWords(ctx: CanvasRenderingContext2D, segments: InlineSegment[], 
     for (const text of parts) {
       if (!icon && /^\s+$/.test(text)) {
         word = undefined;
+        highlightedGap = segment.highlighted;
         continue;
       }
 
@@ -106,7 +171,7 @@ function measureWords(ctx: CanvasRenderingContext2D, segments: InlineSegment[], 
             width = runWidth(ctx, gap);
             spaceWidths.set(key, width);
           }
-          space = { ...gap, width };
+          space = { ...gap, width, highlighted: highlightedGap };
         }
         word = { runs: [], width: 0, space };
         words.push(word);
@@ -194,7 +259,7 @@ export function chooseLineEnds(
 
   const lineCount = lineCounts[0];
   const breaks = Array.from({ length: lineCount }, () => new Uint32Array(count));
-  const pretty = alignment === "pretty";
+  const pretty = alignment === "pretty" || alignment === "left";
   const proportions = breaks.map((_, line) => {
     if (alignment !== "balanced" || lineCount === 2) return 1;
     // Open gently toward the middle, then taper more at the foot of the paragraph.
@@ -261,21 +326,46 @@ function wrapBodyLine(
 }
 
 function measureBodyRow(ctx: CanvasRenderingContext2D, row: WrappedRow): BodyRow {
+  if (row.kind === "table-line") {
+    const cells = row.columns.map(({ line, x }) => ({ cell: measureBodyLine(ctx, line), x }));
+    return {
+      kind: "line",
+      fixedLeft: row.left,
+      shaded: row.shaded,
+      runs: cells.flatMap(({ cell, x }) => cell.runs.map((run) => ({ ...run, x: run.x + x }))),
+      width: Math.max(...cells.map(({ cell, x }) => x + cell.width)),
+      inkLeft: Math.min(...cells.map(({ cell, x }) => x + cell.inkLeft)),
+      inkRight: Math.max(...cells.map(({ cell, x }) => x + cell.inkRight)),
+      inkTop: Math.min(...cells.map(({ cell }) => cell.inkTop)),
+      inkBottom: Math.max(...cells.map(({ cell }) => cell.inkBottom)),
+    };
+  }
   if (row.kind !== "line") return row;
+  return measureBodyLine(ctx, row);
+}
+
+function measureBodyLine(ctx: CanvasRenderingContext2D, row: WrappedLine) {
   const { words, start, end } = row;
   const runs: Run[] = [];
   for (let index = start; index < end; index++) {
     const { runs: parts, space } = words[index];
     for (const run of index > start && space ? [space, ...parts] : parts) {
       const previous = runs.at(-1);
-      if (previous && !previous.iconLabel && !run.iconLabel && previous.font === run.font && previous.spacing === run.spacing) {
+      if (
+        previous &&
+        !previous.iconLabel &&
+        !run.iconLabel &&
+        previous.highlighted === run.highlighted &&
+        previous.font === run.font &&
+        previous.spacing === run.spacing
+      ) {
         previous.text += run.text;
       } else {
         runs.push({ ...run });
       }
     }
   }
-  const measuredRuns: MeasuredRun[] = [];
+  const measuredRuns: (MeasuredRun & { x: number })[] = [];
   let width = 0;
   let inkLeft = 0;
   let inkRight = 0;
@@ -288,10 +378,41 @@ function measureBodyRow(ctx: CanvasRenderingContext2D, row: WrappedRow): BodyRow
     inkRight = Math.max(inkRight, width + metrics.actualBoundingBoxRight);
     inkTop = Math.min(inkTop, -metrics.actualBoundingBoxAscent);
     inkBottom = Math.max(inkBottom, metrics.actualBoundingBoxDescent);
+    measuredRuns.push({ ...run, x: width, width: metrics.width });
     width += metrics.width;
-    measuredRuns.push({ ...run, width: metrics.width });
   }
-  return { kind: "line", runs: measuredRuns, width, inkLeft, inkRight, inkTop, inkBottom };
+  return { kind: "line" as const, runs: measuredRuns, width, inkLeft, inkRight, inkTop, inkBottom };
+}
+
+function wrapTable(
+  ctx: CanvasRenderingContext2D,
+  table: [InlineSegment[], InlineSegment[]][],
+  style: BodyStyle,
+  spaces: Map<string, number>,
+) {
+  const cellStyle: BodyStyle = { ...style, alignment: style.alignment === "left" ? "left" : "center" };
+  const gap = Math.min(style.size, style.width * 0.08);
+  const naturalRollWidth = table.reduce((widest, [roll]) => {
+    const width = measureWords(ctx, roll, style, spaces).reduce((total, word) => total + word.width + (word.space?.width ?? 0), 0);
+    return Math.max(widest, width);
+  }, 0);
+  const rollWidth = Math.min(style.width * 0.28, Math.ceil(naturalRollWidth));
+  const left = style.alignment === "left" ? style.left : (cardSize - style.width) / 2 + style.horizontalOffset;
+  const rows: WrappedRow[] = [];
+  for (const [index, [roll, result]] of table.entries()) {
+    if (index) rows.push({ kind: "table-rule" });
+    rows.push({ kind: "table-padding" });
+    const rolls = wrapBodyLine(ctx, roll, { ...cellStyle, width: rollWidth }, spaces);
+    const results = wrapBodyLine(ctx, result, { ...cellStyle, width: style.width - rollWidth - gap }, spaces);
+    for (let line = 0; line < Math.max(rolls.length, results.length); line++) {
+      const columns: TableLine["columns"] = [];
+      if (rolls[line]) columns.push({ line: rolls[line], x: 0 });
+      if (results[line]) columns.push({ line: results[line], x: rollWidth + gap });
+      rows.push({ kind: "table-line", columns, left, shaded: index % 2 === 0 });
+    }
+    rows.push({ kind: "table-padding" });
+  }
+  return rows;
 }
 
 function layoutBody(ctx: CanvasRenderingContext2D, blocks: BodyBlock[], style: BodyStyle) {
@@ -301,16 +422,20 @@ function layoutBody(ctx: CanvasRenderingContext2D, blocks: BodyBlock[], style: B
   const spaceWidths = new Map<string, number>();
   for (const [index, block] of blocks.entries()) {
     if (block.kind === "rule") {
-      rows.push({ kind: "rule" });
+      rows.push({ ...block, labelSize: size * 0.75 });
     } else {
-      if (blocks[index - 1]?.kind === "paragraph") rows.push({ kind: "gap" });
-      for (const line of block.lines) rows.push(...wrapBodyLine(ctx, line, style, spaceWidths));
+      if (index && blocks[index - 1].kind !== "rule") rows.push({ kind: "gap" });
+      if (block.kind === "table") rows.push(...wrapTable(ctx, block.rows, style, spaceWidths));
+      else for (const line of block.lines) rows.push(...wrapBodyLine(ctx, line, style, spaceWidths));
     }
   }
   rows.push({ kind: "edge" });
 
   const heights = {
     line: lineHeight,
+    "table-line": lineHeight,
+    "table-padding": 1,
+    "table-rule": Math.max(dividerThickness, size * 0.26),
     gap: paragraphGap,
     rule: size,
     edge: Math.round(size * 0.62),
@@ -329,6 +454,7 @@ type BodyStyle = {
   paragraphGap: number;
   width: number;
   left: number;
+  horizontalOffset: number;
 };
 
 export type BodyLayoutOptions = BodySize &
@@ -364,9 +490,7 @@ function bodyOutlineSpacing({ textOutline, layout, bodySizeStep }: BodyLayoutOpt
 
 function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
   const { availableHeight, typeface, alignment, bodySizeStep, content } = options;
-  const blocks = parseMarkdown(content).map<BodyBlock>((block) =>
-    block.kind === "rule" ? block : { kind: "paragraph", lines: block.text.split("\n").map(parseInline) },
-  );
+  const blocks = parseBody(content);
   const paragraphGap = typographyValue(options, "paragraphGap");
   const horizontalOffset = typographyValue(options, "horizontalOffset");
   const bodyPadding = horizontalTextMargin(options);
@@ -389,6 +513,7 @@ function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
       paragraphGap: gap,
       width,
       left,
+      horizontalOffset,
     };
   };
   const styleAtStep = (preset?: (typeof bodySizeSteps)[number]) => {
@@ -399,7 +524,8 @@ function fitBody(ctx: CanvasRenderingContext2D, options: BodyLayoutOptions) {
   const autofit = bodySizeStep === "Autofit";
   if (autofit && options.layout === "armor-set") {
     const smallest = bodySizeForPreset(options, bodySizeSteps[0]);
-    const hasDividers = options.edgeRules || blocks.some((block) => block.kind === "rule");
+    const hasDividers =
+      options.edgeRules || blocks.some((block) => block.kind === "rule" || (block.kind === "table" && block.rows.length > 1));
     for (let size = bodyTypography.bodySize.max; size >= minimumSize; size--) {
       const ratio = size / smallest.size;
       const style = styleAtSize(
@@ -480,7 +606,10 @@ function bodyInkBounds(rows: BodyRow[], centers: number[], paint?: { outlineInse
       const outline = paint?.outlineInset ?? 0;
       inkTop = Math.min(inkTop, center + row.inkTop - outline);
       inkBottom = Math.max(inkBottom, center + row.inkBottom + outline);
-    } else if (paint && (row.kind === "rule" || (row.kind === "edge" && paint.edgeRules))) {
+    } else if (row.kind === "rule" && row.label) {
+      inkTop = Math.min(inkTop, center - row.labelSize / 2);
+      inkBottom = Math.max(inkBottom, center + row.labelSize / 2);
+    } else if (paint && (row.kind === "rule" || row.kind === "table-rule" || (row.kind === "edge" && paint.edgeRules))) {
       inkTop = Math.min(inkTop, center - dividerThickness / 2);
       inkBottom = Math.max(inkBottom, center + dividerThickness / 2);
     }
@@ -528,7 +657,7 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
     const middle = centers[index] + shift;
     if (row.kind === "line") {
       const preferredLeft = alignment === "left" ? textLeft : (cardSize - row.width) / 2 + horizontalOffset;
-      const left = clamp(inkMargin - row.inkLeft, preferredLeft, cardSize - inkMargin - row.inkRight);
+      const left = row.fixedLeft ?? clamp(inkMargin - row.inkLeft, preferredLeft, cardSize - inkMargin - row.inkRight);
       const inkTop = middle + row.inkTop;
       const inkBottom = middle + row.inkBottom;
       bodyOverlap ||= previousInkBottom - inkTop > overlapTolerance;
@@ -536,15 +665,17 @@ export function positionBody(ctx: CanvasRenderingContext2D, options: BodyLayoutO
       bodyClipped ||=
         inkTop - strokeInset < 0 ||
         inkBottom + strokeInset > cardSize ||
-        row.inkRight - row.inkLeft > cardSize - 2 * (bodyPadding + strokeInset);
-      let x = left;
-      const runs = row.runs.map((run) => {
-        const positionedRun = { ...run, x };
-        x += run.width;
-        return positionedRun;
-      });
-      return { kind: "line" as const, y: middle, runs };
+        (row.fixedLeft === undefined
+          ? row.inkRight - row.inkLeft > cardSize - 2 * (bodyPadding + strokeInset)
+          : left + row.inkLeft - strokeInset < bodyPadding || left + row.inkRight + strokeInset > cardSize - bodyPadding);
+      const runs = row.runs.map((run) => ({ ...run, x: left + run.x }));
+      return { kind: "line" as const, y: middle, runs, shaded: row.shaded };
     }
+    if (row.kind === "table-padding") {
+      const halfPadding = heights[row.kind] / 2;
+      return { kind: row.kind, y: middle, top: middle - halfPadding, bottom: middle + halfPadding };
+    }
+    if (row.kind === "rule") return { ...row, y: middle };
     return { kind: row.kind, y: middle };
   });
   return {

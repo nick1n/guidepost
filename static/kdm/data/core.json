@@ -26,6 +26,7 @@
     },
     "innovation:clan-of-death": {
       "name": "Clan of Death",
+      "icon": "game-icons:triple-skulls",
       "keywords": ["home", "family-consequence"],
       "description": "The enduring strength of your clan passes through generations.\nAll newborn survivors gain:\n+1 Accuracy +1 Strength +1 Evasion",
       "hook": { "on": "newborn", "gain": ["attr:accuracy", "attr:strength", "attr:evasion"] }

@@ -17,18 +17,23 @@
     bodyTypefaces,
     bodyTypography,
     cardDefaults,
-    cardHeaderBorder,
+    cardAccentColor,
+    cardColor,
     cardTextLimits,
     cardTypes,
     applyCardType,
     customCardType,
     headerWatermarks,
     isRecipeCardType,
+    isActionLayout,
+    usesStackedHeader,
+    cardTypeLayout,
     ribbonOptionGroups,
     setBodySizeStep,
     setBodySpacing,
     type Card,
     type CardType,
+    type CardColorField,
   } from "../model/card";
   import type { createEditorStore } from "../state/editor-store.svelte.ts";
   import { templateOptions, type TemplateId } from "../model/templates";
@@ -45,7 +50,10 @@
   let { draft, backgroundEditor, preview }: Props = $props();
 
   const cardTypeGroups = Object.entries(
-    Object.groupBy(Object.keys(cardTypes) as CardType[], (type) => (isRecipeCardType(type) ? "Crafting recipes" : "Standard cards")),
+    Object.groupBy(Object.keys(cardTypes) as CardType[], (type) => {
+      if (isActionLayout(cardTypeLayout(type))) return "Actions";
+      return isRecipeCardType(type) ? "Crafting recipes" : "Standard cards";
+    }),
   );
   const typographyFields = [
     "bodySize",
@@ -58,6 +66,28 @@
   ] as const;
   type TypographyField = (typeof typographyFields)[number];
   const card = $derived(draft.card);
+  const actionLayout = $derived(isActionLayout(card.layout));
+  const stackedHeader = $derived(usesStackedHeader(card.layout));
+  const recipeLayout = $derived(card.layout === "crafting-recipe");
+  const cardColors = $derived.by((): [CardColorField, string][] => {
+    if (actionLayout)
+      return [
+        ["primaryColor", card.layout === "innovation-action" ? "Tag and cost" : "Header title"],
+        ["secondaryColor", "Header subtitle"],
+        ["accentColor", "Header requirements"],
+      ];
+    if (recipeLayout)
+      return [
+        ["primaryColor", "Header title"],
+        ["secondaryColor", "Header subtitle"],
+        ["accentColor", "Footer banner"],
+      ];
+    return [
+      ["primaryColor", "Header top"],
+      ["secondaryColor", "Header bottom"],
+      ["accentColor", "Header border"],
+    ];
+  });
   let watermarkMenu = $state<HTMLDetailsElement>();
   const watermarkSummary = $derived.by(() => {
     const selected = card.headerWatermarks;
@@ -77,12 +107,12 @@
   }
 
   function customizeHeader() {
-    card.headerBorder = cardHeaderBorder(card);
+    if (!stackedHeader) card.accentColor = cardAccentColor(card);
     card.type = customCardType(card.layout);
   }
 
-  function setHeaderColor(field: "headerTop" | "headerBottom" | "headerBorder", value: string) {
-    if ((field === "headerBorder" ? cardHeaderBorder(card) : card[field]) === value) return;
+  function setCardColor(field: CardColorField, value: string) {
+    if (cardColor(card, field) === value) return;
     customizeHeader();
     card[field] = value;
   }
@@ -110,7 +140,10 @@
   function typographyInput(field: TypographyField) {
     if (field === "bodySize") return activeSize.size;
     if (field === "lineHeight") return Number(activeSize.lineHeight.toFixed(4));
-    if (field === "paragraphGap") return bodyParagraphGap(card);
+    if (field === "paragraphGap") {
+      const gap = bodyParagraphGap(card);
+      return gap === undefined ? undefined : Number(gap.toFixed(4));
+    }
     if (field === "bleedMargin") return card.bleedMargin ?? cardDefaults.bleedMargin;
     return card[field];
   }
@@ -127,7 +160,9 @@
     const valid = hasNumber && entered >= min && entered <= max;
     if ((!valid && !commit) || entered === typographyInput(field)) return;
     const value = hasNumber ? Math.max(min, Math.min(max, entered)) : cardDefaults[field];
-    setMainTextSize("Custom");
+    // Only choosing Custom explicitly should copy Autofit's temporary paragraph gap.
+    const { size, lineHeight } = activeSize;
+    setBodySizeStep(card, "Custom", { size, lineHeight });
     card[field] = value;
     if (commit) input.value = String(value);
   }
@@ -201,7 +236,7 @@
               {#each cardTypeGroups as [label, types] (label)}
                 <optgroup {label}>
                   {#each types as type (type)}
-                    <option value={type}>{type}</option>
+                    <option value={type}>{type.replace(/ Action$/, "")}</option>
                   {/each}
                 </optgroup>
               {/each}
@@ -232,18 +267,13 @@
           </div>
         </div>
         <div class="header-colors">
-          <label>
-            <span class="label-text">Header top</span>
-            <input type="color" bind:value={() => card.headerTop, (value) => setHeaderColor("headerTop", value)} />
-          </label>
-          <label>
-            <span class="label-text">Header bottom</span>
-            <input type="color" bind:value={() => card.headerBottom, (value) => setHeaderColor("headerBottom", value)} />
-          </label>
-          <label>
-            <span class="label-text">Header border</span>
-            <input type="color" bind:value={() => cardHeaderBorder(card), (value) => setHeaderColor("headerBorder", value)} />
-          </label>
+          {#each cardColors as [field, label] (field)}
+            <Field {label}>
+              {#snippet children({ id })}
+                <input {id} type="color" bind:value={() => cardColor(card, field), (value) => setCardColor(field, value)} />
+              {/snippet}
+            </Field>
+          {/each}
         </div>
       </div>
     </Accordion>
@@ -343,21 +373,40 @@
       {/snippet}
     </Field>
     <Field label="Subtitle">
-      {#snippet children({ id })}
-        <input {id} type="text" bind:value={card.subtitle} maxlength={cardTextLimits.subtitle} />
+      {#snippet children({ id, describedBy })}
+        {#if stackedHeader}
+          <textarea {id} bind:value={card.subtitle} rows="3" maxlength={cardTextLimits.subtitle} aria-describedby={describedBy}></textarea>
+        {:else}
+          <input {id} type="text" bind:value={card.subtitle} maxlength={cardTextLimits.subtitle} aria-describedby={describedBy} />
+        {/if}
+      {/snippet}
+      {#snippet help()}
+        <p>
+          Wrap text in <code>==</code> to highlight it.
+          {#if stackedHeader}
+            Put <code>---or---</code> on its own line between choices.
+          {/if}
+        </p>
       {/snippet}
     </Field>
-    {#if card.layout === "armor-set"}
+    {#if actionLayout}
+      <Field label={card.layout === "innovation-action" ? "Innovation tag" : "Tag"}>
+        {#snippet children({ id })}<input
+            {id}
+            type="text"
+            bind:value={card.additionalText}
+            maxlength={cardTextLimits.additionalText}
+            placeholder={card.layout === "innovation-action" ? "Music" : undefined}
+          />{/snippet}
+      </Field>
+    {:else if card.layout === "armor-set"}
       <Field label="Armor bonus">
         {#snippet children({ id, describedBy })}
-          <textarea {id} bind:value={card.armorBonus} rows="3" maxlength={cardTextLimits.armorBonus} aria-describedby={describedBy}
+          <textarea {id} bind:value={card.additionalText} rows="3" maxlength={cardTextLimits.additionalText} aria-describedby={describedBy}
           ></textarea>
         {/snippet}
         {#snippet help()}
-          <p>
-            Enter a value such as <code>+1</code> on the first line. Add icons like <code>:hit-head:</code> below it, or use
-            <code>*:hit-arms:*</code> to dim a location.
-          </p>
+          <p>Enter the bonus on the first line and the hit locations below it.</p>
         {/snippet}
       </Field>
     {/if}
@@ -372,10 +421,7 @@
           aria-describedby={describedBy}></textarea>
       {/snippet}
       {#snippet help()}
-        <p class="content-format">
-          Separate paragraphs with a blank line. Put <code>---</code> on its own line for a divider. Use <code>**bold**</code>,
-          <code>*italics*</code>, and names like <code>:activation:</code> for <a href={resolve("/kdm/icons")}>KD icons</a>.
-        </p>
+        <p>Leave a blank line between paragraphs.</p>
       {/snippet}
     </Field>
     <Field label="Footer">
@@ -383,6 +429,40 @@
         <textarea {id} bind:value={card.footer} rows="2" maxlength={cardTextLimits.footer}></textarea>
       {/snippet}
     </Field>
+    <Accordion class="editor-accordion" title="Markdown help">
+      <div class="markdown-help">
+        <dl>
+          <dt>Bold</dt>
+          <dd><code>**bold**</code></dd>
+          <dt>Italic</dt>
+          <dd><code>*italic*</code></dd>
+          <dt>Highlight</dt>
+          <dd><code>==highlight==</code> in the subtitle, body, or footer.</dd>
+          <dt><a href={resolve("/kdm/icons")}>KD icons</a></dt>
+          <dd><code>:activation:</code></dd>
+          <dt>One endeavor</dt>
+          <dd><code>==:endeavor:==</code></dd>
+          <dt>Two endeavors</dt>
+          <dd><code>==:endeavor: :endeavor:==</code></dd>
+          {#if actionLayout}
+            <dt>Requirement</dt>
+            <dd><code>:require: Forbidden Dance</code></dd>
+          {:else if card.layout === "armor-set"}
+            <dt>Hit location</dt>
+            <dd><code>:hit-head:</code></dd>
+            <dt>Dimmed location</dt>
+            <dd><code>*:hit-arms:*</code></dd>
+          {/if}
+        </dl>
+        {#if stackedHeader}
+          <p>Separate subtitle choices like this.</p>
+          <code>==:endeavor: :endeavor:== Educate<br />---or---<br />==:endeavor:== Test</code>
+        {/if}
+        <p>In the body, put <code>---</code> on its own line for a divider or <code>---or---</code> for a divider labeled “or”.</p>
+        <p>Write one table row per line.</p>
+        <code>| 1-3 | Gain 1 survival. |<br />| 4+ | Draw 1 resource. |</code>
+      </div>
+    </Accordion>
   </fieldset>
 </div>
 
@@ -492,7 +572,27 @@
     --inline-field-font-size: 1rem;
   }
 
-  .content-format a {
+  .markdown-help {
+    padding-block-start: 0.5rem;
+    font-size: var(--text-md);
+    overflow-wrap: anywhere;
+  }
+
+  .markdown-help dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 0.375rem 0.75rem;
+  }
+
+  .markdown-help dd {
+    margin: 0;
+  }
+
+  .markdown-help p {
+    margin-block-start: 0.75rem;
+  }
+
+  .markdown-help a {
     color: var(--accent);
     text-decoration: underline;
   }
@@ -573,6 +673,16 @@
     border-end-start-radius: var(--radius-control);
     border-end-end-radius: var(--radius-control);
     background: var(--background);
+  }
+
+  @media (width < 58rem) {
+    .controls {
+      padding-block-end: var(--size-control);
+    }
+
+    fieldset:last-child {
+      scroll-margin-block-end: var(--size-control);
+    }
   }
 
   @media (min-width: 58rem) {

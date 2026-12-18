@@ -1,6 +1,16 @@
 const rulePattern = /^(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/;
 
-type MarkdownBlock = { kind: "paragraph"; text: string } | { kind: "rule" };
+type MarkdownRule = { kind: "rule"; label?: string };
+type MarkdownBlock = { kind: "paragraph"; text: string } | MarkdownRule;
+
+export function parseRule(source: string): MarkdownRule | undefined {
+  const line = source.trim();
+  if (line.includes("\n") || line.includes("\r")) return undefined;
+  if (rulePattern.test(line)) return { kind: "rule" };
+
+  const label = /^---(.+)---$/.exec(line)?.[1];
+  if (label?.trim()) return { kind: "rule", label };
+}
 
 export function parseMarkdown(source: string): MarkdownBlock[] {
   const blocks: MarkdownBlock[] = [];
@@ -14,13 +24,12 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
 
   for (const raw of source.split(/\r?\n/)) {
     const line = raw.trim();
-    if (rulePattern.test(line)) {
+    const rule = line ? parseRule(line) : undefined;
+    if (!line || rule) {
       flushParagraph();
-      blocks.push({ kind: "rule" });
-    } else if (line) {
-      lines.push(line);
+      if (rule) blocks.push(rule);
     } else {
-      flushParagraph();
+      lines.push(line);
     }
   }
 

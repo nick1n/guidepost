@@ -150,10 +150,20 @@ await runBrowser(
       setValue(field("Body", "textarea"), Array(16).fill("A short paragraph.").join("\\n\\n"));
     `);
     assert(await evaluate('field("Font size (px)").valueAsNumber === 16'), "Autofit reaches its smallest size for the transition test");
+    await evaluate('setValue(field("Font size (px)"), 17)');
+    assert(
+      await evaluate(`field("Paragraph gap (px)").valueAsNumber === 29
+        && field("Font size (px)").valueAsNumber === 17
+        && field("Line height (px)").valueAsNumber === 17.6`),
+      "Editing the fitted font size keeps the configured paragraph gap and fitted line height",
+    );
+    await evaluate('setSelect("Text size preset", "Autofit")');
+    await frames();
     await evaluate('window.autofitPixels = cardPixels(); setSelect("Text size preset", "Custom")');
     assert(
       await evaluate(`field("Line height (px)").valueAsNumber === 17.6
         && field("Paragraph gap (px)").valueAsNumber < 29
+        && field("Paragraph gap (px)").value.split(".").at(-1).length <= 4
         && cardPixels().every((value, index) => value === autofitPixels[index])`),
       "Switching from Autofit to Custom preserves line height, paragraph spacing, and the rendered pixels",
     );

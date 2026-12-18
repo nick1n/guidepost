@@ -10,10 +10,11 @@
 
 <script lang="ts">
   import Button from "#lib/components/ui/Button.svelte";
+  import InlineMarkdown from "#lib/components/InlineMarkdown.svelte";
   import Markdown from "#lib/components/Markdown.svelte";
   import { on } from "svelte/events";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
-  import { cardSize, typographyValue, type Card } from "../model/card";
+  import { isActionLayout, cardSize, typographyValue, type Card } from "../model/card";
   import type { createCardPreview } from "./card-preview.svelte.ts";
 
   interface Props {
@@ -29,6 +30,13 @@
 
   const hasCustomImage = $derived(card.background === "Custom" && !!card.backgroundImage);
   const bleedPercent = $derived(`${(typographyValue(card, "bleedMargin") / cardSize) * 100}%`);
+  const footerLines = $derived(
+    card.footer
+      .trim()
+      .split(/\r\n?|\n/)
+      .map((line) => line.trim())
+      .filter(Boolean),
+  );
   let showBleed = $state(false);
 </script>
 
@@ -56,10 +64,16 @@
     </div>
   </div>
   <div class="visually-hidden">
-    {#if card.subtitle}<p>{card.subtitle}</p>{/if}
-    {#if card.layout === "armor-set" && card.armorBonus}<Markdown text={card.armorBonus} />{/if}
+    {#if card.subtitle}
+      <Markdown text={card.subtitle} />
+    {/if}
+    {#if (isActionLayout(card.layout) || card.layout === "armor-set") && card.additionalText}
+      <Markdown text={card.additionalText} />
+    {/if}
     <Markdown text={card.content} />
-    {#if card.footer.trim()}<p>{card.footer}</p>{/if}
+    {#each footerLines as line, index (index)}
+      <p><InlineMarkdown text={line} /></p>
+    {/each}
   </div>
   <figcaption>
     <div class="preview-controls">

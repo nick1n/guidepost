@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { cardTextLimits, type Card } from "../model/card";
+import { cardTextLimits, isActionLayout, type Card } from "../model/card";
 import { ImportableCardFields } from "../model/snapshot";
 import { BASE64URL_ALPHABET as alphabet } from "#lib/constants.ts";
 import { smallDeltas } from "./numbers";
@@ -33,17 +33,17 @@ function readCheckboxes(baseline: CheckboxOptions, mask: number) {
   return checkboxes;
 }
 
-// The optional Armor Set field occupies the last slot in the URL.
-const shareTextFields = ["title", "subtitle", "content", "footer", "armorBonus"] as const;
+// The optional action tag or armor bonus occupies the last slot in the URL.
+const shareTextFields = ["title", "subtitle", "content", "footer", "additionalText"] as const;
 const standardShareTextFields = shareTextFields.slice(0, -1);
 
 function textFieldsFor(layout: unknown) {
-  return layout === "armor-set" ? shareTextFields : standardShareTextFields;
+  return layout === "armor-set" || isActionLayout(layout) ? shareTextFields : standardShareTextFields;
 }
 
 const templateCodecs = new Map(
   templateIds.map((id) => {
-    const { title, subtitle, content, footer, armorBonus, backgroundImage: _image, ...options } = cardFromTemplate(id);
+    const { title, subtitle, content, footer, additionalText, backgroundImage: _image, ...options } = cardFromTemplate(id);
     return [
       id as string,
       {
@@ -55,7 +55,7 @@ const templateCodecs = new Map(
           content,
           footer,
           // The plus marker uses the template's armor bonus with every location active.
-          armorBonus: armorBonus?.replace(/\*(:hit-[a-z]+:)\*/g, "$1"),
+          additionalText: additionalText?.replace(/\*(:hit-[a-z]+:)\*/g, "$1"),
         },
       },
     ];
@@ -106,9 +106,8 @@ for (const [index, id] of templateIds.entries()) {
   const codec = templateCodecs.get(id);
   if (!codec) continue;
   for (const [codes, mask, suffix] of [
-    ["EGHKLOPQUVWX", 1, ""],
-    ["0123456789-_", 2, ""],
-    ["eglopquvwxy.", 0, codec.customHeaderCode],
+    ["0123456789-_OPQZ~", 2, ""],
+    ["eglopqEGHKL.", 0, codec.customHeaderCode],
   ] as const) {
     const code = codes[index];
     if (!code || suffix === undefined || templateCodecs.has(code.toLowerCase())) continue;
@@ -134,6 +133,8 @@ const sizeExtras = ["0", "1", "2", "x0", "x1", "x2"];
 
 function encodePrefix(id: string, mask: number, suffix: string) {
   const alias = aliases.get(id + mask + (mask ? "" : suffix.charAt(0)));
+  // A lone uppercase template code toggles edge rules. Longer uppercase prefixes carry a mask or escape.
+  if (mask === 1 && !suffix) return id.toUpperCase();
   let head = alias ?? id;
   if (mask) {
     head = alias ?? id.toUpperCase() + alphabet[mask];
@@ -177,7 +178,8 @@ function readPrefix(prefix: string) {
   let mask = alias?.mask ?? 0;
   let suffix = alias?.suffix ?? "";
   let index = 1;
-  if (!alias && prefix[0] !== id) {
+  if (!alias && prefix[0] !== id && prefix.length === 1) mask = 1;
+  else if (!alias && prefix[0] !== id) {
     const code = alphabet.indexOf(prefix[index++]);
     if (code <= 0) return;
     if (code < maskLimit) mask = code;
@@ -204,23 +206,25 @@ function readPrefix(prefix: string) {
   return { codec, mask, suffix };
 }
 
-export function encodeCardSharePrefix(options: ShareOptions & CheckboxOptions): string {
+export function encodeCardSharePrefix(options: ShareOptions & CheckboxOptions & Partial<Pick<Card, "subtitle">>): string {
+  const actionLayout = isActionLayout(options.layout);
   let shortest = "";
   for (const [id, codec] of templateCodecs) {
+    const matchingAction = actionLayout && options.layout === codec.baseline.layout && options.subtitle === codec.defaultText.subtitle;
     const mask = encodeCheckboxMask(options, codec.baseline);
     // Escaping and template aliases can change which representation is shortest.
     codec.forEachEncoding(options, (suffix) => {
       const prefix = encodePrefix(id, mask, suffix);
-      if (!shortest || prefix.length < shortest.length) shortest = prefix;
+      if (!shortest || prefix.length < shortest.length || (matchingAction && prefix.length === shortest.length)) shortest = prefix;
     });
-    if (shortest.length === 1) break;
+    if (shortest.length === 1 && (matchingAction || !actionLayout)) break;
   }
   return shortest;
 }
 
 export function encodeCardShare(card: Card, prefix = encodeCardSharePrefix(card)): string {
   const defaults = templateCodecs.get(prefixTemplate(prefix))?.defaultText;
-  const fields = textFieldsFor(card.armorBonus ? card.layout : undefined);
+  const fields = textFieldsFor(card.additionalText ? card.layout : undefined);
   const segments = [prefix, ...fields.map((field) => encodeField(card[field], defaults?.[field]))];
   while (segments.length > 1 && segments.at(-1) === "") segments.pop();
   return segments.join("/") + "/";
@@ -242,7 +246,7 @@ export function decodeCardShare(hash: string): Card | undefined {
     const text: Partial<Record<(typeof shareTextFields)[number], string>> = {};
     for (const [index, field] of textFieldsFor(options.layout).entries()) {
       const value = decodeField(segments[index] ?? "", codec.defaultText[field]);
-      if (field !== "armorBonus" || value) text[field] = value;
+      if (field !== "additionalText" || value) text[field] = value;
     }
     const checkboxes = readCheckboxes(codec.baseline, mask);
     return Option.getOrUndefined(decodeFields({ ...options, ...checkboxes, ...text }));

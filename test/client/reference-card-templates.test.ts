@@ -1,4 +1,4 @@
-import { cardHeaderBorder, cardTypes, applyCardType, type CardType } from "#lib/kdm/edit/model/card.ts";
+import { cardAccentColor, cardTypes, applyCardType, type CardType } from "#lib/kdm/edit/model/card.ts";
 import { cardFromTemplate, mergeTemplateEdits, type TemplateId } from "#lib/kdm/edit/model/templates.ts";
 import { describe, expect, it } from "vitest";
 
@@ -8,17 +8,17 @@ describe("changing a reference card header type", () => {
     ["c", "Armor Set", "armor-set"],
     ["m", "Ability", undefined],
   ] as const)("switches %s to %s while preserving body fields", (template, type, layout) => {
-    const card = { ...cardFromTemplate(template), headerBorder: "#abcdef" };
+    const card = { ...cardFromTemplate(template), accentColor: "#abcdef" };
     const draft = { ...card };
     const changed = applyCardType(draft, type);
     expect(changed).toBe(draft);
-    const { headerTop, headerBottom, headerWatermarks } = cardTypes[type];
+    const { primaryColor, secondaryColor, headerWatermarks } = cardTypes[type];
 
-    expect(changed).toMatchObject({ type, headerTop, headerBottom, headerWatermarks });
+    expect(changed).toMatchObject({ type, primaryColor, secondaryColor, headerWatermarks });
     expect(changed.layout).toBe(layout);
-    expect(changed).not.toHaveProperty("headerBorder");
+    expect(changed).not.toHaveProperty("accentColor");
     if (!layout) expect(changed).not.toHaveProperty("layout");
-    for (const field of ["background", "ribbon", "content", "armorBonus", "title", "footer"] as const) {
+    for (const field of ["background", "ribbon", "content", "additionalText", "title", "footer"] as const) {
       expect(changed[field]).toEqual(card[field]);
     }
   });
@@ -31,10 +31,10 @@ describe("changing a reference card header type", () => {
       ...card,
       type,
       layout: type === "Custom recipe" ? "crafting-recipe" : undefined,
-      headerBorder: cardHeaderBorder(card),
+      accentColor: cardAccentColor(card),
     });
     if (type === "Custom") expect(changed).not.toHaveProperty("layout");
-    expect(applyCardType({ ...card, headerBorder: "#abcdef" }, type).headerBorder).toBe("#abcdef");
+    expect(applyCardType({ ...card, accentColor: "#abcdef" }, type).accentColor).toBe("#abcdef");
   });
 
   it.each([
@@ -63,23 +63,23 @@ describe("keeping edits when applying a reference card template", () => {
         merged = mergeTemplateEdits(template, merged.card, merged.baseline);
         expect(merged.card).toMatchObject({
           type,
-          headerTop: changed.headerTop,
-          headerBottom: changed.headerBottom,
+          primaryColor: changed.primaryColor,
+          secondaryColor: changed.secondaryColor,
           headerWatermarks: changed.headerWatermarks,
           content: template.content,
           ribbon: template.ribbon,
           background: template.background,
         });
         expect(merged.card.layout).toBe(changed.layout);
-        expect(cardHeaderBorder(merged.card)).toBe(cardHeaderBorder(changed));
+        expect(cardAccentColor(merged.card)).toBe(cardAccentColor(changed));
       }
     },
   );
 
   it("keeps the chosen preset header across template changes with no effect on the new body or ribbon", () => {
     const glassMask = cardFromTemplate("f");
-    const { headerTop, headerBottom, headerWatermarks } = cardTypes.Strain;
-    const strain = { type: "Strain", headerTop, headerBottom, headerWatermarks } as const;
+    const { primaryColor, secondaryColor, headerWatermarks } = cardTypes.Strain;
+    const strain = { type: "Strain", primaryColor, secondaryColor, headerWatermarks } as const;
 
     const analyze = cardFromTemplate("a");
     const first = mergeTemplateEdits(analyze, { ...glassMask, ...strain }, glassMask);
@@ -98,12 +98,12 @@ describe("keeping edits when applying a reference card template", () => {
   it("keeps individually customized fields and fills untouched fields from the template", () => {
     const glassMask = cardFromTemplate("f");
     const analyze = cardFromTemplate("a");
-    const merged = mergeTemplateEdits(analyze, { ...glassMask, type: "Custom", headerTop: "#abcdef" }, glassMask);
+    const merged = mergeTemplateEdits(analyze, { ...glassMask, type: "Custom", primaryColor: "#abcdef" }, glassMask);
 
     expect(merged.card).toMatchObject({
       type: "Custom",
-      headerTop: "#abcdef",
-      headerBottom: analyze.headerBottom,
+      primaryColor: "#abcdef",
+      secondaryColor: analyze.secondaryColor,
       headerWatermarks: analyze.headerWatermarks,
     });
   });

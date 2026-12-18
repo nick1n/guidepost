@@ -8,7 +8,7 @@ export { ribbonOptionGroups, ribbonOptions } from "./ribbons";
 export { headerWatermarks } from "./header-watermarks";
 
 export const cardSize = 672;
-export const cardTextLimits = { title: 90, subtitle: 90, content: 2500, footer: 90, armorBonus: 90 } as const;
+export const cardTextLimits = { title: 90, subtitle: 90, content: 2500, footer: 90, additionalText: 90 } as const;
 
 export const bodyTypefaces = ["Amplitude", "Nimbus", "Arial"] as const;
 export const bodyTextColors = { auto: "Auto", light: "Light", dark: "Dark" } as const;
@@ -18,28 +18,43 @@ export const textColorValues = Object.keys(bodyTextColors) as (keyof typeof body
 type BodyTypeface = (typeof bodyTypefaces)[number];
 
 type CardTypeStyle = {
-  headerTop: string;
-  headerBottom: string;
-  headerBorder: string;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
   background: Background;
   ribbon: Ribbon;
   headerWatermarks: readonly HeaderWatermark[];
 };
 const fightingArtStyle = {
-  headerTop: "#f76b5d",
-  headerBottom: "#9a302d",
-  headerBorder: "#000000",
+  primaryColor: "#f76b5d",
+  secondaryColor: "#9a302d",
+  accentColor: "#000000",
   background: "Paper",
   ribbon: "The Watcher",
   headerWatermarks: ["Fists"],
 } as const;
-const recipeStyle = { headerTop: "#2b2b2b", background: "Beacon Shield", ribbon: "None", headerWatermarks: [] } as const;
+// Borderless layouts reuse the third color for the recipe footer or action requirements.
+const recipeStyle = {
+  accentColor: "#d2b52b",
+  primaryColor: "#2b2b2b",
+  background: "Beacon Shield",
+  ribbon: "None",
+  headerWatermarks: [],
+} as const;
 const recipeCardTypes = {
-  Generic: { ...recipeStyle, headerBottom: "#3d3d3d", headerBorder: "#2b2b2b" },
-  Require: { ...recipeStyle, headerBottom: "#85662d", headerBorder: "#6b5224" },
-  Other: { ...recipeStyle, headerBottom: "#2b47a3", headerBorder: "#223988" },
+  Generic: { ...recipeStyle, secondaryColor: "#3d3d3d" },
+  Require: { ...recipeStyle, secondaryColor: "#85662d" },
+  Other: { ...recipeStyle, secondaryColor: "#2b47a3" },
 } satisfies Record<string, CardTypeStyle>;
-export const cardLayouts = ["crafting-recipe", "armor-set"] as const;
+export const cardLayouts = ["crafting-recipe", "armor-set", "location-action", "innovation-action"] as const;
+
+export function isActionLayout(layout: unknown) {
+  return layout === "location-action" || layout === "innovation-action";
+}
+
+export function usesStackedHeader(layout: Card["layout"]) {
+  return layout === "crafting-recipe" || isActionLayout(layout);
+}
 
 export function isRecipeCardType(type: CardType): type is keyof typeof recipeCardTypes | "Custom recipe" {
   return type === "Custom recipe" || Object.hasOwn(recipeCardTypes, type);
@@ -51,64 +66,76 @@ export function isCustomCardType(type: CardType) {
 
 export function cardTypeLayout(type: CardType): Card["layout"] {
   if (isRecipeCardType(type)) return "crafting-recipe";
+  if (type === "Settlement Location Action") return "location-action";
+  if (type === "Innovation Action") return "innovation-action";
   if (type === "Armor Set") return "armor-set";
 }
 
 export function customCardType(layout: Card["layout"]) {
   if (layout === "crafting-recipe") return "Custom recipe";
+  if (layout === "location-action") return "Settlement Location Action";
+  if (layout === "innovation-action") return "Innovation Action";
   if (layout === "armor-set") return "Armor Set";
   return "Custom";
 }
 
 export const cardTypes = {
   Ability: {
-    headerTop: "#24acde",
-    headerBottom: "#2365b8",
-    headerBorder: "#232323",
+    primaryColor: "#24acde",
+    secondaryColor: "#2365b8",
+    accentColor: "#232323",
     background: "Paper",
     ribbon: "The Watcher",
     headerWatermarks: ["Swords"],
   },
   Disorder: {
-    headerTop: "#272727",
-    headerBottom: "#2c2e3b",
-    headerBorder: "#b3b3b3",
+    primaryColor: "#272727",
+    secondaryColor: "#2c2e3b",
+    accentColor: "#b3b3b3",
     background: "Disorder",
     ribbon: "The Watcher",
     headerWatermarks: [],
   },
   "Fighting Art": fightingArtStyle,
   Impairment: {
-    headerTop: "#93bc58",
-    headerBottom: "#3b4855",
-    headerBorder: "#232323",
+    primaryColor: "#93bc58",
+    secondaryColor: "#3b4855",
+    accentColor: "#232323",
     background: "White",
     ribbon: "The Watcher",
     headerWatermarks: ["Shadows"],
   },
   "Secret Fighting Art": fightingArtStyle,
   "Severe Injury": {
-    headerTop: "#e74201",
-    headerBottom: "#573845",
-    headerBorder: "#b3b3b3",
+    primaryColor: "#e74201",
+    secondaryColor: "#573845",
+    accentColor: "#b3b3b3",
     background: "Injury",
     ribbon: "Injury Head",
     headerWatermarks: ["Shadows"],
   },
   Strain: { ...fightingArtStyle, background: "White", ribbon: "Strain", headerWatermarks: ["Fists", "Strain"] },
   "Armor Set": {
-    headerTop: "#aaaaaa",
-    headerBottom: "#565656",
-    headerBorder: "#000000",
+    primaryColor: "#aaaaaa",
+    secondaryColor: "#565656",
+    accentColor: "#000000",
     background: "Armor set",
     ribbon: "None",
     headerWatermarks: [],
   },
   ...recipeCardTypes,
+  "Settlement Location Action": { ...recipeStyle, secondaryColor: "#46595e", accentColor: recipeCardTypes.Require.secondaryColor },
+  "Innovation Action": {
+    ...recipeStyle,
+    background: "Innovation",
+    primaryColor: "#d8c68c",
+    secondaryColor: "#997c39",
+    accentColor: recipeCardTypes.Require.secondaryColor,
+  },
   Custom: {
-    headerTop: "#695984",
-    headerBottom: "#302940",
-    headerBorder: "#161419",
+    primaryColor: "#695984",
+    secondaryColor: "#302940",
+    accentColor: "#161419",
     background: "Paper",
     ribbon: "None",
     headerWatermarks: [],
@@ -145,14 +172,14 @@ export const bodySizeSteps = [
 export const bodySizeOptions = ["Autofit", ...bodySizeSteps.map(({ label }) => label), "Custom"] as const;
 
 export type CardType = keyof typeof cardTypes;
-export type Card = Omit<CardTypeStyle, "headerBorder"> &
+export type Card = Omit<CardTypeStyle, "accentColor"> &
   Partial<Record<TypographyField, number>> & {
     type: CardType;
     title: string;
     subtitle: string;
     content: string;
     layout?: (typeof cardLayouts)[number];
-    headerBorder?: string;
+    accentColor?: string;
     bodyColor: string;
     bodyTextColor: keyof typeof bodyTextColors;
     invertBody?: boolean;
@@ -165,11 +192,26 @@ export type Card = Omit<CardTypeStyle, "headerBorder"> &
     textOutline: boolean;
     reserveFooterSpace?: boolean;
     footer: string;
-    armorBonus?: string;
+    additionalText?: string;
   };
 
-export function cardHeaderBorder(card: Pick<Card, "type" | "headerBorder">) {
-  return card.headerBorder ?? cardTypes[card.type].headerBorder;
+export function isDark(hex: string) {
+  const [red, green, blue] = (hex.slice(1).match(/../g) ?? []).map((channel) => {
+    const value = parseInt(channel, 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return red * 0.2126 + green * 0.7152 + blue * 0.0722 < 0.179;
+}
+
+export function cardAccentColor(card: Pick<Card, "type" | "accentColor">) {
+  return card.accentColor ?? cardTypes[card.type].accentColor;
+}
+
+export type CardColorField = "primaryColor" | "secondaryColor" | "accentColor";
+
+export function cardColor(card: Card, field: CardColorField) {
+  if (field === "accentColor") return cardAccentColor(card);
+  return card[field];
 }
 
 export function hasCardHeader({ title, subtitle }: Pick<Card, "title" | "subtitle">) {
@@ -177,24 +219,26 @@ export function hasCardHeader({ title, subtitle }: Pick<Card, "title" | "subtitl
 }
 
 export function cardHeaderPreset(type: CardType) {
-  const { headerTop, headerBottom, headerWatermarks } = cardTypes[type];
-  return { type, headerTop, headerBottom, headerBorder: undefined, headerWatermarks, layout: cardTypeLayout(type) };
+  const { primaryColor, secondaryColor, headerWatermarks } = cardTypes[type];
+  return { type, primaryColor, secondaryColor, accentColor: undefined, headerWatermarks, layout: cardTypeLayout(type) };
 }
 
 export const cardHeaderPresetFields = Object.keys(cardHeaderPreset("Ability")) as (keyof ReturnType<typeof cardHeaderPreset>)[];
 
 function cardTypeChanges(card: Card, type: CardType) {
-  if (isCustomCardType(type)) return { type, layout: cardTypeLayout(type), headerBorder: cardHeaderBorder(card) };
+  if (isCustomCardType(type)) return { type, layout: cardTypeLayout(type), accentColor: cardAccentColor(card) };
 
   const subtitle =
-    !isRecipeCardType(type) && (!card.subtitle.trim() || card.subtitle === card.type.toLowerCase()) ? type.toLowerCase() : card.subtitle;
+    !isActionLayout(cardTypeLayout(type)) && !isRecipeCardType(type) && (!card.subtitle.trim() || card.subtitle === card.type.toLowerCase())
+      ? type.toLowerCase()
+      : card.subtitle;
   return { ...cardHeaderPreset(type), subtitle };
 }
 
 export function applyCardType(card: Card, type: CardType) {
   Object.assign(card, cardTypeChanges(card, type));
   if (card.layout === undefined) delete card.layout;
-  if (card.headerBorder === undefined) delete card.headerBorder;
+  if (card.accentColor === undefined) delete card.accentColor;
   return card;
 }
 
@@ -228,12 +272,12 @@ export function bodyParagraphGap(card: Pick<Card, "bodySizeStep" | "paragraphGap
 export function setBodySizeStep(
   card: Card,
   step: Card["bodySizeStep"],
-  preview?: { size: number; lineHeight: number; paragraphGap: number },
+  preview?: { size: number; lineHeight: number; paragraphGap?: number },
 ) {
   if (step === card.bodySizeStep) return;
   if (step === "Custom") {
     const fitted = card.bodySizeStep === "Autofit" ? preview : undefined;
-    if (fitted && fitted.paragraphGap !== (card.paragraphGap ?? bodyTypographyDefaults.paragraphGap)) {
+    if (fitted?.paragraphGap !== undefined && fitted.paragraphGap !== (card.paragraphGap ?? bodyTypographyDefaults.paragraphGap)) {
       card.fittedParagraphGap = fitted.paragraphGap;
     }
     const { size: bodySize, lineHeight } = fitted ?? bodySizeForPreset(card);

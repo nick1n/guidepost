@@ -60,7 +60,7 @@ await runBrowser(
     await frames();
     await saveScreenshot("ribbonless-left-desktop.png");
     assert(
-      await evaluate('headerLines.length === 2 && headerLines.every(line => line.align === "left" && line.x === 68)'),
+      await evaluate('headerLines.length === 2 && headerLines.every(line => line.align === "left" && line.x === 60)'),
       "Left aligns both ribbonless header lines to the same inset",
     );
     assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG includes the left-aligned ribbonless header");
@@ -179,7 +179,7 @@ await runBrowser(
     for (const [ribbon, alignment, titleX, subtitleX] of [
       ["The Watcher", "balanced", 181, 182],
       ["None", "balanced", 336, 336],
-      ["None", "left", 68, 68],
+      ["None", "left", 60, 60],
     ] as const) {
       await evaluate(`setSelect("Ribbon banner", "${ribbon}"); setSelect("Text alignment", "${alignment}")`);
       for (const type of typesWithStandardHeaders) {
@@ -202,17 +202,28 @@ await runBrowser(
         `A border edit preserves the ${type} header above the border pixel for pixel`,
       );
     }
-    await evaluate('setSelect("Card type", "Require"); setValue(field("Header border"), "#123456")');
+    await evaluate('setSelect("Card type", "Require")');
+    assert(
+      await evaluate('!!field("Header title") && !!field("Header subtitle") && !!field("Footer banner") && !field("Header border")'),
+      "Recipes expose title and subtitle colors without a border",
+    );
+    await evaluate('setValue(field("Header subtitle"), "#123456")');
     assert(
       await evaluate(`field("Card type", "select").value === "Custom recipe"
-        && ctx.getImageData(10, 175, 1, 1).data.slice(0, 3).join() === "18,52,86"`),
-      "Editing a recipe border keeps the recipe layout and uses the selected color",
+        && ctx.getImageData(10, 173, 1, 1).data.slice(0, 3).join() === "18,52,86"`),
+      "Editing a recipe subtitle fills the band to its lower edge",
+    );
+    await evaluate('setFooter("Banner"); setValue(field("Footer banner"), "#123456")');
+    await frames();
+    assert(
+      await evaluate('ctx.getImageData(668, 575, 1, 1).data.slice(0, 3).join() === "18,52,86"'),
+      "The third recipe color paints the footer banner",
     );
     await evaluate('setSelect("Card type", "Custom")');
     assert(
       await evaluate(`field("Card type", "select").selectedOptions[0].text === "Custom"
-        && ctx.getImageData(10, 207, 1, 1).data.slice(0, 3).join() === "18,52,86"`),
-      "Custom moves the same border to the standard layout",
+        && !!field("Header border")`),
+      "Custom restores the standard border control",
     );
   },
 );

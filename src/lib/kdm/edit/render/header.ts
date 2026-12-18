@@ -1,7 +1,19 @@
 import { KD_ICONS, type KdIconName } from "#lib/constants.ts";
-import { parseInline } from "#lib/inline-markdown.ts";
+import { parseInline, parseInlineSpans, type InlineSegment } from "#lib/inline-markdown.ts";
+import { parseRule } from "#lib/markdown.ts";
 import type { CardArtwork } from "./assets";
-import { cardHeaderBorder, cardSize, typographyValue, type Card } from "../model/card";
+import {
+  cardAccentColor,
+  cardColor,
+  cardSize,
+  cardTypes,
+  isDark,
+  isActionLayout,
+  usesStackedHeader,
+  typographyValue,
+  type Card,
+  type CardColorField,
+} from "../model/card";
 import { isArmorBanner, portraitSlot, ribbons } from "../model/ribbons";
 import { watermarkSourceHeight, watermarkTop } from "../model/header-watermarks";
 import {
@@ -14,10 +26,22 @@ import {
   ribbonPosition,
   ribbonWidth,
 } from "./geometry";
-import { drawInlineIconLabel, formatInlineRun, headingFont, setFont, withTypographicQuotes, type Run } from "./body-layout";
+import {
+  amplitudeFont,
+  drawInlineHighlight,
+  drawInlineIconLabel,
+  formatInlineRun,
+  headingFont,
+  setFont,
+  withTypographicQuotes,
+  type Run,
+} from "./body-layout";
 
+const endeavorInk = { innovation: "#000", location: "#272727" };
 const recipeSubtitleTop = 127;
+const separatorHeight = 39;
 const headerBorderHeight = 3;
+const subtitleHeight = cardGeometry("crafting-recipe").headerHeight - recipeSubtitleTop;
 const headerWatermarkOpacity = 26 / 255;
 
 function drawPointedRibbon(ctx: CanvasRenderingContext2D, color: string) {
@@ -135,7 +159,12 @@ function drawInjuryRibbon(ctx: CanvasRenderingContext2D, icon: KdIconName) {
 const titleOutline = { stroke: "rgba(0, 0, 0, 0.72)", width: 1.6, shadow: "rgba(0, 0, 0, 0.85)", blur: 4.1, offset: 1 };
 const subtitleOutline = { stroke: "rgba(0, 0, 0, 0.71)", width: 1.5, shadow: "rgba(0, 0, 0, 0.6)", blur: 2, offset: 0.7 };
 
-type HeaderTextRun = Run & { width: number; badge?: { radius: number; xOffset: number; yOffset: number; centerY: number } };
+type HeaderTextRun = Run & {
+  width: number;
+  left?: number;
+  endeavor?: keyof typeof endeavorInk;
+  badge?: { radius: number; xOffset: number; yOffset: number; centerY: number };
+};
 type HeaderTextLine = {
   runs: HeaderTextRun[];
   width: number;
@@ -144,6 +173,7 @@ type HeaderTextLine = {
   maxWidth: number;
   align: CanvasTextAlign;
   overflow: boolean;
+  highlights?: { left: number; width: number; top: number; height: number; bleedRight: boolean }[];
 };
 
 function measureBadge(ctx: CanvasRenderingContext2D, run: Run, radius: number, centerY: number): HeaderTextRun {
@@ -161,69 +191,199 @@ function measureBadge(ctx: CanvasRenderingContext2D, run: Run, radius: number, c
   };
 }
 
+function subtitleColorField(source: string): CardColorField {
+  return source.trimStart().startsWith(":require:") ? "accentColor" : "secondaryColor";
+}
+
 export function layoutHeader(ctx: CanvasRenderingContext2D, card: Card) {
   const geometry = cardGeometry(card.layout);
   const bodyPadding = horizontalTextMargin(card);
   const hasRibbon = card.ribbon !== "None";
   const centered = !hasRibbon && card.alignment !== "left";
   const x = centered ? cardSize / 2 : hasRibbon ? Math.max(181, bodyPadding) : bodyPadding;
-  const line = (runs: HeaderTextRun[], left: number, y: number): HeaderTextLine => {
+  const line = (
+    runs: HeaderTextRun[],
+    left: number,
+    y: number,
+    width = runs.reduce((total, run) => total + run.width, 0),
+  ): HeaderTextLine => {
     const maxWidth = centered ? cardSize - 2 * bodyPadding : cardSize - left - bodyPadding;
-    const width = runs.reduce((total, run) => total + run.width, 0);
     return { runs, width, x: left, y, maxWidth, align: centered ? "center" : "left", overflow: width > maxWidth };
   };
-  const recipe = card.layout === "crafting-recipe";
-  const size = recipe ? 32 : 24;
+  const stackedHeader = usesStackedHeader(card.layout);
+  const size = stackedHeader ? 32 : 24;
   const typeface = "Amplitude";
   const spacing = -1;
-  const iconSize = recipe ? 30 : size;
-  const titleY = recipe ? 105 : 138;
+  const iconSize = stackedHeader ? 30 : size;
+  const titleY = stackedHeader ? 105 : 138;
   const titleSize = 52;
   const titleFont = { font: `${titleSize}px ${headingFont}`, spacing: "0px" };
   ctx.save();
   ctx.textBaseline = "alphabetic";
   setFont(ctx, titleFont);
   const titleBadgeCenter = titleY - ctx.measureText("H").actualBoundingBoxAscent / 2;
-  const title = parseInline(withTypographicQuotes(card.title)).map((segment) => {
-    if (segment.kind === "icon") {
-      return measureBadge(ctx, formatInlineRun(segment, titleSize * 0.67, "Silverado", 0), titleSize / 2, titleBadgeCenter);
-    }
-    const run = formatInlineRun(segment, titleSize, "Silverado", 0);
-    setFont(ctx, run);
-    return { ...run, width: ctx.measureText(run.text).width };
+  function measureHeading(
+    source: string,
+    font: Parameters<typeof formatInlineRun>[2],
+    { textSize, iconSize, radius, centerY }: { textSize: number; iconSize: number; radius: number; centerY: number },
+  ) {
+    return parseInline(source).map((segment) => {
+      const run = formatInlineRun(segment, segment.kind === "icon" ? iconSize : textSize, font, 0);
+      if (segment.kind === "icon") return measureBadge(ctx, run, radius, centerY);
+      setFont(ctx, run);
+      return { ...run, width: ctx.measureText(run.text).width };
+    });
+  }
+  const title = measureHeading(withTypographicQuotes(card.title), "Silverado", {
+    textSize: titleSize,
+    iconSize: titleSize * 0.67,
+    radius: titleSize / 2,
+    centerY: titleBadgeCenter,
   });
   setFont(ctx, formatInlineRun({ kind: "text", value: "H" }, size, typeface, spacing));
   const capCenter = ctx.measureText("H").actualBoundingBoxAscent / 2;
-  const badgeCenter = recipe ? (recipeSubtitleTop + geometry.headerHeight - headerBorderHeight) / 2 : 171 - capCenter;
-  let textAscent = -Infinity;
-  let textDescent = -Infinity;
-  const subtitle = parseInline(card.subtitle).map((segment) => {
-    const icon = segment.kind === "icon";
-    let glyphSize = icon ? iconSize : size;
-    if (icon) glyphSize *= recipe && segment.value === "lantern" ? 1.1 : 0.67;
-    const run = formatInlineRun(segment, glyphSize, typeface, spacing);
-    if (icon) return measureBadge(ctx, run, iconSize * (recipe ? 0.58 : 0.5), badgeCenter);
+  function layoutSubtitle(source: string, top: number) {
+    const badgeCenter = stackedHeader ? top + subtitleHeight / 2 : 171 - capCenter;
+    let textAscent = -Infinity;
+    let textDescent = -Infinity;
+    const measure = (segment: InlineSegment): HeaderTextRun => {
+      const icon = segment.kind === "icon";
+      if (icon && segment.value === "endeavor") {
+        const run = formatInlineRun(segment, 23, typeface, 0);
+        const endeavor = card.layout === "innovation-action" ? "innovation" : "location";
+        return { ...measureBadge(ctx, run, 14, badgeCenter), endeavor };
+      }
+      let glyphSize = icon ? iconSize : size;
+      if (icon) glyphSize *= stackedHeader && segment.value === "lantern" ? 1.1 : 0.67;
+      const run = formatInlineRun(segment, glyphSize, typeface, spacing);
+      if (icon && segment.value === "require" && isActionLayout(card.layout)) return measureBadge(ctx, run, 14, badgeCenter);
+      if (icon) return measureBadge(ctx, run, iconSize * (stackedHeader ? 0.58 : 0.5), badgeCenter);
 
-    setFont(ctx, run);
-    const metrics = ctx.measureText(run.text);
-    if (recipe && run.text.trim()) {
-      textAscent = Math.max(textAscent, metrics.actualBoundingBoxAscent);
-      textDescent = Math.max(textDescent, metrics.actualBoundingBoxDescent);
+      setFont(ctx, run);
+      const metrics = ctx.measureText(run.text);
+      // Only crafting recipes center their actual lettering. Action names share a cap-height baseline.
+      if (card.layout === "crafting-recipe" && run.text.trim()) {
+        textAscent = Math.max(textAscent, metrics.actualBoundingBoxAscent);
+        textDescent = Math.max(textDescent, metrics.actualBoundingBoxDescent);
+      }
+      return { ...run, width: metrics.width };
+    };
+    const subtitle: HeaderTextRun[] = [];
+    const highlights: NonNullable<HeaderTextLine["highlights"]> = [];
+    const height = stackedHeader ? subtitleHeight : 34;
+    let cursor = 0;
+    const spans = parseInlineSpans(source);
+    for (const [index, { segments, highlighted }] of spans.entries()) {
+      if (!segments.length) continue;
+      const runs = segments.map(measure);
+      const left = cursor;
+      // Match the horizontal inset to the space above and below the badge.
+      const radius = runs[0].badge?.radius ?? size / 2;
+      const inset = highlighted ? Math.max(0, height / 2 - radius) : 0;
+      cursor += inset;
+      for (const run of runs) {
+        subtitle.push({ ...run, left: cursor });
+        cursor += run.width;
+      }
+      if (highlighted) {
+        cursor += inset;
+        highlights.push({ left, width: cursor - left, top: badgeCenter - height / 2, height, bleedRight: index === spans.length - 1 });
+      }
     }
-    return { ...run, width: metrics.width };
-  });
+    const subtitleOffset = Number.isFinite(textAscent) ? (textAscent - textDescent) / 2 : capCenter;
+    const subtitleY = stackedHeader ? badgeCenter + subtitleOffset : 171;
+    return {
+      ...line(subtitle, x + (!stackedHeader && hasRibbon ? 1 : 0), subtitleY, cursor),
+      highlights,
+      colorField: subtitleColorField(source),
+      top,
+    };
+  }
+  const [first, ...details] = stackedHeader ? card.subtitle.split(/\r\n?|\n/) : [card.subtitle];
+  const subtitle = layoutSubtitle(first, recipeSubtitleTop);
+  const rule = parseRule(details[0] ?? "");
+  const separator =
+    rule && first.trim() && details.slice(1).some((line) => line.trim()) ? { label: rule.label, top: geometry.headerHeight } : undefined;
+  const second = details.slice(separator ? 1 : 0).join(" ");
+  const secondTop = geometry.headerHeight + (separator ? separatorHeight : 0);
+  const secondSubtitle = second.trim() ? layoutSubtitle(second, secondTop) : undefined;
+  const label = isActionLayout(card.layout) ? card.additionalText?.trim() : "";
+  const titleLine = line(title, x, titleY);
+  let badge;
+  if (label) {
+    const runs = measureHeading(label, typeface, { textSize: 21, iconSize: 18, radius: 13, centerY: 88 });
+    const naturalWidth = runs.reduce((sum, run) => sum + run.width, 0);
+    const width = Math.min(titleLine.maxWidth * 0.46, naturalWidth + 24);
+    const left = cardSize - bodyPadding - width;
+    const maxWidth = width - 24;
+    badge = {
+      width,
+      left,
+      text: {
+        runs,
+        x: left + 12,
+        y: 95,
+        width: naturalWidth,
+        maxWidth,
+        align: "left",
+        overflow: naturalWidth > maxWidth,
+      } satisfies HeaderTextLine,
+    };
+    titleLine.maxWidth -= width + 15;
+    titleLine.overflow = titleLine.width > titleLine.maxWidth;
+    if (centered) titleLine.x -= (width + 15) / 2;
+  }
   ctx.restore();
-  const subtitleY = recipe ? badgeCenter + (Number.isFinite(textAscent) ? (textAscent - textDescent) / 2 : capCenter) : 171;
   return {
-    title: line(title, x, titleY),
-    subtitle: line(subtitle, x + (!recipe && hasRibbon ? 1 : 0), subtitleY),
+    height: secondSubtitle ? secondTop + subtitleHeight : geometry.headerHeight,
+    separator,
+    secondSubtitle,
+    title: titleLine,
+    badge,
+    subtitle,
   };
+}
+
+function drawEndeavorDisc(ctx: CanvasRenderingContext2D, x: number, y: number, kind: keyof typeof endeavorInk) {
+  ctx.save();
+  ctx.fillStyle = endeavorInk[kind];
+  ctx.beginPath();
+  ctx.arc(x, y, 13, 0, 2 * Math.PI);
+  if (kind === "innovation") {
+    ctx.shadowColor = "#ffffffea";
+    ctx.shadowBlur = 5;
+  } else {
+    ctx.strokeStyle = "#ffffff60";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  ctx.fill();
+  ctx.restore();
+  // Keep the backing inside the disc. Only the glyph's asterisk cutout exposes it.
+  ctx.fillStyle = kind === "innovation" ? "#fff" : "#ececec";
+  ctx.beginPath();
+  ctx.arc(x, y, 10, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
+function drawSubtitleHighlights(ctx: CanvasRenderingContext2D, card: Card, row: ReturnType<typeof layoutHeader>["subtitle"]) {
+  if (!row.highlights.length) return;
+  const fittedWidth = Math.min(row.width, row.maxWidth);
+  const scale = row.overflow ? fittedWidth / row.width : 1;
+  const origin = row.align === "center" ? row.x - fittedWidth / 2 : row.x;
+  const tint = isDark(cardColor(card, row.colorField)) ? "#ffffff30" : "#00000024";
+  ctx.fillStyle = card.layout === "innovation-action" ? card.primaryColor : tint;
+  for (const rect of row.highlights) {
+    const left = rect.left === 0 ? 0 : origin + rect.left * scale;
+    const right = rect.bleedRight ? cardSize : origin + (rect.left + rect.width) * scale;
+    ctx.fillRect(left, rect.top, right - left, rect.height);
+  }
 }
 
 function drawHeaderText(ctx: CanvasRenderingContext2D, line: HeaderTextLine, outline?: typeof titleOutline) {
   const { runs, x, y, width, maxWidth, align } = line;
   if (!runs.length) return;
-  const positioned = runs.length > 1 || !!runs[0].badge;
+  const positioned = runs.length > 1 || !!runs[0].badge || !!line.highlights?.length || !!runs[0].highlighted;
   ctx.save();
   ctx.textAlign = positioned ? "left" : align;
   ctx.textBaseline = "alphabetic";
@@ -234,9 +394,16 @@ function drawHeaderText(ctx: CanvasRenderingContext2D, line: HeaderTextLine, out
   }
   let badgeLeft = 0;
   ctx.save();
-  ctx.fillStyle = "#000";
-  for (const { badge, width } of runs) {
-    if (badge) {
+  for (const { badge, width, endeavor, highlighted, font, left } of runs) {
+    badgeLeft = left ?? badgeLeft;
+    if (highlighted && !line.highlights) {
+      const size = Number(font.match(/([\d.]+)px/)?.[1] ?? 21);
+      drawInlineHighlight(ctx, badgeLeft, y - size * 0.8, width, size);
+    }
+    if (badge && endeavor) {
+      drawEndeavorDisc(ctx, badgeLeft + badge.radius, badge.centerY, endeavor);
+    } else if (badge) {
+      ctx.fillStyle = "#000";
       ctx.beginPath();
       ctx.arc(badgeLeft + badge.radius, badge.centerY, badge.radius, 0, 2 * Math.PI);
       ctx.fill();
@@ -247,12 +414,16 @@ function drawHeaderText(ctx: CanvasRenderingContext2D, line: HeaderTextLine, out
   const paint = (draw: typeof ctx.fillText) => {
     let left = positioned ? 0 : x;
     for (const run of runs) {
+      if (positioned) left = run.left ?? left;
       setFont(ctx, run);
       if (run.badge) {
+        ctx.save();
+        if (draw === ctx.fillText) ctx.fillStyle = run.endeavor ? endeavorInk[run.endeavor] : "#fff";
         const glyphX = left + run.badge.xOffset;
         const glyphY = run.badge.centerY + run.badge.yOffset;
-        draw.call(ctx, run.text, glyphX, glyphY);
+        if (!run.endeavor || draw === ctx.fillText) draw.call(ctx, run.text, glyphX, glyphY);
         if (draw === ctx.fillText) drawInlineIconLabel(ctx, run, glyphX, glyphY, "#000");
+        ctx.restore();
       } else if (positioned) draw.call(ctx, run.text, left, y);
       else draw.call(ctx, run.text, left, y, maxWidth);
       left += run.width;
@@ -274,29 +445,63 @@ function drawHeaderText(ctx: CanvasRenderingContext2D, line: HeaderTextLine, out
   ctx.restore();
 }
 
+function drawSeparator(
+  ctx: CanvasRenderingContext2D,
+  { label, top }: NonNullable<ReturnType<typeof layoutHeader>["separator"]>,
+  card: Card,
+  lightText: boolean,
+) {
+  const y = top + Math.floor(separatorHeight / 2);
+  ctx.save();
+  ctx.fillStyle = lightText ? "#fff" : "#1b1b19";
+  const margin = horizontalTextMargin(card);
+  const available = cardSize - 2 * margin;
+  if (!label) {
+    ctx.fillRect(margin, y, available, 1);
+    ctx.restore();
+    return;
+  }
+  ctx.font = `22px ${amplitudeFont}`;
+  ctx.letterSpacing = "0px";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const ruleWidth = 36;
+  const gap = 5;
+  const halfWidth = Math.min(ctx.measureText(label).width, available - 2 * (ruleWidth + gap)) / 2;
+  const alignLeft = card.ribbon === "None" && card.alignment === "left";
+  const center = alignLeft ? margin + ruleWidth + gap + halfWidth : cardSize / 2;
+  ctx.fillText(label, center, y, 2 * halfWidth);
+  ctx.fillRect(center - halfWidth - gap - ruleWidth, y, ruleWidth, 1);
+  ctx.fillRect(center + halfWidth + gap, y, ruleWidth, 1);
+  ctx.restore();
+}
+
 export function drawHeader(
   ctx: CanvasRenderingContext2D,
   card: Card,
   { atlas, armorBanners }: CardArtwork,
   text: ReturnType<typeof layoutHeader>,
+  lightBodyText: boolean,
 ) {
   const geometry = cardGeometry(card.layout);
-  const recipe = card.layout === "crafting-recipe";
+  const stackedHeader = usesStackedHeader(card.layout);
   const headerScale = geometry.headerHeight / headerHeight;
-  const watermarkHeight = (geometry.headerHeight - headerBorderHeight) / headerScale;
+  const watermarkHeight = stackedHeader ? headerHeight : headerHeight - headerBorderHeight;
   ctx.save();
   ctx.scale(1, headerScale);
-  if (recipe) {
+  if (stackedHeader) {
     const subtitleTop = recipeSubtitleTop / headerScale;
-    ctx.fillStyle = card.headerTop;
-    ctx.fillRect(0, 0, cardSize, subtitleTop);
-    ctx.fillStyle = card.headerBottom;
+    if (card.layout !== "innovation-action") {
+      ctx.fillStyle = card.primaryColor;
+      ctx.fillRect(0, 0, cardSize, subtitleTop);
+    }
+    ctx.fillStyle = cardColor(card, text.subtitle.colorField);
     ctx.fillRect(0, subtitleTop, cardSize, headerHeight - subtitleTop);
   } else {
     const gradient = ctx.createLinearGradient(0, 0, 0, watermarkHeight);
-    gradient.addColorStop(0, card.headerTop);
-    gradient.addColorStop(0.42, `color-mix(in oklch, ${card.headerTop}, ${card.headerBottom})`);
-    gradient.addColorStop(1, card.headerBottom);
+    gradient.addColorStop(0, card.primaryColor);
+    gradient.addColorStop(0.42, `color-mix(in oklch, ${card.primaryColor}, ${card.secondaryColor})`);
+    gradient.addColorStop(1, card.secondaryColor);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, cardSize, headerHeight);
   }
@@ -306,11 +511,16 @@ export function drawHeader(
     ctx.drawImage(atlas, 0, watermarkTop[name], cardSize, watermarkSourceHeight, 0, 0, cardSize, watermarkHeight);
   }
   ctx.restore();
-  if (!recipe) {
-    ctx.fillStyle = cardHeaderBorder(card);
+  if (!stackedHeader) {
+    ctx.fillStyle = cardAccentColor(card);
     ctx.fillRect(0, watermarkHeight, cardSize, headerBorderHeight);
   }
 
+  // Paint the full background beneath the ribbon, outside the text's bleed clip.
+  ctx.restore();
+  drawSubtitleHighlights(ctx, card, text.subtitle);
+  ctx.save();
+  ctx.scale(1, headerScale);
   const artwork = ribbons.get(card.ribbon);
   const banner = isArmorBanner(artwork) && armorBanners ? { image: armorBanners, slot: artwork[1] } : undefined;
   if (banner || artwork === "portrait") {
@@ -338,9 +548,11 @@ export function drawHeader(
   }
 
   ctx.restore();
-  if (recipe) {
-    ctx.fillStyle = cardHeaderBorder(card);
-    ctx.fillRect(0, geometry.headerHeight - headerBorderHeight, cardSize, headerBorderHeight);
+  if (text.separator) drawSeparator(ctx, text.separator, card, lightBodyText);
+  if (text.secondSubtitle) {
+    ctx.fillStyle = cardColor(card, text.secondSubtitle.colorField);
+    ctx.fillRect(0, text.secondSubtitle.top, cardSize, subtitleHeight);
+    drawSubtitleHighlights(ctx, card, text.secondSubtitle);
   }
   ctx.fillStyle = "#fff";
   const margin = typographyValue(card, "bleedMargin");
@@ -349,8 +561,30 @@ export function drawHeader(
   const horizontalMargin = horizontalTextMargin(card);
   ctx.rect(horizontalMargin, margin, cardSize - 2 * horizontalMargin, cardSize - 2 * margin);
   ctx.clip();
-  drawHeaderText(ctx, text.subtitle, recipe && !card.textOutline ? undefined : subtitleOutline);
-  drawHeaderText(ctx, text.title, titleOutline);
+  const innovationGold = card.layout === "innovation-action" && card.secondaryColor === cardTypes["Innovation Action"].secondaryColor;
+  if (text.badge) {
+    const tagColor = card.layout === "innovation-action" ? card.primaryColor : card.secondaryColor;
+    const { left, width } = text.badge;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(left, 70, width, 36, 18);
+    ctx.fillStyle = tagColor;
+    ctx.fill();
+    ctx.fillStyle = isDark(tagColor) ? "#fff" : "#1b1b19";
+    drawHeaderText(ctx, text.badge.text);
+    ctx.restore();
+  }
+  for (const row of [text.subtitle, text.secondSubtitle]) {
+    if (!row) continue;
+    const goldBand = innovationGold && row.colorField === "secondaryColor";
+    const darkBand = isDark(cardColor(card, row.colorField));
+    const darkText = stackedHeader && !goldBand && !darkBand;
+    ctx.fillStyle = darkText ? "#1b1b19" : "#fff";
+    drawHeaderText(ctx, row, stackedHeader && (!card.textOutline || darkText) ? undefined : subtitleOutline);
+  }
+  const darkTitle = card.layout === "innovation-action" ? !lightBodyText : stackedHeader && !isDark(card.primaryColor);
+  ctx.fillStyle = darkTitle ? "#1b1b19" : "#fff";
+  drawHeaderText(ctx, text.title, darkTitle ? undefined : titleOutline);
   ctx.restore();
   ctx.letterSpacing = "0px";
 }

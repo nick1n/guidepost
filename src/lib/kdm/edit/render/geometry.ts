@@ -1,4 +1,4 @@
-import { cardSize, typographyValue, type Card } from "../model/card";
+import { cardSize, typographyValue, usesStackedHeader, type Card } from "../model/card";
 import { watermarkSourceHeight, watermarkTop } from "../model/header-watermarks";
 
 export const headerHeight = 208;
@@ -36,19 +36,18 @@ export const bottomBleedStart = cardSize - bleedMargin;
 export const bodyOutlineScale = 0.16;
 
 export function horizontalTextMargin(card: Pick<Card, "layout" | "bleedMargin">) {
-  const margin = typographyValue(card, "bleedMargin");
-  return card.layout === "crafting-recipe" ? margin + 26 : margin;
+  return typographyValue(card, "bleedMargin") + cardGeometry(card.layout).horizontalInset;
 }
 
-const referenceGeometry = { headerHeight, bodyVerticalPadding: 12 };
-const recipeGeometry = { headerHeight: 177, bodyVerticalPadding: 3 };
+const referenceGeometry = { headerHeight, bodyVerticalPadding: 12, horizontalInset: 0 };
+const recipeGeometry = { headerHeight: 174, bodyVerticalPadding: 3, horizontalInset: 26 };
 const armorGeometry = {
   ...referenceGeometry,
   bodyVerticalPadding: 2,
 };
 
 export function cardGeometry(layout: Card["layout"]) {
-  if (layout === "crafting-recipe") return recipeGeometry;
+  if (usesStackedHeader(layout)) return recipeGeometry;
   if (layout === "armor-set") return armorGeometry;
   return referenceGeometry;
 }

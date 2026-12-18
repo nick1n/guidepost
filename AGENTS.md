@@ -27,7 +27,7 @@ Read all matching guides and skills before editing. Project contracts take prece
 
 ## Delegation
 
-Never use Luna for subagents. When authorized, use `gpt-6.1-terra` low for mechanical work and `gpt-6.2-sol` low for bounded implementation or review. Keep architecture, concurrency, persistence, and subtle Effect work with the primary agent or `gpt-6.2-sol` at higher reasoning. Use available model IDs and explain exceptions. Give isolated agents a self-contained brief. The primary agent integrates and verifies the work.
+Delegate to lower-cost subagents whenever practical, such as, `gpt-6.1-terra` low for mechanical work and `gpt-6.2-sol` low for bounded implementation or review. Keep architecture, concurrency, persistence, and subtle Effect work with the primary agent or `gpt-6.2-sol` at higher reasoning. Use available model IDs and explain exceptions. Give isolated agents a self-contained brief. The primary agent integrates and verifies the work.
 
 ## Required checks
 

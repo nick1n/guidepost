@@ -1,6 +1,6 @@
 import { parseInline, type InlineSegment } from "#lib/inline-markdown.ts";
 import type { CardArtwork } from "./assets";
-import { bodyParagraphGap, cardSize, hasCardHeader, typographyValue, type Card } from "../model/card";
+import { isDark, bodyParagraphGap, cardColor, cardSize, hasCardHeader, typographyValue, type Card } from "../model/card";
 import {
   armorShield,
   armorBonusGeometry,
@@ -21,6 +21,7 @@ import {
   amplitudeFont,
   chooseLineEnds,
   drawInlineIconLabel,
+  drawInlineHighlight,
   formatInlineRun,
   headingFont,
   positionBody,
@@ -47,14 +48,6 @@ const recipeFooterTop = 554;
 const recipeFooterHeight = 45;
 const recipeFooterLineHeight = 37;
 const recipeFooterLeftPadding = 22;
-
-function isDark(hex: string) {
-  const [red, green, blue] = (hex.slice(1).match(/../g) ?? []).map((channel) => {
-    const value = parseInt(channel, 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return red * 0.2126 + green * 0.7152 + blue * 0.0722 < 0.179;
-}
 
 function drawBodyBackground(
   ctx: CanvasRenderingContext2D,
@@ -91,8 +84,14 @@ function drawBodyBackground(
     );
     ctx.restore();
   }
-  if (card.background === "Paper") {
+  if (card.background === "Paper" || card.background === "Innovation") {
     ctx.drawImage(atlas, 0, 0, cardSize, Math.min(height, paperArtworkHeight), 0, headerHeight, cardSize, height);
+    if (card.background === "Innovation") {
+      ctx.save();
+      ctx.fillStyle = "#f2e5bd80";
+      ctx.fillRect(0, headerHeight, cardSize, height);
+      ctx.restore();
+    }
   } else if (card.background === "Armor set" || card.background === "Armor set (white)") {
     const top = card.background === "Armor set (white)" ? armorWhiteTextureTop : armorTexture.top;
     ctx.drawImage(atlas, 0, top, cardSize, Math.min(height, armorTexture.height), 0, headerHeight, cardSize, height);
@@ -151,12 +150,12 @@ function drawBodyBackground(
 
 type CardLayouts = {
   atlas: CanvasImageSource;
-  header?: Pick<Card, "title" | "subtitle" | "ribbon" | "alignment" | "layout" | "bleedMargin"> & {
+  header?: Pick<Card, "title" | "subtitle" | "additionalText" | "ribbon" | "alignment" | "layout" | "bleedMargin"> & {
     measured: ReturnType<typeof layoutHeader>;
   };
   body?: { options: BodyLayoutOptions; measured: ReturnType<typeof positionBody> };
   footer?: { text: string; alignment: Card["alignment"]; recipe: boolean; lines: Run[][] };
-  armorBonus?: { text: string; width: number; value: string; lines: Run[][] };
+  armorBonus?: { text: string; width: number; align: "left" | "center"; value: string; lines: Run[][] };
 };
 
 // Canvas text measurements depend on the context and the fonts loaded with the atlas.
@@ -172,21 +171,67 @@ function getBodyLayout(ctx: CanvasRenderingContext2D, layouts: CardLayouts, opti
   return measured;
 }
 
+function drawTableBands(ctx: CanvasRenderingContext2D, body: ReturnType<typeof positionBody>, dividerColor: string, rowColor: string) {
+  const {
+    rows,
+    diagnostics: { lineHeight },
+  } = body;
+  const dividerTop = (y: number) => Math.round(y - dividerThickness / 2);
+  function band(start: number, end: number, color: string) {
+    const top = Math.max(body.top, start);
+    const bottom = Math.min(body.bottom, end);
+    ctx.fillStyle = color;
+    if (bottom > top) ctx.fillRect(0, top, cardSize, bottom - top);
+  }
+
+  // Use the divider's pixel edges for adjacent fills, including wrapped results.
+  for (const [index, row] of rows.entries()) {
+    if (row.kind === "table-rule") {
+      const top = dividerTop(row.y);
+      band(top, top + dividerThickness, dividerColor);
+    } else if (row.kind === "line" && row.shaded) {
+      const previous = rows[index - 1];
+      const next = rows[index + 1];
+      const previousDivider = previous?.kind === "table-padding" ? rows[index - 2] : undefined;
+      const nextDivider = next?.kind === "table-padding" ? rows[index + 2] : undefined;
+      const top =
+        previousDivider?.kind === "table-rule"
+          ? dividerTop(previousDivider.y) + dividerThickness
+          : Math.round(previous?.kind === "table-padding" ? previous.top : row.y - lineHeight / 2);
+      const bottom =
+        nextDivider?.kind === "table-rule"
+          ? dividerTop(nextDivider.y)
+          : Math.round(next?.kind === "table-padding" ? next.bottom : row.y + lineHeight / 2);
+      band(top, bottom, rowColor);
+    }
+  }
+}
+
 function drawBody(ctx: CanvasRenderingContext2D, card: Card, body: ReturnType<typeof positionBody>, lightText: boolean) {
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   const margin = horizontalTextMargin(card);
+  const parchment = card.background === "Innovation" && !lightText;
+  const dividerColor = lightText ? "#f5f0fa50" : "#131b2018";
+  // Near-black and off-white keep the stripes visible even at the extremes.
+  const rowColor = lightText ? "#06090f60" : "#f7f7f780";
+  drawTableBands(ctx, body, parchment ? "#b7aa86" : dividerColor, rowColor);
   clipToCardContent(ctx, typographyValue(card, "bleedMargin"), margin);
   ctx.strokeStyle = lightText ? "#000e" : "#fffe";
   ctx.lineWidth = body.diagnostics.size * bodyOutlineScale;
   ctx.lineJoin = "round";
-  const textFill = lightText ? "#fff" : "#000";
+  const darkInk = parchment ? "#1b1b19" : "#000";
+  const textFill = lightText ? "#fff" : darkInk;
   const italicFill = lightText ? "#ccc" : "#333";
   // Draw all outlines before any fills so adjacent runs cannot cover each other with their strokes.
   const textPasses = card.textOutline ? [ctx.strokeText, ctx.fillText] : [ctx.fillText];
   for (const row of body.rows) {
     if (row.kind === "line") {
+      for (const run of row.runs) {
+        if (run.highlighted)
+          drawInlineHighlight(ctx, run.x, row.y - body.diagnostics.lineHeight / 2, run.width, body.diagnostics.lineHeight);
+      }
       for (const drawText of textPasses) {
         const isFill = drawText === ctx.fillText;
         for (const run of row.runs) {
@@ -196,8 +241,22 @@ function drawBody(ctx: CanvasRenderingContext2D, card: Card, body: ReturnType<ty
           if (isFill) drawInlineIconLabel(ctx, run, run.x, row.y, lightText ? "#000" : "#fff");
         }
       }
+    } else if (row.kind === "rule" && row.label) {
+      ctx.save();
+      ctx.textAlign = "center";
+      setFont(ctx, formatInlineRun({ kind: "text", value: row.label }, row.labelSize, card.typeface, 0));
+      const width = Math.min(ctx.measureText(row.label).width, cardSize - 2 * margin - 3 * row.labelSize);
+      const remaining = cardSize - 2 * margin - width - row.labelSize;
+      const leftRule = card.alignment === "left" ? Math.min(36, remaining / 2) : remaining / 2;
+      const rightRule = remaining - leftRule;
+      ctx.fillStyle = textFill;
+      ctx.fillText(row.label, margin + leftRule + (width + row.labelSize) / 2, row.y, width);
+      ctx.fillStyle = dividerColor;
+      ctx.fillRect(margin, row.y - dividerThickness / 2, leftRule, dividerThickness);
+      ctx.fillRect(cardSize - margin - rightRule, row.y - dividerThickness / 2, rightRule, dividerThickness);
+      ctx.restore();
     } else if (row.kind === "rule" || (row.kind === "edge" && card.edgeRules)) {
-      ctx.fillStyle = lightText ? "#f5f0fa50" : "#131b2018";
+      ctx.fillStyle = dividerColor;
       const top = Math.max(row.y - dividerThickness / 2, body.top);
       const bottom = Math.min(row.y + dividerThickness / 2, body.bottom);
       if (bottom > top) ctx.fillRect(margin, top, cardSize - 2 * margin, bottom - top);
@@ -227,7 +286,7 @@ const armorLocationStyle: typeof standardFooterStyle = {
     if (segment.kind === "em") {
       const [icon, ...rest] = parseInline(segment.value);
       if (icon?.kind === "icon" && icon.value.startsWith("hit-") && !rest.length) {
-        return { ...formatInlineRun(icon, armorLocationIconSize, "Amplitude", 0), muted: true };
+        return { ...formatInlineRun(icon, armorLocationIconSize, "Amplitude", 0), highlighted: segment.highlighted, muted: true };
       }
     }
     const spacing = segment.kind === "text" && /^\s+$/u.test(segment.value) ? 1 : 0;
@@ -288,7 +347,12 @@ function wrapFooterLine(
       const { runs, gap } = parts[index];
       for (const run of index === start ? runs : [...gap, ...runs]) {
         const last = line.at(-1);
-        if (last?.font === run.font && last.spacing === run.spacing && run.font.endsWith(textFont)) {
+        if (
+          last?.font === run.font &&
+          last.highlighted === run.highlighted &&
+          last.spacing === run.spacing &&
+          run.font.endsWith(textFont)
+        ) {
           last.text += run.text;
         } else {
           line.push({ ...run });
@@ -351,6 +415,10 @@ function drawFooterLine(ctx: CanvasRenderingContext2D, { runs, x, y }: { runs: R
   let left = 0;
   for (const { run, width, heading } of measured) {
     setFont(ctx, run);
+    if (run.highlighted) {
+      ctx.globalAlpha = opacity;
+      drawInlineHighlight(ctx, left, y - footerLineHeight / 2, width, footerLineHeight);
+    }
     ctx.globalAlpha = run.muted ? opacity * 0.3 : opacity;
     if (heading) {
       drawFooterText(ctx, run.text, left, y, width);
@@ -398,11 +466,11 @@ function drawFooter(ctx: CanvasRenderingContext2D, footer: ReturnType<typeof lay
 
 function drawRecipeFooter(
   ctx: CanvasRenderingContext2D,
-  { top, height, lines }: NonNullable<ReturnType<typeof layoutCard>["recipeFooter"]>,
+  { top, height, lines, color }: NonNullable<ReturnType<typeof layoutCard>["recipeFooter"]>,
   margin: number,
   horizontalMargin: number,
 ) {
-  const gold = "#d2b52b";
+  const dark = isDark(color);
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -418,14 +486,14 @@ function drawRecipeFooter(
       contentWidth = Math.max(contentWidth, advance, x + ink.actualBoundingBoxRight + 0.5);
       // Keep text on a fixed baseline as glyph heights change. Center each icon by its ink.
       const baseline = icon ? (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2 : 9;
-      return { run, icon, x, baseline };
+      return { run, icon, x, baseline, width: ink.width };
     });
   });
   const maxContentWidth = cardSize - 2 * horizontalMargin;
   const scale = maxContentWidth / Math.max(maxContentWidth, contentWidth);
   const bannerWidth = Math.max(140 - margin, contentWidth * scale + recipeFooterLeftPadding) + horizontalMargin;
 
-  ctx.fillStyle = gold;
+  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.roundRect(cardSize - bannerWidth, top, bannerWidth, height, [recipeFooterHeight / 2, 0, 0, recipeFooterHeight / 2]);
   ctx.fill();
@@ -434,16 +502,18 @@ function drawRecipeFooter(
   ctx.translate(cardSize - bannerWidth + recipeFooterLeftPadding, top + recipeFooterHeight / 2);
   if (scale < 1) ctx.scale(scale, 1);
   for (const [index, line] of measuredLines.entries()) {
-    for (const { run, icon, x, baseline } of line) {
+    for (const { run, icon, x, baseline, width } of line) {
+      if (run.highlighted) drawInlineHighlight(ctx, x, (index - 0.5) * recipeFooterLineHeight, width, recipeFooterLineHeight);
       setFont(ctx, run);
       const y = index * recipeFooterLineHeight + baseline;
-      ctx.fillStyle = ctx.strokeStyle = icon ? "#4b4124" : "#584b27";
+      const ink = icon ? "#4b4124" : "#584b27";
+      ctx.fillStyle = ctx.strokeStyle = dark ? "#fff" : ink;
       if (icon) {
         ctx.lineWidth = 1;
         ctx.strokeText(run.text, x, y);
       }
       ctx.fillText(run.text, x, y);
-      drawInlineIconLabel(ctx, run, x, y, gold);
+      drawInlineIconLabel(ctx, run, x, y, color);
     }
   }
   ctx.restore();
@@ -490,7 +560,7 @@ function drawArmorShield(ctx: CanvasRenderingContext2D, atlas: CanvasImageSource
 function drawArmorBonus(
   ctx: CanvasRenderingContext2D,
   atlas: CanvasImageSource,
-  { value, lines, shieldY }: { value: string; lines: Run[][]; shieldY: number },
+  { value, lines, shieldY, align }: NonNullable<ReturnType<typeof layoutCard>["armorBonus"]>,
   lightText: boolean,
   margin: number,
 ) {
@@ -523,10 +593,11 @@ function drawArmorBonus(
   ctx.restore();
 
   ctx.fillStyle = lightText ? "#fff" : "#232020";
+  ctx.textAlign = align;
   for (const [index, runs] of lines.entries()) {
     drawFooterLine(ctx, {
       runs,
-      x: center,
+      x: align === "left" ? margin : center,
       y: shieldY + armorShield.height + armorBonusGeometry.locationGap + (index + 0.5) * armorBonusGeometry.locationLineHeight,
     });
   }
@@ -544,14 +615,15 @@ function layoutArmorBonus(
     bodyBottom,
   }: { bodyStart: number; bodyVerticalPadding: number; footerSpace: boolean; bodyBottom: number },
 ) {
-  const bonusText = card.layout === "armor-set" ? card.armorBonus?.trim() : undefined;
+  const bonusText = card.layout === "armor-set" ? card.additionalText?.trim() : undefined;
   if (!bonusText) return { armorBonus: undefined, armorBonusOverflow: false, bodyTop: bodyStart, bodyBottom };
 
   const width = cardSize - 2 * typographyValue(card, "bleedMargin");
-  if (layouts.armorBonus?.text !== bonusText || layouts.armorBonus.width !== width) {
+  const align = card.alignment === "left" ? "left" : "center";
+  if (layouts.armorBonus?.text !== bonusText || layouts.armorBonus.width !== width || layouts.armorBonus.align !== align) {
     const [value, ...locationLines] = bonusText.split(/\r\n?|\n/);
-    const lines = locationLines.flatMap((line) => wrapFooterLine(ctx, line, "center", { ...armorLocationStyle, width }));
-    layouts.armorBonus = { text: bonusText, width, value: value.trim(), lines };
+    const lines = locationLines.flatMap((line) => wrapFooterLine(ctx, line, align, { ...armorLocationStyle, width }));
+    layouts.armorBonus = { text: bonusText, width, align, value: value.trim(), lines };
   }
   const bonus = layouts.armorBonus;
   // The timing footer raises the bonus to leave room for the rules.
@@ -564,7 +636,7 @@ function layoutArmorBonus(
   const rulesTop = shieldY + bonusHeight + armorBonusGeometry.rulesTopGap;
   const rulesBottom = footerSpace ? bodyBottom - armorBonusGeometry.rulesFooterGap : bodyBottom;
   const armorBonusOverflow = rulesTop > rulesBottom - 2 * bodyVerticalPadding;
-  const armorBonus = !armorBonusOverflow ? { value: bonus.value, lines: bonus.lines, shieldY } : undefined;
+  const armorBonus = !armorBonusOverflow ? { value: bonus.value, lines: bonus.lines, align: bonus.align, shieldY } : undefined;
   return {
     armorBonus,
     armorBonusOverflow,
@@ -614,16 +686,14 @@ function layoutFooter(
       align,
       lines: recipe ? [] : footerLines.map((runs, index) => ({ runs, x, y: footerTop + 41 + index * footerLineHeight })),
     },
-    recipeFooter: recipe && hasFooter ? { top: footerTop, height: recipeHeight, lines: footerLines } : undefined,
+    recipeFooter:
+      recipe && hasFooter ? { top: footerTop, height: recipeHeight, lines: footerLines, color: cardColor(card, "accentColor") } : undefined,
   };
 }
 
 // Fonts must be ready before measuring. The atlas identity invalidates context-owned caches when assets reload.
 export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: CanvasImageSource) {
-  const geometry = cardGeometry(card.layout);
-  const { bodyVerticalPadding } = geometry;
-  const headerHeight = hasCardHeader(card) ? geometry.headerHeight : 0;
-  const bodyStart = Math.max(headerHeight, typographyValue(card, "bleedMargin"));
+  const { bodyVerticalPadding } = cardGeometry(card.layout);
   let layouts = layoutCache.get(ctx);
   if (layouts?.atlas !== atlas) {
     layouts = { atlas };
@@ -636,6 +706,7 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
     bleedMargin: card.bleedMargin,
     title: card.title,
     subtitle: card.subtitle,
+    additionalText: card.additionalText,
     ribbon: card.ribbon,
     alignment: card.alignment,
     layout: card.layout,
@@ -649,6 +720,9 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
     layouts.header = cachedHeader;
   }
   const header = cachedHeader.measured;
+  const headerHeight = hasCardHeader(card) ? header.height : 0;
+  const backgroundTop = card.layout === "innovation-action" ? 0 : (header.separator?.top ?? headerHeight);
+  const bodyStart = Math.max(headerHeight, typographyValue(card, "bleedMargin"));
   const { footer, recipeFooter, footerSpace, reserveEmptyFooter, bodyBottom, backgroundBottom, footerOverflow } = layoutFooter(
     ctx,
     card,
@@ -697,14 +771,15 @@ export function layoutCard(ctx: CanvasRenderingContext2D, card: Card, atlas: Can
     footer,
     recipeFooter,
     armorBonus,
+    backgroundTop,
     backgroundBottom,
     diagnostics: {
       ...body.diagnostics,
       titleOverflow: header.title.overflow,
-      subtitleOverflow: header.subtitle.overflow,
+      subtitleOverflow: header.subtitle.overflow || !!header.secondSubtitle?.overflow,
       footerOverflow,
       armorBonusOverflow,
-      backgroundHeight: backgroundBottom - headerHeight,
+      backgroundHeight: backgroundBottom - backgroundTop,
     },
   };
 }
@@ -713,10 +788,10 @@ export function drawCard(ctx: CanvasRenderingContext2D, card: Card, artwork: Car
   const { atlas } = artwork;
   const layout = layoutCard(ctx, card, atlas);
   ctx.clearRect(0, 0, cardSize, cardSize);
-  if (layout.headerHeight) drawHeader(ctx, card, artwork, layout.header);
-  const darkBackground = drawBodyBackground(ctx, card, artwork, layout.headerHeight, layout.backgroundBottom);
+  const darkBackground = drawBodyBackground(ctx, card, artwork, layout.backgroundTop, layout.backgroundBottom);
   const textColor = card.background === "Custom" ? card.bodyTextColor : "auto";
   const lightText = (textColor === "light" || (textColor === "auto" && darkBackground)) !== !!card.invertBody;
+  if (layout.headerHeight) drawHeader(ctx, card, artwork, layout.header, lightText);
   const margin = typographyValue(card, "bleedMargin");
   if (layout.armorBonus) drawArmorBonus(ctx, atlas, layout.armorBonus, lightText, margin);
   if (layout.recipeFooter) drawRecipeFooter(ctx, layout.recipeFooter, margin, horizontalTextMargin(card));
