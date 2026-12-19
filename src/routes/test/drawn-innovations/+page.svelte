@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from "$app/paths";
+  import Header from "#lib/app/Header.svelte";
   import InlineMarkdown from "#lib/components/InlineMarkdown.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
   import Markdown from "#lib/components/Markdown.svelte";
@@ -7,7 +7,6 @@
   import type { KdIconName } from "#lib/constants.ts";
   import { pluralize } from "#lib/helpers.ts";
   import type { PageProps } from "./$types";
-  import Header from "#lib/app/Header.svelte";
 
   let { data }: PageProps = $props();
 
@@ -66,7 +65,7 @@
 </svelte:head>
 
 <main>
-  <Header title="Innovation cards"></Header>
+  <Header title="Innovation cards" />
 
   <div class="cards">
     {#each data.cards as card (card.id)}
@@ -134,30 +133,6 @@
 </main>
 
 <style>
-  main {
-    min-block-size: var(--viewport-height);
-    padding-inline: max(clamp(1.25rem, 4vw, 3rem), calc((100% - 60rem) / 2));
-    padding-block: clamp(1rem, 3vw, 2.5rem);
-    background: var(--background);
-  }
-
-  a {
-    color: var(--muted-foreground);
-    font-size: var(--text-md);
-
-    &:is(:hover, :focus-visible) {
-      color: var(--accent);
-    }
-  }
-
-  h1 {
-    margin-block: 0.5rem 1.25rem;
-    font-weight: var(--font-bold);
-    font-size: var(--text-2xl);
-    font-family: var(--font-display);
-    letter-spacing: var(--letter-spacing-tight);
-  }
-
   .cards {
     --card-width: 18rem;
     --card-gap: 1rem;

@@ -1,4 +1,4 @@
-﻿import { assert, expect, it } from "@effect/vitest";
+import { assert, expect, it } from "@effect/vitest";
 import { Cause, Deferred, Effect, Exit, Fiber, Logger } from "effect";
 import { vi } from "vitest";
 import { CacheError, createWorker, reportWorker, runWorker, type Platform } from "../../../src/service-worker/worker.ts";
@@ -33,6 +33,7 @@ function fixture(dev = false) {
     cacheName: "cache-test",
     appAssets: ["/", "/shell.js", "/missing.png"],
     deferredAssets: new Set([collectionPath, catalogPath, "/kdm/icons/"]),
+    networkFirstAssets: new Set(["/guidepost/test/drawn-innovations/", "/guidepost/test/drawn-innovations/__data.json"]),
     collectionPath,
     catalogPath,
   });
@@ -48,6 +49,37 @@ function request(path = `${collectionPath}?cat=accessories`, mode: RequestMode =
 
 const cachedPaths = (add: ReturnType<typeof fixture>["cache"]["add"]) =>
   add.mock.calls.map(([input]) => new URL(input instanceof Request ? input.url : input, origin).pathname).sort();
+
+it.effect("refreshes innovation HTML and navigation data online and uses the saved response offline", () =>
+  Effect.gen(function* () {
+    for (const [path, mode] of [
+      ["/guidepost/test/drawn-innovations/", "navigate"],
+      ["/guidepost/test/drawn-innovations/__data.json", "cors"],
+    ] as const) {
+      const { worker, platform, cache } = fixture();
+      const input = request(`${path}?preview=1`, mode);
+      cache.match.mockResolvedValue(new Response("Old innovations"));
+      platform.fetch.mockResolvedValueOnce(new Response("New innovations"));
+
+      const online = yield* worker.respond(input);
+      expect(yield* Effect.promise(() => online.response.text())).toBe("New innovations");
+      expect(platform.fetch).toHaveBeenCalledWith(input, expect.objectContaining({ cache: "no-cache" }));
+      expect(cache.match).not.toHaveBeenCalled();
+      assert.isDefined(online.retain);
+      yield* online.retain;
+      expect(cache.put).toHaveBeenCalledExactlyOnceWith(path, expect.any(Response));
+      cache.match.mockResolvedValue(cache.put.mock.calls[0][1]);
+
+      const offline = yield* worker.respond(input);
+      expect(yield* Effect.promise(() => offline.response.text())).toBe("New innovations");
+      expect(cache.match).toHaveBeenCalledWith(input, { ignoreSearch: true });
+      expect(offline.retain).toBeUndefined();
+
+      cache.match.mockResolvedValue(undefined);
+      expect((yield* worker.respond(input)).response.status).toBe(503);
+    }
+  }),
+);
 
 it.effect("preserves saved exchange rates across service worker updates", () =>
   Effect.gen(function* () {

@@ -38,6 +38,7 @@ type Options = {
   cacheName: string;
   appAssets: readonly string[];
   deferredAssets: ReadonlySet<string>;
+  networkFirstAssets: ReadonlySet<string>;
   collectionPath: string;
   catalogPath: string;
 };
@@ -66,7 +67,7 @@ function unavailable() {
 }
 
 export function createWorker(platform: Platform, options: Options) {
-  const { dev, cacheName, appAssets, deferredAssets, collectionPath, catalogPath } = options;
+  const { dev, cacheName, appAssets, deferredAssets, networkFirstAssets, collectionPath, catalogPath } = options;
   const open = cacheOperation("open", () => platform.caches.open(cacheName));
   const add = (cache: AssetCache, path: string) =>
     cacheOperation("add", () => cache.add(new Request(new URL(path, platform.origin), { cache: "no-cache" })));
@@ -117,23 +118,32 @@ export function createWorker(platform: Platform, options: Options) {
 
   // This transport forwards browser Requests unchanged, preserving modes, credentials, redirects, and streaming responses.
   // Cache.add above also stays a native Cache API adapter, rather than reconstructing downloaded responses.
-  const fetchRequest = (request: Request) =>
+  const fetchRequest = (request: Request, cache?: RequestCache) =>
     Effect.tryPromise({
-      try: (signal) => platform.fetch(request, { signal: AbortSignal.any([request.signal, signal]) }),
+      try: (signal) => platform.fetch(request, { cache, signal: AbortSignal.any([request.signal, signal]) }),
       catch: (cause) => new RequestError({ cause }),
     });
 
   const respond = Effect.fn("ServiceWorker.respond")(function* (request: Request): Effect.fn.Return<Fetched> {
+    const url = new URL(request.url);
+    const networkFirst = networkFirstAssets.has(url.pathname);
+    const fresh = networkFirst
+      ? yield* fetchRequest(request, "no-cache").pipe(Effect.catchTag("WorkerRequestError", () => Effect.void))
+      : undefined;
     const cache = yield* optional(open);
     // Prerendered HTML is the same for all search/filter URLs; the client restores their state.
-    const cached = cache ? yield* optional(match(cache, request, request.mode === "navigate")) : undefined;
-    const response = cached ?? (yield* fetchRequest(request).pipe(Effect.catchTag("WorkerRequestError", () => Effect.sync(unavailable))));
-    const url = new URL(request.url);
+    const cached = !fresh && cache ? yield* optional(match(cache, request, networkFirst || request.mode === "navigate")) : undefined;
+    const response =
+      fresh ??
+      cached ??
+      (networkFirst
+        ? unavailable()
+        : yield* fetchRequest(request).pipe(Effect.catchTag("WorkerRequestError", () => Effect.sync(unavailable))));
     const retention: Effect.Effect<void>[] = [];
-    if (cache && response.ok && url.origin === platform.origin && deferredAssets.has(url.pathname)) {
+    if (cache && response.ok && url.origin === platform.origin && (networkFirst || deferredAssets.has(url.pathname))) {
       // Clone before returning the original response, whose body may immediately be consumed by the browser.
       if (!cached) {
-        const key = request.mode === "navigate" ? url.pathname : request;
+        const key = networkFirst || request.mode === "navigate" ? url.pathname : request;
         const copy = response.clone();
         retention.push(optional(cacheOperation("put", () => cache.put(key, copy))));
       }

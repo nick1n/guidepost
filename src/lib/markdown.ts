@@ -1,74 +1,59 @@
-const rulePattern = /^(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/;
+const rulePattern = /^([-*_])(?:[^\S\r\n]*\1){2,}$/;
 
 type MarkdownRule = { kind: "rule"; label?: string };
-type MarkdownBlock =
-  | { kind: "paragraph"; text: string }
-  | { kind: "highlight"; text: string }
-  | { kind: "table"; rows: { label: string; text: string }[] }
-  | { kind: "bonuses"; entries: { amount: string; label: string }[] }
-  | MarkdownRule;
+type CardBlock = { kind: "paragraph"; text: string } | { kind: "table"; rows: { label: string; text: string }[] } | MarkdownRule;
+
+type MarkdownBlock = CardBlock | { kind: "highlight"; text: string } | { kind: "bonuses"; entries: { amount: string; label: string }[] };
 
 export function parseRule(source: string): MarkdownRule | undefined {
   const line = source.trim();
-  if (line.includes("\n") || line.includes("\r")) return undefined;
   if (rulePattern.test(line)) return { kind: "rule" };
 
   const label = /^---(.+)---$/.exec(line)?.[1];
   if (label?.trim()) return { kind: "rule", label };
 }
 
-export function parseMarkdown(source: string, mode: "paragraphs"): Extract<MarkdownBlock, { kind: "paragraph" | "rule" }>[];
+export function parseMarkdown(source: string, mode: "card"): CardBlock[];
 export function parseMarkdown(source: string): MarkdownBlock[];
-export function parseMarkdown(source: string, mode?: "paragraphs"): MarkdownBlock[] {
+export function parseMarkdown(source: string, mode?: "card"): MarkdownBlock[] {
   const blocks: MarkdownBlock[] = [];
-  let lines: string[] = [];
-  let table: Extract<MarkdownBlock, { kind: "table" }> | undefined;
+  const lines = source.includes("\n") ? source.split("\n").map((line) => line.trim()) : [source.trim()];
 
-  function flushParagraph() {
-    if (!lines.length) return;
-    blocks.push({ kind: "paragraph", text: lines.join("\n") });
-    lines = [];
-  }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line) continue;
+    const previous = blocks.at(-1);
+    const adjacent = lines[i - 1] ? previous : undefined;
 
-  const sourceLines = source.split(/\r?\n/).map((line) => line.trim());
-  for (const [index, line] of sourceLines.entries()) {
-    if (mode !== "paragraphs") {
-      const label = /^:\s+(.+)$/.exec(line)?.[1];
-      const amount = sourceLines[index - 1];
-      if (label && /^[+-]\d+$/.test(amount ?? "")) {
-        lines.pop();
-        flushParagraph();
-        table = undefined;
-        const previous = blocks.at(-1);
-        const entry = { amount, label };
-        if (previous?.kind === "bonuses") previous.entries.push(entry);
-        else blocks.push({ kind: "bonuses", entries: [entry] });
+    const cells = /^\|([^|]+)\|([^|]+)\|$/.exec(line);
+    if (cells) {
+      const label = cells[1].trim();
+      const text = cells[2].trim();
+      if (label && text) {
+        if (adjacent?.kind === "table") adjacent.rows.push({ label, text });
+        else blocks.push({ kind: "table", rows: [{ label, text }] });
         continue;
       }
     }
-    const rule = line ? parseRule(line) : undefined;
-    const highlight = mode === "paragraphs" ? undefined : /^==([^=].*?)==$/.exec(line)?.[1];
-    const row = mode === "paragraphs" ? undefined : /^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|$/.exec(line);
-    if (row && row[1].trim() && row[2].trim()) {
-      flushParagraph();
-      if (!table) {
-        table = { kind: "table", rows: [] };
-        blocks.push(table);
-      }
-      table.rows.push({ label: row[1], text: row[2] });
-      continue;
-    }
-    table = undefined;
 
-    if (!line || rule || highlight) {
-      flushParagraph();
-      if (rule) blocks.push(rule);
-      else if (highlight) blocks.push({ kind: "highlight", text: highlight });
-    } else {
-      lines.push(line);
+    if (mode !== "card" && /^[+-]\d+$/.test(line)) {
+      const label = /^:\s+(.+)$/.exec(lines[i + 1] ?? "")?.[1];
+      if (label) {
+        const entry = { amount: line, label };
+        if (previous?.kind === "bonuses") previous.entries.push(entry);
+        else blocks.push({ kind: "bonuses", entries: [entry] });
+        i++;
+        continue;
+      }
     }
+
+    const rule = parseRule(line);
+    const highlight = mode !== "card" && /^==([^=].*?)==$/.exec(line)?.[1];
+    if (rule) blocks.push(rule);
+    else if (highlight) blocks.push({ kind: "highlight", text: highlight });
+    else if (adjacent?.kind === "paragraph") adjacent.text += "\n" + line;
+    else blocks.push({ kind: "paragraph", text: line });
   }
 
-  flushParagraph();
   return blocks;
 }

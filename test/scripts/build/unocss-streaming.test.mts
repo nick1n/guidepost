@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,10 +6,12 @@ import UnoCSS from "@unocss/svelte-scoped/vite";
 import { createLogger, createServer } from "vite";
 import { expect, it, vi } from "vitest";
 
-it("checks the complete HTML head across writes and end, while ignoring error and non-HTML responses", async () => {
+it("checks streamed app heads while ignoring public HTML, errors and non-HTML responses", async () => {
   const directory = await mkdtemp(join(tmpdir(), "guidepost-unocss-stream-"));
   const config = join(directory, "uno.config.mjs");
-  await writeFile(config, "export default { presets: [] };\n");
+  await mkdir(join(directory, "public", "icons"), { recursive: true });
+  await writeFile(join(directory, "public", "icons", "index.html"), "<html><head></head></html>", "utf8");
+  await writeFile(config, "export default { presets: [] };\n", "utf8");
   const logger = createLogger("silent");
   logger.error = vi.fn();
   const link = '<link rel="stylesheet" data-title="unocss-svelte-scoped global styles" />';
@@ -20,7 +22,7 @@ it("checks the complete HTML head across writes and end, while ignoring error an
       res.end(`<html><head>${req.url === "/end" ? link : ""}</head><body></body></html>`);
       return;
     }
-    if (req.url !== "/missing") {
+    if (req.url !== "/missing.html") {
       res.write("<html><head>");
     } else {
       res.write("<html><he");
@@ -44,7 +46,10 @@ it("checks the complete HTML head across writes and end, while ignoring error an
       {
         name: "sveltekit:stream-fixture",
         configureServer(server) {
-          server.middlewares.use(respond);
+          server.middlewares.use((req, res, next) => {
+            if (req.url?.startsWith("/icons/")) return next();
+            respond(req, res);
+          });
         },
       },
     ],
@@ -55,11 +60,11 @@ it("checks the complete HTML head across writes and end, while ignoring error an
     const address = http.address();
     if (!address || typeof address === "string") throw new Error("Expected a listening port");
     let warnings = 0;
-    for (const path of ["/split", "/end", "/error", "/text", "/missing", "/end-missing"]) {
+    for (const path of ["/split", "/end", "/error", "/text", "/icons/index.html?maskable", "/missing.html", "/end-missing"]) {
       const response = await fetch(`http://127.0.0.1:${address.port}${path}`);
       const html = await response.text();
       expect(html).toContain("</html>");
-      if (path === "/missing" || path === "/end-missing") warnings++;
+      if (path === "/missing.html" || path === "/end-missing") warnings++;
       expect(logger.error, path).toHaveBeenCalledTimes(warnings);
     }
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("You must place"), { timestamp: true });

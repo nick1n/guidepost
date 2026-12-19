@@ -57,32 +57,14 @@ type BodyBlock =
   | { kind: "table"; rows: [InlineSegment[], InlineSegment[]][] }
   | { kind: "rule"; label?: string };
 
-function parseBody(content: string) {
-  const blocks: BodyBlock[] = [];
-  for (const block of parseMarkdown(content, "paragraphs")) {
-    if (block.kind === "rule") {
-      blocks.push(block);
-      continue;
+function parseBody(content: string): BodyBlock[] {
+  return parseMarkdown(content, "card").map((block) => {
+    if (block.kind === "rule") return block;
+    if (block.kind === "table") {
+      return { kind: "table", rows: block.rows.map(({ label, text }) => [parseInline(label), parseInline(text)]) };
     }
-    let previous: BodyBlock | undefined;
-    for (const line of block.text.split("\n")) {
-      const cells = /^\|([^|]+)\|([^|]+)\|$/.exec(line);
-      if (cells && cells[1].trim() && cells[2].trim()) {
-        if (previous?.kind !== "table") {
-          previous = { kind: "table", rows: [] };
-          blocks.push(previous);
-        }
-        previous.rows.push([parseInline(cells[1].trim()), parseInline(cells[2].trim())]);
-      } else {
-        if (previous?.kind !== "paragraph") {
-          previous = { kind: "paragraph", lines: [] };
-          blocks.push(previous);
-        }
-        previous.lines.push(parseInline(line));
-      }
-    }
-  }
-  return blocks;
+    return { kind: "paragraph", lines: block.text.split("\n").map(parseInline) };
+  });
 }
 
 export function setFont(ctx: CanvasRenderingContext2D, { font, spacing }: Pick<Run, "font" | "spacing">) {

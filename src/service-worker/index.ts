@@ -26,6 +26,9 @@ const worker = createWorker(
     cacheName: `cache-${version}`,
     appAssets: manifestAssets.filter(({ path }) => !isDeferredAsset(path)).map(({ path }) => resolveManifestPath(path)),
     deferredAssets: new Set(manifestAssets.filter(({ path }) => isDeferredAsset(path)).map(({ path }) => resolveManifestPath(path))),
+    networkFirstAssets: new Set(
+      ["test/drawn-innovations", "test/drawn-innovations/", "test/drawn-innovations/__data.json"].map(resolveManifestPath),
+    ),
     collectionPath: resolveManifestPath("kdm/collection/"),
     catalogPath: resolveManifestPath("kdm/catalog/data.json"),
   },

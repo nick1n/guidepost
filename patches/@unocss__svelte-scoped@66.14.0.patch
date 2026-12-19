@@ -2,7 +2,7 @@ diff --git a/dist/vite.mjs b/dist/vite.mjs
 index 31316f9..ee46ce6 100644
 --- a/dist/vite.mjs
 +++ b/dist/vite.mjs
-@@ -2314,12 +2314,33 @@ async function generateGlobalCss(uno, injectReset) {
+@@ -2314,12 +2314,38 @@ async function generateGlobalCss(uno, injectReset) {
  }
  function checkTransformPageChunkHook(server, isSvelteKit) {
  	server.middlewares.use((req, res, next) => {
@@ -33,12 +33,17 @@ index 31316f9..ee46ce6 100644
 +		res.once("finish", () => {
 +			const contentType = String(res.getHeader("content-type") ?? "");
 +			if (res.statusCode >= 400 || !contentType.startsWith("text/html")) return;
++			// Public HTML files bypass the app template and own their styles.
++			const { base, publicDir } = server.config;
++			const path = req.url?.split("?", 1)[0];
++			const file = path?.startsWith(base) ? path.slice(base.length) : path;
++			if (publicDir && file?.endsWith(".html") && !file.includes("..") && statSync(join(publicDir, file), { throwIfNoEntry: false })?.isFile()) return;
 +			if (head.includes("<head>") && !head.includes(DEV_GLOBAL_STYLES_DATA_TITLE)) server.config.logger.error(`[unocss] You have not setup the svelte-scoped global styles correctly. You must place '${PLACEHOLDER_USER_SETS_IN_INDEX_HTML}' in your \`${isSvelteKit ? "app.html" : "index.html"}\` file.`, { timestamp: true });
 +		});
  		next();
  	});
  }
-@@ -2361,7 +2382,9 @@ function GlobalStylesPlugin(ctx, injectReset) {
+@@ -2361,7 +2387,9 @@ function GlobalStylesPlugin(ctx, injectReset) {
  				if (id.includes("hooks") && id.includes("server") && code.includes("unocss_svelte_scoped_global_styles")) this.warn(`[unocss] You are probably using an outdated setup for your sveltekit app. The server hook to handle an unocss styles placeholder is no longer needed.`);
  				if (viteConfig.command === "serve" && code.includes("%unocss-svelte-scoped.global%")) {
  					const tag = `<link href=\\"${viteConfig.base ?? "/"}${GLOBAL_STYLES_CSS_FILE_NAME}\\" rel=\\"stylesheet\\" data-title=\\"${DEV_GLOBAL_STYLES_DATA_TITLE}\\" />`;
@@ -49,7 +54,7 @@ index 31316f9..ee46ce6 100644
  				}
  			}
  		},
-@@ -2378,10 +2401,12 @@ function GlobalStylesPlugin(ctx, injectReset) {
+@@ -2378,10 +2406,12 @@ function GlobalStylesPlugin(ctx, injectReset) {
  		renderStart() {
  			unoCssGlobalFileName = this.getFileName(unoCssFileReferenceId);
  		},

@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { render } from "svelte/server";
+import InlineMarkdown from "#lib/components/InlineMarkdown.svelte";
 import { parseInline, parseInlineSpans } from "#lib/inline-markdown.ts";
 import { parseMarkdown } from "#lib/markdown.ts";
 
 describe("Guidepost markdown", () => {
+  it("exposes the reaction icon's accessible name inside a highlight", () => {
+    const { body } = render(InlineMarkdown, { props: { text: "==:reaction:==" } });
+    expect(body).toContain('role="img"');
+    expect(body).toContain('aria-label="reaction"');
+    expect(body).not.toContain('aria-hidden="true"');
+  });
+
   it("preserves inline emphasis, named icons, and unknown names", () => {
     expect(parseInline("Use :activation: with **bold** and *italics*. :unknown:")).toEqual([
       { kind: "text", value: "Use " },
