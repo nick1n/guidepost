@@ -1,42 +1,36 @@
 <script module lang="ts">
-  const tops = { tiny: 18, small: 14, medium: 10, large: 6, xl: 2 } as const;
-  export type ModelScale = keyof typeof tops;
+  import { modelScales, type ModelScale } from "#lib/kdm-data.ts";
+
+  const scaleList = new Intl.ListFormat("en");
+
+  export function scaleTitle(scales: readonly string[]) {
+    const names = scales.map((scale) => (scale.toLowerCase() === "xl" ? "Painter's (XL)" : scale.charAt(0).toUpperCase() + scale.slice(1)));
+    const label = names.length === 1 ? "Model scale" : "Model scales";
+    return `${label}: ${scaleList.format(names)}`;
+  }
+
+  export function steppedTickEnd(index: number, inset: number) {
+    const mini = inset + 3 + 4;
+    const xl = 20 - inset;
+    return mini + ((xl - mini) * index) / (modelScales.length - 1);
+  }
 </script>
 
 <script lang="ts">
-  import type { ClassValue } from "svelte/elements";
+  interface Props {
+    scales: readonly ModelScale[];
+    size?: number;
+    flipped?: boolean;
+  }
 
-  let { scale, label, class: className }: { scale: ModelScale; label?: string; class?: ClassValue } = $props();
-  let top = $derived(tops[scale]);
+  let { scales, size = 20, flipped = false }: Props = $props();
 </script>
 
-<!-- Adapted from Lucide's ruler-dimension-line (ISC): rotated ruler, adjustable measurement. -->
-<svg
-  class={className}
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
-  role={label ? "img" : undefined}
-  aria-label={label}
-  aria-hidden={label ? undefined : "true"}
-  focusable="false"
->
-  {#if label}<title>{label}</title>{/if}
-  <rect x="4" y="2" width="8" height="20" rx="2" />
-  <path d="M9 6h3m-3 4h3m-3 4h3m-3 4h3" />
-  <!-- Four notch heights, then the ruler's top edge for XL. -->
-  <path d={`M16 ${top}h4m-2 0V22m-2 0h4`} />
+<svg width={size} height={size} viewBox="0 -0.5 20 20" stroke="var(--grey-6)" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+  <path d="M1 2v15" />
+  {#each modelScales as scale, index (scale)}
+    {@const active = scales.includes(scale)}
+    {@const y = flipped ? 2 + index * 3 : 17 - index * 3}
+    <line x1="4" x2={steppedTickEnd(index, 1)} y1={y} y2={y} stroke={active ? "var(--color-model-scale)" : undefined} />
+  {/each}
 </svg>
-
-<style>
-  svg {
-    display: inline-block;
-    inline-size: var(--size-icon, 1em);
-    block-size: var(--size-icon, 1em);
-    color: var(--color-model-scale, currentColor);
-    vertical-align: middle;
-  }
-</style>

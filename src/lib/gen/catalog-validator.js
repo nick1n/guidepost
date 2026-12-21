@@ -46,7 +46,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
     ((t.code = 'require("ajv/dist/runtime/equal").default'), (e.default = t));
   }),
   i = e((e, n) => {
-    ((n.exports = O), (n.exports.default = O));
+    ((n.exports = k), (n.exports.default = k));
     var i = t().default,
       a = RegExp("^\\d{4}-\\d{2}-\\d{2}$", "u"),
       o = RegExp("^", "u"),
@@ -174,13 +174,6 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             minLength: 1,
             description: "Imprecise release date for an item without selectable editions, such as a year or a year-first quarter.",
           },
-          releaseYear: {
-            type: "integer",
-            minimum: 1900,
-            maximum: 2100,
-            description:
-              "Explicitly supplied product release year. Shirt and dice years are stored here rather than in editions; unknown years are omitted.",
-          },
           requires: {
             type: "array",
             items: {
@@ -191,6 +184,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             minItems: 1,
           },
           shop: { $ref: "#/$defs/shop" },
+          scales: { $ref: "#/$defs/scales" },
           size: {
             type: "string",
             minLength: 1,
@@ -244,10 +238,17 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         enum: ["in-stock", "out-of-stock", "missing"],
         description: "Cached shop state for this listing. Clear it when the listing handle or external URL changes.",
       },
-      p = Object.prototype.hasOwnProperty,
-      m = r().default,
-      h = RegExp("^[a-z0-9]+(?:-[a-z0-9]+)*$", "u"),
-      g = {
+      p = {
+        type: "array",
+        minItems: 1,
+        uniqueItems: !0,
+        items: { enum: ["mini", "tiny", "small", "medium", "large", "xl"] },
+        description: "Confirmed model scales. Item scales apply to every edition. Edition scales add marks only to that release.",
+      },
+      m = Object.prototype.hasOwnProperty,
+      h = r().default,
+      g = RegExp("^[a-z0-9]+(?:-[a-z0-9]+)*$", "u"),
+      _ = {
         type: "object",
         required: ["id", "label", "format"],
         additionalProperties: !1,
@@ -370,6 +371,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             const: !0,
             description: "This digital release is a Kingdom Death Simulator entitlement. Omit for other releases, including 3D Files.",
           },
+          scales: { $ref: "#/$defs/scales" },
           size: {
             type: "string",
             description:
@@ -389,11 +391,11 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
           },
         ],
       },
-      _ = RegExp("^(?!(?:item|bundle)$)[a-z0-9]+(?:-[a-z0-9]+)*$", "u");
-    function v(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: a = e, dynamicAnchors: o = {} } = {}) {
+      v = RegExp("^(?!(?:item|bundle)$)[a-z0-9]+(?:-[a-z0-9]+)*$", "u");
+    function y(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: a = e, dynamicAnchors: o = {} } = {}) {
       let s = null,
         c = 0,
-        l = v.evaluated;
+        l = y.evaluated;
       if ((l.dynamicProps && (l.props = void 0), l.dynamicItems && (l.items = void 0), e && typeof e == "object" && !Array.isArray(e))) {
         if (e.item === void 0) {
           let e = {
@@ -453,7 +455,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         if (e.editionId !== void 0) {
           let n = e.editionId;
           if (typeof n == "string") {
-            if (!_.test(n)) {
+            if (!v.test(n)) {
               let e = {
                 instancePath: t + "/editionId",
                 schemaPath: "#/$defs/editionId/pattern",
@@ -484,17 +486,17 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         };
         (s === null ? (s = [e]) : s.push(e), c++);
       }
-      return ((v.errors = s), c === 0);
+      return ((y.errors = s), c === 0);
     }
-    v.evaluated = {
+    y.evaluated = {
       props: !0,
       dynamicProps: !1,
       dynamicItems: !1,
     };
-    function y(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: i = e, dynamicAnchors: a = {} } = {}) {
+    function b(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: i = e, dynamicAnchors: a = {} } = {}) {
       let o = null,
         s = 0,
-        c = y.evaluated;
+        c = b.evaluated;
       if ((c.dynamicProps && (c.props = void 0), c.dynamicItems && (c.items = void 0), e && typeof e == "object" && !Array.isArray(e))) {
         if (e.all === void 0) {
           let e = {
@@ -532,19 +534,19 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             }
             let e = n.length;
             for (let r = 0; r < e; r++)
-              v(n[r], {
+              y(n[r], {
                 instancePath: t + "/all/" + r,
                 parentData: n,
                 parentDataProperty: r,
                 rootData: i,
                 dynamicAnchors: a,
-              }) || ((o = o === null ? v.errors : o.concat(v.errors)), (s = o.length));
+              }) || ((o = o === null ? y.errors : o.concat(y.errors)), (s = o.length));
             let r = n.length,
               c;
             if (r > 1) {
               e: for (; r--;)
                 for (c = r; c--;)
-                  if (m(n[r], n[c])) {
+                  if (h(n[r], n[c])) {
                     let e = {
                       instancePath: t + "/all",
                       schemaPath: "#/properties/all/uniqueItems",
@@ -580,27 +582,27 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         };
         (o === null ? (o = [e]) : o.push(e), s++);
       }
-      return ((y.errors = o), s === 0);
+      return ((b.errors = o), s === 0);
     }
-    y.evaluated = {
+    b.evaluated = {
       props: !0,
       dynamicProps: !1,
       dynamicItems: !1,
     };
-    function b(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: o = e, dynamicAnchors: s = {} } = {}) {
+    function x(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: o = e, dynamicAnchors: s = {} } = {}) {
       let c = null,
         l = 0,
-        u = b.evaluated;
+        u = x.evaluated;
       (u.dynamicProps && (u.props = void 0), u.dynamicItems && (u.items = void 0));
       let d = l,
-        v = !0,
-        x = l;
+        y = !0,
+        S = l;
       if (e && typeof e == "object" && !Array.isArray(e) && e.includedOnly === void 0) {
         let e = {};
         (c === null ? (c = [e]) : c.push(e), l++);
       }
-      var S = x === l;
-      if (((l = d), c !== null && (d ? (c.length = d) : (c = null)), S)) {
+      var C = S === l;
+      if (((l = d), c !== null && (d ? (c.length = d) : (c = null)), C)) {
         let n = l,
           r = l,
           i = l;
@@ -618,10 +620,10 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
           };
           (c === null ? (c = [e]) : c.push(e), l++);
         } else ((l = r), c !== null && (r ? (c.length = r) : (c = null)));
-        var S = n === l;
-        v = S;
+        var C = n === l;
+        y = C;
       }
-      if (!v) {
+      if (!y) {
         let e = {
           instancePath: t,
           schemaPath: "#/allOf/0/if",
@@ -663,7 +665,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
           (c === null ? (c = [e]) : c.push(e), l++);
         }
         for (let n in e)
-          if (!p.call(g.properties, n)) {
+          if (!m.call(_.properties, n)) {
             let e = {
               instancePath: t,
               schemaPath: "#/additionalProperties",
@@ -676,7 +678,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         if (e.id !== void 0) {
           let n = e.id;
           if (typeof n == "string") {
-            if (!_.test(n)) {
+            if (!v.test(n)) {
               let e = {
                 instancePath: t + "/id",
                 schemaPath: "#/$defs/editionId/pattern",
@@ -700,8 +702,8 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         if (e.label !== void 0) {
           let n = e.label,
             r = !1;
-          for (let e of g.properties.label.enum)
-            if (m(n, e)) {
+          for (let e of _.properties.label.enum)
+            if (h(n, e)) {
               r = !0;
               break;
             }
@@ -710,7 +712,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
               instancePath: t + "/label",
               schemaPath: "#/properties/label/enum",
               keyword: "enum",
-              params: { allowedValues: g.properties.label.enum },
+              params: { allowedValues: _.properties.label.enum },
               message: "must be equal to one of the allowed values",
             };
             (c === null ? (c = [e]) : c.push(e), l++);
@@ -798,13 +800,13 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             }
             let e = n.length;
             for (let r = 0; r < e; r++)
-              y(n[r], {
+              b(n[r], {
                 instancePath: t + "/completedBy/" + r,
                 parentData: n,
                 parentDataProperty: r,
                 rootData: o,
                 dynamicAnchors: s,
-              }) || ((c = c === null ? y.errors : c.concat(y.errors)), (l = c.length));
+              }) || ((c = c === null ? b.errors : c.concat(b.errors)), (l = c.length));
           } else {
             let e = {
               instancePath: t + "/completedBy",
@@ -819,7 +821,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         if (e.equivalentTo !== void 0) {
           let n = e.equivalentTo;
           if (typeof n == "string") {
-            if (!_.test(n)) {
+            if (!v.test(n)) {
               let e = {
                 instancePath: t + "/equivalentTo",
                 schemaPath: "#/$defs/editionId/pattern",
@@ -871,7 +873,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
               instancePath: t + "/format",
               schemaPath: "#/properties/format/enum",
               keyword: "enum",
-              params: { allowedValues: g.properties.format.enum },
+              params: { allowedValues: _.properties.format.enum },
               message: "must be equal to one of the allowed values",
             };
             (c === null ? (c = [e]) : c.push(e), l++);
@@ -890,7 +892,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         if (e.handle !== void 0) {
           let n = e.handle;
           if (typeof n == "string") {
-            if (!h.test(n)) {
+            if (!g.test(n)) {
               let e = {
                 instancePath: t + "/handle",
                 schemaPath: "#/properties/handle/pattern",
@@ -918,7 +920,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             for (let r = 0; r < e; r++) {
               let e = n[r];
               if (typeof e == "string") {
-                if (!h.test(e)) {
+                if (!g.test(e)) {
                   let e = {
                     instancePath: t + "/shopDescriptionIds/" + r,
                     schemaPath: "#/$defs/shopDescriptionIds/items/pattern",
@@ -1121,7 +1123,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         if (e.priceFrom !== void 0) {
           let n = e.priceFrom;
           if (typeof n == "string") {
-            if (!_.test(n)) {
+            if (!v.test(n)) {
               let e = {
                 instancePath: t + "/priceFrom",
                 schemaPath: "#/$defs/editionId/pattern",
@@ -1316,6 +1318,64 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
           };
           (c === null ? (c = [e]) : c.push(e), l++);
         }
+        if (e.scales !== void 0) {
+          let n = e.scales;
+          if (Array.isArray(n)) {
+            if (n.length < 1) {
+              let e = {
+                instancePath: t + "/scales",
+                schemaPath: "#/$defs/scales/minItems",
+                keyword: "minItems",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 items",
+              };
+              (c === null ? (c = [e]) : c.push(e), l++);
+            }
+            let e = n.length;
+            for (let r = 0; r < e; r++) {
+              let e = n[r];
+              if (e !== "mini" && e !== "tiny" && e !== "small" && e !== "medium" && e !== "large" && e !== "xl") {
+                let e = {
+                  instancePath: t + "/scales/" + r,
+                  schemaPath: "#/$defs/scales/items/enum",
+                  keyword: "enum",
+                  params: { allowedValues: p.items.enum },
+                  message: "must be equal to one of the allowed values",
+                };
+                (c === null ? (c = [e]) : c.push(e), l++);
+              }
+            }
+            let r = n.length,
+              i;
+            if (r > 1) {
+              e: for (; r--;)
+                for (i = r; i--;)
+                  if (h(n[r], n[i])) {
+                    let e = {
+                      instancePath: t + "/scales",
+                      schemaPath: "#/$defs/scales/uniqueItems",
+                      keyword: "uniqueItems",
+                      params: {
+                        i: r,
+                        j: i,
+                      },
+                      message: "must NOT have duplicate items (items ## " + i + " and " + r + " are identical)",
+                    };
+                    (c === null ? (c = [e]) : c.push(e), l++);
+                    break e;
+                  }
+            }
+          } else {
+            let e = {
+              instancePath: t + "/scales",
+              schemaPath: "#/$defs/scales/type",
+              keyword: "type",
+              params: { type: "array" },
+              message: "must be array",
+            };
+            (c === null ? (c = [e]) : c.push(e), l++);
+          }
+        }
         if (e.size !== void 0) {
           let n = e.size;
           if (typeof n == "string") {
@@ -1374,17 +1434,17 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         };
         (c === null ? (c = [e]) : c.push(e), l++);
       }
-      return ((b.errors = c), l === 0);
+      return ((x.errors = c), l === 0);
     }
-    b.evaluated = {
+    x.evaluated = {
       props: !0,
       dynamicProps: !1,
       dynamicItems: !1,
     };
-    function x(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: a = e, dynamicAnchors: o = {} } = {}) {
+    function S(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: a = e, dynamicAnchors: o = {} } = {}) {
       let s = null,
         c = 0,
-        l = x.evaluated;
+        l = S.evaluated;
       (l.dynamicProps && (l.props = void 0), l.dynamicItems && (l.items = void 0));
       let u = c,
         d = !1,
@@ -1411,8 +1471,8 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         };
         (s === null ? (s = [e]) : s.push(e), c++);
       }
-      var h = p === c;
-      h && ((d = !0), (f = 0));
+      var m = p === c;
+      m && ((d = !0), (f = 0));
       let g = c;
       if (e && typeof e == "object" && !Array.isArray(e)) {
         if (e.item === void 0) {
@@ -1463,7 +1523,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         if (e.editionId !== void 0) {
           let n = e.editionId;
           if (typeof n == "string") {
-            if (!_.test(n)) {
+            if (!v.test(n)) {
               let e = {
                 instancePath: t + "/editionId",
                 schemaPath: "#/$defs/editionId/pattern",
@@ -1576,7 +1636,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             for (let r = 0; r < e; r++) {
               let e = n[r];
               if (typeof e == "string") {
-                if (!_.test(e)) {
+                if (!v.test(e)) {
                   let e = {
                     instancePath: t + "/parentEditionIds/" + r,
                     schemaPath: "#/$defs/editionId/pattern",
@@ -1602,7 +1662,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             if (r > 1) {
               e: for (; r--;)
                 for (i = r; i--;)
-                  if (m(n[r], n[i])) {
+                  if (h(n[r], n[i])) {
                     let e = {
                       instancePath: t + "/parentEditionIds",
                       schemaPath: "#/oneOf/1/properties/parentEditionIds/uniqueItems",
@@ -1662,11 +1722,11 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         };
         (s === null ? (s = [e]) : s.push(e), c++);
       }
-      var h = g === c;
-      if (h && d) ((d = !1), (f = [f, 1]));
-      else if (h) {
+      var m = g === c;
+      if (m && d) ((d = !1), (f = [f, 1]));
+      else if (m) {
         ((d = !0), (f = 1));
-        var v = !0;
+        var _ = !0;
       }
       if (d) ((c = u), s !== null && (u ? (s.length = u) : (s = null)));
       else {
@@ -1679,16 +1739,16 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         };
         (s === null ? (s = [e]) : s.push(e), c++);
       }
-      return ((x.errors = s), (l.props = v), c === 0);
+      return ((S.errors = s), (l.props = _), c === 0);
     }
-    x.evaluated = {
+    S.evaluated = {
       dynamicProps: !0,
       dynamicItems: !1,
     };
-    function S(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: o = e, dynamicAnchors: s = {} } = {}) {
+    function C(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: o = e, dynamicAnchors: s = {} } = {}) {
       let c = null,
         l = 0,
-        u = S.evaluated;
+        u = C.evaluated;
       if ((u.dynamicProps && (u.props = void 0), u.dynamicItems && (u.items = void 0), e && typeof e == "object" && !Array.isArray(e))) {
         if (e.name === void 0) {
           let e = {
@@ -1711,7 +1771,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
           (c === null ? (c = [e]) : c.push(e), l++);
         }
         for (let n in e)
-          if (!p.call(d.properties, n)) {
+          if (!m.call(d.properties, n)) {
             let e = {
               instancePath: t,
               schemaPath: "#/additionalProperties",
@@ -1852,7 +1912,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             if (r > 1) {
               e: for (; r--;)
                 for (i = r; i--;)
-                  if (m(n[r], n[i])) {
+                  if (h(n[r], n[i])) {
                     let e = {
                       instancePath: t + "/announcements",
                       schemaPath: "#/properties/announcements/uniqueItems",
@@ -1979,19 +2039,19 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             }
             let e = n.length;
             for (let r = 0; r < e; r++)
-              b(n[r], {
+              x(n[r], {
                 instancePath: t + "/editions/" + r,
                 parentData: n,
                 parentDataProperty: r,
                 rootData: o,
                 dynamicAnchors: s,
-              }) || ((c = c === null ? b.errors : c.concat(b.errors)), (l = c.length));
+              }) || ((c = c === null ? x.errors : c.concat(x.errors)), (l = c.length));
             let r = n.length,
               i;
             if (r > 1) {
               e: for (; r--;)
                 for (i = r; i--;)
-                  if (m(n[r], n[i])) {
+                  if (h(n[r], n[i])) {
                     let e = {
                       instancePath: t + "/editions",
                       schemaPath: "#/properties/editions/uniqueItems",
@@ -2054,7 +2114,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         if (e.handle !== void 0) {
           let n = e.handle;
           if (typeof n == "string") {
-            if (!h.test(n)) {
+            if (!g.test(n)) {
               let e = {
                 instancePath: t + "/handle",
                 schemaPath: "#/properties/handle/pattern",
@@ -2082,7 +2142,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             for (let r = 0; r < e; r++) {
               let e = n[r];
               if (typeof e == "string") {
-                if (!h.test(e)) {
+                if (!g.test(e)) {
                   let e = {
                     instancePath: t + "/shopDescriptionIds/" + r,
                     schemaPath: "#/$defs/shopDescriptionIds/items/pattern",
@@ -2155,19 +2215,19 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             }
             let e = n.length;
             for (let r = 0; r < e; r++)
-              x(n[r], {
+              S(n[r], {
                 instancePath: t + "/includes/" + r,
                 parentData: n,
                 parentDataProperty: r,
                 rootData: o,
                 dynamicAnchors: s,
-              }) || ((c = c === null ? x.errors : c.concat(x.errors)), (l = c.length));
+              }) || ((c = c === null ? S.errors : c.concat(S.errors)), (l = c.length));
             let r = n.length,
               i;
             if (r > 1) {
               e: for (; r--;)
                 for (i = r; i--;)
-                  if (m(n[r], n[i])) {
+                  if (h(n[r], n[i])) {
                     let e = {
                       instancePath: t + "/includes",
                       schemaPath: "#/properties/includes/uniqueItems",
@@ -2353,47 +2413,6 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             (c === null ? (c = [e]) : c.push(e), l++);
           }
         }
-        if (e.releaseYear !== void 0) {
-          let n = e.releaseYear;
-          if (typeof n != "number" || n % 1 || isNaN(n)) {
-            let e = {
-              instancePath: t + "/releaseYear",
-              schemaPath: "#/properties/releaseYear/type",
-              keyword: "type",
-              params: { type: "integer" },
-              message: "must be integer",
-            };
-            (c === null ? (c = [e]) : c.push(e), l++);
-          }
-          if (typeof n == "number") {
-            if (n > 2100 || isNaN(n)) {
-              let e = {
-                instancePath: t + "/releaseYear",
-                schemaPath: "#/properties/releaseYear/maximum",
-                keyword: "maximum",
-                params: {
-                  comparison: "<=",
-                  limit: 2100,
-                },
-                message: "must be <= 2100",
-              };
-              (c === null ? (c = [e]) : c.push(e), l++);
-            }
-            if (n < 1900 || isNaN(n)) {
-              let e = {
-                instancePath: t + "/releaseYear",
-                schemaPath: "#/properties/releaseYear/minimum",
-                keyword: "minimum",
-                params: {
-                  comparison: ">=",
-                  limit: 1900,
-                },
-                message: "must be >= 1900",
-              };
-              (c === null ? (c = [e]) : c.push(e), l++);
-            }
-          }
-        }
         if (e.requires !== void 0) {
           let n = e.requires;
           if (Array.isArray(n)) {
@@ -2478,6 +2497,64 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
               keyword: "enum",
               params: { allowedValues: f.enum },
               message: "must be equal to one of the allowed values",
+            };
+            (c === null ? (c = [e]) : c.push(e), l++);
+          }
+        }
+        if (e.scales !== void 0) {
+          let n = e.scales;
+          if (Array.isArray(n)) {
+            if (n.length < 1) {
+              let e = {
+                instancePath: t + "/scales",
+                schemaPath: "#/$defs/scales/minItems",
+                keyword: "minItems",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 items",
+              };
+              (c === null ? (c = [e]) : c.push(e), l++);
+            }
+            let e = n.length;
+            for (let r = 0; r < e; r++) {
+              let e = n[r];
+              if (e !== "mini" && e !== "tiny" && e !== "small" && e !== "medium" && e !== "large" && e !== "xl") {
+                let e = {
+                  instancePath: t + "/scales/" + r,
+                  schemaPath: "#/$defs/scales/items/enum",
+                  keyword: "enum",
+                  params: { allowedValues: p.items.enum },
+                  message: "must be equal to one of the allowed values",
+                };
+                (c === null ? (c = [e]) : c.push(e), l++);
+              }
+            }
+            let r = n.length,
+              i;
+            if (r > 1) {
+              e: for (; r--;)
+                for (i = r; i--;)
+                  if (h(n[r], n[i])) {
+                    let e = {
+                      instancePath: t + "/scales",
+                      schemaPath: "#/$defs/scales/uniqueItems",
+                      keyword: "uniqueItems",
+                      params: {
+                        i: r,
+                        j: i,
+                      },
+                      message: "must NOT have duplicate items (items ## " + i + " and " + r + " are identical)",
+                    };
+                    (c === null ? (c = [e]) : c.push(e), l++);
+                    break e;
+                  }
+            }
+          } else {
+            let e = {
+              instancePath: t + "/scales",
+              schemaPath: "#/$defs/scales/type",
+              keyword: "type",
+              params: { type: "array" },
+              message: "must be array",
             };
             (c === null ? (c = [e]) : c.push(e), l++);
           }
@@ -2732,7 +2809,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         if (e.sortKey !== void 0) {
           let n = e.sortKey;
           if (typeof n == "string") {
-            if (!h.test(n)) {
+            if (!g.test(n)) {
               let e = {
                 instancePath: t + "/sortKey",
                 schemaPath: "#/properties/sortKey/pattern",
@@ -2763,17 +2840,17 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         };
         (c === null ? (c = [e]) : c.push(e), l++);
       }
-      return ((S.errors = c), l === 0);
+      return ((C.errors = c), l === 0);
     }
-    S.evaluated = {
+    C.evaluated = {
       props: !0,
       dynamicProps: !1,
       dynamicItems: !1,
     };
-    function C(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: i = e, dynamicAnchors: a = {} } = {}) {
+    function w(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: i = e, dynamicAnchors: a = {} } = {}) {
       let d = null,
         f = 0,
-        p = C.evaluated;
+        p = w.evaluated;
       if ((p.dynamicProps && (p.props = void 0), p.dynamicItems && (p.items = void 0), e && typeof e == "object" && !Array.isArray(e))) {
         for (let n in e)
           if (!(o.test(n) || s.test(n) || c.test(n) || l.test(n) || u.test(n))) {
@@ -2788,14 +2865,14 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
           }
         for (let n in e)
           o.test(n) &&
-            (S(e[n], {
+            (C(e[n], {
               instancePath: t + "/" + n.replace(/~/g, "~0").replace(/\//g, "~1"),
               parentData: e,
               parentDataProperty: n,
               rootData: i,
               dynamicAnchors: a,
             }) ||
-              ((d = d === null ? S.errors : d.concat(S.errors)), (f = d.length)));
+              ((d = d === null ? C.errors : d.concat(C.errors)), (f = d.length)));
         for (let n in e)
           if (s.test(n)) {
             let r = e[n];
@@ -2894,26 +2971,26 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         };
         (d === null ? (d = [e]) : d.push(e), f++);
       }
-      return ((C.errors = d), f === 0);
+      return ((w.errors = d), f === 0);
     }
-    C.evaluated = {
+    w.evaluated = {
       props: !0,
       dynamicProps: !1,
       dynamicItems: !1,
     };
-    function w(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: i = e, dynamicAnchors: a = {} } = {}) {
+    function T(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: i = e, dynamicAnchors: a = {} } = {}) {
       let o = null,
         s = 0,
-        c = w.evaluated;
+        c = T.evaluated;
       if ((c.dynamicProps && (c.props = void 0), c.dynamicItems && (c.items = void 0), e && typeof e == "object" && !Array.isArray(e)))
         for (let n in e)
-          S(e[n], {
+          C(e[n], {
             instancePath: t + "/" + n.replace(/~/g, "~0").replace(/\//g, "~1"),
             parentData: e,
             parentDataProperty: n,
             rootData: i,
             dynamicAnchors: a,
-          }) || ((o = o === null ? S.errors : o.concat(S.errors)), (s = o.length));
+          }) || ((o = o === null ? C.errors : o.concat(C.errors)), (s = o.length));
       else {
         let e = {
           instancePath: t,
@@ -2924,22 +3001,22 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         };
         (o === null ? (o = [e]) : o.push(e), s++);
       }
-      return ((w.errors = o), s === 0);
+      return ((T.errors = o), s === 0);
     }
-    w.evaluated = {
+    T.evaluated = {
       props: !0,
       dynamicProps: !1,
       dynamicItems: !1,
     };
-    var T = RegExp("^(?!dice-)", "u"),
-      E = RegExp("^(?!shirt-)", "u");
-    function D(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: i = e, dynamicAnchors: a = {} } = {}) {
+    var E = RegExp("^(?!dice-)", "u"),
+      D = RegExp("^(?!shirt-)", "u");
+    function O(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: i = e, dynamicAnchors: a = {} } = {}) {
       let s = null,
         c = 0,
-        l = D.evaluated;
+        l = O.evaluated;
       if ((l.dynamicProps && (l.props = void 0), l.dynamicItems && (l.items = void 0), e && typeof e == "object" && !Array.isArray(e))) {
         for (let n in e)
-          if (!(o.test(n) || T.test(n) || E.test(n))) {
+          if (!(o.test(n) || E.test(n) || D.test(n))) {
             let e = {
               instancePath: t,
               schemaPath: "#/additionalProperties",
@@ -2951,16 +3028,16 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
           }
         for (let n in e)
           o.test(n) &&
-            (S(e[n], {
+            (C(e[n], {
               instancePath: t + "/" + n.replace(/~/g, "~0").replace(/\//g, "~1"),
               parentData: e,
               parentDataProperty: n,
               rootData: i,
               dynamicAnchors: a,
             }) ||
-              ((s = s === null ? S.errors : s.concat(S.errors)), (c = s.length)));
+              ((s = s === null ? C.errors : s.concat(C.errors)), (c = s.length)));
         for (let n in e)
-          if (T.test(n)) {
+          if (E.test(n)) {
             let r = e[n];
             if (r && typeof r == "object" && !Array.isArray(r) && r.accessoryType !== void 0) {
               let e = c,
@@ -2982,7 +3059,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             }
           }
         for (let n in e)
-          if (E.test(n)) {
+          if (D.test(n)) {
             let r = e[n];
             if (r && typeof r == "object" && !Array.isArray(r) && r.accessoryType !== void 0) {
               let e = c,
@@ -3013,17 +3090,17 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         };
         (s === null ? (s = [e]) : s.push(e), c++);
       }
-      return ((D.errors = s), c === 0);
+      return ((O.errors = s), c === 0);
     }
-    D.evaluated = {
+    O.evaluated = {
       props: !0,
       dynamicProps: !1,
       dynamicItems: !1,
     };
-    function O(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: o = e, dynamicAnchors: s = {} } = {}) {
+    function k(e, { instancePath: t = "", parentData: n, parentDataProperty: r, rootData: o = e, dynamicAnchors: s = {} } = {}) {
       let c = null,
         l = 0,
-        u = O.evaluated;
+        u = k.evaluated;
       if ((u.dynamicProps && (u.props = void 0), u.dynamicItems && (u.items = void 0), e && typeof e == "object" && !Array.isArray(e))) {
         if (e.content === void 0) {
           let e = {
@@ -3143,50 +3220,50 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
           }
         }
         (e.content !== void 0 &&
-          (C(e.content, {
+          (w(e.content, {
             instancePath: t + "/content",
             parentData: e,
             parentDataProperty: "content",
             rootData: o,
             dynamicAnchors: s,
           }) ||
-            ((c = c === null ? C.errors : c.concat(C.errors)), (l = c.length))),
+            ((c = c === null ? w.errors : c.concat(w.errors)), (l = c.length))),
           e.bundles !== void 0 &&
-            (w(e.bundles, {
+            (T(e.bundles, {
               instancePath: t + "/bundles",
               parentData: e,
               parentDataProperty: "bundles",
               rootData: o,
               dynamicAnchors: s,
             }) ||
-              ((c = c === null ? w.errors : c.concat(w.errors)), (l = c.length))),
+              ((c = c === null ? T.errors : c.concat(T.errors)), (l = c.length))),
           e.homebrew !== void 0 &&
-            (C(e.homebrew, {
+            (w(e.homebrew, {
               instancePath: t + "/homebrew",
               parentData: e,
               parentDataProperty: "homebrew",
               rootData: o,
               dynamicAnchors: s,
             }) ||
-              ((c = c === null ? C.errors : c.concat(C.errors)), (l = c.length))),
+              ((c = c === null ? w.errors : c.concat(w.errors)), (l = c.length))),
           e.accessories !== void 0 &&
-            (D(e.accessories, {
+            (O(e.accessories, {
               instancePath: t + "/accessories",
               parentData: e,
               parentDataProperty: "accessories",
               rootData: o,
               dynamicAnchors: s,
             }) ||
-              ((c = c === null ? D.errors : c.concat(D.errors)), (l = c.length))),
+              ((c = c === null ? O.errors : c.concat(O.errors)), (l = c.length))),
           e["included-only"] !== void 0 &&
-            (C(e["included-only"], {
+            (w(e["included-only"], {
               instancePath: t + "/included-only",
               parentData: e,
               parentDataProperty: "included-only",
               rootData: o,
               dynamicAnchors: s,
             }) ||
-              ((c = c === null ? C.errors : c.concat(C.errors)), (l = c.length))));
+              ((c = c === null ? w.errors : c.concat(w.errors)), (l = c.length))));
       } else {
         let e = {
           instancePath: t,
@@ -3197,9 +3274,9 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         };
         (c === null ? (c = [e]) : c.push(e), l++);
       }
-      return ((O.errors = c), l === 0);
+      return ((k.errors = c), l === 0);
     }
-    O.evaluated = {
+    k.evaluated = {
       props: !0,
       dynamicProps: !1,
       dynamicItems: !1,

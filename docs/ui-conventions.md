@@ -142,6 +142,5 @@ UnoCSS icons use CSS masks. Filters run before clipping and masking, so shadows 
 Safelist icon classes in [uno.config.ts](../uno.config.ts) when extraction is unreliable. Verify production CSS if an icon works only in development.
 
 Model scale icons are available for comparison at `/test/model-scale/`.
-`editionModelScales` in `kdm-data.ts` uses only `scale-tiny`, `scale-small`, `scale-medium`, `scale-large`, and `scale-painters` tags.
-Millimeter sizes never establish scale. Where an item separates `Painters` editions, its painter's tag applies only to those
-editions. Other scale tags apply to the remaining physical editions. Otherwise its painter's tag maps to XL for physical releases.
+Collection edition rows use one stepped ruler for all confirmed scales, from Mini at the bottom to XL at the top.
+See the [catalog guide](kdm-catalog.md) for scale assignment.

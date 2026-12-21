@@ -1133,14 +1133,14 @@ test("an ordering-only tag review applies without restoring archived shop descri
 test("accessories and homebrew sort alphabetically by ID without changing item facts", () => {
   const catalog = empty();
   catalog.accessories = {
-    "z-shirt": { name: "A Shirt", accessoryType: "shirt", tags: ["shirt"], releaseYear: 2010 },
+    "z-shirt": { name: "A Shirt", accessoryType: "shirt", tags: ["shirt"], releaseWindow: "2010" },
     "m-dice": { name: "Z Dice", accessoryType: "dice", tags: ["dice"], announcements: ["2000-01-01"] },
-    "a-other": { name: "Other", accessoryType: "other", tags: ["other"], releaseYear: 2024 },
+    "a-other": { name: "Other", accessoryType: "other", tags: ["other"], releaseWindow: "2024" },
   };
   catalog.homebrew = {
-    "z-terrain": { name: "A Terrain", kind: "terrain", tags: ["first-author"], releaseYear: 2010 },
+    "z-terrain": { name: "A Terrain", kind: "terrain", tags: ["first-author"], releaseWindow: "2010" },
     "m-expansion": { name: "Expansion", kind: "expansion", tags: ["second-author"] },
-    "a-model": { name: "Z Model", kind: "model", tags: ["second-author"], releaseYear: 2024 },
+    "a-model": { name: "Z Model", kind: "model", tags: ["second-author"], releaseWindow: "2024" },
   };
   const before = structuredClone(catalog);
   organizeCatalog(catalog);

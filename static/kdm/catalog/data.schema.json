@@ -20,6 +20,13 @@
     "included-only": { "$ref": "#/$defs/content" }
   },
   "$defs": {
+    "scales": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["mini", "tiny", "small", "medium", "large", "xl"] },
+      "description": "Confirmed model scales. Item scales apply to every edition. Edition scales add marks only to that release."
+    },
     "shopDescriptionIds": {
       "type": "array",
       "uniqueItems": true,
@@ -116,14 +123,9 @@
           "minLength": 1,
           "description": "Imprecise release date for an item without selectable editions, such as a year or a year-first quarter."
         },
-        "releaseYear": {
-          "type": "integer",
-          "minimum": 1900,
-          "maximum": 2100,
-          "description": "Explicitly supplied product release year. Shirt and dice years are stored here rather than in editions; unknown years are omitted."
-        },
         "requires": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "minItems": 1 },
         "shop": { "$ref": "#/$defs/shop" },
+        "scales": { "$ref": "#/$defs/scales" },
         "size": {
           "type": "string",
           "minLength": 1,
@@ -337,6 +339,7 @@
           "const": true,
           "description": "This digital release is a Kingdom Death Simulator entitlement. Omit for other releases, including 3D Files."
         },
+        "scales": { "$ref": "#/$defs/scales" },
         "size": {
           "type": "string",
           "description": "Physical release size override when it differs from the item default. Sim never has a model size. Omit unknown placeholders.",

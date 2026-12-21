@@ -19,6 +19,9 @@ Preserve release-specific owner confirmations and estimates, including uncertain
 2021 Deathgrey and Apotheosis's Deathmas run sizes unknown.
 
 Painter's scale requires explicit release-specific wording or owner confirmation; base diameter is insufficient.
+Use `scales` for confirmed values (`mini`, `tiny`, `small`, `medium`, `large`, `xl` for painter's scale).
+Item values apply to every edition. Edition values add marks only to that release. Use edition fields alone when releases differ.
+Treat scale tags as review leads. Never infer scale from millimeters. Omit unknown scales.
 Death High Intimacy Couple and Necromancer Boss's archival remaster are standard scale.
 Evidence remains in `.cache/kdm-catalog/product-images/` and `temp/kdm-catalog/reports/`.
 

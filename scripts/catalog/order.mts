@@ -59,8 +59,7 @@ function itemDate(item: Item | AppItem) {
   const physical = (item.editions ?? []).filter((edition) => !edition.simulator);
   const dates = (physical.length ? physical : (item.editions ?? [])).map(releaseDate).sort(compareDates);
   if (dates[0]?.[0] !== undefined && dates[0][0] !== Infinity) return dates[0]!;
-  if (typeof item.releaseYear === "number") return [item.releaseYear, 0, 0];
-  return [Infinity, 0, 0];
+  return releaseDate(item);
 }
 
 function orderFields(record: object, first: readonly string[] = []) {

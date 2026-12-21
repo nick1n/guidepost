@@ -56,7 +56,8 @@
     reviewIncludedEditionLabel,
     reviewRequirements,
   } from "#lib/catalog-view.ts";
-  import { editionGameplay, editionMaterials, formatPrice } from "#lib/kdm-data.ts";
+  import { editionGameplay, editionMaterials, editionModelScales, formatPrice } from "#lib/kdm-data.ts";
+  import ModelScaleIcon, { scaleTitle } from "#lib/kdm/ui/ModelScaleIcon.svelte";
   import { onDestroy } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
@@ -126,6 +127,10 @@
   }
   function editionChecked(edition: Edition) {
     return collection.coverage.edition(item.id, edition.id).covered;
+  }
+  function ownershipTitle(checked: boolean, supplied: boolean) {
+    if (!checked) return "Mark as owned";
+    return supplied ? "Mark as missing" : "Remove ownership";
   }
   function updateProgressAnimation(event: TransitionEvent, editionId: string) {
     if (event.target !== event.currentTarget || event.propertyName !== "--ownership-progress") return;
@@ -417,6 +422,7 @@
             <li class="included-row">
               <label class="own">
                 <KdCheckbox
+                  title={ownershipTitle(child.exactCovered, true)}
                   aria-label={child.status.covered ? `Mark ${description} missing` : `Have ${description}`}
                   checked={child.exactCovered}
                   disabled={!writable}
@@ -459,6 +465,7 @@
               <button
                 class="wish"
                 type="button"
+                title={value.wished ? "Remove from wishlist" : "Add to wishlist"}
                 aria-label={wishLabel ? `Wishlist ${child.item.name}, ${wishLabel}` : `Wishlist ${child.item.name}`}
                 aria-pressed={!!value.wished}
                 disabled={!writable || child.exactCovered || !!value.owned}
@@ -523,6 +530,9 @@
   {@const includedOnlyDetailsId = includedOnlyDetails ? `included-only-${item.id}-${edition.id}` : undefined}
   {@const label = reviewEditionDisplayLabel(item, edition)}
   {@const description = label ? `${item.name}, ${label}` : item.name}
+  {@const scales = editionModelScales(item, edition)}
+  {@const scaleDescription = scales.length ? scaleTitle(scales) : ""}
+  {@const editionButtonId = `edition-${item.id}-${edition.id}`}
   {@const detail = [...new Set([edition.name, ...(edition.format === "digital" ? ["Digital"] : editionMaterials(edition))])]
     .filter((part) => part && !label?.toLowerCase().includes(part.toLowerCase()))
     .join(", ")}
@@ -535,6 +545,7 @@
   >
     <label class="own">
       <KdCheckbox
+        title={ownershipTitle(checked, supplied)}
         aria-label={supplied ? `Mark ${description} missing` : checked ? `Remove ownership of ${description}` : `Have ${description}`}
         {checked}
         aria-describedby={hasContents ? `ownership-${item.id}-${edition.id}` : undefined}
@@ -549,9 +560,10 @@
     </label>
     <button
       class="edition-label"
+      id={editionButtonId}
       type="button"
       aria-pressed={active}
-      aria-label="View {description}{gameplay ? gameplayDescription : ''}"
+      aria-label="View {description}{gameplay ? gameplayDescription : ''}{scaleDescription ? `, ${scaleDescription}` : ''}"
       aria-describedby={includedOnlyDetailsId}
       title={includedOnlyDetails}
       onclick={() => selectEdition(edition)}
@@ -567,14 +579,20 @@
       {/if}
       <small class="edition-date">{release(edition)}</small>
     </div>
-    {@render shopLink(edition)}
-    {#if gameplay}
-      <span
-        class={["gameplay-icon", "i-material-symbols:sports-esports", edition.beta && "beta"]}
-        title={edition.beta ? "Beta" : "Gameplay"}
-        aria-hidden="true"
-      ></span>
-    {/if}
+    <div class="edition-actions">
+      {@render shopLink(edition)}
+      {#if scales.length}
+        <label class="model-scale" for={editionButtonId} title={scaleDescription}><ModelScaleIcon {scales} /></label>
+      {/if}
+      {#if gameplay}
+        <label
+          for={editionButtonId}
+          class={["gameplay-icon", "i-material-symbols:sports-esports", edition.beta && "beta"]}
+          title={edition.beta ? "Includes beta gameplay content" : "Includes gameplay content"}
+          aria-hidden="true"
+        ></label>
+      {/if}
+    </div>
     <div class="edition-price">
       {#if edition.includedOnly}
         <small title={includedOnlyDetails}>Included only</small>
@@ -586,6 +604,7 @@
     <button
       class="wish"
       type="button"
+      title={value.wished ? "Remove from wishlist" : "Add to wishlist"}
       aria-pressed={!!value.wished}
       aria-label="Wishlist {description}"
       disabled={!writable || checked}
@@ -837,11 +856,17 @@
     margin-inline-start: calc(-1 * var(--space-edition-control));
     padding-inline: var(--space-edition-control);
   }
+  .edition-actions {
+    display: flex;
+    grid-row: 1;
+    grid-column: -4;
+    align-items: center;
+    justify-content: end;
+    gap: var(--gap-edition);
+  }
   .shop-actions {
     display: flex;
-    grid-column: 3;
     align-self: stretch;
-    justify-self: start;
     margin-inline: calc(-1 * var(--space-edition-control));
   }
   .shop {
@@ -882,7 +907,11 @@
   }
   .editions {
     display: grid;
-    grid-template-columns: max-content minmax(0, 1fr) max-content max-content auto max-content;
+    grid-template-columns: max-content minmax(0, 1fr) max-content auto max-content;
+  }
+  .model-scale {
+    display: flex;
+    cursor: pointer;
   }
   .edition,
   .included-row {
@@ -900,7 +929,7 @@
       background-color: var(--panel);
     }
   }
-  .edition > :is(.edition-label, .shop-actions, .gameplay-icon, .edition-price) {
+  .edition > :is(.edition-label, .edition-price) {
     grid-row: 1;
   }
   .edition.contents-progress {
@@ -916,10 +945,8 @@
       --ownership-progress-color: var(--grey-4);
     }
   }
-  .edition:not(:has(.run)) > .edition-label {
-    grid-row: 1 / -1;
-  }
-  :is(.edition, .included-row) > :is(.own, .shop-actions, .wish) {
+  :is(.edition, .included-row) > :is(.own, .wish),
+  .edition-actions > :is(.model-scale, .shop-actions, .gameplay-icon) {
     /* Keep the independent controls above the edition button's row-wide hit area. */
     z-index: 1;
   }
@@ -993,17 +1020,14 @@
     --size-icon: 1.25rem;
   }
   .gameplay-icon {
-    grid-column: 4;
-    justify-self: center;
     color: var(--accent-green);
-    /* Let clicks reach the edition button's row-wide hit area beneath the masked icon. */
-    pointer-events: none;
+    cursor: pointer;
     &.beta {
       color: var(--accent-blue);
     }
   }
   .edition-price {
-    grid-column: 5;
+    grid-column: -3;
     font-size: var(--text-md);
     text-align: end;
   }
@@ -1013,7 +1037,7 @@
   }
   .wish {
     --accent: var(--accent-red);
-    grid-column: 6;
+    grid-column: -2;
     &:disabled {
       visibility: hidden;
     }
@@ -1133,6 +1157,43 @@
       color: var(--foreground);
     }
   }
+  @container (width < 23rem) {
+    .edition {
+      --gap-edition: 0.375rem;
+      padding-block: 0.25rem;
+    }
+    .edition > :is(.own, .wish) {
+      grid-row: 1;
+    }
+    .edition > .edition-label {
+      grid-column: 2 / -3;
+    }
+    .edition-release {
+      display: flex;
+      grid-column: 1 / -4;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: 0;
+      gap: 0.25rem 0.75rem;
+      line-height: var(--line-height-snug);
+    }
+    .edition-date {
+      order: -1;
+    }
+    .edition-actions {
+      grid-row: 2;
+      grid-column: -4 / -1;
+      padding-inline-end: var(--space-edition-control);
+    }
+    .shop-actions:last-child {
+      margin-inline-end: 0;
+    }
+  }
+  @container (min-width: 23rem) {
+    .edition:not(:has(.run)) > .edition-label {
+      grid-row: 1 / -1;
+    }
+  }
   @container (min-width: 31.5rem) {
     .card-body {
       --size-edition-row: 1.625rem;
@@ -1141,7 +1202,7 @@
       grid-template-rows: auto;
     }
     .editions {
-      grid-template-columns: max-content minmax(0, 1fr) repeat(6, max-content);
+      grid-template-columns: max-content minmax(0, 1fr) repeat(5, max-content);
     }
     .edition-label {
       padding-block: 0.125rem;
@@ -1167,24 +1228,15 @@
     .run {
       grid-column: 3;
     }
-    .shop-actions {
-      grid-column: 4;
-    }
-    .gameplay-icon {
-      grid-column: 5;
+    .edition-actions {
+      grid-column: -5;
     }
     .edition-date {
-      grid-column: 6;
+      grid-column: -4;
     }
     .edition-date,
     .edition-price {
       line-height: 1;
-    }
-    .edition-price {
-      grid-column: 7;
-    }
-    .wish {
-      grid-column: 8;
     }
   }
 </style>

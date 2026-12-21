@@ -3,6 +3,38 @@ import { runBrowser } from "../support/harness.mts";
 await runBrowser(
   { name: "collection-viewport", diagnostics: "({ height: innerHeight, scrollHeight: document.documentElement.scrollHeight })" },
   async ({ base, send, viewport, waitFor, evaluate, assert, saveScreenshot }) => {
+    await viewport(300, 640);
+    await send("Page.navigate", { url: new URL("/kdm/collection/#/content?q=deathmas%20-%20cockroach%20queen", base).href });
+    await waitFor("document.querySelector('.edition .model-scale') && document.querySelector('.edition .run')");
+    await evaluate("document.fonts.ready");
+    assert(
+      await evaluate(`Array.from(document.querySelectorAll('.edition')).every(row => {
+        const name = row.querySelector('.edition-name');
+        const shop = row.querySelector('.shop-actions');
+        const labels = name.querySelectorAll('.edition-title, .edition-meta');
+        return row.scrollWidth <= row.clientWidth + 1 &&
+          (!shop || shop.getBoundingClientRect().top >= name.getBoundingClientRect().bottom) &&
+          Array.from(labels).every(label => label.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight)));
+      })`),
+      "Narrow Deathmas rows keep labels intact and shop controls below them",
+    );
+    await send("Page.navigate", { url: new URL("/kdm/collection/#/content?q=male%20fighter", base).href });
+    await waitFor("!!document.querySelector('.edition:has(.shop-listing):has(.model-scale):has(.gameplay-icon)')");
+    for (const width of [280, 360, 390, 1280]) {
+      await viewport(width);
+      assert(
+        await evaluate(`Array.from(document.querySelectorAll('.edition')).every(row => {
+          const icons = ['.shop', '.shop-listing span', '.model-scale svg', '.gameplay-icon'].map(selector => row.querySelector(selector)?.getBoundingClientRect());
+          if (icons.some(rect => !rect)) return false;
+          const spine = row.querySelector('.model-scale path').getBoundingClientRect();
+          const centers = [...icons, spine].map(rect => rect.top + rect.height / 2);
+          return Math.max(...centers) - Math.min(...centers) < 0.1 &&
+            icons.every((rect, index) => !index || rect.left >= icons[index - 1].right);
+        })`),
+        "Ruler sits between listing and gameplay icons at " + width + "px",
+      );
+    }
+
     const query = "woe white speaker";
     const filtered = new URL(`/kdm/collection/#/content?q=${encodeURIComponent(query)}`, base).href;
     for (const [width, height] of [

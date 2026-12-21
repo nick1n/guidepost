@@ -79,6 +79,7 @@
   --color-red: var(--red-4);
   --color-green: var(--green-3);
   --color-blue: var(--blue-3);
+  --color-model-scale: var(--red-1);
 
   --accent-red: var(--color-red);
   --accent-green: var(--color-green);

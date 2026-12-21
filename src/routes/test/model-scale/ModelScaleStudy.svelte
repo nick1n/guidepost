@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-  import type { ModelScale } from "#lib/kdm/ui/ModelScaleIcon.svelte";
+  type ModelScale = keyof typeof scaleTops;
 
   let { scales, variant }: { scales: readonly ModelScale[]; variant: ScaleStudy } = $props();
   let levels = $derived([...new Set(scales.map((scale) => scaleTops[scale]))].sort((a, b) => b - a));

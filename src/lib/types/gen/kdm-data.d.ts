@@ -94,6 +94,7 @@ export type Edition = {
    * This digital release is a Kingdom Death Simulator entitlement. Omit for other releases, including 3D Files.
    */
   simulator?: true;
+  scales?: Scales;
   /**
    * Physical release size override when it differs from the item default. Sim never has a model size. Omit unknown placeholders.
    */
@@ -115,6 +116,12 @@ export type ShopDescriptionIds = string[];
  * Cached shop state for this listing. Clear it when the listing handle or external URL changes.
  */
 export type Shop = "in-stock" | "out-of-stock" | "missing";
+/**
+ * Confirmed model scales. Item scales apply to every edition. Edition scales add marks only to that release.
+ *
+ * @minItems 1
+ */
+export type Scales = ("mini" | "tiny" | "small" | "medium" | "large" | "xl")[];
 export type Inclusion =
   | string
   | {
@@ -229,14 +236,11 @@ export interface Item {
    */
   releaseWindow?: string;
   /**
-   * Explicitly supplied product release year. Shirt and dice years are stored here rather than in editions; unknown years are omitted.
-   */
-  releaseYear?: number;
-  /**
    * @minItems 1
    */
   requires?: string[];
   shop?: Shop;
+  scales?: Scales;
   /**
    * Default physical model size or scale (mm), retained as supplied text. Edition size overrides this value; Sim never inherits it. Omit unknown sizes.
    */

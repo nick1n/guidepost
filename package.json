@@ -27,7 +27,7 @@
     "catalog:tags-schema": "node scripts/catalog/commands/update-tags.mts --schema",
     "test:catalog": "pnpm test:scripts",
     "dev": "pnpm generate:types && vite dev",
-    "build": "pnpm generate:types && vite build",
+    "build": "pnpm generate:types && vite build && node scripts/minify-build-json.mts",
     "preview": "vite preview",
     "check": "pnpm generate:types && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc --project src/service-worker/tsconfig.json --noEmit",
     "check:build": "node scripts/check-build.mts",

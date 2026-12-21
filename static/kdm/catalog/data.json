@@ -76,7 +76,7 @@
         { "id": "1-3", "label": "1.3", "format": "physical", "materials": ["Plastic"], "prices": [10000], "releaseDate": "2015-09-15" },
         { "id": "resin", "label": "1.3", "format": "physical", "materials": ["Resin"], "prices": [60000], "releaseDate": "2015-10-31" },
         { "id": "1-5", "label": "1.5", "format": "physical", "materials": ["Plastic"], "prices": [25000], "releaseDate": "2017-10-13" },
-        { "id": "1-6", "label": "1.6", "available": true, "format": "physical", "handle": "kingdom-death-monster-1-5", "materials": ["Plastic"], "prices": [38800, 40000, 44400], "releaseDate": "2021-11-26", "shop": "in-stock", "shopDescriptionIds": ["kingdom-death-monster-1-5"] }
+        { "id": "1-6", "label": "1.6", "available": true, "format": "physical", "handle": "kingdom-death-monster-1-5", "materials": ["Plastic"], "prices": [38800, 40000, 44400], "releaseDate": "2021-11-26", "scales": ["tiny", "small"], "shop": "in-stock", "shopDescriptionIds": ["kingdom-death-monster-1-5"] }
       ],
       "gameplay": true,
       "includes": [
@@ -217,18 +217,7 @@
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-dung-beetle-knight-expansion", "prices": [700], "releaseDate": "2023-11-24", "shop": "in-stock", "shopDescriptionIds": ["kds-dung-beetle-knight-expansion"], "simulator": true },
         { "id": "1-3", "label": "1.3", "format": "physical", "materials": ["Plastic"], "prices": [3000, 6000], "releaseDate": "2016-02-16" },
         { "id": "1-6", "label": "1.6", "available": true, "format": "physical", "handle": "dung-beetle-expansion-1-6", "materials": ["Plastic"], "prices": [4000, 6500, 8000], "releaseDate": "2021-11-26", "shop": "in-stock", "shopDescriptionIds": ["dung-beetle-expansion-1-6"] },
-        {
-          "id": "1-7",
-          "label": "1.7",
-          "available": true,
-          "format": "physical",
-          "handle": "dung-beetle-knight-expansion-1-7",
-          "materials": ["Plastic"],
-          "prices": [8000, 9000],
-          "releaseDate": "2026-09-30",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["dung-beetle-knight-expansion-1-7"]
-        }
+        { "id": "1-7", "label": "1.7", "available": true, "format": "physical", "handle": "dung-beetle-knight-expansion-1-7", "materials": ["Plastic"], "prices": [8000, 9000], "releaseDate": "2026-09-30", "shop": "in-stock", "shopDescriptionIds": ["dung-beetle-knight-expansion-1-7"] }
       ],
       "gameplay": true,
       "includes": [
@@ -276,18 +265,7 @@
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-flower-knight-expansion", "prices": [700], "releaseDate": "2023-11-24", "shop": "in-stock", "shopDescriptionIds": ["kds-flower-knight-expansion"], "simulator": true },
         { "id": "1-3", "label": "1.3", "format": "physical", "materials": ["Plastic"], "prices": [4000, 6000], "releaseDate": "2016-02-16" },
-        {
-          "id": "1-6",
-          "label": "1.6",
-          "available": true,
-          "format": "physical",
-          "handle": "flower-knight-expansion-1-6",
-          "materials": ["Plastic"],
-          "prices": [4000, 5000, 8000],
-          "releaseDate": "2021-11-26",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["flower-knight-expansion-1-6"]
-        }
+        { "id": "1-6", "label": "1.6", "available": true, "format": "physical", "handle": "flower-knight-expansion-1-6", "materials": ["Plastic"], "prices": [4000, 5000, 8000], "releaseDate": "2021-11-26", "shop": "in-stock", "shopDescriptionIds": ["flower-knight-expansion-1-6"] }
       ],
       "gameplay": true,
       "includes": [
@@ -492,30 +470,7 @@
       ],
       "kind": "expansion",
       "name": "Manhunter Expansion",
-      "tags": [
-        "female",
-        "plastic",
-        "gameplay",
-        "monster",
-        "in-stock",
-        "gear",
-        "male",
-        "survivor",
-        "2016",
-        "resource",
-        "sim",
-        "expansion",
-        "2021",
-        "innovation",
-        "fighting-art",
-        "secret-fighting-art",
-        "ai",
-        "hit-location",
-        "nemesis",
-        "expansions-of-death-vol-1",
-        "node-1-nemesis",
-        "monster-manhunter"
-      ]
+      "tags": ["female", "plastic", "gameplay", "monster", "in-stock", "gear", "male", "survivor", "2016", "resource", "sim", "expansion", "2021", "innovation", "fighting-art", "secret-fighting-art", "ai", "hit-location", "nemesis", "expansions-of-death-vol-1", "node-1-nemesis", "monster-manhunter"]
     },
     "expansion-slenderman": {
       "announcements": ["2022-12-25", "2023-11-24", "2026-09-30", "2026-10-30"],
@@ -687,7 +642,7 @@
       ],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-gamblers-chest", "prices": [4200], "releaseDate": "2025-11-28", "shop": "in-stock", "shopDescriptionIds": ["kds-gamblers-chest"], "simulator": true },
-        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "gamblers-chest-expansion", "materials": ["Plastic"], "prices": [37000, 37500, 42000], "releaseDate": "2023-11-24", "shop": "in-stock", "shopDescriptionIds": ["gamblers-chest-expansion"] }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "gamblers-chest-expansion", "materials": ["Plastic"], "prices": [37000, 37500, 42000], "releaseDate": "2023-11-24", "scales": ["small", "medium"], "shop": "in-stock", "shopDescriptionIds": ["gamblers-chest-expansion"] }
       ],
       "gameplay": true,
       "includes": [
@@ -829,18 +784,7 @@
       "announcements": ["2024-07-26", "2024-08-29", "2024-09-30", "2024-10-31", "2024-11-29", "2024-12-25", "2025-01-31", "2025-03-03", "2025-03-31", "2025-05-01", "2025-05-30", "2025-06-30", "2025-08-29"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-frogdog-expansion", "prices": [1200], "releaseDate": "2025-01-31", "shop": "in-stock", "shopDescriptionIds": ["kds-frogdog-expansion"], "simulator": true },
-        {
-          "id": "box",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "frogdog-expansion",
-          "materials": ["Plastic"],
-          "prices": [6750, 13500],
-          "releaseDate": "2024-07-26",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["frogdog-expansion", "kickstarter-frogdog-expansion"]
-        }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "frogdog-expansion", "materials": ["Plastic"], "prices": [6750, 13500], "releaseDate": "2024-07-26", "shop": "in-stock", "shopDescriptionIds": ["frogdog-expansion", "kickstarter-frogdog-expansion"] }
       ],
       "gameplay": true,
       "includes": [{ "item": "frogdog", "editionId": "plastic", "parentEditionIds": ["box"] }],
@@ -1166,27 +1110,7 @@
       "kind": "expansion",
       "name": "Abyssal Woods Expansion",
       "shopDescriptionIds": ["preorder-abyssal-woods-expansion"],
-      "tags": [
-        "plastic",
-        "gameplay",
-        "quarry",
-        "upcoming",
-        "expansion",
-        "expansions-of-death-vol-2",
-        "nemesis",
-        "campaign",
-        "node-1-quarry",
-        "node-3-quarry",
-        "preorder",
-        "node-1-nemesis",
-        "node-2-nemesis",
-        "finale-monster",
-        "abyssal-woods",
-        "node-3-nemesis",
-        "core-monster",
-        "2030",
-        "monster-goblin"
-      ]
+      "tags": ["plastic", "gameplay", "quarry", "upcoming", "expansion", "expansions-of-death-vol-2", "nemesis", "campaign", "node-1-quarry", "node-3-quarry", "preorder", "node-1-nemesis", "node-2-nemesis", "finale-monster", "abyssal-woods", "node-3-nemesis", "core-monster", "2030", "monster-goblin"]
     },
     "expansion-ivory-dragon": {
       "editions": [{ "id": "box", "label": "Preorder", "format": "physical", "materials": ["Plastic"], "prices": [10000, 15000, 25000], "releaseWindow": "2030", "shop": "missing" }],
@@ -1194,6 +1118,7 @@
       "handle": "preorder-ivory-dragon-expansion",
       "kind": "expansion",
       "name": "Ivory Dragon Expansion",
+      "scales": ["mini", "medium"],
       "shopDescriptionIds": ["preorder-ivory-dragon-expansion"],
       "tags": ["plastic", "gameplay", "monster", "quarry", "upcoming", "expansion", "expansions-of-death-vol-2", "nemesis", "node-3-quarry", "preorder", "finale-monster", "node-3-nemesis", "2030", "monster-ivory-dragon"]
     },
@@ -1220,28 +1145,8 @@
       "aliases": ["Cheeky Allison - Painter's Scale", "Allison Loves Kingdom Death - Painter's Scale"],
       "announcements": ["2026-02-27", "2026-04-30"],
       "editions": [
-        {
-          "id": "painters",
-          "label": "Painters",
-          "format": "physical",
-          "handle": "allison-loves-kingdom-death-painters-scale",
-          "materials": ["Photoresin"],
-          "prices": [7500],
-          "releaseDate": "2026-02-27",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["allison-loves-kingdom-death-painters-scale"]
-        },
-        {
-          "id": "painters-cheeky",
-          "label": "Painters: Cheeky",
-          "format": "physical",
-          "handle": "cheeky-allison-painters-scale",
-          "materials": ["Photoresin"],
-          "prices": [7500],
-          "releaseDate": "2026-04-30",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["cheeky-allison-painters-scale"]
-        }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "allison-loves-kingdom-death-painters-scale", "materials": ["Photoresin"], "prices": [7500], "releaseDate": "2026-02-27", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["allison-loves-kingdom-death-painters-scale"] },
+        { "id": "painters-cheeky", "label": "Painters: Cheeky", "format": "physical", "handle": "cheeky-allison-painters-scale", "materials": ["Photoresin"], "prices": [7500], "releaseDate": "2026-04-30", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["cheeky-allison-painters-scale"] }
       ],
       "kind": "model",
       "name": "Allison Loves Kingdom Death",
@@ -1501,7 +1406,7 @@
       "aliases": ["Ashbloom Bust"],
       "announcements": ["2025-10-31", "2025-11-28", "2026-10-30"],
       "editions": [
-        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": true, "handle": "ashbloom-of-dedheim", "prices": [6000], "releaseDate": "2025-10-31", "shop": "missing", "shopDescriptionIds": ["ashbloom-of-dedheim"] },
+        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": true, "handle": "ashbloom-of-dedheim", "prices": [6000], "releaseDate": "2025-10-31", "scales": ["xl"], "shop": "missing", "shopDescriptionIds": ["ashbloom-of-dedheim"] },
         { "id": "bust", "label": "Bust", "format": "physical", "handle": "ashbloom-bust", "prices": [7500], "releaseDate": "2025-11-27", "shop": "out-of-stock", "shopDescriptionIds": ["ashbloom-bust"] }
       ],
       "kind": "box",
@@ -1544,7 +1449,7 @@
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [2700], "releaseDate": "2023-01-31", "runSize": 500, "shop": "missing", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2023-01-31", "runSize": 250, "shop": "missing", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [2700], "releaseDate": "2023-01-31", "shop": "missing", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "handle": "barbarian-lucy-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2023-01-31", "shop": "missing", "size": "50" }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "barbarian-lucy-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2023-01-31", "scales": ["xl"], "shop": "missing", "size": "50" }
       ],
       "handle": "barbarian-lucy",
       "kind": "model",
@@ -1653,7 +1558,7 @@
     "black-cat": {
       "aliases": ["Black Cat - Painter's Scale"],
       "announcements": ["2024-10-31"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [7000], "releaseDate": "2024-10-31", "shop": "out-of-stock", "shopDescriptionIds": ["painters-scale-black-cat", "kickstarter-preorder-black-cat"] }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [7000], "releaseDate": "2024-10-31", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["painters-scale-black-cat", "kickstarter-preorder-black-cat"] }],
       "handle": "painters-scale-black-cat",
       "kind": "model",
       "name": "Black Cat",
@@ -1665,7 +1570,7 @@
     "black-friday-formal-erza": {
       "aliases": ["Black Friday Formal Erza - Painter's Scale"],
       "announcements": ["2025-11-28"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "prices": [6700], "releaseDate": "2025-11-28", "shop": "missing" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "prices": [6700], "releaseDate": "2025-11-28", "scales": ["xl"], "shop": "missing" }],
       "handle": "black-friday-formal-erza-painters-scale",
       "kind": "model",
       "name": "Black Friday Formal Erza",
@@ -1740,19 +1645,7 @@
       "announcements": ["2021-07-19", "2024-02-29", "2026-10-30"],
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "handle": "blushing-owl", "materials": ["Resin"], "numbered": true, "prices": [15000], "releaseDate": "2021-07-19", "runSize": 250, "shop": "missing" },
-        {
-          "id": "encore",
-          "label": "Encore",
-          "format": "physical",
-          "handle": "blushing-owl-photoresin",
-          "materials": ["Photoresin"],
-          "numbered": true,
-          "prices": [15000],
-          "releaseDate": "2024-02-29",
-          "runSize": 200,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["blushing-owl-photoresin"]
-        }
+        { "id": "encore", "label": "Encore", "format": "physical", "handle": "blushing-owl-photoresin", "materials": ["Photoresin"], "numbered": true, "prices": [15000], "releaseDate": "2024-02-29", "runSize": 200, "shop": "out-of-stock", "shopDescriptionIds": ["blushing-owl-photoresin"] }
       ],
       "kind": "model",
       "name": "Blushing Owl",
@@ -1857,20 +1750,7 @@
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Resin"], "numbered": true, "prices": [2500], "releaseDate": "2011-10-31", "runSize": 250, "size": "50" },
         { "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2015-09-15" },
         { "id": "resin-included", "label": "Resin", "equivalentTo": "first-run", "format": "physical", "includedOnly": true, "materials": ["Resin"], "releaseDate": "2015-10-31" },
-        {
-          "id": "bust-first-run",
-          "label": "Bust: First Run",
-          "format": "physical",
-          "handle": "butcher-bust",
-          "materials": ["Photoresin"],
-          "numbered": true,
-          "prices": [40000],
-          "releaseDate": "2023-08-28",
-          "runSize": 21,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["butcher-bust"],
-          "size": "120"
-        },
+        { "id": "bust-first-run", "label": "Bust: First Run", "format": "physical", "handle": "butcher-bust", "materials": ["Photoresin"], "numbered": true, "prices": [40000], "releaseDate": "2023-08-28", "runSize": 21, "shop": "out-of-stock", "shopDescriptionIds": ["butcher-bust"], "size": "120" },
         { "id": "bust-second-run", "label": "Bust: Second Run", "format": "physical", "handle": "butcher-bust", "materials": ["Photoresin"], "prices": [40000], "releaseDate": "2023-08-28", "shop": "out-of-stock", "shopDescriptionIds": ["butcher-bust"], "size": "120" }
       ],
       "kind": "model",
@@ -2061,18 +1941,7 @@
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3200], "releaseDate": "2025-03-03", "runSize": 500, "shop": "missing", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3700], "releaseDate": "2025-03-03", "runSize": 250, "shop": "missing", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [3200], "releaseDate": "2025-03-03", "shop": "missing", "size": "30" },
-        {
-          "id": "painters",
-          "label": "Painters",
-          "format": "physical",
-          "handle": "cupid-lucy-painters-scale-copy",
-          "materials": ["Photoresin"],
-          "prices": [6500],
-          "releaseDate": "2025-03-03",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["cupid-lucy-painters-scale-copy"],
-          "size": "50"
-        }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "cupid-lucy-painters-scale-copy", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2025-03-03", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["cupid-lucy-painters-scale-copy"], "size": "50" }
       ],
       "handle": "cupid-lucy",
       "kind": "model",
@@ -2085,19 +1954,7 @@
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Resin"], "numbered": true, "prices": [4000], "releaseDate": "2018-05-02", "runSize": 500, "shop": "missing" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Resin"], "prices": [4000], "releaseDate": "2018-05-02", "shop": "missing" },
-        {
-          "id": "reforged-first-run",
-          "label": "Reforged: First Run",
-          "available": true,
-          "format": "physical",
-          "handle": "cyclops-knight-reforged",
-          "materials": ["Photoresin"],
-          "numbered": true,
-          "prices": [6700],
-          "releaseDate": "2026-10-30",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["cyclops-knight-reforged"]
-        },
+        { "id": "reforged-first-run", "label": "Reforged: First Run", "available": true, "format": "physical", "handle": "cyclops-knight-reforged", "materials": ["Photoresin"], "numbered": true, "prices": [6700], "releaseDate": "2026-10-30", "shop": "in-stock", "shopDescriptionIds": ["cyclops-knight-reforged"] },
         { "id": "reforged-encore", "label": "Reforged: Encore", "format": "physical", "handle": "cyclops-knight-reforged", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2026-10-30", "shop": "out-of-stock", "shopDescriptionIds": ["cyclops-knight-reforged"] }
       ],
       "handle": "cyclops-knight",
@@ -2130,13 +1987,7 @@
       "size": "30",
       "tags": ["female", "generic", "2018"]
     },
-    "dark-elf-variant": {
-      "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2017-05-26" }],
-      "kind": "model",
-      "name": "Dark Elf Variant",
-      "size": "30",
-      "tags": ["female", "generic", "resin", "2017", "variant"]
-    },
+    "dark-elf-variant": { "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2017-05-26" }], "kind": "model", "name": "Dark Elf Variant", "size": "30", "tags": ["female", "generic", "resin", "2017", "variant"] },
     "dark-of-star": {
       "aliases": ["Dark Of Star Deathgrey M2 Edition"],
       "announcements": ["2023-10-02"],
@@ -2229,7 +2080,7 @@
       "tags": ["female", "2019", "death-high", "aya"]
     },
     "death-high-disciple-of-the-witch-one": {
-      "aliases": ["Death High Disciple of the Witch One Deathgrey", "Death High - Disciple of the Witch", "Death High - Disciple of the Witch One (2024)"],
+      "aliases": ["Death High Disciple of the Witch One Deathgrey", "Death High - Disciple of the Witch"],
       "announcements": ["2019-10-31", "2024-09-30", "2025-10-31"],
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [2700, 3400], "releaseDate": "2019-10-31", "runSize": 500, "shop": "out-of-stock", "size": "30" },
@@ -2358,8 +2209,8 @@
       "aliases": ["Life Model Simone - Painter's Scale", "Death High - Life Model Simone - Painter's Scale"],
       "announcements": ["2026-09-30"],
       "editions": [
-        { "id": "painters-first-run", "label": "Painters: First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [7000], "releaseDate": "2026-09-30", "runSize": 400, "shop": "out-of-stock" },
-        { "id": "painters-encore", "label": "Painters: Encore", "format": "physical", "materials": ["Photoresin"], "prices": [7000], "releaseDate": "2026-09-30", "shop": "out-of-stock" }
+        { "id": "painters-first-run", "label": "Painters: First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [7000], "releaseDate": "2026-09-30", "runSize": 400, "scales": ["xl"], "shop": "out-of-stock" },
+        { "id": "painters-encore", "label": "Painters: Encore", "format": "physical", "materials": ["Photoresin"], "prices": [7000], "releaseDate": "2026-09-30", "scales": ["xl"], "shop": "out-of-stock" }
       ],
       "handle": "life-model-simone-painters-scale",
       "kind": "model",
@@ -2471,8 +2322,8 @@
       "aliases": ["Death High - Portraitist Snow - Painter's Scale"],
       "announcements": ["2026-09-30"],
       "editions": [
-        { "id": "painters-first-run", "label": "Painters: First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [7000], "releaseDate": "2026-09-30", "runSize": 400, "shop": "out-of-stock" },
-        { "id": "painters-encore", "label": "Painters: Encore", "format": "physical", "materials": ["Photoresin"], "prices": [7000], "releaseDate": "2026-09-30", "shop": "out-of-stock" }
+        { "id": "painters-first-run", "label": "Painters: First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [7000], "releaseDate": "2026-09-30", "runSize": 400, "scales": ["xl"], "shop": "out-of-stock" },
+        { "id": "painters-encore", "label": "Painters: Encore", "format": "physical", "materials": ["Photoresin"], "prices": [7000], "releaseDate": "2026-09-30", "scales": ["xl"], "shop": "out-of-stock" }
       ],
       "handle": "death-high-portraitist-snow-painters-scale",
       "kind": "model",
@@ -2494,23 +2345,12 @@
       "tags": ["female", "generic", "2019", "death-high", "preacher"]
     },
     "death-high-preacher-male": {
-      "aliases": ["Death High - Preacher (Male) (2024)", "Death High - Preacher", "Death High - Male Preacher (2024)"],
+      "aliases": ["Death High - Preacher", "Death High - Male Preacher (2024)"],
       "announcements": ["2019-05-15", "2024-09-30"],
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [2700], "releaseDate": "2018-10-31", "runSize": 500, "shop": "missing", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [2700], "releaseDate": "2018-10-31", "shop": "missing", "size": "30" },
-        {
-          "id": "resculpt-encore",
-          "label": "Resculpt: Encore",
-          "format": "physical",
-          "handle": "death-high-male-preacher-2024",
-          "materials": ["Photoresin"],
-          "prices": [3000],
-          "releaseDate": "2024-09-30",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["death-high-male-preacher-2024"],
-          "size": "30"
-        }
+        { "id": "resculpt-encore", "label": "Resculpt: Encore", "format": "physical", "handle": "death-high-male-preacher-2024", "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2024-09-30", "shop": "out-of-stock", "shopDescriptionIds": ["death-high-male-preacher-2024"], "size": "30" }
       ],
       "handle": "death-high-preacher-male",
       "kind": "model",
@@ -2533,7 +2373,7 @@
     "death-high-satan-twins": {
       "aliases": ["Painters Scale Death High Satan Twins", "Death High - Satan Twins - Painter's Scale"],
       "announcements": ["2025-09-30"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [8700], "releaseDate": "2025-09-30", "shop": "out-of-stock" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [8700], "releaseDate": "2025-09-30", "scales": ["xl"], "shop": "out-of-stock" }],
       "handle": "death-high-satan-twins-painters-scale",
       "kind": "model",
       "name": "Death High - Satan Twins",
@@ -2585,7 +2425,7 @@
     "death-high-senior-allister": {
       "aliases": ["Senior Death High Allister (Painters Scale)", "Death High - Senior Allister - Painter's Scale"],
       "announcements": ["2023-10-02"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2023-10-02", "shop": "out-of-stock" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2023-10-02", "scales": ["xl"], "shop": "out-of-stock" }],
       "handle": "death-high-senior-allister-painters-scale",
       "kind": "model",
       "name": "Death High - Senior Allister",
@@ -2614,18 +2454,7 @@
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3400], "releaseDate": "2019-03-27", "runSize": 500, "shop": "out-of-stock", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [3400], "releaseDate": "2019-03-27", "shop": "out-of-stock", "size": "30" },
-        {
-          "id": "resculpt-encore",
-          "label": "Resculpt: Encore",
-          "format": "physical",
-          "handle": "death-high-twilight-knight-2024",
-          "materials": ["Photoresin"],
-          "prices": [3400],
-          "releaseDate": "2024-09-30",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["death-high-twilight-knight-2024"],
-          "size": "30"
-        }
+        { "id": "resculpt-encore", "label": "Resculpt: Encore", "format": "physical", "handle": "death-high-twilight-knight-2024", "materials": ["Photoresin"], "prices": [3400], "releaseDate": "2024-09-30", "shop": "out-of-stock", "shopDescriptionIds": ["death-high-twilight-knight-2024"], "size": "30" }
       ],
       "handle": "death-high-twilight-knight-female",
       "kind": "model",
@@ -2661,23 +2490,11 @@
       "tags": ["generic", "2024", "death-high", "monster-white-lion"]
     },
     "death-high-white-speaker": {
-      "aliases": ["Death High - White Speaker (2024)"],
       "announcements": ["2019-05-15", "2020-12-22", "2024-09-30"],
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [2700], "releaseDate": "2018-08-20", "runSize": 500, "shop": "out-of-stock", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [2700], "releaseDate": "2018-08-20", "shop": "out-of-stock", "size": "30" },
-        {
-          "id": "resculpt-encore",
-          "label": "Resculpt: Encore",
-          "format": "physical",
-          "handle": "death-high-white-speaker-2024",
-          "materials": ["Photoresin"],
-          "prices": [3000],
-          "releaseDate": "2024-09-30",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["death-high-white-speaker-2024"],
-          "size": "30"
-        }
+        { "id": "resculpt-encore", "label": "Resculpt: Encore", "format": "physical", "handle": "death-high-white-speaker-2024", "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2024-09-30", "shop": "out-of-stock", "shopDescriptionIds": ["death-high-white-speaker-2024"], "size": "30" }
       ],
       "handle": "death-high-white-speaker",
       "kind": "model",
@@ -2706,7 +2523,7 @@
         { "id": "first-run", "label": "First Run", "beta": true, "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3000], "releaseDate": "2023-12-25", "runSize": 500, "shop": "out-of-stock", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "beta": true, "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2023-12-25", "runSize": 250, "shop": "out-of-stock", "size": "30" },
         { "id": "encore", "label": "Encore", "beta": true, "format": "physical", "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2023-12-25", "shop": "out-of-stock", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "deathmas-cockroach-queen-painterscale", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2023-12-25", "shop": "missing", "shopDescriptionIds": [], "size": "50" },
+        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "deathmas-cockroach-queen-painterscale", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2023-12-25", "scales": ["xl"], "shop": "missing", "shopDescriptionIds": [], "size": "50" },
         { "id": "box", "label": "Box", "format": "physical", "handle": "deathmas-cockroach-queen-1", "materials": ["Plastic"], "prices": [3500], "releaseDate": "2024-12-25", "shop": "missing", "shopDescriptionIds": [], "size": "30" }
       ],
       "gameplay": true,
@@ -2723,7 +2540,7 @@
       "announcements": ["2025-12-25"],
       "editions": [
         { "id": "plastic", "label": "Plastic", "format": "physical", "handle": "deathmas-gunborg", "materials": ["Plastic"], "prices": [3400], "releaseDate": "2025-12-25", "shop": "missing" },
-        { "id": "painters", "label": "Painters", "format": "physical", "handle": "deathmas-gunborg-painters-scale", "prices": [6700], "releaseDate": "2025-12-25", "shop": "missing" }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "deathmas-gunborg-painters-scale", "prices": [6700], "releaseDate": "2025-12-25", "scales": ["xl"], "shop": "missing" }
       ],
       "kind": "model",
       "name": "Deathmas Gunborg",
@@ -2742,18 +2559,7 @@
       "aliases": ["Deathmas Percival - Painter's Scale"],
       "announcements": ["2024-12-25", "2025-12-25"],
       "editions": [
-        {
-          "id": "painters",
-          "label": "Painters",
-          "format": "physical",
-          "handle": "deathmas-percival-painters-scale",
-          "materials": ["Photoresin"],
-          "prices": [6500],
-          "releaseDate": "2024-12-25",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["deathmas-percival-painters-scale"],
-          "size": "50"
-        },
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "deathmas-percival-painters-scale", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2024-12-25", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["deathmas-percival-painters-scale"], "size": "50" },
         { "id": "plastic", "label": "Plastic", "format": "physical", "handle": "deathmas-percival", "materials": ["Plastic"], "prices": [3500], "releaseDate": "2025-12-25", "shop": "missing" }
       ],
       "kind": "model",
@@ -2992,21 +2798,7 @@
       "announcements": ["2024-01-31", "2024-07-26"],
       "editions": [
         { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "early-survivor-zelda", "materials": ["Plastic"], "prices": [1700, 3400], "releaseDate": "2024-01-31", "shop": "in-stock", "shopDescriptionIds": ["early-survivor-zelda"] },
-        {
-          "id": "bust",
-          "label": "Bust",
-          "format": "physical",
-          "gameplay": false,
-          "handle": "zelda-bust",
-          "materials": ["Photoresin"],
-          "numbered": true,
-          "prices": [7500],
-          "releaseDate": "2024-02-29",
-          "runSize": 400,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["zelda-bust"],
-          "size": "120"
-        }
+        { "id": "bust", "label": "Bust", "format": "physical", "gameplay": false, "handle": "zelda-bust", "materials": ["Photoresin"], "numbered": true, "prices": [7500], "releaseDate": "2024-02-29", "runSize": 400, "shop": "out-of-stock", "shopDescriptionIds": ["zelda-bust"], "size": "120" }
       ],
       "gameplay": true,
       "kind": "box",
@@ -3028,7 +2820,7 @@
     "echoes-of-death-paladin": {
       "aliases": ["Deathking Armor Paladin - Painters Scale", "Echoes of Death Paladin - Painter's Scale"],
       "announcements": ["2024-08-29"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2024-08-01", "shop": "out-of-stock" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2024-08-01", "scales": ["xl"], "shop": "out-of-stock" }],
       "handle": "painters-scale-deathking-armor-paladin",
       "kind": "model",
       "name": "Echoes of Death Paladin",
@@ -3221,19 +3013,7 @@
     },
     "false-messengers": {
       "announcements": ["2025-07-22", "2025-09-30"],
-      "editions": [
-        {
-          "id": "plastic",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "materials": ["Plastic"],
-          "prices": [4000, 8000],
-          "releaseDate": "2025-07-22",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["false-messengers", "kickstarter-false-messengers", "preorder-false-messengers"]
-        }
-      ],
+      "editions": [{ "id": "plastic", "label": "Box", "available": true, "format": "physical", "materials": ["Plastic"], "prices": [4000, 8000], "releaseDate": "2025-07-22", "shop": "in-stock", "shopDescriptionIds": ["false-messengers", "kickstarter-false-messengers", "preorder-false-messengers"] }],
       "gameplay": true,
       "handle": "false-messengers",
       "includes": [
@@ -3252,7 +3032,7 @@
       "announcements": ["2024-07-03"],
       "editions": [
         { "id": "plastic", "label": "Plastic", "expansion": "Gambler's Chest", "format": "physical", "materials": ["Plastic"], "prices": [0], "releaseDate": "2023-11-24", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "handle": "father-son", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2024-07-03", "shop": "missing", "size": "50" }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "father-son", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2024-07-03", "scales": ["xl"], "shop": "missing", "size": "50" }
       ],
       "kind": "model",
       "name": "Father & Son",
@@ -3282,6 +3062,7 @@
       "handle": "male-fighter",
       "kind": "beta",
       "name": "Fighter - Male",
+      "scales": ["large"],
       "shopDescriptionIds": ["male-fighter"],
       "tags": ["generic", "gameplay", "gear", "male", "deathgrey", "2025", "beta", "tier-d", "fighter", "scale-large"]
     },
@@ -3372,18 +3153,7 @@
           "shopDescriptionIds": ["forsaker-resculpt"],
           "size": "30"
         },
-        {
-          "id": "remaster-encore",
-          "label": "Remaster: Encore",
-          "format": "physical",
-          "handle": "forsaker-resculpt",
-          "materials": ["Photoresin"],
-          "prices": [1700, 3000, 3400],
-          "releaseDate": "2023-07-11",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["forsaker-resculpt"],
-          "size": "30"
-        }
+        { "id": "remaster-encore", "label": "Remaster: Encore", "format": "physical", "handle": "forsaker-resculpt", "materials": ["Photoresin"], "prices": [1700, 3000, 3400], "releaseDate": "2023-07-11", "shop": "out-of-stock", "shopDescriptionIds": ["forsaker-resculpt"], "size": "30" }
       ],
       "kind": "model",
       "name": "Forsaker",
@@ -3465,13 +3235,7 @@
     },
     "gift-of-death": {
       "editions": [{ "id": "resin-metal", "label": "Resin & Metal", "format": "physical", "materials": ["Resin", "Metal"], "prices": [9000], "releaseDate": "2009-12-10" }],
-      "includes": [
-        { "item": "savior-snow", "editionId": "resin-included" },
-        { "item": "manhunter", "editionId": "resin-included" },
-        { "item": "the-preacher", "editionId": "resin-included" },
-        { "item": "twilight-knight-alternate" },
-        { "item": "white-speaker-koshka", "editionId": "resin-included" }
-      ],
+      "includes": [{ "item": "savior-snow", "editionId": "resin-included" }, { "item": "manhunter", "editionId": "resin-included" }, { "item": "the-preacher", "editionId": "resin-included" }, { "item": "twilight-knight-alternate" }, { "item": "white-speaker-koshka", "editionId": "resin-included" }],
       "kind": "model",
       "name": "Gift of Death",
       "notes": "A boxed release of about 100 copies, containing White Speaker, Manhunter, Preacher, Savior, an alternate Twilight Knight, and an art print.",
@@ -3574,8 +3338,8 @@
       "aliases": ["Grand Manner Portrait Simon - Painter's Scale"],
       "announcements": ["2026-09-30"],
       "editions": [
-        { "id": "painters-first-run", "label": "Painters: First Run", "available": true, "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [7000], "releaseDate": "2026-09-30", "runSize": 400, "shop": "in-stock" },
-        { "id": "painters-encore", "label": "Painters: Encore", "format": "physical", "materials": ["Photoresin"], "prices": [7000], "releaseDate": "2026-09-30", "shop": "out-of-stock" }
+        { "id": "painters-first-run", "label": "Painters: First Run", "available": true, "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [7000], "releaseDate": "2026-09-30", "runSize": 400, "scales": ["xl"], "shop": "in-stock" },
+        { "id": "painters-encore", "label": "Painters: Encore", "format": "physical", "materials": ["Photoresin"], "prices": [7000], "releaseDate": "2026-09-30", "scales": ["xl"], "shop": "out-of-stock" }
       ],
       "handle": "grand-manner-portrait-simon-painters-scale",
       "kind": "model",
@@ -3710,6 +3474,7 @@
           "materials": ["Photoresin"],
           "prices": [5000],
           "releaseDate": "2023-07-11",
+          "scales": ["xl"],
           "shop": "out-of-stock",
           "shopDescriptionIds": ["gunborg-painters-scale"],
           "size": "50"
@@ -3813,6 +3578,7 @@
           "materials": ["Photoresin"],
           "prices": [7500],
           "releaseDate": "2024-12-25",
+          "scales": ["xl"],
           "shop": "out-of-stock",
           "shopDescriptionIds": ["holiday-white-speaker-nico-painters-scale"],
           "size": "50"
@@ -3835,7 +3601,7 @@
     "hollowheart-rene": {
       "aliases": ["Hollowheart Rene - Painter's Scale"],
       "announcements": ["2025-03-03"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2025-03-03", "shop": "out-of-stock" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2025-03-03", "scales": ["xl"], "shop": "out-of-stock" }],
       "handle": "hollowheart-rene-painters-scale",
       "kind": "model",
       "name": "Hollowheart Rene",
@@ -3942,18 +3708,7 @@
       "announcements": ["2023-11-24", "2024-07-03"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-morg", "prices": [700], "releaseDate": "2023-11-24", "shop": "in-stock", "shopDescriptionIds": ["kds-morg"], "simulator": true },
-        {
-          "id": "box",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "indomitable-survivor-greatest-gaxe-morg",
-          "materials": ["Plastic"],
-          "prices": [1700, 3400],
-          "releaseDate": "2024-07-03",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["indomitable-survivor-greatest-gaxe-morg"]
-        }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "indomitable-survivor-greatest-gaxe-morg", "materials": ["Plastic"], "prices": [1700, 3400], "releaseDate": "2024-07-03", "shop": "in-stock", "shopDescriptionIds": ["indomitable-survivor-greatest-gaxe-morg"] }
       ],
       "gameplay": true,
       "kind": "box",
@@ -3977,18 +3732,7 @@
       "announcements": ["2026-02-27", "2026-09-30"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-rene", "prices": [700], "releaseDate": "2026-09-30", "shop": "in-stock", "shopDescriptionIds": ["kds-rene"], "simulator": true },
-        {
-          "id": "box",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "indomitable-survivor-heartleech-baselard-rene",
-          "materials": ["Plastic"],
-          "prices": [3400],
-          "releaseDate": "2026-02-27",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["indomitable-survivor-heartleech-baselard-rene"]
-        }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "indomitable-survivor-heartleech-baselard-rene", "materials": ["Plastic"], "prices": [3400], "releaseDate": "2026-02-27", "shop": "in-stock", "shopDescriptionIds": ["indomitable-survivor-heartleech-baselard-rene"] }
       ],
       "gameplay": true,
       "kind": "box",
@@ -4001,7 +3745,7 @@
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-longclaw-lenore", "prices": [700], "releaseDate": "2024-01-31", "shop": "in-stock", "shopDescriptionIds": ["kds-longclaw-lenore"], "simulator": true },
         { "id": "box", "label": "Box", "format": "physical", "handle": "longclaw-lenore", "materials": ["Plastic"], "prices": [1700, 3400], "releaseDate": "2023-08-28", "shop": "out-of-stock", "shopDescriptionIds": ["longclaw-lenore"], "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "longclaw-lenore-painters-scale", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2024-05-31", "shop": "missing", "size": "50" }
+        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "longclaw-lenore-painters-scale", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2024-05-31", "scales": ["xl"], "shop": "missing", "size": "50" }
       ],
       "gameplay": true,
       "kind": "box",
@@ -4056,18 +3800,7 @@
       "announcements": ["2025-03-03"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-kale", "prices": [700], "releaseDate": "2024-04-30", "shop": "in-stock", "shopDescriptionIds": ["kds-kale"], "simulator": true },
-        {
-          "id": "box",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "indomitable-survivor-roaring-harmonica-kale",
-          "materials": ["Plastic"],
-          "prices": [1700, 3400],
-          "releaseDate": "2025-03-03",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["indomitable-survivor-roaring-harmonica-kale"]
-        }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "indomitable-survivor-roaring-harmonica-kale", "materials": ["Plastic"], "prices": [1700, 3400], "releaseDate": "2025-03-03", "shop": "in-stock", "shopDescriptionIds": ["indomitable-survivor-roaring-harmonica-kale"] }
       ],
       "gameplay": true,
       "kind": "box",
@@ -4093,17 +3826,7 @@
       "announcements": ["2025-03-31"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-rubi", "prices": [700], "releaseDate": "2025-06-30", "shop": "in-stock", "shopDescriptionIds": ["kds-rubi"], "simulator": true },
-        {
-          "id": "box",
-          "label": "Box",
-          "format": "physical",
-          "handle": "indomitable-survivor-tachyon-nodachi-rubi",
-          "materials": ["Plastic"],
-          "prices": [1700, 3400],
-          "releaseDate": "2025-03-31",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["indomitable-survivor-tachyon-nodachi-rubi"]
-        }
+        { "id": "box", "label": "Box", "format": "physical", "handle": "indomitable-survivor-tachyon-nodachi-rubi", "materials": ["Plastic"], "prices": [1700, 3400], "releaseDate": "2025-03-31", "shop": "out-of-stock", "shopDescriptionIds": ["indomitable-survivor-tachyon-nodachi-rubi"] }
       ],
       "gameplay": true,
       "kind": "box",
@@ -4129,18 +3852,7 @@
         { "id": "first-run", "label": "First Run", "beta": true, "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3000], "releaseDate": "2022-05-31", "runSize": 500, "shop": "missing", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "beta": true, "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2022-05-31", "runSize": 250, "shop": "missing", "size": "30" },
         { "id": "encore", "label": "Encore", "beta": true, "format": "physical", "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2022-05-31", "shop": "missing", "size": "30" },
-        {
-          "id": "plastic",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "indomitable-survivor-toxicimitar-badar",
-          "materials": ["Plastic"],
-          "prices": [1700, 3400],
-          "releaseDate": "2025-08-29",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["indomitable-survivor-toxicimitar-badar"]
-        }
+        { "id": "plastic", "label": "Box", "available": true, "format": "physical", "handle": "indomitable-survivor-toxicimitar-badar", "materials": ["Plastic"], "prices": [1700, 3400], "releaseDate": "2025-08-29", "shop": "in-stock", "shopDescriptionIds": ["indomitable-survivor-toxicimitar-badar"] }
       ],
       "gameplay": true,
       "gameplayContent": "Beta Rules & Gear",
@@ -4193,7 +3905,7 @@
         { "id": "first-run", "label": "First Run", "beta": true, "format": "physical", "gameplay": true, "materials": ["Photoresin"], "numbered": true, "prices": [3400], "releaseDate": "2025-08-29", "runSize": 500, "shop": "out-of-stock" },
         { "id": "deathgrey", "label": "Deathgrey", "beta": true, "format": "physical", "gameplay": true, "materials": ["Deathgrey"], "numbered": true, "prices": [3900], "releaseDate": "2025-08-29", "runSize": 250, "shop": "out-of-stock" },
         { "id": "encore", "label": "Encore", "beta": true, "format": "physical", "gameplay": true, "materials": ["Photoresin"], "prices": [3400], "releaseDate": "2025-08-29", "shop": "out-of-stock" },
-        { "id": "painters", "label": "Painters", "format": "physical", "handle": "investment-sniper-punctual-bride-painters-scale", "prices": [6700], "releaseDate": "2025-09-30", "shop": "missing", "shopDescriptionIds": [] }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "investment-sniper-punctual-bride-painters-scale", "prices": [6700], "releaseDate": "2025-09-30", "scales": ["xl"], "shop": "missing", "shopDescriptionIds": [] }
       ],
       "handle": "investment-sniper-punctual-bride",
       "kind": "box",
@@ -4295,7 +4007,7 @@
     "kingslayer-twilight-knight": {
       "aliases": ["Kingslayer Twilight Knight - Painter's Scale"],
       "announcements": ["2024-01-31", "2026-10-30"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6000, 6700], "releaseDate": "2024-01-31", "shop": "out-of-stock" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6000, 6700], "releaseDate": "2024-01-31", "scales": ["xl"], "shop": "out-of-stock" }],
       "handle": "kingslayer-twilight-knight",
       "kind": "model",
       "name": "Kingslayer Twilight Knight",
@@ -4329,14 +4041,7 @@
       "size": "30",
       "tags": ["generic", "male", "photoresin", "deathgrey", "knight", "2024"]
     },
-    "knight-variant": {
-      "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2017-02-14" }],
-      "kind": "model",
-      "name": "Knight Variant",
-      "notes": "1000 made.",
-      "size": "30",
-      "tags": ["female", "generic", "resin", "knight", "2017", "variant"]
-    },
+    "knight-variant": { "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2017-02-14" }], "kind": "model", "name": "Knight Variant", "notes": "1000 made.", "size": "30", "tags": ["female", "generic", "resin", "knight", "2017", "variant"] },
     "lagomorph-endemic-life": {
       "announcements": ["2026-04-30"],
       "editions": [
@@ -4526,7 +4231,7 @@
         { "id": "first-run", "label": "First Run", "beta": true, "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3000], "releaseDate": "2022-06-30", "runSize": 500, "shop": "missing", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "beta": true, "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2022-06-30", "runSize": 250, "shop": "missing", "size": "30" },
         { "id": "encore", "label": "Encore", "beta": true, "format": "physical", "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2022-06-30", "shop": "missing", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "aya-lantern-armor-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2022-09-30", "shop": "missing", "size": "50" },
+        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "aya-lantern-armor-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2022-09-30", "scales": ["xl"], "shop": "missing", "size": "50" },
         { "id": "box", "label": "Box", "format": "physical", "handle": "lantern-armor-aya", "materials": ["Plastic"], "prices": [3850, 6000, 7700], "releaseDate": "2024-08-01", "shop": "out-of-stock", "shopDescriptionIds": ["lantern-armor-aya"] }
       ],
       "gameplay": true,
@@ -4650,7 +4355,7 @@
     },
     "lucy-of-dedheim": {
       "announcements": ["2026-10-30"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2026-10-30", "shop": "out-of-stock" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2026-10-30", "scales": ["xl"], "shop": "out-of-stock" }],
       "handle": "lucy-of-dedheim-painters-scale",
       "kind": "model",
       "name": "Lucy of Dedheim",
@@ -4663,19 +4368,7 @@
       "editions": [
         { "id": "sim", "label": "Sim", "format": "digital", "handle": "kds-lunar-aya", "prices": [700], "releaseDate": "2026-01-30", "shop": "missing", "simulator": true },
         { "id": "box", "label": "Box", "format": "physical", "handle": "lunar-aya", "materials": ["Plastic"], "prices": [3000], "releaseDate": "2024-01-31", "shop": "missing", "size": "30" },
-        {
-          "id": "painters",
-          "label": "Painters",
-          "format": "physical",
-          "gameplay": false,
-          "handle": "lunar-aya-painters-scale",
-          "materials": ["Photoresin"],
-          "prices": [6000],
-          "releaseDate": "2024-02-29",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["lunar-aya-painters-scale"],
-          "size": "50"
-        }
+        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "lunar-aya-painters-scale", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2024-02-29", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["lunar-aya-painters-scale"], "size": "50" }
       ],
       "gameplay": true,
       "gameplayContent": "Pattern -026",
@@ -4860,7 +4553,7 @@
     "mirrorstone-survivor-male": {
       "aliases": ["Painters Scale - Mirrorstone Survivor - Male", "People of the Mirrorstone - Male - Painter's Scale"],
       "announcements": ["2026-05-29"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "prices": [6700], "releaseDate": "2026-05-29", "shop": "missing" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "prices": [6700], "releaseDate": "2026-05-29", "scales": ["xl"], "shop": "missing" }],
       "handle": "people-of-the-mirrorstone-male-painters-scale",
       "kind": "model",
       "name": "People of the Mirrorstone - Male",
@@ -4924,21 +4617,7 @@
       "announcements": ["2024-02-29", "2024-04-30"],
       "editions": [
         { "id": "box", "label": "Box", "format": "physical", "handle": "morgan-the-savior", "materials": ["Plastic"], "prices": [3000], "releaseDate": "2024-02-29", "shop": "missing", "size": "30" },
-        {
-          "id": "bust",
-          "label": "Bust",
-          "format": "physical",
-          "gameplay": false,
-          "handle": "morgan-bust",
-          "materials": ["Photoresin"],
-          "numbered": true,
-          "prices": [7500],
-          "releaseDate": "2024-04-30",
-          "runSize": 500,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["morgan-bust"],
-          "size": "120"
-        }
+        { "id": "bust", "label": "Bust", "format": "physical", "gameplay": false, "handle": "morgan-bust", "materials": ["Photoresin"], "numbered": true, "prices": [7500], "releaseDate": "2024-04-30", "runSize": 500, "shop": "out-of-stock", "shopDescriptionIds": ["morgan-bust"], "size": "120" }
       ],
       "gameplay": true,
       "kind": "box",
@@ -4967,7 +4646,7 @@
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Resin"], "numbered": true, "prices": [2500], "releaseDate": "2012-01-30", "runSize": 200, "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2012-01-30", "size": "30" },
         { "id": "early-variant", "label": "Early Variant", "format": "physical", "includedOnly": true, "materials": ["Resin"], "releaseDate": "2013-11-29", "size": "30" },
-        { "id": "painters", "label": "Painters", "available": true, "format": "physical", "handle": "mother-painters-scale", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2026-04-01", "shop": "in-stock", "shopDescriptionIds": ["mother-painters-scale"] }
+        { "id": "painters", "label": "Painters", "available": true, "format": "physical", "handle": "mother-painters-scale", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2026-04-01", "scales": ["xl"], "shop": "in-stock", "shopDescriptionIds": ["mother-painters-scale"] }
       ],
       "kind": "model",
       "name": "Mother",
@@ -5004,20 +4683,7 @@
       "aliases": ["Murderer Bust"],
       "announcements": ["2023-06-12"],
       "editions": [
-        {
-          "id": "bust",
-          "label": "Bust",
-          "format": "physical",
-          "handle": "murderer-bust",
-          "materials": ["Photoresin"],
-          "numbered": true,
-          "prices": [7500],
-          "releaseDate": "2023-06-12",
-          "runSize": 250,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["murderer-bust"],
-          "size": "120"
-        },
+        { "id": "bust", "label": "Bust", "format": "physical", "handle": "murderer-bust", "materials": ["Photoresin"], "numbered": true, "prices": [7500], "releaseDate": "2023-06-12", "runSize": 250, "shop": "out-of-stock", "shopDescriptionIds": ["murderer-bust"], "size": "120" },
         { "id": "plastic", "label": "Plastic", "expansion": "Gambler's Chest", "format": "physical", "materials": ["Plastic"], "prices": [0], "releaseDate": "2023-11-24", "size": "30" }
       ],
       "kind": "model",
@@ -5037,20 +4703,7 @@
       "aliases": ["Necromancer - Archival Remaster", "Necromancer - Archival Remaster Deathgrey M2 Edition", "Necromancer Remaster"],
       "announcements": ["2023-10-31", "2024-10-31", "2025-10-31"],
       "editions": [
-        {
-          "id": "first-run",
-          "label": "First Run",
-          "format": "physical",
-          "handle": "necromancer",
-          "materials": ["Resin"],
-          "numbered": true,
-          "prices": [3400],
-          "releaseDate": "2016-10-28",
-          "runSize": 500,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["necromancer"],
-          "size": "30"
-        },
+        { "id": "first-run", "label": "First Run", "format": "physical", "handle": "necromancer", "materials": ["Resin"], "numbered": true, "prices": [3400], "releaseDate": "2016-10-28", "runSize": 500, "shop": "out-of-stock", "shopDescriptionIds": ["necromancer"], "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "handle": "necromancer", "materials": ["Resin"], "prices": [3400], "releaseDate": "2016-10-28", "shop": "out-of-stock", "shopDescriptionIds": ["necromancer"], "size": "30" },
         { "id": "remaster-first-run", "label": "Remaster: First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3000], "releaseDate": "2023-10-31", "runSize": 500, "shop": "out-of-stock", "size": "30" },
         { "id": "remaster-deathgrey", "label": "Remaster: Deathgrey", "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2023-10-31", "runSize": 250, "shop": "out-of-stock", "size": "30" },
@@ -5098,7 +4751,7 @@
       "announcements": ["2023-10-31"],
       "editions": [
         { "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2017-02-14", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "handle": "necromancer-variant-painters-scale", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2023-10-31", "shop": "missing", "size": "50" }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "necromancer-variant-painters-scale", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2023-10-31", "scales": ["xl"], "shop": "missing", "size": "50" }
       ],
       "kind": "model",
       "name": "Necromancer Variant",
@@ -5122,7 +4775,7 @@
     "neko-twilight-knight-maid": {
       "aliases": ["Painters Scale Neko Twilight Knight - Maid", "Neko Twilight Knight - Maid - Painter's Scale"],
       "announcements": ["2025-10-31"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2025-10-31", "shop": "out-of-stock" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2025-10-31", "scales": ["xl"], "shop": "out-of-stock" }],
       "handle": "neko-twilight-knight-maid-painters-scale",
       "kind": "model",
       "name": "Neko Twilight Knight - Maid",
@@ -5134,19 +4787,7 @@
       "announcements": ["2019-11-29", "2020-11-27", "2022-11-25", "2023-11-24", "2024-11-29"],
       "editions": [
         { "id": "first-run", "label": "First Run", "expansion": "Nightmare Ram", "format": "physical", "materials": ["Resin"], "numbered": true, "prices": [4000], "releaseDate": "2014-08-07", "runSize": 500, "size": "50" },
-        {
-          "id": "encore",
-          "label": "Encore",
-          "available": true,
-          "format": "physical",
-          "handle": "naked-nightmare-ram",
-          "materials": ["Resin"],
-          "prices": [3000, 3400, 6000],
-          "releaseDate": "2019-11-29",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["naked-nightmare-ram"],
-          "size": "50"
-        },
+        { "id": "encore", "label": "Encore", "available": true, "format": "physical", "handle": "naked-nightmare-ram", "materials": ["Resin"], "prices": [3000, 3400, 6000], "releaseDate": "2019-11-29", "shop": "in-stock", "shopDescriptionIds": ["naked-nightmare-ram"], "size": "50" },
         { "id": "plastic", "label": "Plastic", "expansion": "Nightmare Ram", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseWindow": "2027" }
       ],
       "kind": "model",
@@ -5169,7 +4810,7 @@
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "gameplay": false, "materials": ["Resin"], "numbered": true, "prices": [2500], "releaseDate": "2019-08-16", "runSize": 500, "shop": "missing", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "gameplay": false, "materials": ["Resin"], "prices": [2500], "releaseDate": "2019-08-16", "shop": "missing", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "novice-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2022-12-25", "shop": "missing", "size": "50" },
+        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "novice-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2022-12-25", "scales": ["xl"], "shop": "missing", "size": "50" },
         { "id": "resculpt-first-run", "label": "Resculpt: First Run", "beta": true, "format": "physical", "handle": "novice-resculpt", "materials": ["Photoresin"], "numbered": true, "prices": [3000], "releaseDate": "2022-12-25", "runSize": 500, "shop": "missing", "size": "30" },
         { "id": "resculpt-encore", "label": "Resculpt: Encore", "beta": true, "format": "physical", "handle": "novice-resculpt", "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2022-12-25", "shop": "missing", "size": "30" }
       ],
@@ -5223,32 +4864,12 @@
       "size": "30",
       "tags": ["female", "generic", "2018", "paladin"]
     },
-    "paladin-variant": {
-      "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2017-07-27" }],
-      "kind": "model",
-      "name": "Paladin Variant",
-      "size": "30",
-      "tags": ["female", "generic", "resin", "2017", "variant", "paladin"]
-    },
+    "paladin-variant": { "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2017-07-27" }], "kind": "model", "name": "Paladin Variant", "size": "30", "tags": ["female", "generic", "resin", "2017", "variant", "paladin"] },
     "pariah": {
       "aliases": ["Pariah (Resin)", "Pariah - Bust"],
       "announcements": ["2024-05-31"],
       "editions": [
-        {
-          "id": "first-run",
-          "label": "First Run",
-          "expansion": "Pariah",
-          "format": "physical",
-          "handle": "pariah",
-          "materials": ["Resin"],
-          "numbered": true,
-          "prices": [4000],
-          "releaseDate": "2016-06-17",
-          "runSize": 500,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["pariah"],
-          "size": "50"
-        },
+        { "id": "first-run", "label": "First Run", "expansion": "Pariah", "format": "physical", "handle": "pariah", "materials": ["Resin"], "numbered": true, "prices": [4000], "releaseDate": "2016-06-17", "runSize": 500, "shop": "out-of-stock", "shopDescriptionIds": ["pariah"], "size": "50" },
         { "id": "encore", "label": "Encore", "expansion": "Pariah", "format": "physical", "handle": "pariah", "materials": ["Resin"], "prices": [4000], "releaseDate": "2016-06-17", "shop": "out-of-stock", "shopDescriptionIds": ["pariah"], "size": "50" },
         { "id": "bust", "label": "Bust", "format": "physical", "handle": "pariah-bust", "materials": ["Photoresin"], "numbered": true, "prices": [7500], "releaseDate": "2024-05-31", "runSize": 250, "shop": "out-of-stock", "shopDescriptionIds": ["pariah-bust"], "size": "120" },
         { "id": "plastic", "label": "Plastic", "expansion": "Pariah", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2025-09-30" }
@@ -5453,18 +5074,7 @@
         { "id": "first-run", "label": "First Run", "format": "physical", "gameplay": false, "materials": ["Resin"], "numbered": true, "prices": [2500], "releaseDate": "2015-07-01", "runSize": 500, "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "gameplay": false, "materials": ["Resin"], "prices": [2500], "releaseDate": "2015-07-01", "size": "30" },
         { "id": "promo", "label": "Promo", "format": "physical", "handle": "percival-1", "materials": ["Plastic"], "prices": [2500], "releaseDate": "2024-08-29", "shop": "out-of-stock", "shopDescriptionIds": ["percival-1"], "size": "30" },
-        {
-          "id": "box",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "pillar-percival",
-          "materials": ["Plastic"],
-          "prices": [1700, 3400],
-          "releaseDate": "2025-09-30",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["pillar-percival", "kickstarter-false-messengers-copy", "preorder-pillar-percival"]
-        }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "pillar-percival", "materials": ["Plastic"], "prices": [1700, 3400], "releaseDate": "2025-09-30", "shop": "in-stock", "shopDescriptionIds": ["pillar-percival", "kickstarter-false-messengers-copy", "preorder-pillar-percival"] }
       ],
       "gameplay": true,
       "kind": "box",
@@ -5491,19 +5101,7 @@
       "aliases": ["Pinup Apotheosis (Remastered)"],
       "editions": [
         { "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2600], "releaseDate": "2016-02-14" },
-        {
-          "id": "plastic",
-          "label": "Plastic",
-          "available": true,
-          "format": "physical",
-          "handle": "pinup-apotheosis-1",
-          "materials": ["Plastic"],
-          "name": "remaster",
-          "prices": [1500, 3000],
-          "releaseDate": "2020-12-12",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["pinup-apotheosis-1"]
-        }
+        { "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "handle": "pinup-apotheosis-1", "materials": ["Plastic"], "name": "remaster", "prices": [1500, 3000], "releaseDate": "2020-12-12", "shop": "in-stock", "shopDescriptionIds": ["pinup-apotheosis-1"] }
       ],
       "kind": "model",
       "name": "Pinup Apotheosis",
@@ -5536,7 +5134,7 @@
       "announcements": ["2023-06-12"],
       "editions": [
         { "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "handle": "pinup-butcher", "materials": ["Plastic"], "prices": [1500, 3000], "releaseDate": "2020-12-12", "shop": "in-stock", "shopDescriptionIds": ["pinup-butcher"], "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "handle": "pinup-butcher-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2023-06-12", "shop": "missing", "size": "50" }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "pinup-butcher-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2023-06-12", "scales": ["xl"], "shop": "missing", "size": "50" }
       ],
       "kind": "model",
       "name": "Pinup Butcher",
@@ -5584,7 +5182,7 @@
       "editions": [
         { "id": "plastic", "label": "Plastic", "format": "physical", "materials": ["Plastic"], "prices": [2500], "releaseDate": "2015-09-03", "size": "30" },
         { "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2015-09-03", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "materials": ["Resin"], "prices": [4000], "releaseDate": "2016-06-17", "size": "54" },
+        { "id": "painters", "label": "Painters", "format": "physical", "materials": ["Resin"], "prices": [4000], "releaseDate": "2016-06-17", "scales": ["xl"], "size": "54" },
         { "id": "plastic-included", "label": "Plastic", "equivalentTo": "plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2019-11-29", "size": "30" }
       ],
       "kind": "model",
@@ -5692,31 +5290,9 @@
       "aliases": ["Halloween Pinup Twilight Knight", "Resin Halloween Pinup Twilight Knight", "Halloween Pinup Twilight Knight - Painter's Scale"],
       "announcements": ["2019-10-31", "2020-10-30", "2022-10-31", "2023-10-31", "2024-10-31", "2025-10-31", "2026-10-30"],
       "editions": [
-        {
-          "id": "resin",
-          "label": "Resin",
-          "format": "physical",
-          "handle": "halloween-special-pinup-twilight-knight",
-          "materials": ["Resin"],
-          "prices": [2700],
-          "releaseDate": "2014-10-31",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["halloween-special-pinup-twilight-knight"],
-          "size": "30"
-        },
-        {
-          "id": "box",
-          "label": "Box",
-          "format": "physical",
-          "handle": "plastic-halloween-pinup-twilight-knight",
-          "materials": ["Plastic"],
-          "prices": [2500, 2600],
-          "releaseDate": "2018-10-31",
-          "shop": "missing",
-          "shopDescriptionIds": ["plastic-halloween-pinup-twilight-knight"],
-          "size": "30"
-        },
-        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "halloween-twilight-knight-painters-scale", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2023-10-31", "shop": "missing", "size": "50" }
+        { "id": "resin", "label": "Resin", "format": "physical", "handle": "halloween-special-pinup-twilight-knight", "materials": ["Resin"], "prices": [2700], "releaseDate": "2014-10-31", "shop": "out-of-stock", "shopDescriptionIds": ["halloween-special-pinup-twilight-knight"], "size": "30" },
+        { "id": "box", "label": "Box", "format": "physical", "handle": "plastic-halloween-pinup-twilight-knight", "materials": ["Plastic"], "prices": [2500, 2600], "releaseDate": "2018-10-31", "shop": "missing", "shopDescriptionIds": ["plastic-halloween-pinup-twilight-knight"], "size": "30" },
+        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "halloween-twilight-knight-painters-scale", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2023-10-31", "scales": ["xl"], "shop": "missing", "size": "50" }
       ],
       "gameplay": true,
       "kind": "box",
@@ -5728,19 +5304,7 @@
       "aliases": ["Pinup Honeycomb Weaver - Painter's Scale"],
       "announcements": ["2023-10-02"],
       "editions": [
-        {
-          "id": "plastic",
-          "label": "Plastic",
-          "available": true,
-          "format": "physical",
-          "handle": "pinup-honeycomb-weaver",
-          "materials": ["Plastic"],
-          "prices": [1500, 3000],
-          "releaseDate": "2020-12-12",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["pinup-honeycomb-weaver"],
-          "size": "54"
-        },
+        { "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "handle": "pinup-honeycomb-weaver", "materials": ["Plastic"], "prices": [1500, 3000], "releaseDate": "2020-12-12", "shop": "in-stock", "shopDescriptionIds": ["pinup-honeycomb-weaver"], "size": "54" },
         {
           "id": "painters",
           "label": "Painters",
@@ -5749,6 +5313,7 @@
           "materials": ["Photoresin"],
           "prices": [3000, 6000],
           "releaseDate": "2023-10-02",
+          "scales": ["xl"],
           "shop": "out-of-stock",
           "shopDescriptionIds": ["pinup-honey-comb-weaver-painters-scale"],
           "size": "50"
@@ -5786,20 +5351,7 @@
         { "id": "plastic", "label": "Plastic", "format": "physical", "materials": ["Plastic"], "prices": [2500], "releaseDate": "2015-09-03", "size": "30" },
         { "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2015-09-03", "size": "30" },
         { "id": "plastic-included", "label": "Plastic", "equivalentTo": "plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2019-11-29", "size": "30" },
-        {
-          "id": "bust",
-          "label": "Bust",
-          "format": "physical",
-          "handle": "leather-queen-bust",
-          "materials": ["Photoresin"],
-          "numbered": true,
-          "prices": [7500],
-          "releaseDate": "2023-12-25",
-          "runSize": 200,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["leather-queen-bust"],
-          "size": "120"
-        }
+        { "id": "bust", "label": "Bust", "format": "physical", "handle": "leather-queen-bust", "materials": ["Photoresin"], "numbered": true, "prices": [7500], "releaseDate": "2023-12-25", "runSize": 200, "shop": "out-of-stock", "shopDescriptionIds": ["leather-queen-bust"], "size": "120" }
       ],
       "kind": "model",
       "name": "Pinup Leather Queen",
@@ -5862,6 +5414,7 @@
           "materials": ["Photoresin"],
           "prices": [5000],
           "releaseDate": "2023-03-31",
+          "scales": ["xl"],
           "shop": "out-of-stock",
           "shopDescriptionIds": ["pinup-nightmare-ram-armor-painters-scale"],
           "size": "50"
@@ -5925,7 +5478,7 @@
       "aliases": ["Pinup Preacher (Wendy) - Painter's Scale", "Pinup Preacher (Wendy) 54mm"],
       "editions": [
         { "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2011-03-17", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "materials": ["Resin"], "prices": [4000], "releaseDate": "2011-10-31", "size": "54" },
+        { "id": "painters", "label": "Painters", "format": "physical", "materials": ["Resin"], "prices": [4000], "releaseDate": "2011-10-31", "scales": ["xl"], "size": "54" },
         { "id": "box", "label": "Box", "format": "physical", "materials": ["Plastic"], "prices": [2500], "releaseDate": "2014-03-11", "size": "30" }
       ],
       "kind": "box",
@@ -5981,6 +5534,7 @@
       ],
       "kind": "model",
       "name": "Pinup Regeneration Suit",
+      "scales": ["tiny"],
       "size": "30",
       "tags": ["female", "plastic", "generic", "monster", "resin", "pinup", "2015", "quarry", "node-1-quarry", "monster-gorm"]
     },
@@ -6029,31 +5583,8 @@
     "pinup-screaming-god-armor": {
       "announcements": ["2020-02-14"],
       "editions": [
-        {
-          "id": "first-run",
-          "label": "First Run",
-          "format": "physical",
-          "handle": "pinup-screaming-god-armor",
-          "materials": ["Resin"],
-          "numbered": true,
-          "prices": [2700],
-          "releaseDate": "2020-02-14",
-          "runSize": 900,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["pinup-screaming-god-armor"]
-        },
-        {
-          "id": "plastic",
-          "label": "Plastic",
-          "available": true,
-          "format": "physical",
-          "handle": "pinup-screaming-god-armor-1",
-          "materials": ["Plastic"],
-          "prices": [1500, 3000],
-          "releaseDate": "2020-12-12",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["pinup-screaming-god-armor-1"]
-        }
+        { "id": "first-run", "label": "First Run", "format": "physical", "handle": "pinup-screaming-god-armor", "materials": ["Resin"], "numbered": true, "prices": [2700], "releaseDate": "2020-02-14", "runSize": 900, "shop": "out-of-stock", "shopDescriptionIds": ["pinup-screaming-god-armor"] },
+        { "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "handle": "pinup-screaming-god-armor-1", "materials": ["Plastic"], "prices": [1500, 3000], "releaseDate": "2020-12-12", "shop": "in-stock", "shopDescriptionIds": ["pinup-screaming-god-armor-1"] }
       ],
       "kind": "model",
       "name": "Pinup Screaming God Armor",
@@ -6088,31 +5619,8 @@
       "editions": [
         { "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2016-04-18", "size": "30" },
         { "id": "plastic-included", "label": "Plastic", "equivalentTo": "plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2020-12-12", "size": "30" },
-        {
-          "id": "painters",
-          "label": "Painters",
-          "format": "physical",
-          "handle": "pinup-storm-armor-painters-scale",
-          "materials": ["Photoresin"],
-          "prices": [5000],
-          "releaseDate": "2023-05-02",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["pinup-storm-armor-painters-scale"],
-          "size": "50"
-        },
-        {
-          "id": "plastic",
-          "label": "Plastic",
-          "available": true,
-          "format": "physical",
-          "handle": "pinup-storm-knight-armor",
-          "materials": ["Plastic"],
-          "prices": [1500, 3000],
-          "releaseDate": "2025-11-27",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["pinup-storm-knight-armor"],
-          "size": "30"
-        }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "pinup-storm-armor-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2023-05-02", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["pinup-storm-armor-painters-scale"], "size": "50" },
+        { "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "handle": "pinup-storm-knight-armor", "materials": ["Plastic"], "prices": [1500, 3000], "releaseDate": "2025-11-27", "shop": "in-stock", "shopDescriptionIds": ["pinup-storm-knight-armor"], "size": "30" }
       ],
       "kind": "model",
       "name": "Pinup Storm Knight Armor",
@@ -6126,33 +5634,9 @@
         { "id": "plastic", "label": "Plastic", "format": "physical", "materials": ["Plastic"], "prices": [2500], "releaseDate": "2015-09-03", "size": "30" },
         { "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2015-09-03", "size": "30" },
         { "id": "plastic-included", "label": "Plastic", "equivalentTo": "plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2019-11-29", "size": "30" },
-        {
-          "id": "bust-first-run",
-          "label": "Bust: First Run",
-          "format": "physical",
-          "handle": "sunstalker-dancer-bust",
-          "materials": ["Resin"],
-          "numbered": true,
-          "prices": [7500],
-          "releaseDate": "2023-06-12",
-          "runSize": 500,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["sunstalker-dancer-bust"],
-          "size": "120"
-        },
+        { "id": "bust-first-run", "label": "Bust: First Run", "format": "physical", "handle": "sunstalker-dancer-bust", "materials": ["Resin"], "numbered": true, "prices": [7500], "releaseDate": "2023-06-12", "runSize": 500, "shop": "out-of-stock", "shopDescriptionIds": ["sunstalker-dancer-bust"], "size": "120" },
         { "id": "bust-encore", "label": "Bust: Encore", "format": "physical", "handle": "sunstalker-dancer-bust", "materials": ["Resin"], "prices": [7500], "releaseDate": "2023-06-12", "shop": "out-of-stock", "shopDescriptionIds": ["sunstalker-dancer-bust"], "size": "120" },
-        {
-          "id": "painters",
-          "label": "Painters",
-          "format": "physical",
-          "handle": "sunstalker-dancer-painters-scale",
-          "materials": ["Photoresin"],
-          "prices": [6000],
-          "releaseDate": "2024-04-02",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["sunstalker-dancer-painters-scale"],
-          "size": "50"
-        }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "sunstalker-dancer-painters-scale", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2024-04-02", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["sunstalker-dancer-painters-scale"], "size": "50" }
       ],
       "kind": "model",
       "name": "Pinup Sunstalker Dancer",
@@ -6184,7 +5668,7 @@
       "editions": [
         { "id": "white-resin", "label": "White Resin", "format": "physical", "materials": ["White Resin"], "prices": [2500], "releaseDate": "2010-02-14", "size": "30" },
         { "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2010-02-14", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "materials": ["Resin"], "prices": [4000], "releaseDate": "2011-03-17", "size": "54" },
+        { "id": "painters", "label": "Painters", "format": "physical", "materials": ["Resin"], "prices": [4000], "releaseDate": "2011-03-17", "scales": ["xl"], "size": "54" },
         { "id": "plastic", "label": "Plastic", "format": "physical", "materials": ["Plastic"], "prices": [2500], "releaseDate": "2014-03-11", "size": "30" }
       ],
       "kind": "model",
@@ -6218,18 +5702,7 @@
         { "id": "plastic", "label": "Plastic", "format": "physical", "materials": ["Plastic"], "prices": [2500], "releaseDate": "2015-09-03", "size": "30" },
         { "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2015-09-03", "size": "30" },
         { "id": "plastic-included", "label": "Plastic", "equivalentTo": "plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2019-11-29", "size": "30" },
-        {
-          "id": "painters",
-          "label": "Painters",
-          "format": "physical",
-          "handle": "painters-scale-pinup-twilight-witch",
-          "materials": ["Photoresin"],
-          "prices": [5500],
-          "releaseDate": "2023-08-28",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["painters-scale-pinup-twilight-witch"],
-          "size": "50"
-        }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "painters-scale-pinup-twilight-witch", "materials": ["Photoresin"], "prices": [5500], "releaseDate": "2023-08-28", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["painters-scale-pinup-twilight-witch"], "size": "50" }
       ],
       "kind": "model",
       "name": "Pinup Twilight Witch",
@@ -6279,13 +5752,7 @@
       "size": "30",
       "tags": ["female", "plastic", "generic", "gameplay", "gear", "resin", "pinup", "2016", "promo", "pot-sun", "warrior"]
     },
-    "pinup-weaponsmith": {
-      "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2015-05-19" }],
-      "kind": "model",
-      "name": "Pinup Weaponsmith",
-      "size": "30",
-      "tags": ["female", "generic", "resin", "pinup", "2015", "weaponsmith"]
-    },
+    "pinup-weaponsmith": { "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2015-05-19" }], "kind": "model", "name": "Pinup Weaponsmith", "size": "30", "tags": ["female", "generic", "resin", "pinup", "2015", "weaponsmith"] },
     "pinup-wet-nurse": {
       "announcements": ["2024-08-29"],
       "editions": [
@@ -6330,7 +5797,7 @@
     },
     "possessed-twilight-knight": {
       "aliases": ["Possessed Twilight Knight - Painter's Scale (Oracle of Nozuki)", "Possessed Twilight Knight - Painter's Scale"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2023-07-26" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2023-07-26", "scales": ["xl"] }],
       "gameplay": true,
       "gameplayContent": "Survivor's Lantern alt art",
       "kind": "box",
@@ -6494,7 +5961,7 @@
     "reverse-lagomorph-erza": {
       "aliases": ["Reverse Lagomorph Erza - Painter's Scale"],
       "announcements": ["2025-05-01", "2026-04-30"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [13000], "releaseDate": "2025-04-30", "shop": "out-of-stock" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [13000], "releaseDate": "2025-04-30", "scales": ["xl"], "shop": "out-of-stock" }],
       "handle": "reverse-lagomoprh-erza-painters-scale",
       "kind": "model",
       "name": "Reverse Lagomorph Erza",
@@ -6506,7 +5973,7 @@
     "reverse-lagomorph-lucy": {
       "aliases": ["Reverse Lagomorph Lucy - Painter's Scale"],
       "announcements": ["2026-04-30"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [13000], "releaseDate": "2026-04-30", "shop": "missing" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [13000], "releaseDate": "2026-04-30", "scales": ["xl"], "shop": "missing" }],
       "handle": "reverse-lagomorph-lucy-painters-scale",
       "kind": "model",
       "name": "Reverse Lagomorph Lucy",
@@ -6594,13 +6061,7 @@
       "size": "30",
       "tags": ["female", "generic", "2017", "samurai"]
     },
-    "samurai-variant": {
-      "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2018-09-24" }],
-      "kind": "model",
-      "name": "Samurai Variant",
-      "size": "30",
-      "tags": ["female", "generic", "resin", "2018", "variant", "samurai"]
-    },
+    "samurai-variant": { "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2018-09-24" }], "kind": "model", "name": "Samurai Variant", "size": "30", "tags": ["female", "generic", "resin", "2018", "variant", "samurai"] },
     "santa-satan": {
       "announcements": ["2018-12-25", "2019-12-27", "2020-12-22", "2021-12-24", "2022-12-25", "2023-12-25", "2024-12-25", "2025-12-25"],
       "editions": [{ "id": "box", "label": "Box", "format": "physical", "materials": ["Plastic"], "prices": [5000], "releaseDate": "2018-12-25", "shop": "missing" }],
@@ -6698,17 +6159,7 @@
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3400], "releaseDate": "2026-08-31", "runSize": 500, "shop": "out-of-stock" },
         { "id": "deathgrey", "label": "Deathgrey", "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3900], "releaseDate": "2026-08-31", "runSize": 250, "shop": "out-of-stock" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [3400], "releaseDate": "2026-08-31", "shop": "out-of-stock" },
-        {
-          "id": "painters",
-          "label": "Painters",
-          "format": "physical",
-          "handle": "sci-fi-dwelling-keeper-painters-scale",
-          "materials": ["Photoresin"],
-          "prices": [6700],
-          "releaseDate": "2026-08-31",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["sci-fi-dwelling-keeper-painters-scale"]
-        }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "sci-fi-dwelling-keeper-painters-scale", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2026-08-31", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["sci-fi-dwelling-keeper-painters-scale"] }
       ],
       "handle": "sci-fi-dwelling-keeper",
       "kind": "model",
@@ -6751,20 +6202,7 @@
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3000], "releaseDate": "2023-08-28", "runSize": 500, "shop": "out-of-stock", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2023-08-28", "runSize": 250, "shop": "out-of-stock", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2023-08-28", "shop": "out-of-stock", "size": "30" },
-        {
-          "id": "painters",
-          "label": "Painters",
-          "format": "physical",
-          "handle": "sci-fi-lucy-variant",
-          "materials": ["Photoresin"],
-          "numbered": true,
-          "prices": [5500],
-          "releaseDate": "2023-08-28",
-          "runSize": 300,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["sci-fi-lucy-variant"],
-          "size": "50"
-        }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "sci-fi-lucy-variant", "materials": ["Photoresin"], "numbered": true, "prices": [5500], "releaseDate": "2023-08-28", "runSize": 300, "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["sci-fi-lucy-variant"], "size": "50" }
       ],
       "handle": "sci-fi-lucy",
       "kind": "model",
@@ -6779,7 +6217,7 @@
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3400], "releaseDate": "2025-08-29", "runSize": 500, "shop": "out-of-stock" },
         { "id": "deathgrey", "label": "Deathgrey", "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3900], "releaseDate": "2025-08-29", "runSize": 250, "shop": "out-of-stock" },
-        { "id": "painters", "label": "Painters", "format": "physical", "handle": "sci-fi-percival-painters-scale", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2025-08-29", "shop": "out-of-stock", "shopDescriptionIds": ["sci-fi-percival-painters-scale"] }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "sci-fi-percival-painters-scale", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2025-08-29", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["sci-fi-percival-painters-scale"] }
       ],
       "handle": "sci-fi-percival",
       "kind": "model",
@@ -6877,7 +6315,7 @@
         { "id": "first-run", "label": "First Run", "format": "physical", "gameplay": false, "materials": ["Photoresin"], "numbered": true, "prices": [3000], "releaseDate": "2021-04-05", "runSize": 500, "shop": "out-of-stock", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "format": "physical", "gameplay": false, "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2021-04-05", "runSize": 150, "shop": "out-of-stock", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "gameplay": false, "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2021-04-05", "shop": "out-of-stock", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "astri-the-promised-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2022-05-31", "shop": "missing", "shopDescriptionIds": [], "size": "50" },
+        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "astri-the-promised-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2022-05-31", "scales": ["xl"], "shop": "missing", "shopDescriptionIds": [], "size": "50" },
         {
           "id": "box",
           "label": "Box",
@@ -6953,19 +6391,7 @@
         { "id": "first-run", "label": "First Run", "beta": true, "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3000], "releaseDate": "2023-08-28", "runSize": 500, "shop": "out-of-stock" },
         { "id": "deathgrey", "label": "Deathgrey", "beta": true, "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2023-08-28", "runSize": 250, "shop": "out-of-stock" },
         { "id": "encore", "label": "Encore", "beta": true, "format": "physical", "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2023-08-28", "shop": "out-of-stock" },
-        {
-          "id": "painters",
-          "label": "Painters",
-          "format": "physical",
-          "gameplay": false,
-          "handle": "sen-variant-painters-scale",
-          "materials": ["Photoresin"],
-          "prices": [6500],
-          "releaseDate": "2025-01-31",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["sen-variant-painters-scale"],
-          "size": "50"
-        }
+        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "sen-variant-painters-scale", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2025-01-31", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["sen-variant-painters-scale"], "size": "50" }
       ],
       "gameplay": true,
       "handle": "sen",
@@ -7271,30 +6697,7 @@
       "notes": "Gen Con 2024. Features canon variants of Bullet Dancer, Hospitalar, Azure Knight & Investment Sniper.",
       "shopDescriptionIds": ["survivors-of-death-1"],
       "size": "30",
-      "tags": [
-        "female",
-        "plastic",
-        "generic",
-        "gameplay",
-        "in-stock",
-        "gear",
-        "male",
-        "survivor",
-        "2024",
-        "white-box",
-        "pattern",
-        "resource",
-        "fighting-art",
-        "variant",
-        "indomitable-survivor",
-        "seed",
-        "knowledge",
-        "strain",
-        "tier-a",
-        "monster-frogdog",
-        "collective-cognition",
-        "impairment"
-      ]
+      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "gear", "male", "survivor", "2024", "white-box", "pattern", "resource", "fighting-art", "variant", "indomitable-survivor", "seed", "knowledge", "strain", "tier-a", "monster-frogdog", "collective-cognition", "impairment"]
     },
     "set-survivors-of-death-2": {
       "announcements": ["2025-08-29"],
@@ -7316,32 +6719,7 @@
       "name": "Survivors of Death III",
       "notes": "The Troubadour Troupe set includes Lyra, Melody, Harmony, and Sage miniatures; four character cards; the Troubadour Troupe pillar; Band innovation; Demise Stridulation strain milestone; Blind Rocker vermin; Discord Cricket strange resource; and Resonance Headset pattern and gear. The shop recommends a Gambler's Chest campaign for the Feasting Songs collective cognition milestone (CC 23) and Ardent, Elegant, and Dueling Soundscape knowledge cards. Gen Con 2026 premiere.",
       "shopDescriptionIds": ["survivors-of-death-iii"],
-      "tags": [
-        "female",
-        "plastic",
-        "gameplay",
-        "in-stock",
-        "gear",
-        "survivor",
-        "2026",
-        "white-box",
-        "pattern",
-        "resource",
-        "innovation",
-        "knowledge",
-        "ability",
-        "character",
-        "strain",
-        "tier-a",
-        "pillar",
-        "vermin",
-        "collective-cognition",
-        "impairment",
-        "harmony",
-        "lyra",
-        "melody",
-        "sage"
-      ]
+      "tags": ["female", "plastic", "gameplay", "in-stock", "gear", "survivor", "2026", "white-box", "pattern", "resource", "innovation", "knowledge", "ability", "character", "strain", "tier-a", "pillar", "vermin", "collective-cognition", "impairment", "harmony", "lyra", "melody", "sage"]
     },
     "shadow-box-death-high-issue-one": {
       "announcements": ["2026-11-27"],
@@ -7556,7 +6934,7 @@
     "summer-archivist": {
       "aliases": ["Summer Archivist - Painter's Scale"],
       "announcements": ["2026-06-30"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2026-06-30", "shop": "out-of-stock" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2026-06-30", "scales": ["xl"], "shop": "out-of-stock" }],
       "handle": "summer-archivist-painters-scale",
       "kind": "model",
       "name": "Summer Archivist",
@@ -7570,7 +6948,7 @@
         { "id": "first-run", "label": "First Run", "beta": true, "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3000], "releaseDate": "2022-09-30", "runSize": 500, "shop": "out-of-stock", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "beta": true, "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2022-09-30", "runSize": 250, "shop": "out-of-stock", "size": "30" },
         { "id": "encore", "label": "Encore", "beta": true, "format": "physical", "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2022-09-30", "shop": "out-of-stock", "size": "30" },
-        { "id": "painters", "label": "Painters", "beta": true, "format": "physical", "gameplay": false, "handle": "summer-aya-painters-scale", "prices": [6700], "releaseDate": "2025-06-30", "shop": "missing", "shopDescriptionIds": [] }
+        { "id": "painters", "label": "Painters", "beta": true, "format": "physical", "gameplay": false, "handle": "summer-aya-painters-scale", "prices": [6700], "releaseDate": "2025-06-30", "scales": ["xl"], "shop": "missing", "shopDescriptionIds": [] }
       ],
       "gameplay": true,
       "handle": "summer-aya",
@@ -7612,7 +6990,7 @@
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3000], "releaseDate": "2023-07-11", "runSize": 500, "shop": "out-of-stock", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2023-07-11", "runSize": 250, "shop": "out-of-stock", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2023-07-11", "shop": "out-of-stock", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "handle": "summer-lucy-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2023-07-11", "shop": "out-of-stock", "shopDescriptionIds": ["summer-lucy-painters-scale"], "size": "50" }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "summer-lucy-painters-scale", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2023-07-11", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["summer-lucy-painters-scale"], "size": "50" }
       ],
       "handle": "summer-lucy",
       "kind": "model",
@@ -7650,6 +7028,7 @@
           "materials": ["Photoresin"],
           "prices": [6000],
           "releaseDate": "2024-11-29",
+          "scales": ["xl"],
           "shop": "out-of-stock",
           "shopDescriptionIds": ["sunlantern-armor-aya-painters-scale"],
           "size": "50"
@@ -7708,18 +7087,7 @@
         { "id": "first-run", "label": "First Run", "beta": true, "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3200], "releaseDate": "2024-11-29", "runSize": 500, "shop": "out-of-stock" },
         { "id": "deathgrey", "label": "Deathgrey", "beta": true, "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3700], "releaseDate": "2024-11-29", "runSize": 250, "shop": "out-of-stock" },
         { "id": "encore", "label": "Encore", "beta": true, "format": "physical", "materials": ["Photoresin"], "prices": [3200], "releaseDate": "2024-11-29", "shop": "out-of-stock" },
-        {
-          "id": "box",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "people-of-the-sun-priestess-percival",
-          "materials": ["Plastic"],
-          "prices": [1700, 3400],
-          "releaseDate": "2025-11-28",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["people-of-the-sun-priestess-percival"]
-        }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "people-of-the-sun-priestess-percival", "materials": ["Plastic"], "prices": [1700, 3400], "releaseDate": "2025-11-28", "shop": "in-stock", "shopDescriptionIds": ["people-of-the-sun-priestess-percival"] }
       ],
       "gameplay": true,
       "handle": "priestess-percival",
@@ -7841,13 +7209,7 @@
       "size": "30",
       "tags": ["female", "plastic", "generic", "gameplay", "2019", "promo"]
     },
-    "sword-hunter-variant": {
-      "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2018-09-24" }],
-      "kind": "model",
-      "name": "Sword Hunter Variant",
-      "size": "30",
-      "tags": ["female", "generic", "resin", "2018", "variant", "sword-hunter"]
-    },
+    "sword-hunter-variant": { "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2018-09-24" }], "kind": "model", "name": "Sword Hunter Variant", "size": "30", "tags": ["female", "generic", "resin", "2018", "variant", "sword-hunter"] },
     "sylvania": {
       "aliases": ["Sylvania Deathgrey M2 Edition"],
       "announcements": ["2023-10-31", "2024-10-31"],
@@ -7942,7 +7304,7 @@
     "thief-variant": {
       "aliases": ["Painters Scale Thief Variant", "Thief Variant - Painter's Scale"],
       "announcements": ["2025-05-30"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "prices": [6700], "releaseDate": "2025-05-30", "shop": "missing" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "prices": [6700], "releaseDate": "2025-05-30", "scales": ["xl"], "shop": "missing" }],
       "handle": "eod-thief-variant-painter",
       "kind": "model",
       "name": "Thief Variant",
@@ -7967,18 +7329,7 @@
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [5000], "releaseDate": "2018-02-14", "runSize": 500, "shop": "missing", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2018-02-14", "shop": "missing", "size": "30" },
-        {
-          "id": "remaster",
-          "label": "Remaster",
-          "format": "physical",
-          "gameplay": false,
-          "handle": "till-death-do-us-part-2-0",
-          "materials": ["Photoresin"],
-          "prices": [5000],
-          "releaseDate": "2026-02-27",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["till-death-do-us-part-2-0"]
-        }
+        { "id": "remaster", "label": "Remaster", "format": "physical", "gameplay": false, "handle": "till-death-do-us-part-2-0", "materials": ["Photoresin"], "prices": [5000], "releaseDate": "2026-02-27", "shop": "out-of-stock", "shopDescriptionIds": ["till-death-do-us-part-2-0"] }
       ],
       "gameplay": true,
       "gameplayContent": "Prototype",
@@ -8049,7 +7400,7 @@
     "valentine-morgan": {
       "aliases": ["Valentine's Morgan - Painters Scale", "Valentine Morgan - Painter's Scale"],
       "announcements": ["2024-04-02"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2024-04-02", "shop": "out-of-stock" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2024-04-02", "scales": ["xl"], "shop": "out-of-stock" }],
       "handle": "valentines-morgan-painters-scale",
       "kind": "model",
       "name": "Valentine Morgan",
@@ -8073,68 +7424,20 @@
       "announcements": ["2024-02-29", "2024-11-29", "2025-07-29"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-killenium-butcher-vignette", "prices": [900], "releaseDate": "2025-03-03", "shop": "in-stock", "shopDescriptionIds": ["kds-killenium-butcher-vignette"], "simulator": true },
-        {
-          "id": "box",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "vignette-of-death-killennium-butcher",
-          "materials": ["Plastic"],
-          "prices": [5000, 10000],
-          "releaseDate": "2024-02-29",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["vignette-of-death-killennium-butcher"]
-        }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "vignette-of-death-killennium-butcher", "materials": ["Plastic"], "prices": [5000, 10000], "releaseDate": "2024-02-29", "shop": "in-stock", "shopDescriptionIds": ["vignette-of-death-killennium-butcher"] }
       ],
       "gameplay": true,
       "includes": [{ "item": "vignette-of-death-killennium-butcher-survivors", "editionId": "plastic-included", "parentEditionIds": ["box"] }],
       "kind": "vignette",
       "name": "Vignette of Death: Killennium Butcher",
       "size": "100",
-      "tags": [
-        "female",
-        "plastic",
-        "gameplay",
-        "monster",
-        "in-stock",
-        "gear",
-        "male",
-        "core",
-        "survivor",
-        "terrain",
-        "2024",
-        "white-box",
-        "resource",
-        "sim",
-        "ai",
-        "monster-butcher",
-        "node-1-nemesis",
-        "strain",
-        "tier-s",
-        "snow",
-        "weapon-proficiency",
-        "vignette",
-        "hollow",
-        "novel-proficiency",
-        "brave",
-        "forgot",
-        "red"
-      ]
+      "tags": ["female", "plastic", "gameplay", "monster", "in-stock", "gear", "male", "core", "survivor", "terrain", "2024", "white-box", "resource", "sim", "ai", "monster-butcher", "node-1-nemesis", "strain", "tier-s", "snow", "weapon-proficiency", "vignette", "hollow", "novel-proficiency", "brave", "forgot", "red"]
     },
     "vignette-of-death-killennium-butcher-survivors": {
       "aliases": ["Vignette of Death: Killennium Butcher Survivors (x4)"],
       "editions": [
         { "id": "box", "label": "Box", "format": "physical", "materials": ["Plastic"], "prices": [9000], "releaseDate": "2024-02-29" },
-        {
-          "id": "plastic-included",
-          "label": "Plastic",
-          "completedBy": [{ "all": [{ "item": "vignette-of-death-killennium-butcher-survivors", "editionId": "box" }] }],
-          "format": "physical",
-          "gameplay": false,
-          "includedOnly": true,
-          "materials": ["Plastic"],
-          "releaseDate": "2024-02-29"
-        }
+        { "id": "plastic-included", "label": "Plastic", "completedBy": [{ "all": [{ "item": "vignette-of-death-killennium-butcher-survivors", "editionId": "box" }] }], "format": "physical", "gameplay": false, "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2024-02-29" }
       ],
       "gameplay": true,
       "gameplayContent": "Vignette of Death",
@@ -8170,18 +7473,7 @@
       "announcements": ["2019-08-16", "2020-11-27", "2022-12-25", "2023-11-24"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-gigalion-expansion", "prices": [850], "releaseDate": "2023-11-24", "shop": "in-stock", "shopDescriptionIds": ["kds-gigalion-expansion"], "simulator": true },
-        {
-          "id": "box",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "vignette-of-death-white-gigalion",
-          "materials": ["Plastic"],
-          "prices": [4500, 9000],
-          "releaseDate": "2019-08-16",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["vignette-of-death-white-gigalion"]
-        }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "vignette-of-death-white-gigalion", "materials": ["Plastic"], "prices": [4500, 9000], "releaseDate": "2019-08-16", "shop": "in-stock", "shopDescriptionIds": ["vignette-of-death-white-gigalion"] }
       ],
       "gameplay": true,
       "gameplayContent": "Vignette of Death",
@@ -8195,16 +7487,7 @@
       "aliases": ["Vignette of Death: White Gigalion Survivors (x4)"],
       "editions": [
         { "id": "box", "label": "Box", "format": "physical", "materials": ["Plastic"], "prices": [7500], "releaseDate": "2019-08-16" },
-        {
-          "id": "plastic-included",
-          "label": "Plastic",
-          "completedBy": [{ "all": [{ "item": "vignette-of-death-white-gigalion-survivors", "editionId": "box" }] }],
-          "format": "physical",
-          "gameplay": false,
-          "includedOnly": true,
-          "materials": ["Plastic"],
-          "releaseDate": "2019-08-16"
-        }
+        { "id": "plastic-included", "label": "Plastic", "completedBy": [{ "all": [{ "item": "vignette-of-death-white-gigalion-survivors", "editionId": "box" }] }], "format": "physical", "gameplay": false, "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2019-08-16" }
       ],
       "gameplay": true,
       "gameplayContent": "Vignette of Death",
@@ -8256,7 +7539,7 @@
     "waiting-in-the-railyard": {
       "aliases": ["Waiting in the Railyard (Samantha Haulage Cargos)"],
       "announcements": ["2023-11-24", "2023-11-27", "2024-11-29"],
-      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2023-11-24", "shop": "missing" }],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2023-11-24", "scales": ["xl"], "shop": "missing" }],
       "handle": "waiting-in-the-railyard",
       "kind": "model",
       "name": "Waiting in the Railyard",
@@ -8269,18 +7552,7 @@
       "announcements": ["2025-07-22", "2025-09-30", "2026-04-30"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-aeneas", "prices": [500], "releaseDate": "2026-04-30", "shop": "in-stock", "shopDescriptionIds": ["kds-aeneas"], "simulator": true },
-        {
-          "id": "box",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "wanderer-aeneas",
-          "materials": ["Plastic"],
-          "prices": [2500, 5000],
-          "releaseDate": "2025-09-30",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["wanderer-aeneas", "kickstarter-wanderer-aeneas-1", "preorder-wanderer-aeneas"]
-        }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "wanderer-aeneas", "materials": ["Plastic"], "prices": [2500, 5000], "releaseDate": "2025-09-30", "shop": "in-stock", "shopDescriptionIds": ["wanderer-aeneas", "kickstarter-wanderer-aeneas-1", "preorder-wanderer-aeneas"] }
       ],
       "gameplay": true,
       "gameplayContent": "Philosophy, (S)FA, Gear",
@@ -8296,18 +7568,7 @@
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-candy-cola", "prices": [500], "releaseDate": "2026-04-01", "shop": "in-stock", "shopDescriptionIds": ["kds-candy-cola"], "simulator": true },
         { "id": "plastic", "label": "Plastic", "format": "physical", "gameplay": false, "handle": "candy-and-cola", "materials": ["Plastic"], "prices": [4000], "releaseDate": "2015-09-03", "shop": "missing", "size": "30" },
-        {
-          "id": "box",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "wanderer-candy",
-          "materials": ["Plastic"],
-          "prices": [2500, 5000],
-          "releaseDate": "2025-11-26",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["wanderer-candy", "kickstarter-wanderer-candy", "preorder-wanderer-candy"]
-        }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "wanderer-candy", "materials": ["Plastic"], "prices": [2500, 5000], "releaseDate": "2025-11-26", "shop": "in-stock", "shopDescriptionIds": ["wanderer-candy", "kickstarter-wanderer-candy", "preorder-wanderer-candy"] }
       ],
       "gameplay": true,
       "kind": "box",
@@ -8347,18 +7608,7 @@
       "announcements": ["2025-07-22", "2025-09-30", "2026-02-27"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-wanderer-goth", "prices": [500], "releaseDate": "2026-02-27", "shop": "in-stock", "shopDescriptionIds": ["kds-wanderer-goth"], "simulator": true },
-        {
-          "id": "box",
-          "label": "Box",
-          "available": true,
-          "format": "physical",
-          "handle": "wanderer-goth",
-          "materials": ["Plastic"],
-          "prices": [2500, 5000],
-          "releaseDate": "2025-09-30",
-          "shop": "in-stock",
-          "shopDescriptionIds": ["wanderer-goth", "kickstarter-wanderer-goth", "preorder-wanderer-goth"]
-        }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "wanderer-goth", "materials": ["Plastic"], "prices": [2500, 5000], "releaseDate": "2025-09-30", "shop": "in-stock", "shopDescriptionIds": ["wanderer-goth", "kickstarter-wanderer-goth", "preorder-wanderer-goth"] }
       ],
       "gameplay": true,
       "kind": "box",
@@ -8403,19 +7653,7 @@
     },
     "warrior-of-the-sun-male": {
       "editions": [
-        {
-          "id": "first-run",
-          "label": "First Run",
-          "format": "physical",
-          "handle": "warrior-of-the-sun-male",
-          "materials": ["Resin"],
-          "numbered": true,
-          "prices": [3000],
-          "releaseDate": "2013-11-01",
-          "runSize": 450,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["warrior-of-the-sun-male"]
-        },
+        { "id": "first-run", "label": "First Run", "format": "physical", "handle": "warrior-of-the-sun-male", "materials": ["Resin"], "numbered": true, "prices": [3000], "releaseDate": "2013-11-01", "runSize": 450, "shop": "out-of-stock", "shopDescriptionIds": ["warrior-of-the-sun-male"] },
         { "id": "encore", "label": "Encore", "format": "physical", "handle": "warrior-of-the-sun-male", "materials": ["Resin"], "prices": [3000], "releaseDate": "2013-11-01", "shop": "out-of-stock", "shopDescriptionIds": ["warrior-of-the-sun-male"] },
         { "id": "plastic", "label": "Plastic", "expansion": "Campaigns of Death", "format": "physical", "materials": ["Plastic"], "prices": [2500], "releaseWindow": "2027" }
       ],
@@ -8431,7 +7669,7 @@
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [2700], "releaseDate": "2021-12-24", "runSize": 500, "shop": "missing", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2021-12-24", "runSize": 150, "shop": "missing", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [2700], "releaseDate": "2021-12-24", "shop": "missing", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "handle": "wendy-the-frozen-star-painters-scale", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2025-01-31", "shop": "missing", "size": "50" }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "wendy-the-frozen-star-painters-scale", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2025-01-31", "scales": ["xl"], "shop": "missing", "size": "50" }
       ],
       "handle": "wendy-the-frozen-star",
       "kind": "model",
@@ -8518,7 +7756,7 @@
         { "id": "first-run", "label": "First Run", "format": "physical", "gameplay": false, "materials": ["Resin"], "numbered": true, "prices": [2000], "releaseDate": "2009-09-09", "runSize": 100, "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "gameplay": false, "materials": ["Resin"], "prices": [2000], "releaseDate": "2009-09-09", "size": "30" },
         { "id": "resin-included", "label": "Resin", "format": "physical", "gameplay": false, "includedOnly": true, "materials": ["Resin"], "releaseDate": "2009-12-10", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "materials": ["Resin"], "prices": [4000], "releaseDate": "2012-04-06", "size": "54" },
+        { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "materials": ["Resin"], "prices": [4000], "releaseDate": "2012-04-06", "scales": ["xl"], "size": "54" },
         { "id": "box", "label": "Box", "format": "physical", "handle": "white-speaker-1", "materials": ["Plastic"], "prices": [2500], "releaseDate": "2024-08-29", "shop": "out-of-stock", "shopDescriptionIds": ["white-speaker-1"], "size": "30" }
       ],
       "gameplay": true,
@@ -8552,19 +7790,7 @@
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "gameplay": false, "materials": ["Resin"], "numbered": true, "prices": [2500], "releaseDate": "2015-05-19", "runSize": 500, "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "gameplay": false, "materials": ["Resin"], "prices": [2500], "releaseDate": "2015-05-19", "size": "30" },
-        {
-          "id": "box",
-          "label": "Box",
-          "format": "physical",
-          "handle": "white-speaker-sword-hunter-wb",
-          "materials": ["Plastic"],
-          "name": "w/ blindfold",
-          "prices": [3400],
-          "releaseDate": "2019-08-16",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["white-speaker-sword-hunter-wb"],
-          "size": "30"
-        }
+        { "id": "box", "label": "Box", "format": "physical", "handle": "white-speaker-sword-hunter-wb", "materials": ["Plastic"], "name": "w/ blindfold", "prices": [3400], "releaseDate": "2019-08-16", "shop": "out-of-stock", "shopDescriptionIds": ["white-speaker-sword-hunter-wb"], "size": "30" }
       ],
       "gameplay": true,
       "kind": "box",
@@ -8615,24 +7841,12 @@
           "prices": [7500],
           "releaseDate": "2024-04-30",
           "runSize": 500,
+          "scales": ["xl"],
           "shop": "out-of-stock",
           "shopDescriptionIds": ["witch-of-the-east-star-painters-scale"],
           "size": "100"
         },
-        {
-          "id": "bust",
-          "label": "Bust",
-          "format": "physical",
-          "handle": "witch-of-the-east-star-bust",
-          "materials": ["Photoresin"],
-          "numbered": true,
-          "prices": [8500],
-          "releaseDate": "2025-04-30",
-          "runSize": 250,
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["witch-of-the-east-star-bust"],
-          "size": "120"
-        }
+        { "id": "bust", "label": "Bust", "format": "physical", "handle": "witch-of-the-east-star-bust", "materials": ["Photoresin"], "numbered": true, "prices": [8500], "releaseDate": "2025-04-30", "runSize": 250, "shop": "out-of-stock", "shopDescriptionIds": ["witch-of-the-east-star-bust"], "size": "120" }
       ],
       "kind": "model",
       "name": "Witch of the East Star",
@@ -8659,8 +7873,8 @@
     "woe-white-speaker": {
       "announcements": ["2026-06-30"],
       "editions": [
-        { "id": "first-run", "label": "Painters: First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [6700], "releaseDate": "2026-06-30", "runSize": 500, "shop": "out-of-stock" },
-        { "id": "encore", "label": "Painters: Encore", "format": "physical", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2026-06-30", "shop": "out-of-stock" }
+        { "id": "first-run", "label": "Painters: First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [6700], "releaseDate": "2026-06-30", "runSize": 500, "scales": ["xl"], "shop": "out-of-stock" },
+        { "id": "encore", "label": "Painters: Encore", "format": "physical", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2026-06-30", "scales": ["xl"], "shop": "out-of-stock" }
       ],
       "handle": "woe-white-speaker",
       "kind": "model",
@@ -8722,14 +7936,7 @@
       "notes": "Includes reroll tokens, endeavor tokens, the additional priority target tile, and the settlement steps tile.",
       "tags": ["core", "2017", "tokens"]
     },
-    "allison-the-twilight-knight-gameplay": {
-      "editions": [{ "id": "original", "label": "Original", "format": "physical", "includedOnly": true }],
-      "gameplay": true,
-      "kind": "content",
-      "name": "Allison The Twilight Knight Gameplay Content",
-      "notes": "Also included in Legendary Card Pack I.",
-      "tags": ["gameplay"]
-    },
+    "allison-the-twilight-knight-gameplay": { "editions": [{ "id": "original", "label": "Original", "format": "physical", "includedOnly": true }], "gameplay": true, "kind": "content", "name": "Allison The Twilight Knight Gameplay Content", "notes": "Also included in Legendary Card Pack I.", "tags": ["gameplay"] },
     "allison-the-twilight-knight-miniature": {
       "editions": [
         { "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2015-11-27" },
@@ -8810,12 +8017,7 @@
       "name": "Art Card & Dwelling Master Key Set",
       "tags": ["photoresin", "sim", "2022", "master-key"]
     },
-    "art-card-and-illusionist-key": {
-      "editions": [{ "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2023-08-28" }],
-      "kind": "accessory",
-      "name": "Art Card & Illusionist Key",
-      "tags": ["plastic", "2023", "sim", "illusionist-key"]
-    },
+    "art-card-and-illusionist-key": { "editions": [{ "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2023-08-28" }], "kind": "accessory", "name": "Art Card & Illusionist Key", "tags": ["plastic", "2023", "sim", "illusionist-key"] },
     "atnas-the-child-eater": {
       "editions": [{ "id": "plastic", "label": "Plastic", "expansion": "Gambler's Chest", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2023-11-24" }],
       "kind": "model",
@@ -8856,14 +8058,7 @@
       "size": "30",
       "tags": ["female", "plastic", "generic", "2023", "gamblers-chest", "armor"]
     },
-    "beyond-the-wall-gameplay": {
-      "editions": [{ "id": "original", "label": "Original", "format": "physical", "includedOnly": true }],
-      "gameplay": true,
-      "kind": "content",
-      "name": "Beyond the Wall Gameplay Content",
-      "notes": "Also included in Legendary Card Pack I.",
-      "tags": ["gameplay"]
-    },
+    "beyond-the-wall-gameplay": { "editions": [{ "id": "original", "label": "Original", "format": "physical", "includedOnly": true }], "gameplay": true, "kind": "content", "name": "Beyond the Wall Gameplay Content", "notes": "Also included in Legendary Card Pack I.", "tags": ["gameplay"] },
     "beyond-the-wall-miniature": {
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "includedOnly": true, "materials": ["Resin"], "numbered": true, "releaseDate": "2012-06-01", "runSize": 250 },
@@ -9185,14 +8380,7 @@
       "size": "30",
       "tags": ["female", "plastic", "generic", "2023", "gamblers-chest"]
     },
-    "holiday-white-speaker-nico-gameplay": {
-      "editions": [{ "id": "original", "label": "Original", "format": "physical", "includedOnly": true }],
-      "gameplay": true,
-      "kind": "content",
-      "name": "Holiday White Speaker Nico Gameplay Content",
-      "notes": "Also included in Legendary Card Pack I.",
-      "tags": ["gameplay"]
-    },
+    "holiday-white-speaker-nico-gameplay": { "editions": [{ "id": "original", "label": "Original", "format": "physical", "includedOnly": true }], "gameplay": true, "kind": "content", "name": "Holiday White Speaker Nico Gameplay Content", "notes": "Also included in Legendary Card Pack I.", "tags": ["gameplay"] },
     "holiday-white-speaker-nico-miniature": {
       "editions": [
         { "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2015-09-03" },
@@ -9219,13 +8407,7 @@
       "size": "30",
       "tags": ["female", "plastic", "generic", "2023", "gamblers-chest"]
     },
-    "intimacy-couple": {
-      "editions": [{ "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2017-10-13" }],
-      "kind": "model",
-      "name": "Intimacy Couple",
-      "size": "30",
-      "tags": ["female", "plastic", "generic", "core", "2017", "intimacy-couple"]
-    },
+    "intimacy-couple": { "editions": [{ "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2017-10-13" }], "kind": "model", "name": "Intimacy Couple", "size": "30", "tags": ["female", "plastic", "generic", "core", "2017", "intimacy-couple"] },
     "lion-god": {
       "editions": [{ "id": "plastic", "label": "Plastic", "expansion": "Lion God", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2016-02-16" }],
       "kind": "model",
@@ -9432,14 +8614,7 @@
       "size": "30",
       "tags": ["female", "plastic", "generic", "survivor", "pinup", "2020"]
     },
-    "pinups-of-death-series-2-gameplay": {
-      "editions": [{ "id": "original", "label": "Original", "format": "physical", "includedOnly": true }],
-      "gameplay": true,
-      "kind": "content",
-      "name": "Pinups Of Death II Gameplay Content",
-      "notes": "Also included in Legendary Card Pack I.",
-      "tags": ["gameplay"]
-    },
+    "pinups-of-death-series-2-gameplay": { "editions": [{ "id": "original", "label": "Original", "format": "physical", "includedOnly": true }], "gameplay": true, "kind": "content", "name": "Pinups Of Death II Gameplay Content", "notes": "Also included in Legendary Card Pack I.", "tags": ["gameplay"] },
     "popular-guy": {
       "editions": [{ "id": "plastic", "label": "Plastic", "expansion": "Gambler's Chest", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2023-11-24" }],
       "kind": "model",
@@ -9530,13 +8705,7 @@
       "size": "30",
       "tags": ["female", "plastic", "generic", "2023", "gamblers-chest"]
     },
-    "silence-female": {
-      "editions": [{ "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2017-11-24" }],
-      "kind": "model",
-      "name": "Silence Female",
-      "size": "30",
-      "tags": ["female", "plastic", "generic", "2017"]
-    },
+    "silence-female": { "editions": [{ "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2017-11-24" }], "kind": "model", "name": "Silence Female", "size": "30", "tags": ["female", "plastic", "generic", "2017"] },
     "silence-male": { "editions": [{ "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2017-11-24" }], "kind": "model", "name": "Silence Male", "size": "30", "tags": ["plastic", "generic", "male", "2017"] },
     "slenderman-gameplay": {
       "editions": [
@@ -9661,13 +8830,7 @@
       "size": "30",
       "tags": ["plastic", "generic", "male", "2023", "gamblers-chest"]
     },
-    "twilight-cloak": {
-      "editions": [{ "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2019-11-29" }],
-      "kind": "model",
-      "name": "Twilight Cloak",
-      "size": "30",
-      "tags": ["female", "plastic", "generic", "2019"]
-    },
+    "twilight-cloak": { "editions": [{ "id": "plastic", "label": "Plastic", "format": "physical", "includedOnly": true, "materials": ["Plastic"], "releaseDate": "2019-11-29" }], "kind": "model", "name": "Twilight Cloak", "size": "30", "tags": ["female", "plastic", "generic", "2019"] },
     "twilight-knight-alternate": {
       "aliases": ["Twilight Knight, Alternate /w metal sword"],
       "editions": [
@@ -9711,14 +8874,7 @@
       "size": "30",
       "tags": ["female", "plastic", "generic", "2023", "gamblers-chest"]
     },
-    "white-speaker-koshka-gameplay": {
-      "editions": [{ "id": "original", "label": "Original", "format": "physical", "includedOnly": true }],
-      "gameplay": true,
-      "kind": "content",
-      "name": "White Speaker Koshka Gameplay Content",
-      "notes": "Also included in Legendary Card Pack I.",
-      "tags": ["gameplay"]
-    },
+    "white-speaker-koshka-gameplay": { "editions": [{ "id": "original", "label": "Original", "format": "physical", "includedOnly": true }], "gameplay": true, "kind": "content", "name": "White Speaker Koshka Gameplay Content", "notes": "Also included in Legendary Card Pack I.", "tags": ["gameplay"] },
     "white-speaker-koshka-miniature": {
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "includedOnly": true, "materials": ["Resin"], "numbered": true, "releaseDate": "2009-09-09", "runSize": 100, "size": "30" },
@@ -9749,6 +8905,7 @@
       "kind": "accessory",
       "name": "Black Knight Citadel Board - Travel Edition",
       "notes": "A preposterously small rendering of the Black Knight's crumbling citadel.",
+      "scales": ["mini"],
       "shopDescriptionIds": ["black-knight-citadel-board-travel-edition"],
       "size": "mini",
       "tags": ["photoresin", "knight", "2025", "monster-black-knight", "showdown", "board", "kale", "rene", "morg", "marchioness", "scale-mini"]
@@ -9800,17 +8957,7 @@
       "accessoryType": "other",
       "aliases": ["Monster 1.3 Token Sheets"],
       "editions": [
-        {
-          "id": "1-3",
-          "label": "1.3",
-          "completedBy": [{ "all": [{ "item": "original-1-3-token-sheets", "editionId": "1-3" }] }],
-          "format": "physical",
-          "handle": "monster-1-3-token-sheets",
-          "prices": [750, 1500],
-          "releaseDate": "2015-09-15",
-          "shop": "out-of-stock",
-          "shopDescriptionIds": ["monster-1-3-token-sheets"]
-        },
+        { "id": "1-3", "label": "1.3", "completedBy": [{ "all": [{ "item": "original-1-3-token-sheets", "editionId": "1-3" }] }], "format": "physical", "handle": "monster-1-3-token-sheets", "prices": [750, 1500], "releaseDate": "2015-09-15", "shop": "out-of-stock", "shopDescriptionIds": ["monster-1-3-token-sheets"] },
         {
           "id": "1-5",
           "label": "1.5",
@@ -9847,17 +8994,7 @@
       "shop": "missing",
       "tags": ["core", "survivor", "2021", "core-survivor", "lucy", "erza", "allister", "zachary", "tokens"]
     },
-    "founders-stone-momento": {
-      "accessoryType": "other",
-      "announcements": ["2022-11-25"],
-      "handle": "founders-stone-momento",
-      "kind": "accessory",
-      "name": "The Founder's Stone Momento",
-      "price": 0,
-      "releaseDate": "2022-11-25",
-      "shop": "missing",
-      "tags": ["sim", "2022", "founders-stone", "momento"]
-    },
+    "founders-stone-momento": { "accessoryType": "other", "announcements": ["2022-11-25"], "handle": "founders-stone-momento", "kind": "accessory", "name": "The Founder's Stone Momento", "price": 0, "releaseDate": "2022-11-25", "shop": "missing", "tags": ["sim", "2022", "founders-stone", "momento"] },
     "ultimate-showdown-board": {
       "accessoryType": "other",
       "announcements": ["2024-07-26", "2024-08-29", "2024-11-30"],
@@ -10123,56 +9260,52 @@
       "tags": ["seasonal", "2018", "dice", "white", "winter", "blue"],
       "text": ["White", "Ice blue"]
     },
-    "shirt-black-knight": { "accessoryType": "shirt", "aliases": ["Black Knight Shirt (2018)"], "kind": "accessory", "name": "Black Knight Shirt", "price": 2500, "releaseYear": 2018, "tags": ["knight", "shirt", "2018"] },
+    "shirt-black-knight": { "accessoryType": "shirt", "kind": "accessory", "name": "Black Knight Shirt", "price": 2500, "releaseWindow": "2018", "tags": ["knight", "shirt", "2018"] },
     "shirt-bone-eater": {
       "accessoryType": "shirt",
-      "aliases": ["Bone Eater Shirt (2023)", "Bone Eater T Shirt"],
+      "aliases": ["Bone Eater T Shirt"],
       "announcements": ["2023-06-12"],
       "editions": [{ "id": "original", "label": "Shirts", "format": "physical", "prices": [1250, 2500], "releaseDate": "2023-06-12", "shop": "out-of-stock" }],
       "handle": "bone-eater-t-shirt",
       "kind": "accessory",
       "name": "Bone Eater Shirt",
-      "releaseYear": 2023,
       "shopDescriptionIds": ["bone-eater-t-shirt"],
       "tags": ["2023", "shirt", "crest", "bone-eaters"]
     },
-    "shirt-butcher": { "accessoryType": "shirt", "aliases": ["Butcher Shirt (2016)"], "kind": "accessory", "name": "Butcher Shirt", "price": 2500, "releaseYear": 2016, "tags": ["2016", "shirt", "monster-butcher"] },
+    "shirt-butcher": { "accessoryType": "shirt", "kind": "accessory", "name": "Butcher Shirt", "price": 2500, "releaseWindow": "2016", "tags": ["2016", "shirt", "monster-butcher"] },
     "shirt-crimson-croc": {
       "accessoryType": "shirt",
-      "aliases": ["Crimson Croc Shirt (2022)", "Crimson Crocodile T-Shirt"],
+      "aliases": ["Crimson Crocodile T-Shirt"],
       "announcements": ["2022-07-01"],
       "editions": [{ "id": "original", "label": "Shirts", "format": "physical", "prices": [1250, 2500], "releaseDate": "2022-07-01", "shop": "out-of-stock" }],
       "handle": "crimson-croc-t-shirt",
       "kind": "accessory",
       "name": "Crimson Croc Shirt",
-      "releaseYear": 2022,
       "shopDescriptionIds": ["crimson-croc-t-shirt"],
       "tags": ["shirt", "2022", "crest", "monster-crimson-crocodile"]
     },
     "shirt-dragon-king": {
       "accessoryType": "shirt",
-      "aliases": ["Dragon King Shirt (2021)", "Dragon King Crest T Shirt"],
+      "aliases": ["Dragon King Crest T Shirt"],
       "announcements": ["2021-11-26"],
       "handle": "dragon-king-t-shirt",
       "kind": "accessory",
       "name": "Dragon King Shirt",
       "price": 2500,
       "releaseDate": "2021-11-26",
-      "releaseYear": 2021,
       "shop": "out-of-stock",
       "shopDescriptionIds": ["dragon-king-t-shirt"],
       "tags": ["2021", "shirt", "pot-stars"]
     },
     "shirt-dung-beetle-knight": {
       "accessoryType": "shirt",
-      "aliases": ["Dung Beetle Knight Shirt (2019)", "Dung Beetle Knight T-Shirt"],
+      "aliases": ["Dung Beetle Knight T-Shirt"],
       "announcements": ["2019-08-16"],
       "handle": "dung-beetle-knight-t-shirt",
       "kind": "accessory",
       "name": "Dung Beetle Knight Shirt",
       "price": 2500,
       "releaseDate": "2019-08-16",
-      "releaseYear": 2019,
       "shop": "missing",
       "tags": ["knight", "2019", "shirt"]
     },
@@ -10186,31 +9319,18 @@
       "shopDescriptionIds": ["dungeon-deck-t-shirt"],
       "tags": ["in-stock", "2025", "shirt", "crest", "silver-city", "dungeon-deck"]
     },
-    "shirt-flower-knight": { "accessoryType": "shirt", "aliases": ["Flower Knight Shirt (2017)"], "kind": "accessory", "name": "Flower Knight Shirt", "price": 2500, "releaseYear": 2017, "tags": ["knight", "2017", "shirt"] },
-    "shirt-frogdog": { "accessoryType": "shirt", "aliases": ["Frogdog Shirt (2016)"], "kind": "accessory", "name": "Frogdog Shirt", "price": 2500, "releaseYear": 2016, "tags": ["2016", "shirt", "crest", "monster-frogdog"] },
-    "shirt-gambler": {
-      "accessoryType": "shirt",
-      "aliases": ["Gambler Shirt (2023)", "Gambler T-Shirt"],
-      "announcements": ["2023-08-28"],
-      "handle": "gambler-t-shirt",
-      "kind": "accessory",
-      "name": "Gambler Shirt",
-      "price": 2500,
-      "releaseDate": "2023-08-28",
-      "releaseYear": 2023,
-      "shop": "missing",
-      "tags": ["2023", "shirt", "monster-gambler"]
-    },
+    "shirt-flower-knight": { "accessoryType": "shirt", "kind": "accessory", "name": "Flower Knight Shirt", "price": 2500, "releaseWindow": "2017", "tags": ["knight", "2017", "shirt"] },
+    "shirt-frogdog": { "accessoryType": "shirt", "kind": "accessory", "name": "Frogdog Shirt", "price": 2500, "releaseWindow": "2016", "tags": ["2016", "shirt", "crest", "monster-frogdog"] },
+    "shirt-gambler": { "accessoryType": "shirt", "aliases": ["Gambler T-Shirt"], "announcements": ["2023-08-28"], "handle": "gambler-t-shirt", "kind": "accessory", "name": "Gambler Shirt", "price": 2500, "releaseDate": "2023-08-28", "shop": "missing", "tags": ["2023", "shirt", "monster-gambler"] },
     "shirt-godhand": {
       "accessoryType": "shirt",
-      "aliases": ["Godhand Shirt (2023)", "Godhand Tee Shirt"],
+      "aliases": ["Godhand Tee Shirt"],
       "announcements": ["2023-03-31"],
       "handle": "god-hand-t-shirt",
       "kind": "accessory",
       "name": "Godhand Shirt",
       "price": 2500,
       "releaseDate": "2023-03-31",
-      "releaseYear": 2023,
       "shop": "out-of-stock",
       "shopDescriptionIds": ["god-hand-t-shirt"],
       "tags": ["2023", "shirt", "crest", "monster-godhand"]
@@ -10227,17 +9347,16 @@
       "shopDescriptionIds": ["golden-bat-t-shirt"],
       "tags": ["2026", "shirt", "monster-golden-bat"]
     },
-    "shirt-gorm": { "accessoryType": "shirt", "aliases": ["Gorm Shirt (2019)"], "kind": "accessory", "name": "Gorm Shirt", "price": 2500, "releaseYear": 2019, "tags": ["2019", "shirt", "monster-gorm"] },
+    "shirt-gorm": { "accessoryType": "shirt", "kind": "accessory", "name": "Gorm Shirt", "price": 2500, "releaseWindow": "2019", "tags": ["2019", "shirt", "monster-gorm"] },
     "shirt-happy-holidays-atnas": {
       "accessoryType": "shirt",
-      "aliases": ["Happy Holidays - Atnas Shirt (2022)", "Atnas Happy Holidays Tee", "Happy Holidays Atnas Tee Shirt"],
+      "aliases": ["Atnas Happy Holidays Tee", "Happy Holidays Atnas Tee Shirt"],
       "announcements": ["2022-11-25", "2023-12-25"],
       "handle": "happy-holidays-t-shirt",
       "kind": "accessory",
       "name": "Happy Holidays - Atnas Shirt",
       "price": 2500,
       "releaseDate": "2022-11-25",
-      "releaseYear": 2022,
       "shop": "out-of-stock",
       "shopDescriptionIds": ["happy-holidays-t-shirt"],
       "tags": ["shirt", "2022", "deathmas", "monster-atnas"],
@@ -10278,58 +9397,55 @@
     },
     "shirt-kickstarter-1-5-exclusive-gamblers": {
       "accessoryType": "shirt",
-      "aliases": ["Kickstarter 1.5 Exclusive Gambler's Shirt (2024)"],
+      "announcements": ["2024-04-09", "2024-04-30", "2024-05-13", "2024-05-14", "2024-05-23", "2024-05-31"],
       "kind": "accessory",
       "name": "Kickstarter 1.5 Exclusive Gambler's Shirt",
       "price": 2500,
-      "releaseYear": 2024,
+      "releaseWindow": "2024",
       "tags": ["2024", "shirt", "kickstarter", "monster-gambler"]
     },
     "shirt-kickstarter-1-5-exclusive-percival": {
       "accessoryType": "shirt",
-      "aliases": ["Kickstarter 1.5 Exclusive Percival Shirt (2024)"],
+      "announcements": ["2024-04-09", "2024-04-30", "2024-05-13", "2024-05-14", "2024-05-23", "2024-05-31"],
       "kind": "accessory",
       "name": "Kickstarter 1.5 Exclusive Percival Shirt",
       "price": 2500,
-      "releaseYear": 2024,
+      "releaseWindow": "2024",
       "tags": ["2024", "shirt", "percival"]
     },
     "shirt-kickstarter-1-5-exclusive-satan": {
       "accessoryType": "shirt",
-      "aliases": ["Kickstarter 1.5 Exclusive Satan Shirt (2024)"],
+      "announcements": ["2024-04-09", "2024-04-30", "2024-05-13", "2024-05-14", "2024-05-23", "2024-05-31"],
       "kind": "accessory",
       "name": "Kickstarter 1.5 Exclusive Satan Shirt",
       "price": 2500,
-      "releaseYear": 2024,
+      "releaseWindow": "2024",
       "tags": ["2024", "shirt", "crest", "satan", "kickstarter"]
     },
     "shirt-killennium-butcher": {
       "accessoryType": "shirt",
-      "aliases": ["Killennium Butcher Shirt (2024)"],
       "announcements": ["2024-08-29"],
       "handle": "killenium-butcher-t-shirt",
       "kind": "accessory",
       "name": "Killennium Butcher Shirt",
       "price": 3000,
       "releaseDate": "2024-08-29",
-      "releaseYear": 2024,
       "shop": "out-of-stock",
       "shopDescriptionIds": ["killenium-butcher-t-shirt"],
       "tags": ["2024", "shirt", "crest", "monster-killennium-butcher"]
     },
     "shirt-lantern-10": {
       "accessoryType": "shirt",
-      "aliases": ["Lantern 10 Shirt (2020)", "Lantern 10 T-Shirt"],
+      "aliases": ["Lantern 10 T-Shirt"],
       "announcements": ["2020-10-30", "2026-05-29"],
       "editions": [{ "id": "original", "label": "Shirts", "available": true, "format": "physical", "prices": [1600, 3200], "releaseDate": "2020-10-30", "shop": "in-stock" }],
       "handle": "lantern-10-t-shirt",
       "kind": "accessory",
       "name": "Lantern 10 Shirt",
-      "releaseYear": 2020,
       "shopDescriptionIds": ["lantern-10-t-shirt"],
       "tags": ["in-stock", "2020", "shirt", "lantern"]
     },
-    "shirt-oblivion-mosquito": { "accessoryType": "shirt", "aliases": ["Oblivion Mosquito Shirt (2017)"], "kind": "accessory", "name": "Oblivion Mosquito Shirt", "price": 2500, "releaseYear": 2017, "tags": ["2017", "shirt", "monster-oblivion-mosquito"] },
+    "shirt-oblivion-mosquito": { "accessoryType": "shirt", "kind": "accessory", "name": "Oblivion Mosquito Shirt", "price": 2500, "releaseWindow": "2017", "tags": ["2017", "shirt", "monster-oblivion-mosquito"] },
     "shirt-parasite-queen": {
       "accessoryType": "shirt",
       "announcements": ["2025-05-30"],
@@ -10340,42 +9456,28 @@
       "shopDescriptionIds": ["parasite-queen-t-shirt"],
       "tags": ["female", "in-stock", "2025", "shirt", "crest"]
     },
-    "shirt-pariah": {
-      "accessoryType": "shirt",
-      "aliases": ["Pariah Shirt (2020)", "Pariah T-Shirt"],
-      "announcements": ["2020-08-28"],
-      "handle": "pariah-t-shirt",
-      "kind": "accessory",
-      "name": "Pariah Shirt",
-      "price": 2500,
-      "releaseDate": "2020-08-28",
-      "releaseYear": 2020,
-      "shop": "missing",
-      "tags": ["2020", "shirt", "monster-pariah"]
-    },
+    "shirt-pariah": { "accessoryType": "shirt", "aliases": ["Pariah T-Shirt"], "announcements": ["2020-08-28"], "handle": "pariah-t-shirt", "kind": "accessory", "name": "Pariah Shirt", "price": 2500, "releaseDate": "2020-08-28", "shop": "missing", "tags": ["2020", "shirt", "monster-pariah"] },
     "shirt-performing-artists": {
       "accessoryType": "shirt",
-      "aliases": ["Performing Artists Shirt (2022)", "Performing Artists T-Shirt", "Performing Artist T-Shirt"],
+      "aliases": ["Performing Artists T-Shirt", "Performing Artist T-Shirt"],
       "announcements": ["2022-10-01", "2022-11-25"],
       "handle": "performing-artists-t-shirt",
       "kind": "accessory",
       "name": "Performing Artists Shirt",
       "price": 2500,
       "releaseDate": "2022-10-01",
-      "releaseYear": 2022,
       "shop": "missing",
       "tags": ["shirt", "2022", "performing-artists"]
     },
     "shirt-red-witches": {
       "accessoryType": "shirt",
-      "aliases": ["Red Witches Shirt (2022)", "Red Witches Tee Shirt"],
+      "aliases": ["Red Witches Tee Shirt"],
       "announcements": ["2022-04-22"],
       "handle": "red-witches-t-shirt",
       "kind": "accessory",
       "name": "Red Witches Shirt",
       "price": 2500,
       "releaseDate": "2022-04-22",
-      "releaseYear": 2022,
       "shop": "out-of-stock",
       "shopDescriptionIds": ["red-witches-t-shirt"],
       "tags": ["shirt", "2022", "crest", "monster-red-witches"]
@@ -10391,34 +9493,32 @@
       "tags": ["in-stock", "2025", "shirt", "crest", "monster-screaming-nukealope"]
     },
     "shirt-team-death": { "accessoryType": "shirt", "kind": "accessory", "name": "Team Death Shirt", "price": 2500, "tags": ["shirt", "team-death"] },
-    "shirt-they-await-the-king": { "accessoryType": "shirt", "aliases": ["They Await the King Shirt (2016)"], "kind": "accessory", "name": "They Await the King Shirt", "price": 2500, "releaseYear": 2016, "tags": ["2016", "shirt", "king"] },
+    "shirt-they-await-the-king": { "accessoryType": "shirt", "kind": "accessory", "name": "They Await the King Shirt", "price": 2500, "releaseWindow": "2016", "tags": ["2016", "shirt", "king"] },
     "shirt-titan-bee": {
       "accessoryType": "shirt",
-      "aliases": ["Titan Bee Shirt (2020)", "Titan Bee T-Shirt"],
+      "aliases": ["Titan Bee T-Shirt"],
       "announcements": ["2020-07-17", "2021-04-05"],
       "handle": "titan-bee-t-shirt",
       "kind": "accessory",
       "name": "Titan Bee Shirt",
       "price": 2500,
       "releaseDate": "2020-07-17",
-      "releaseYear": 2020,
       "shop": "missing",
       "tags": ["2020", "shirt", "monster-titan-bee"]
     },
     "shirt-verdant-lord": {
       "accessoryType": "shirt",
-      "aliases": ["Verdant Lord Shirt (2019)", "Verdant Lord T-Shirt"],
+      "aliases": ["Verdant Lord T-Shirt"],
       "announcements": ["2020-01-22", "2021-04-05"],
       "handle": "verdant-lord-crest-shirt",
       "kind": "accessory",
       "name": "Verdant Lord Shirt",
       "price": 2500,
       "releaseDate": "2020-01-22",
-      "releaseYear": 2019,
       "shop": "missing",
       "tags": ["2020", "shirt", "verdant-lord"]
     },
-    "shirt-watcher": { "accessoryType": "shirt", "aliases": ["Watcher Shirt (2018)"], "kind": "accessory", "name": "Watcher Shirt", "price": 2500, "releaseYear": 2018, "tags": ["shirt", "2018", "monster-watcher"] }
+    "shirt-watcher": { "accessoryType": "shirt", "kind": "accessory", "name": "Watcher Shirt", "price": 2500, "releaseWindow": "2018", "tags": ["shirt", "2018", "monster-watcher"] }
   },
   "bundles": {
     "adversaries-and-allies-bundle": {
@@ -10513,7 +9613,7 @@
       "tags": ["gameplay", "survivor", "2026", "bundle"]
     },
     "expansion-of-death-vol-1-6": {
-      "aliases": ["Expansions of Death Vol. 1", "expansions of death 1 6", "Expansion of Death Vol 1.6", "KDS - Digital Expansion of Death Vol. 1", "Expansions of Death Bundle (2026)"],
+      "aliases": ["Expansions of Death Vol. 1", "expansions of death 1 6", "Expansion of Death Vol 1.6", "KDS - Digital Expansion of Death Vol. 1"],
       "announcements": ["2022-12-25", "2023-11-24", "2024-11-29"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-wave-2-bundle", "prices": [10550], "releaseDate": "2023-11-24", "shop": "in-stock", "shopDescriptionIds": ["kds-wave-2-bundle"], "simulator": true },
@@ -12036,7 +11136,7 @@
     },
     "expansion-revampedgame-rosine-expansion-alpha-v0-2-20-12-2022": {
       "description": "KDM x Berserk fan expansion, alpha 0.2.",
-      "editions": [{ "id": "3d-files", "label": "3D Files", "available": true, "format": "digital", "prices": [0] }],
+      "editions": [{ "id": "3d-files", "label": "3D Files", "available": true, "format": "digital", "prices": [0], "releaseDate": "2022-12-20" }],
       "gameplay": true,
       "kind": "expansion",
       "name": "Rosine Expansion (Alpha v0.2_20.12.2022)",

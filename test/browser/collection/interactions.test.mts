@@ -107,7 +107,7 @@ await runBrowser(
       "Reduced motion removes progress animation duration",
     );
     await send("Emulation.setEmulatedMedia", { features: [] });
-    await activate("View Kingdom Death: Monster, 1.6, includes gameplay");
+    await activate("View Kingdom Death: Monster, 1.6, includes gameplay, Model scales: Tiny and Small");
     const includedCount = reviewIndex(data as Catalog).includedEditions("core", "1-6", false).length;
     const contentsSummary = "document.querySelector('.edition-detail:not(.inactive) .contents > summary .detail')";
     const butcherWishVisible = `getComputedStyle(document.querySelector('.edition-detail:not(.inactive) .wish[aria-label="Wishlist Butcher, Plastic"]')).visibility === 'visible'`;
