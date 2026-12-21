@@ -26,7 +26,11 @@ export function trackViewportMotion(update: (x: number, y: number) => void) {
   function ondeviceorientation(event: DeviceOrientationEvent) {
     if (event.beta === null && event.gamma === null) return;
     window.removeEventListener("pointermove", onpointermove);
-    move(clamp(-1, (event.gamma ?? 0) / 35, 1), clamp(-1, (event.beta ?? 45) / 45 - 1, 1));
+    const beta = event.beta ?? 45;
+    const radians = Math.PI / 180;
+    // Gamma can flip sign near upright. Project gravity onto the screen's horizontal axis.
+    const sideways = Math.cos(beta * radians) * Math.sin((event.gamma ?? 0) * radians);
+    move(clamp(-1, sideways / Math.sin(35 * radians), 1), clamp(-1, beta / 45 - 1, 1));
   }
 
   window.addEventListener("pointermove", onpointermove, { passive: true });

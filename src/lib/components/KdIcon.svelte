@@ -20,13 +20,36 @@
   role={label ? "img" : undefined}
   aria-label={label}
   aria-hidden={label ? undefined : "true"}
+  data-glyph={KD_ICONS[glyph]}
   data-text={text || deckCode || undefined}
   data-num={num ?? undefined}
 >
-  {KD_ICONS[glyph]}
+  <span>{KD_ICONS[glyph]}</span>
 </span>
 
 <style>
+  @media (resolution < 2dppx) {
+    .kd-icon {
+      position: relative;
+    }
+
+    /* Keep the original glyph's advance and baseline while painting at twice the size. */
+    .kd-icon > span {
+      visibility: hidden;
+    }
+
+    .kd-icon::before {
+      position: absolute;
+      inline-size: 200%;
+      inset: 0;
+      transform: scale(0.5);
+      transform-origin: top left;
+      content: attr(data-glyph);
+      font-size: 2em;
+      will-change: transform;
+    }
+  }
+
   :global {
     @font-face {
       font-style: normal;
