@@ -112,7 +112,7 @@
     controls.shuffleRequest = undefined;
   }
 
-  let deckKey: { key: string; track: Track; timer?: Timeout } | undefined;
+  let deckKey: { code: string; track: Track; timer?: Timeout } | undefined;
 
   function canUseDeckKey(track: Track, event?: KeyboardEvent) {
     return controls.available && !press && controls.canUseShortcut(event) && (!game.pending || game.selected === track);
@@ -127,7 +127,8 @@
   }
 
   function onkeyup(event: KeyboardEvent) {
-    if (event.key !== deckKey?.key) return;
+    // Shift can change the reported character between press and release.
+    if ((event.code || event.key) !== deckKey?.code) return;
     const { track, timer } = deckKey;
     releaseDeckKey();
     if (!timer || !canUseDeckKey(track)) return;
@@ -153,15 +154,15 @@
     const track = tracks[Number(event.key) - 1];
     if (!track || !canUseDeckKey(track, event)) return;
     event.preventDefault();
-    const key = event.key;
+    const code = event.code || event.key;
     if (game.landing && buttons[track]) ripples[track]?.show(buttons[track]);
     const timer = setTimeout(() => {
-      if (deckKey?.key !== key) return;
+      if (deckKey?.code !== code) return;
       deckKey.timer = undefined;
       ripples[track]?.complete();
       if (canUseDeckKey(track) && game.refill(track)) controls.shuffleRequest = track;
     }, DURATION_HOLD);
-    deckKey = { key, track, timer };
+    deckKey = { code, track, timer };
   }
 </script>
 

@@ -28,11 +28,12 @@ export class TrackControls {
     return !this.blocked() && !(target instanceof Element && target.closest("input, textarea, select, [contenteditable]"));
   }
 
+  cardButton?: HTMLButtonElement;
   flipDirection: "left" | "right" | undefined;
 
   flip(direction?: "left" | "right") {
     const game = this.game;
-    if (!game.card || !this.available) return;
+    if (!game.card || !this.available || !this.cardButton || this.cardButton.disabled || this.cardButton.closest("[inert]")) return;
     this.flipDirection = direction;
     if (game.face !== "front") game.setFace("front");
     else game.setFace(game.card.reverse ? "reverse" : "back");

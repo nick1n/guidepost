@@ -8,7 +8,11 @@
   import Modal from "#lib/components/ui/Modal.svelte";
   import { getDigit, selectDigit } from "../picker.ts";
 
-  let { card, onselect }: { card: number; onselect: (card: number) => void } = $props();
+  interface Props {
+    card: number;
+    onselect: (card: number) => void;
+  }
+  let { card, onselect }: Props = $props();
   const id = $props.id();
   let dialog = $state<HTMLDialogElement>();
   let modal: Modal;
@@ -51,13 +55,12 @@
     if (/^[0-9]$/.test(event.key)) {
       event.preventDefault();
       if (event.repeat) return;
-      chooseDigit(numberPlace, Number(event.key));
+      onselect(selectDigit(card, numberPlace, Number(event.key)));
       numberPlace = numberPlace === 10 ? 1 : 10;
       focusDigit(numberPlace, getDigit(card, numberPlace));
       return;
     }
-    const button = (event.target as Element).closest<HTMLButtonElement>("button[data-digit]");
-    const place = button ? Number(button.closest<HTMLElement>("[data-place]")?.dataset.place) : activePlace;
+    const place = activePlace;
     const index = digits.indexOf(getDigit(card, place));
     let digit: number;
     switch (event.key) {
@@ -213,11 +216,9 @@
       color: var(--contrast);
     }
     &[aria-pressed="true"] {
+      border-color: var(--accent);
       outline: var(--border-width) solid var(--accent);
       outline-offset: 0.125rem;
-    }
-    &[aria-pressed="true"] {
-      border-color: var(--accent);
       box-shadow: 0 0 1rem color-mix(var(--accent) 40%, transparent);
     }
     & > span {

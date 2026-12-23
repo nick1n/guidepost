@@ -1,6 +1,5 @@
 <script module lang="ts">
-  import { asset } from "$app/paths";
-  import type { AssetPath } from "$app/types";
+  import { cardAsset } from "#lib/kdm/hunt-cards/card-asset.ts";
   import { deal, discard } from "#lib/kdm/hunt-cards/card-slide.ts";
   import { prefersReducedMotion } from "svelte/motion";
   import { huntDefaults } from "#lib/kdm/hunt-cards/preference-store.ts";
@@ -8,11 +7,6 @@
 
   const selectionDelay = 250;
   const defaultImages = huntImages(1, huntDefaults);
-
-  // Card paths are constructed from the local deck definitions and verified against static assets in tests.
-  function cardAsset(path: string) {
-    return asset(path as AssetPath);
-  }
 </script>
 
 <script lang="ts">
@@ -321,7 +315,7 @@
           class="card hunt-card"
           type="button"
           aria-label={`Flip hunt event ${presented.event}, showing ${face}`}
-          aria-keyshortcuts="ArrowLeft ArrowRight"
+          aria-keyshortcuts="F ArrowLeft ArrowRight"
           title="Flip card (Left/Right arrows)"
           aria-disabled={flipping || undefined}
           style:--rotation={`${rotation}deg`}
@@ -357,6 +351,7 @@
       aria-disabled={flipping || undefined}
       aria-label={`Select hunt event, current event ${card}`}
       title="Select event (/, Up/Down arrows)"
+      aria-keyshortcuts="/ ArrowUp ArrowDown"
       label={`Event ${card}`}
       action="Select event"
     >

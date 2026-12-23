@@ -229,6 +229,7 @@ await runBrowser(
       "Enter opens the first visible search result",
     );
     const back = `document.querySelector('dialog[open] footer button[aria-keyshortcuts="B"]')`;
+    assert(await evaluate(`document.activeElement === ${back}`), "Editing a match moves focus to Back");
     const hint = `getComputedStyle(${back}.querySelector('.letter')).textDecorationLine`;
     for (const [modifier, modifiers, code] of [
       ["Control", 2, 17],
@@ -242,6 +243,7 @@ await runBrowser(
     }
     await key("b", "KeyB", 66);
     await waitFor(`${search}?.value === "lantern" && ${search}.checkVisibility()`);
+    assert(await evaluate(`document.activeElement === ${search}`), "Back restores focus to search");
     await activate("Clear search text");
     await waitFor(`${search}.value === "" && document.activeElement === ${search}`);
     assert(
@@ -298,6 +300,10 @@ await runBrowser(
     await evaluate(`${lastDraw}.click()`);
     await waitFor("document.querySelector('dialog[open] h2')?.textContent.trim() === 'Edit card'");
     assert((await evaluate("location.hash")) === drawHash, "Inspecting the recent draw in the card index preserves the draw");
+    await key("b", "KeyB", 66);
+    await waitFor(`document.activeElement === ${lastDraw}`);
+    await key("Enter");
+    await waitFor(`document.activeElement === ${back}`);
     await key("Escape");
     await waitFor("!document.querySelector('dialog[open]')");
     await settle("dialog:has(.events)");

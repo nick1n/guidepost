@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { asset } from "$app/paths";
-  import type { AssetPath } from "$app/types";
+  import { cardAsset } from "#lib/kdm/hunt-cards/card-asset.ts";
   import type { HuntFace } from "#lib/kdm/hunt-cards/images.ts";
   import { deal } from "#lib/kdm/hunt-cards/card-slide.ts";
   import Button from "#lib/components/ui/Button.svelte";
@@ -16,7 +15,9 @@
   }
 
   let { card, face, faceDown, controls }: Props = $props();
-  let attempt = $state(0);
+  let frontAttempt = $state(0);
+  let hiddenAttempt = $state(0);
+  let restoreFocus = false;
   let frontStatus = $state<"loading" | "loaded" | "failed">("loading");
   let hiddenStatus = $state<"loading" | "loaded" | "failed">("loading");
   const hiddenPath = $derived(faceDown ? tracksBack : (card.reverse ?? tracksBack));
@@ -37,48 +38,60 @@
     node.style.setProperty("--rotation", `${rotation}deg`);
   }
 
-  function retry() {
-    frontStatus = "loading";
-    hiddenStatus = "loading";
+  function retry(event: MouseEvent) {
+    restoreFocus = document.activeElement === event.currentTarget;
+    if (frontStatus === "failed") {
+      frontStatus = "loading";
+      frontAttempt++;
+    }
+    if (hiddenStatus === "failed") {
+      hiddenStatus = "loading";
+      hiddenAttempt++;
+    }
     arrived = false;
-    attempt++;
   }
 
-  function cardAsset(path: string) {
-    return asset(path as AssetPath);
+  function focusAfterRetry(node: HTMLButtonElement) {
+    if (loading || !arrived || !restoreFocus) return;
+    restoreFocus = false;
+    if (document.activeElement === document.body && document.hasFocus()) node.focus({ preventScroll: true });
   }
 </script>
 
-{#key attempt}
-  <div hidden>
+<div hidden>
+  {#key hiddenAttempt}
     <img src={cardAsset(hiddenPath)} alt="" onload={() => (hiddenStatus = "loaded")} onerror={() => (hiddenStatus = "failed")} />
+  {/key}
+  {#key frontAttempt}
     <img src={cardAsset(card.image)} alt="" onload={() => (frontStatus = "loaded")} onerror={() => (frontStatus = "failed")} />
+  {/key}
+</div>
+{#if hiddenStatus === "loaded" && !failed}
+  <div class="presentation" in:deal onintroend={() => (arrived = true)}>
+    <button
+      class={["card hunt-card", showingFront && "front-facing"]}
+      type="button"
+      aria-label={faceDown ? "Face-down card. Flip card" : `${title}, ${showingFront ? "front" : "back"}. Flip card`}
+      aria-keyshortcuts="ArrowLeft ArrowRight"
+      disabled={loading || !arrived}
+      bind:this={controls.cardButton}
+      {@attach focusAfterRetry}
+      onclick={() => controls.flip()}
+      {@attach rotateCard}
+    >
+      <img src={cardAsset(hiddenPath)} alt="" />
+      <img class="front" src={cardAsset(card.image)} alt={showingFront ? title : ""} />
+    </button>
   </div>
-  {#if hiddenStatus === "loaded" && !failed}
-    <div class="presentation" in:deal onintroend={() => (arrived = true)}>
-      <button
-        class={["card hunt-card", showingFront && "front-facing"]}
-        type="button"
-        aria-label={faceDown ? "Face-down card. Flip card" : `${title}, ${showingFront ? "front" : "back"}. Flip card`}
-        aria-keyshortcuts="ArrowLeft ArrowRight"
-        disabled={loading || !arrived}
-        onclick={() => controls.flip()}
-        {@attach rotateCard}
-      >
-        <img src={cardAsset(hiddenPath)} alt="" />
-        <img class="front" src={cardAsset(card.image)} alt={showingFront ? title : ""} />
-      </button>
-    </div>
-  {/if}
-  {#if failed}
-    <div class="status" role="alert">
-      <p>This hunt card could not be loaded.</p>
-      <Button onclick={retry}>Retry images</Button>
-    </div>
-  {:else if loading}
-    <p class="visually-hidden" role="status">Loading card…</p>
-  {/if}
-{/key}
+{/if}
+{#if failed}
+  <div class="status" role="alert">
+    <p>This hunt card could not be loaded.</p>
+    <Button onclick={retry}>Retry images</Button>
+  </div>
+{:else if loading}
+  <p class="visually-hidden" role="status">Loading card…</p>
+{/if}
 
 <style>
   .presentation {

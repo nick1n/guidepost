@@ -269,6 +269,7 @@
       <HuntSelection
         aria-label={selected ? `Select deck, ${decks[selected].name}, ${game.counts[selected]} remaining` : "Select deck"}
         title="Select deck (Up/Down arrows)"
+        aria-keyshortcuts="ArrowUp ArrowDown"
         label={selected ? decks[selected].name : "Tracks of Death"}
         action="Select deck"
         onclick={goHome}

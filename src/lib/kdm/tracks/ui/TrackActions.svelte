@@ -1,6 +1,6 @@
 <script lang="ts">
   import { asset } from "$app/paths";
-  import { getAbortSignal } from "svelte";
+  import { getAbortSignal, tick } from "svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import ModalAction from "#lib/components/ui/ModalAction.svelte";
@@ -19,7 +19,7 @@
   let first = $state("Bone");
   let second = $state("");
   let destination = $state<Track>("path");
-  let indexEdit = $state<{ card: Card; track: Track | null }>();
+  let indexEdit = $state.raw<{ track: Track | null; trigger: HTMLElement }>();
   const decks = $derived(game.state);
   const invalid = $derived(game.ready && game.tracks && game.reference && game.matches.length !== 1);
   const panel = $derived(game.panel ?? (invalid ? "Select event" : undefined));
@@ -58,13 +58,16 @@
     game.panel = undefined;
     if (invalid) game.returnToDeck();
   }
-  function edit(card: Card, track: Track | null) {
-    indexEdit = { card, track };
+  function edit(card: Card, track: Track | null, trigger: HTMLElement) {
+    indexEdit = { track, trigger };
     game.actions(card.id);
   }
-  function back() {
+  async function back() {
+    const trigger = indexEdit?.trigger;
     game.panel = "Card index";
     indexEdit = undefined;
+    await tick();
+    trigger?.focus();
   }
   function run(action: () => void) {
     close();
@@ -232,7 +235,7 @@
             <span class="control-icon i-material-symbols:download" aria-hidden="true"></span>
           </ModalAction>
         {/if}
-        {#if editingIndex}<ModalAction label="Back" onclick={back} />
+        {#if editingIndex}<ModalAction label="Back" onclick={back} {@attach (button: HTMLButtonElement) => button.focus()} />
         {:else}<Button aria-keyshortcuts="Escape" onclick={dismiss}>Close</Button>{/if}
         {#if panel === "Reshuffle" && canRefill}
           <ModalAction label="Shuffle used cards" variant="primary" onclick={() => run(() => game.refill())} />

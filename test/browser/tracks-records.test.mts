@@ -4,6 +4,12 @@ await runBrowser(
   { name: "tracks-records", diagnostics: "JSON.stringify({url:location.href,text:document.body.innerText})" },
   async ({ base, send, waitFor, activate, activateMenuButton, evaluate, assert, settle, saveScreenshot, viewport, key }) => {
     const primary = "document.querySelector('[data-tracks-primary]:enabled')";
+    const reveal = async () => {
+      // Undo can leave another face-down card sliding out while the next one is dealt.
+      const button = `document.querySelector('.drawn:not([inert]) button[aria-label="Face-down card. Flip card"]:enabled')`;
+      await waitFor(button);
+      await evaluate(button + ".click()");
+    };
     const action = async (text: string) => {
       const button = `[...document.querySelectorAll("dialog[open] button:enabled")].find(b=>b.textContent.trim()===${JSON.stringify(text)})`;
       await waitFor(button);
@@ -24,7 +30,7 @@ await runBrowser(
     for (const code of ["78A", "76A", "69A"]) {
       await activate("Draw from The Unknown Way");
       await waitFor(`location.hash==='#/${code}'`);
-      await activate("Face-down card. Flip card");
+      await reveal();
       await settle(".stage");
       if (code !== "69A") {
         await waitFor(`${primary}?.textContent.includes('Resolve')`);
@@ -37,7 +43,7 @@ await runBrowser(
         if (code === "76A") {
           await action("Add 000 Dream Spectre to The Unknown Way");
           await activate("Draw from The Unknown Way");
-          await activate("Face-down card. Flip card");
+          await reveal();
           await waitFor(`location.hash==='#/000' && ${primary}?.textContent.includes('Resolve')`);
           await evaluate(primary + ".click()");
           await waitFor("document.querySelector('dialog[open]')?.innerText.includes('Place in')");
@@ -112,7 +118,7 @@ await runBrowser(
     await waitFor("!document.querySelector('dialog[open]')");
     await evaluate("document.querySelector('button.deck[data-track=path]').click()");
     await activate("Draw from The Beaten Path");
-    await activate("Face-down card. Flip card");
+    await reveal();
     await waitFor("location.hash==='#/86A'");
     await waitFor(`${primary}?.textContent.includes('Resolve')`);
     await evaluate(primary + ".click()");
@@ -158,7 +164,7 @@ await runBrowser(
     await activate("Undo");
     await waitFor(`location.hash==='#/86A' && ${primary}?.textContent.includes('Draw')`);
     await activate("Draw from The Beaten Path");
-    await activate("Face-down card. Flip card");
+    await reveal();
     await waitFor(`location.hash==='#/86B' && ${primary}?.textContent.includes('Resolve')`);
     await evaluate("window.beforeReload = true");
     await send("Page.reload");

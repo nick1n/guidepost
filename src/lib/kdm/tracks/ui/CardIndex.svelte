@@ -1,4 +1,16 @@
 <script module lang="ts">
+  import { byId, cards, isSecret, type Card, type Track } from "../cards.ts";
+
+  const hasNumber = (card: Card) => card.code !== card.title;
+  const numeric = new Intl.Collator(undefined, { numeric: true });
+  const catalog = cards
+    .toSorted((a, b) => {
+      if (hasNumber(a) !== hasNumber(b)) return hasNumber(a) ? -1 : 1;
+      if (!hasNumber(a)) return a.title.localeCompare(b.title);
+      return Number(isSecret(a)) - Number(isSecret(b)) || numeric.compare(a.id, b.id);
+    })
+    .map((card) => ({ card, text: `${card.id} ${card.title} ${card.family}`.toLowerCase() }));
+
   const sections = [
     { value: "cards", label: "Card index" },
     { value: "recent", label: "Hunt log" },
@@ -16,13 +28,12 @@
   import SearchInput from "#lib/components/ui/SearchInput.svelte";
   import SegmentedControl from "#lib/components/ui/SegmentedControl.svelte";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
-  import { byId, cards, isSecret, type Card, type Track } from "../cards.ts";
   import { cardStatus } from "../decks.ts";
   import type { TracksGame } from "../game.svelte.ts";
 
   interface Props {
     game: TracksGame;
-    edit: (card: Card, track: Track | null) => void;
+    edit: (card: Card, track: Track | null, trigger: HTMLElement) => void;
     section: IndexSection;
     onselect: (section: IndexSection) => void;
   }
@@ -35,16 +46,6 @@
   let filter = $state<(typeof filters)[number]["value"]>("All");
   const decks = $derived(game.state);
   const term = $derived(search.trim().toLowerCase());
-  const hasNumber = (card: Card) => card.code !== card.title;
-  const results = $derived(
-    cards
-      .filter((card) => (card.id + " " + card.title + " " + card.family).toLowerCase().includes(term))
-      .sort((a, b) => {
-        if (hasNumber(a) !== hasNumber(b)) return hasNumber(a) ? -1 : 1;
-        if (!hasNumber(a)) return a.title.localeCompare(b.title);
-        return Number(isSecret(a)) - Number(isSecret(b)) || a.id.localeCompare(b.id, undefined, { numeric: true });
-      }),
-  );
 
   const index = $derived(sections.findIndex((option) => option.value === section));
   let viewport: HTMLDivElement;
@@ -104,14 +105,15 @@
     return { card, track, status, key: frame ?? card.id };
   }
 
-  const matches = $derived(results.map((card) => entry(card)).filter((row) => filter === "All" || row.status === filter));
+  const rowsByCard = $derived(catalog.map(({ card, text }) => ({ ...entry(card), text })));
+  const matches = $derived(rowsByCard.filter((row) => (filter === "All" || row.status === filter) && row.text.includes(term)));
 
   function onkeydown(event: KeyboardEvent) {
     if (event.key !== "Enter" || event.isComposing || event.repeat || event.defaultPrevented) return;
     const first = matches[0];
-    if (!first) return;
+    if (!first || !searchInput) return;
     event.preventDefault();
-    edit(first.card, first.track ?? null);
+    edit(first.card, first.track ?? null, searchInput);
   }
 
   const recent = $derived(
@@ -192,7 +194,7 @@
             <ul class="cards" aria-label={value === "cards" ? "Matching cards" : "Recent draws"}>
               {#each rows as { card, track, status, key } (key)}
                 <li class="entry">
-                  <button type="button" class="card full-width" onclick={() => edit(card, track ?? null)}>
+                  <button type="button" class="card full-width" onclick={(event) => edit(card, track ?? null, event.currentTarget)}>
                     <CardSummary {card} {track} {status} index />
                   </button>
                 </li>

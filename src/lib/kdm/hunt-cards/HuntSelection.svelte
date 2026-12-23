@@ -1,19 +1,15 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
-  let {
-    children,
-    label,
-    action,
-    ...attributes
-  }: HTMLButtonAttributes & {
+  interface Props extends HTMLButtonAttributes {
     children: Snippet;
     label: string;
     action: string;
-  } = $props();
+  }
+  let { children, label, action, ...attributes }: Props = $props();
 </script>
 
-<button class="selection" type="button" aria-keyshortcuts="/ ArrowUp ArrowDown" {...attributes}>
+<button class="selection" type="button" {...attributes}>
   {@render children()}
   <span class="selection-label">{label}<span>{action}</span></span>
 </button>
@@ -30,7 +26,12 @@
     gap: 0.75rem;
     border-radius: var(--radius-control);
     text-align: start;
-    &:is(:hover, :focus-visible) {
+    &:focus-visible {
+      background: var(--card);
+    }
+  }
+  @media (hover: hover) {
+    .selection:enabled:not([aria-disabled="true"]):hover {
       background: var(--card);
     }
   }

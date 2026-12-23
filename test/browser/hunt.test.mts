@@ -171,6 +171,13 @@ await runBrowser(
       await openPicker();
       const fullWidth = await evaluate(`${picker}.offsetWidth === document.documentElement.clientWidth`);
       assert(fullWidth === (width === 390), `The picker fills only narrow viewports at ${width}px`);
+      await key("3", "Digit3", 51);
+      assert(await evaluate("document.activeElement.getAttribute('aria-label') === 'ones 1'"), "Typing tens moves focus to ones");
+      await key("7", "Digit7", 55);
+      assert(
+        await evaluate("location.hash === '#/37/fen' && document.activeElement.getAttribute('aria-label') === 'tens 3'"),
+        "Typing ones completes the event and returns focus to tens",
+      );
       await activate("tens 0");
       await activate("ones 0");
       await evaluate(`${picker}.querySelector('.close').click()`);
@@ -452,5 +459,19 @@ await runBrowser(
     await evaluate("location.hash='#/01'");
     assert((await sampleSlide(".drawn[inert]")) === discard, "Tracks discards match the standard hunt slide");
     assert((await sampleSlide(".drawn:not([inert]) .presentation")) === deal, "Tracks deals match the standard hunt slide");
+    await send("Network.setBlockedURLs", { urls: ["*/kdm/tracks/10.png"] });
+    await evaluate("location.hash='#/10'");
+    const retry = "document.querySelector('.drawn:not([inert]) .status button')";
+    await waitFor(retry);
+    await settle(".stage");
+    await evaluate("window.loadedBack = document.querySelector('.drawn [hidden] img')");
+    await key("ArrowLeft", "ArrowLeft", 37);
+    await send("Network.setBlockedURLs", { urls: [] });
+    await evaluate(`${retry}.focus()`);
+    await key("Enter", "Enter", 13);
+    await waitFor("document.querySelector('.drawn button.card:enabled')");
+    assert(await evaluate(`document.activeElement === ${card}`), "Tracks restores focus after keyboard retry");
+    assert(await evaluate("window.loadedBack.isConnected"), "Tracks retries only the failed artwork");
+    assert(await evaluate(`${card}.classList.contains('front-facing')`), "Flip shortcuts cannot turn an unavailable Tracks card");
   },
 );
