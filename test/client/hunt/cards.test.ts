@@ -1,7 +1,8 @@
 import { closeSync, existsSync, openSync, readSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-import { huntImages, selectDigit } from "#lib/kdm/hunt/cards.ts";
+import { huntImages } from "#lib/kdm/hunt/images.ts";
+import { selectDigit } from "#lib/kdm/hunt/standard/picker.ts";
 import { huntExpansionIds, huntExpansions } from "#lib/kdm/hunt/expansions.ts";
 import { huntDefaults, type HuntOption } from "#lib/kdm/hunt/preference-store.ts";
 import { cards, tracksBack } from "#lib/kdm/hunt/tracks/cards.ts";

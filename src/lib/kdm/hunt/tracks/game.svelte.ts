@@ -412,13 +412,11 @@ export class TracksGame {
       survivor: s.survivor,
       resources: s.resources,
       promos: cards.filter((card) => card.role === "promo" && included(card, s.config)).map((card) => `${card.title} (${card.track})`),
-      pack4: s.config.pack4,
-      pack5: !!s.config.pack5,
     };
     this.run(
       Effect.tryPromise({
         try: async () => {
-          const { exportSheets } = await import("./export.ts");
+          const { exportSheets } = await import("./export/export.ts");
           await exportSheets(data);
         },
         catch: (cause) => new TracksError({ message: "Could not export the tracker sheets.", cause }),

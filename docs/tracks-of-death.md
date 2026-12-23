@@ -86,6 +86,14 @@ Use a versioned settlement save in the [shared database](../src/lib/app/database
 
 Generate a printable two-page PDF locally from one saved snapshot using the two standalone Hunt Event Tracker sheets. No import.
 
+The blank sheets and PDF checkmarks use the same [print layout](../src/lib/kdm/hunt/tracks/export/sheet-layout.ts). After changing the pack inventory, printed labels or layout, regenerate both PNGs from the original sheets in `local-data/Tracks of Death` and verify the export against them. Run from the project root with Chrome installed.
+
+```sh
+node scripts/generate-tracks-sheets.mts
+pnpm images:optimize static/kdm/tracks-sheets/page-1.png static/kdm/tracks-sheets/page-2.png
+pnpm test:browser tracks-export.test.mts --url http://localhost:5173
+```
+
 - Fill the settlement name, events 01–50 on page 1, and pack checklist and events 51–100 on page 2.
 - Mark active versions in both draw and used piles. Exclude displaced and archived versions. Distinguish the three Lost cards, the doors and the selected Gregalope.
 - Fill discoveries, destination tracks and recorded values. Include Pack 4 and Pack 5 selections, 86A resources and enabled promos. Where the original sheets lack boxes, use compact labeled notes on the same page.

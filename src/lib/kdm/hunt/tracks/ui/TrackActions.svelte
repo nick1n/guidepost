@@ -6,10 +6,10 @@
   import Select from "#lib/components/ui/Select.svelte";
   import CardIndex, { type IndexSection } from "./CardIndex.svelte";
   import CardSummary from "./CardSummary.svelte";
-  import { destiny, records, outcomes } from "./outcomes.ts";
-  import { active, canRestore, cardStatus } from "./decks.ts";
-  import { byId, names, tracks, type Card, type Track } from "./cards.ts";
-  import type { TracksGame } from "./game.svelte.ts";
+  import { destiny, records, outcomes } from "../outcomes.ts";
+  import { active, canRestore, cardStatus } from "../decks.ts";
+  import { byId, names, tracks, type Card, type Track } from "../cards.ts";
+  import type { TracksGame } from "../game.svelte.ts";
   let { game }: { game: TracksGame } = $props();
   let modal: Modal;
   let dialog = $state<HTMLDialogElement>();

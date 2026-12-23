@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cardPackLabel, isSecret, names, type Card, type Track } from "./cards.ts";
+  import { cardPackLabel, isSecret, names, type Card, type Track } from "../cards.ts";
 
   interface Props {
     card: Card;

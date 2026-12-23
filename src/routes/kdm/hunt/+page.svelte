@@ -1,7 +1,7 @@
 <script lang="ts">
-  import StandardHunt from "#lib/kdm/hunt/StandardHunt.svelte";
-  import Tracks from "#lib/kdm/hunt/tracks/Tracks.svelte";
-  import TrackActions from "#lib/kdm/hunt/tracks/TrackActions.svelte";
+  import StandardHunt from "#lib/kdm/hunt/standard/StandardHunt.svelte";
+  import Tracks from "#lib/kdm/hunt/tracks/ui/Tracks.svelte";
+  import TrackActions from "#lib/kdm/hunt/tracks/ui/TrackActions.svelte";
   import { getTracksGame } from "#lib/kdm/hunt/tracks/game.svelte.ts";
   const game = getTracksGame();
 </script>

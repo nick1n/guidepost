@@ -4,7 +4,7 @@
   import { backOut, cubicOut } from "svelte/easing";
   import { prefersReducedMotion } from "svelte/motion";
   import { huntDefaults } from "#lib/kdm/hunt/preference-store.ts";
-  import { huntImages } from "#lib/kdm/hunt/cards.ts";
+  import { huntImages } from "../images.ts";
 
   const duration = 500;
   const selectionDelay = 250;
@@ -25,13 +25,13 @@
 </script>
 
 <script lang="ts">
-  import HuntSelection from "./HuntSelection.svelte";
+  import HuntSelection from "../HuntSelection.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import { onDestroy, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
   import { getHuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
-  import HuntPicker from "#lib/kdm/hunt/HuntPicker.svelte";
+  import HuntPicker from "./HuntPicker.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
   import MenuButton from "#lib/app/menu/MenuButton.svelte";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";

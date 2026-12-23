@@ -5,9 +5,9 @@
   import KdCheckbox from "#lib/components/ui/KdCheckbox.svelte";
   import SettingsSection from "#lib/components/ui/SettingsSection.svelte";
   import { onMount, type Snippet } from "svelte";
-  import { getHuntPreferences } from "../preferences.svelte.ts";
-  import { byId, cards, included, names, pillars, type Card } from "./cards.ts";
-  import { getTracksGame } from "./game.svelte.ts";
+  import { getHuntPreferences } from "../../preferences.svelte.ts";
+  import { byId, cards, included, pillars, type Card } from "../cards.ts";
+  import { getTracksGame } from "../game.svelte.ts";
 
   const game = getTracksGame();
   const preferences = getHuntPreferences();
@@ -106,10 +106,11 @@
   }
 
   function cardDetails(card: Card) {
-    const details: string[] = card.track ? [names[card.track]] : [];
+    const title = card.replaces ? (byId.get(card.replaces)?.title ?? card.title) : card.title;
+    const details: string[] = [];
     if (card.pack) details.push(`Pack ${card.pack}`);
     if (card.replaces) details.push(`replaces ${card.replaces}`);
-    return details.join(", ");
+    return details.length ? `${title} (${details.join(", ")})` : title;
   }
 
   function optionHelp(id: string) {
@@ -206,11 +207,7 @@
       {#each options as option (option.id)}
         <Field inline label={option.label} id={`${id}-${option.id}`}>
           {#snippet help()}
-            {#if option.card}
-              <span class="event-help">{option.card.title}<br />{cardDetails(option.card)}</span>
-            {:else}
-              {optionHelp(option.id)}
-            {/if}
+            {option.card ? cardDetails(option.card) : optionHelp(option.id)}
           {/snippet}
           {#snippet children({ id, describedBy })}
             <KdCheckbox
@@ -263,10 +260,6 @@
     min-block-size: var(--size-control);
     inset-block-start: 0;
     inset-inline-start: 0;
-  }
-  .event-help {
-    display: block;
-    padding-block-end: 0.5rem;
   }
   fieldset {
     display: grid;

@@ -3,7 +3,7 @@
   import type { AssetPath } from "$app/types";
   import { prefersReducedMotion } from "svelte/motion";
   import Button from "#lib/components/ui/Button.svelte";
-  import { tracksBack, type Card } from "./cards.ts";
+  import { tracksBack, type Card } from "../cards.ts";
 
   interface Props {
     card: Card;

@@ -15,9 +15,9 @@
   import Field from "#lib/components/ui/Field.svelte";
   import SegmentedControl from "#lib/components/ui/SegmentedControl.svelte";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
-  import { byId, cards, isSecret, type Card, type Track } from "./cards.ts";
-  import { cardStatus } from "./decks.ts";
-  import type { TracksGame } from "./game.svelte.ts";
+  import { byId, cards, isSecret, type Card, type Track } from "../cards.ts";
+  import { cardStatus } from "../decks.ts";
+  import type { TracksGame } from "../game.svelte.ts";
 
   interface Props {
     game: TracksGame;

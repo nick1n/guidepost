@@ -1,5 +1,6 @@
 import { asset } from "$app/paths";
-import { cards, names, tracks } from "./cards.ts";
+import { cards, byId } from "../cards.ts";
+import { row18, packBoxes } from "./sheet-layout.ts";
 
 type TrackerData = {
   name: string;
@@ -11,8 +12,6 @@ type TrackerData = {
   survivor: string;
   resources: string[];
   promos: string[];
-  pack4: boolean;
-  pack5: boolean;
 };
 
 const eventColumns = [63, 609, 1155, 1701, 2249];
@@ -33,7 +32,7 @@ const eventRows: Record<number, string> = {
   15: "15 15A 15B",
   16: "16 16A 000",
   17: "17 17A",
-  18: "18A 18B 18C 18D 18E",
+  18: row18.map(({ id }) => id).join(" "),
   19: "19 19B 19A",
   20: "20 20A pickaxe 20B",
   21: "21 21A 21B",
@@ -85,15 +84,6 @@ const eventRows: Record<number, string> = {
   95: "95 95A 95B",
 };
 
-const packColumns = [
-  [103, "02A 02B 02C 03A 03B 04A 04B 07A 07B 09A 09B 20A 20B 21A 21B 24A 24B 27A 27B 27C 46A"],
-  [246, "24B 27A 27B 27C 46A 46B 49A 49B 61A 61B 61C 66A 66B 93A 93B 93C 95A 95B"],
-  [613, "05A 05B 05C 12A 14A 14B 15A 15B 18B 18C 18E 22A 23A 23B 39A 39B 43A 43B 47A 47B 60A"],
-  [757, "60B 62A 64A 64B 80A 80B 90A 90B 90C 114 132 134 135 139 144 200"],
-  [1174, "000 01A 01B 16A 17A 18A 18D 28A 28B 32A 32B 34A 36A 40A 40B 41A 41B 48A 50A 50B 55A"],
-  [1318, "56A 56B 69A 70A 76A 78A 84A 91A 91B 101/destiny 101/madness 101/other-side 131 133 137 138 141 142 143 154"],
-] as const;
-
 // A promo without a separate printed box uses its numbered event's box.
 const promoRows = new Map(
   cards.flatMap((card) => {
@@ -101,9 +91,6 @@ const promoRows = new Map(
     return [[card.replaces, card.id] as const];
   }),
 );
-const pack4Cards = cards.filter((card) => card.pack === 4);
-const pack5Cards = cards.filter((card) => card.pack === 5);
-
 function mark(ctx: CanvasRenderingContext2D, x: number, y: number, active: boolean) {
   ctx.beginPath();
   if (active) {
@@ -131,56 +118,6 @@ function drawCheckbox(ctx: CanvasRenderingContext2D, x: number, y: number, check
   if (checked) mark(ctx, x, y, true);
 }
 
-function drawStrangeLands(ctx: CanvasRenderingContext2D, included: Set<string>, enabled: boolean) {
-  const x = 1580;
-  const heading = "Expansion 4: Strange Lands";
-  ctx.save();
-  ctx.font = "bold 32px Arial, sans-serif";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillText(heading, x, 150);
-  ctx.fillRect(x, 154, ctx.measureText(heading).width, 1);
-  ctx.textBaseline = "middle";
-  ctx.font = "30px Arial, sans-serif";
-  const rows = Math.ceil(pack4Cards.length / 2);
-  pack4Cards.forEach((card, index) => {
-    const boxX = x + 52 + Math.floor(index / rows) * 144;
-    const y = 176 + (index % rows) * 37.05;
-    drawCheckbox(ctx, boxX, y, included.has(card.id));
-    ctx.fillText(card.id, boxX + 19, y + 3);
-  });
-  ctx.restore();
-
-  drawCheckbox(ctx, 1973, 176, enabled);
-  write(ctx, enabled ? "Enabled" : "Disabled", 1992, 176, 525);
-}
-
-function drawAdditionalEvents(ctx: CanvasRenderingContext2D, included: Set<string>, enabled: boolean) {
-  const x = 1580;
-  const heading = "Expansion 5: Additional Events";
-  ctx.save();
-  ctx.font = "bold 32px Arial, sans-serif";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillText(heading, x, 624);
-  ctx.fillRect(x, 628, ctx.measureText(heading).width, 1);
-  ctx.textBaseline = "middle";
-  drawCheckbox(ctx, 2110, 615, enabled);
-  write(ctx, enabled ? "Enabled" : "Disabled", 2129, 615, 385);
-
-  tracks.forEach((track, column) => {
-    const left = x + column * 315;
-    ctx.font = "bold 24px Arial, sans-serif";
-    ctx.fillText(names[track], left, 648, 305);
-    pack5Cards
-      .filter((card) => card.track === track)
-      .forEach((card, row) => {
-        const y = 675 + row * 29;
-        drawCheckbox(ctx, left + 14, y, included.has(card.id));
-        write(ctx, card.title, left + 35, y, 268, 25);
-      });
-  });
-  ctx.restore();
-}
-
 function drawFields(ctx: CanvasRenderingContext2D, page: number, data: TrackerData) {
   const active = new Set(data.active);
   const included = new Set(data.included);
@@ -199,7 +136,7 @@ function drawFields(ctx: CanvasRenderingContext2D, page: number, data: TrackerDa
       const alias = promoRows.get(code);
       const aliases = alias ? [code, alias] : [code];
       aliases.forEach((id) => boxes.add(id));
-      let x = eventColumns[col];
+      let x = event === 18 ? row18[col].x : eventColumns[col];
       if (event === 32 && col === 4) x = 2214;
       if ((event === 90 || event === 93) && col === 4) x = 2124;
 
@@ -219,11 +156,6 @@ function drawFields(ctx: CanvasRenderingContext2D, page: number, data: TrackerDa
     write(ctx, data.name, 400, 157, 695, 40);
     write(ctx, "27A | Man-Stealers", 1723, eventY(26), 745);
     write(ctx, data.survivor, 1368, eventY(49), 308);
-    if (active.has("18")) {
-      boxes.add("18");
-      // The printed 18A–18E row is full. Place the core event beside 17A.
-      write(ctx, "Active: 18 | Dead Weed (core)", 1155, eventY(16), 530);
-    }
     if (data.notes["06A"]) write(ctx, "Disorder: " + data.notes["06A"], 1155, eventY(5), 1300);
     if (data.notes["19A"]) write(ctx, "Gear: " + data.notes["19A"], 1715, eventY(18), 750);
     const notes = discoveries.filter(([code]) => boxes.has(code) && code !== "000");
@@ -232,18 +164,13 @@ function drawFields(ctx: CanvasRenderingContext2D, page: number, data: TrackerDa
     return boxes;
   }
 
-  for (const [x, ids] of packColumns) {
-    ids.split(" ").forEach((code, row) => {
-      if (included.has(code)) mark(ctx, x, 176 + row * 37.05, true);
-    });
+  for (const { id, x, y } of packBoxes) {
+    if (byId.get(id)?.pack === 5) boxes.add(id);
+    if (included.has(id)) mark(ctx, x, y, true);
   }
-
   write(ctx, data.resources.join(", "), 1985, eventY(85), 520);
-  drawStrangeLands(ctx, included, data.pack4);
-  drawAdditionalEvents(ctx, included, data.pack5);
-  pack5Cards.forEach((card) => boxes.add(card.id));
-  write(ctx, "Promos: " + (data.promos.join(", ") || "None"), 1960, 214, 550);
-  write(ctx, "Event rows: check = active, dot = discovered", 1960, 252, 550);
+  const promos = data.promos.length ? data.promos : ["None"];
+  promos.forEach((promo, i) => write(ctx, promo, 1140, 739 + i * 32, 655, 26));
   return boxes;
 }
 
@@ -344,10 +271,10 @@ export async function exportSheets(data: TrackerData): Promise<void> {
     .map(([code, track]) => code + "  " + (track || "Discovered"));
   const unboxed = data.active.filter((code) => !firstBoxes.has(code) && !secondBoxes.has(code));
   if (unboxed.length) notes.unshift("Additional active events: " + unboxed.join(", "));
-  notes.slice(0, 8).forEach((note, index) => write(second, note, 1960, 290 + index * 34, 550));
+  notes.slice(0, 7).forEach((note, index) => write(second, note, 1840, 739 + index * 32, 665, 26));
   // The right edge of these event rows has no printed fields.
   const noteRows = [51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 62, 63, 64, 65, 66, 67, 68, 69, 71, 72, 73, 74];
-  notes.slice(8, 30).forEach((note, index) => write(second, note, 1960, eventY(noteRows[index] - 1), 550));
+  notes.slice(7, 7 + noteRows.length).forEach((note, index) => write(second, note, 1960, eventY(noteRows[index] - 1), 550));
   const secondPage = await encodePage(second);
   second.canvas.width = 0;
 

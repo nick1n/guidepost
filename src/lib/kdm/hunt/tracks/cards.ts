@@ -1,6 +1,6 @@
 import type { Config } from "./decks.ts";
 import type { Card as CardData, TrackCards } from "#lib/types/gen/kdm-track-cards.js";
-import { huntImages } from "../cards.ts";
+import { huntImages } from "../images.ts";
 import { huntDefaults } from "../preference-store.ts";
 import data from "./cards.json";
 

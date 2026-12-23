@@ -62,7 +62,7 @@
   import MenuButton from "./MenuButton.svelte";
   import ShowdownSettings from "#lib/kdm/showdown/ui/ShowdownSettings.svelte";
   import HuntSettings from "#lib/kdm/hunt/HuntSettings.svelte";
-  import TracksSettings from "#lib/kdm/hunt/tracks/TracksSettings.svelte";
+  import TracksSettings from "#lib/kdm/hunt/tracks/ui/TracksSettings.svelte";
   import { getTracksGame } from "#lib/kdm/hunt/tracks/game.svelte.ts";
   import Controls from "#lib/kdm/collection/workbook/Controls.svelte";
 
