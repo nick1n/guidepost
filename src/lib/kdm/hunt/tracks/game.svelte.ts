@@ -26,6 +26,7 @@ import {
 import { byId, cards, included, decks, type Track } from "./cards.ts";
 import {
   draw,
+  removeRecord,
   reveal,
   saveRecord,
   finishOutcome,
@@ -362,6 +363,9 @@ export class TracksGame {
   }
   record(value: string, resources: string[] = []) {
     this.commit((s) => saveRecord(s, value, resources));
+  }
+  removeRecord(id: string) {
+    this.commit((s) => removeRecord(s, id));
   }
   cancelRequirement() {
     this.commit((s) => {

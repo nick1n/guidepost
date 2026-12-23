@@ -2,7 +2,7 @@ import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
   { name: "tracks-records", diagnostics: "JSON.stringify({url:location.href,text:document.body.innerText})" },
-  async ({ base, send, waitFor, activate, activateMenuButton, evaluate, assert, settle, saveScreenshot, viewport }) => {
+  async ({ base, send, waitFor, activate, activateMenuButton, evaluate, assert, settle, saveScreenshot, viewport, key }) => {
     const primary = "document.querySelector('[data-tracks-primary]:enabled')";
     const action = async (text: string) => {
       const button = `[...document.querySelectorAll("dialog[open] button:enabled")].find(b=>b.textContent.trim()===${JSON.stringify(text)})`;
@@ -114,12 +114,50 @@ await runBrowser(
     await action("Record archived resources");
     await action("Save record");
     await waitFor(`!document.querySelector('dialog[open]') && ${primary}?.textContent.includes('Draw')`);
-    await evaluate("Math.random=window.originalRandom");
+    await key("/", "Slash", 191);
+    await waitFor("document.querySelector('dialog[open] [data-card-index-search]')");
+    assert(
+      !(await evaluate("document.querySelector('dialog[open]').innerText.includes('Recorded outcomes')")),
+      "Cards only shows the index",
+    );
+    await evaluate("document.querySelector('dialog[open] input[value=recent]').click()");
+    await waitFor(`document.querySelector('dialog[open] [aria-label="Recent draws"]')`);
+    await settle("dialog[open]");
+    assert(
+      await evaluate(`document.querySelector('dialog[open] h3')?.textContent === 'Recorded outcomes'
+        && document.querySelector('dialog[open] h3 + ul')?.innerText.includes('Bone')`),
+      "The Hunt log shows the recorded resource above recent draws",
+    );
+    const remove = `document.querySelector('dialog[open] [aria-label="Remove recorded outcome for 86A"]')`;
+    const point = await evaluate<{ x: number; y: number }>(`(() => {
+      const { x, y, width, height } = ${remove}.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    })()`);
+    const press = () => send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    const release = () => send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await press();
+    await release();
+    await waitFor("document.querySelector('dialog[open]').innerText.includes('Hold to remove')");
+    assert(await evaluate(`${remove}?.closest('li').innerText.includes('Bone')`), "A tap leaves the recorded outcome intact");
+    await press();
+    await waitFor("!document.querySelector('dialog[open]').innerText.includes('Recorded outcomes')");
+    await release();
+    assert(
+      await evaluate(`document.querySelector('dialog[open] [aria-label="Recent draws"]')?.innerText.includes('86A')`),
+      "Removing the last outcome keeps its draw in the Hunt log",
+    );
+    await key("Escape");
+    await waitFor("!document.querySelector('dialog[open]')");
+    await send("Page.reload");
+    await waitFor(`!window.originalRandom && ${primary}?.textContent.includes('Draw')`);
+    await activate("Undo");
+    await waitFor(`location.hash==='#/tracks/86A' && ${primary}?.textContent.includes('Draw')`);
     await activate("Draw from The Beaten Path");
     await activate("Face-down card. Flip card");
     await waitFor(`location.hash==='#/tracks/86B' && ${primary}?.textContent.includes('Resolve')`);
+    await evaluate("window.beforeReload = true");
     await send("Page.reload");
-    await waitFor(`!window.originalRandom && ${primary}?.textContent.includes('Resolve')`);
+    await waitFor(`!window.beforeReload && ${primary}?.textContent.includes('Resolve')`);
     await evaluate(primary + ".click()");
     await waitFor("document.querySelector('dialog[open]')?.innerText.includes('Recorded resources: Bone')");
     await action("Save record");

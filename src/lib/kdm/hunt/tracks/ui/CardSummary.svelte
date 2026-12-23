@@ -32,7 +32,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    min-inline-size: 0;
     padding: 0.5rem 0.25rem;
     gap: 0.5rem;
     color: var(--muted-foreground);
@@ -42,8 +41,6 @@
   }
   .description {
     display: grid;
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
   }
   strong,
   h3 {

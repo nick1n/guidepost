@@ -27,7 +27,7 @@
   import Modal from "#lib/components/ui/Modal.svelte";
   import Select from "#lib/components/ui/Select.svelte";
   import BackgroundImageEditor from "./BackgroundImageEditor.svelte";
-  import Button from "#lib/components/ui/Button.svelte";
+  import ModalAction from "#lib/components/ui/ModalAction.svelte";
   import type { createBackgroundEditor } from "./background-editor.svelte.ts";
   import { backgroundOptionGroups } from "../model/backgrounds";
   import {
@@ -473,9 +473,9 @@
   ondismiss={closeTemplatePrompt}
 >
   {#snippet footer()}
-    <Button onclick={closeTemplatePrompt}>Cancel</Button>
-    <Button variant="destructive" onclick={() => applyTemplate()}>Replace all fields</Button>
-    <Button variant="primary" onclick={() => applyTemplate(true)}>Keep my edits</Button>
+    <ModalAction label="Cancel" onclick={closeTemplatePrompt} />
+    <ModalAction label="Replace all fields" variant="destructive" onclick={() => applyTemplate()} />
+    <ModalAction label="Keep my edits" variant="primary" onclick={() => applyTemplate(true)} />
   {/snippet}
 </Modal>
 

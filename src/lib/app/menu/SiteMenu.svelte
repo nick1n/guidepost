@@ -709,7 +709,7 @@
   .body {
     min-block-size: 0;
     padding: var(--space-menu) 0 var(--space-menu) var(--space-menu);
-    overflow-y: auto;
+    overflow: hidden auto;
     overscroll-behavior-y: contain;
   }
   .content {

@@ -28,6 +28,7 @@ import {
   reshuffle,
   needsOutcome,
   outcomes,
+  removeRecord,
   saveRecord,
   finishOutcome,
   resolveTimeLapse,
@@ -701,4 +702,27 @@ it("saves resources and replaces both tunnel events through their recorded targe
   expect(saveRecord(state, "")).toBe(true);
   expect(state.resources).toEqual([]);
   expect(active(state)).toEqual(["86A"]);
+});
+
+it.each([
+  { id: "06A", cleared: { notes: { "19A": "Lantern" } } },
+  { id: "19A", cleared: { notes: { "06A": "Fear of the Dark" } } },
+  { id: "20A", cleared: { pickaxe: false } },
+  { id: "50B", cleared: { survivor: "" } },
+  { id: "86A", cleared: { resources: [] } },
+])("clears only the saved record for $id", ({ id, cleared }) => {
+  const state = scenario("19A");
+  state.pending = "19A";
+  expect(saveRecord(state, "Lantern")).toBe(true);
+  state.notes["06A"] = "Fear of the Dark";
+  state.pickaxe = true;
+  state.survivor = "Ash";
+  state.resources = ["Bone", "Hide"];
+  state.selected = byId.get("19B")!.track!;
+  expect(draw(state)).toBe(true);
+  const before = structuredClone(state);
+
+  removeRecord(state, id);
+
+  expect(state).toEqual({ ...before, ...cleared });
 });

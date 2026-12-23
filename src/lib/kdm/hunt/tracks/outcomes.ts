@@ -162,6 +162,14 @@ export function finishOutcome(s: Decks) {
   const event = current(s);
   if (event) event.resolved = true;
 }
+export function removeRecord(s: Decks, id: string) {
+  if (id === "20A" && s.pickaxe) s.pickaxe = false;
+  else if (id === "50B" && s.survivor) s.survivor = "";
+  else if (id === "86A" && s.resources.length) s.resources = [];
+  else if (Object.hasOwn(s.notes, id)) delete s.notes[id];
+  else return false;
+  return true;
+}
 export function saveRecord(s: Decks, value: string, resources: string[] = []) {
   const id = s.pending;
   const card = byId.get(id);

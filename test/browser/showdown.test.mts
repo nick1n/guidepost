@@ -46,6 +46,26 @@ await runBrowser(
       }
     };
     await openSettings();
+    for (const width of [390, 1440]) {
+      await viewport(width, 844);
+      await frames();
+      const stable = await evaluate<boolean>(`(async () => {
+        const body = document.querySelector('dialog[data-swipe-ignore] .body');
+        const content = body.querySelector('.content');
+        const summary = [...body.querySelectorAll('summary')].find(element => element.textContent.includes('Quick view key'));
+        const width = content.getBoundingClientRect().width;
+        for (const open of [true, false]) {
+          summary.click();
+          if (summary.parentElement.open !== open) return false;
+          for (let frame = 0; frame < 20; frame++) {
+            if (body.offsetHeight !== body.clientHeight || Math.abs(content.getBoundingClientRect().width - width) >= 1) return false;
+            await new Promise(requestAnimationFrame);
+          }
+        }
+        return true;
+      })()`);
+      assert(stable, `Quick view key keeps the drawer free of horizontal scrollbars and content shifts at ${width}px`);
+    }
     await activateMenuButton("Brighten Zachary");
     await evaluate(`(() => {
       const menu = document.querySelector('dialog[data-swipe-ignore]');

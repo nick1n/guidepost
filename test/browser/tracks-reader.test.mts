@@ -221,10 +221,36 @@ await runBrowser(
       await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
       await settle("main.tracks");
       await waitFor(`${deck}.matches(':hover') && ${glow}.opacity === '1'`);
-      return evaluate(`${glow}.backgroundImage`);
+      return evaluate<{ background: string; duration: number; peak: number }>(`(() => {
+        const main = document.querySelector('main.tracks');
+        const pulse = main.getAnimations({ subtree: true }).find(animation =>
+          animation.effect.target === main && animation.effect.getTiming().iterations === Infinity);
+        const duration = pulse?.effect.getTiming().duration ?? 0;
+        if (pulse) {
+          pulse.pause();
+          pulse.currentTime = duration / 2;
+        }
+        return { background: ${glow}.backgroundImage, duration, peak: Number(${glow}.scale) };
+      })()`);
     };
+    const unknown = "document.querySelector('button.deck[data-track=unknown]')";
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
     const pathGlow = await hoverDeck(path);
-    assert((await hoverDeck(trail)) !== pathGlow, "Moving between decks changes the page glow color");
+    const trailGlow = await hoverDeck(trail);
+    const unknownGlow = await hoverDeck(unknown);
+    assert(new Set([pathGlow.background, trailGlow.background, unknownGlow.background]).size === 3, "Each deck has its own glow color");
+    assert(
+      pathGlow.duration > trailGlow.duration && trailGlow.duration > unknownGlow.duration && unknownGlow.duration > 0,
+      "The page glow pulses faster on each successive deck",
+    );
+    assert(
+      1 < pathGlow.peak && pathGlow.peak < trailGlow.peak && trailGlow.peak < unknownGlow.peak,
+      "The page glow expands further on each successive deck",
+    );
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    const still = await hoverDeck(unknown);
+    assert(still.duration === 0 && still.background === unknownGlow.background, "Reduced motion keeps the hover color without pulsing");
+    await send("Emulation.setEmulatedMedia", { features: [] });
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
     await waitFor(`${glow}.opacity === '0'`);
   },

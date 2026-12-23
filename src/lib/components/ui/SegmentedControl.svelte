@@ -46,7 +46,8 @@
     border: 0;
     border-radius: 0;
     border-block-end: var(--border-width) solid transparent;
-    background: transparent;
+    outline-offset: calc(-1 * var(--border-width));
+    background: transparent padding-box;
     color: var(--muted-foreground);
     font-size: var(--text-md);
 
@@ -105,7 +106,7 @@
   }
   @media (hover: hover) {
     .underline label:where(:hover:has(:enabled)) {
-      background: var(--control-hover-background);
+      background-color: var(--control-hover-background);
       color: var(--foreground);
     }
     .segments label:where(:hover:has(:enabled)) {

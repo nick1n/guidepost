@@ -3,6 +3,7 @@
   import { untrack } from "svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
   import Button from "#lib/components/ui/Button.svelte";
+  import ModalAction from "#lib/components/ui/ModalAction.svelte";
   import Select from "#lib/components/ui/Select.svelte";
   import CardIndex, { type IndexSection } from "./CardIndex.svelte";
   import CardSummary from "./CardSummary.svelte";
@@ -12,6 +13,7 @@
   import type { TracksGame } from "../game.svelte.ts";
   let { game }: { game: TracksGame } = $props();
   let modal: Modal;
+  let index = $state<CardIndex>();
   let dialog = $state<HTMLDialogElement>();
   let value = $state("");
   let first = $state("Bone");
@@ -26,6 +28,12 @@
   const indexSection = $derived(chosenSection ?? (panel === "Guide" ? "guide" : "cards"));
   const card = $derived(byId.get(game.editing ?? ""));
   const editingIndex = $derived(panel === "Current event" && !!indexEdit);
+  const title = $derived.by(() => {
+    if (browsingIndex) return "Card index";
+    if (editingIndex) return "Edit card";
+    if (panel === "Current event" && game.pending) return "Resolve";
+    return panel ?? "Hunt events";
+  });
   const restorable = $derived(card && decks && canRestore(decks, card));
   const status = $derived(card && cardStatus(decks, card.id));
   const readOnlyIndex = $derived(editingIndex && (game.pending || (!restorable && status !== "In deck" && status !== "Discarded")));
@@ -72,9 +80,24 @@
   function save() {
     run(() => game.record(value, [first, second].filter(Boolean)));
   }
+  function onkeydown(event: KeyboardEvent) {
+    if (
+      !browsingIndex ||
+      event.key !== "/" ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey
+    )
+      return;
+    if (event.target instanceof HTMLInputElement && event.target.type === "search") return;
+    event.preventDefault();
+    if (!event.repeat) void index?.focusSearch();
+  }
   function showPanel() {
     if (!modal.show()) return false;
-    if (panel === "Card index") dialog?.querySelector<HTMLInputElement>("[data-card-index-search]")?.focus();
+    if (panel === "Card index") void index?.focusSearch();
     return true;
   }
   // Synchronize menu commands and incoming ambiguous links with the native dialog.
@@ -97,17 +120,12 @@
   });
 </script>
 
-<Modal
-  --modal-footer-padding={browsingIndex ? "0 1rem 1rem" : undefined}
-  fullWidthOnMobile
-  bind:this={modal}
-  bind:element={dialog}
-  title={editingIndex ? "Edit card" : panel === "Current event" && game.pending ? "Resolve" : (panel ?? "Hunt events")}
-  ondismiss={dismiss}
->
+<Modal bind:this={modal} bind:element={dialog} {title} hideTitle={browsingIndex} {onkeydown} ondismiss={dismiss}>
   <div class={["events", browsingIndex && "index-panel"]}>
     {#if browsingIndex || editingIndex}
-      <div hidden={editingIndex}><CardIndex {game} {edit} section={indexSection} onselect={(section) => (chosenSection = section)} /></div>
+      <div hidden={editingIndex}>
+        <CardIndex bind:this={index} {game} {edit} section={indexSection} onselect={(section) => (chosenSection = section)} />
+      </div>
     {/if}
     {#if panel === "Select event"}
       {#each game.matches as c (c.id)}<Button onclick={() => lookup(c)}>{label(c)}</Button>
@@ -150,9 +168,14 @@
           {/each}
         {:else if prompt === "86B"}
           <p>
-            Recorded resources: {decks?.resources.join(", ")}.
-            {#if decks?.archived.includes("86A")}Clear the record after applying the effects. 86A is archived.
-            {:else}Clear the record and return to 86A after applying the effects.{/if}
+            {#if decks?.resources.length}
+              Recorded resources: {decks.resources.join(", ")}.
+              {#if decks.archived.includes("86A")}Clear the record after applying the effects. 86A is archived.
+              {:else}Clear the record and return to 86A after applying the effects.{/if}
+            {:else}
+              No resources recorded.
+              {#if decks?.archived.includes("86A")}86A is archived.{:else}Return to 86A after applying the effects.{/if}
+            {/if}
           </p>
         {:else if prompt === "20A"}
           <p>Mark the pickaxe as archived?</p>
@@ -192,52 +215,62 @@
   {#snippet footer()}
     <div class="controls">
       {#if panel === "Reset decks"}
-        <Button class="export" onclick={() => game.exportSheets()}>Export tracker sheets</Button>
-        <Button onclick={dismiss}>Cancel</Button>
-        <Button variant="destructive" onclick={() => run(() => game.confirmReset())}>Reset decks</Button>
+        <ModalAction label="Export tracker sheets" class="export" onclick={() => game.exportSheets()} />
+        <ModalAction label="Cancel" onclick={dismiss} />
+        <ModalAction label="Reset decks" variant="destructive" onclick={() => run(() => game.confirmReset())} />
       {:else if panel === "Select event"}
-        <Button onclick={dismiss}>Return to deck</Button>
+        <ModalAction label="Return to deck" onclick={dismiss} />
       {:else}
         {#if browsingIndex}
-          <Button class="export" href={asset("kdm/tracks/tracks-of-death-v4.pdf")} download>
-            Tracks of Death v4 PDF <span class="control-icon i-material-symbols:download" aria-hidden="true"></span>
-          </Button>
+          <ModalAction label="Tracks of Death v4 PDF" class="export" href={asset("kdm/tracks/tracks-of-death-v4.pdf")} download>
+            <span class="control-icon i-material-symbols:download" aria-hidden="true"></span>
+          </ModalAction>
         {/if}
-        {#if editingIndex}<Button onclick={back}>Back</Button>
-        {:else}<Button onclick={dismiss}>Close</Button>{/if}
+        {#if editingIndex}<ModalAction label="Back" onclick={back} />
+        {:else}<Button aria-keyshortcuts="Escape" onclick={dismiss}>Close</Button>{/if}
         {#if panel === "Reshuffle" && canRefill}
-          <Button variant="primary" onclick={() => run(() => game.refill())}>Shuffle used cards</Button>
+          <ModalAction label="Shuffle used cards" variant="primary" onclick={() => run(() => game.refill())} />
         {:else if panel === "Resolve" && prompt}
           {#if prompt === "69A"}
-            <Button disabled={game.busy} onclick={() => run(() => game.resolveTimeLapse(false))}>No ring used</Button>
-            <Button variant="primary" disabled={game.busy} onclick={() => run(() => game.resolveTimeLapse(true))}>
-              {destinyKnown ? "Used the Hours Ring" : "Add " + destiny.title}
-            </Button>
+            <ModalAction label="No ring used" disabled={game.busy} onclick={() => run(() => game.resolveTimeLapse(false))} />
+            <ModalAction
+              label={destinyKnown ? "Used the Hours Ring" : "Add " + destiny.title}
+              variant="primary"
+              disabled={game.busy}
+              onclick={() => run(() => game.resolveTimeLapse(true))}
+            />
           {:else if record}
             {#if !record.required}
-              <Button disabled={game.busy} onclick={() => run(() => game.cancelRequirement())}>Correct outcome</Button>
+              <ModalAction label="Correct outcome" disabled={game.busy} onclick={() => run(() => game.cancelRequirement())} />
             {/if}
-            <Button variant="primary" disabled={game.busy || (record.text && !value.trim())} onclick={save}>Save record</Button>
+            <ModalAction label="Save record" variant="primary" disabled={game.busy || (record.text && !value.trim())} onclick={save} />
           {/if}
         {:else if panel === "Current event" && decks && card}
           {#if editingIndex}
-            <Button onclick={() => lookup(card)}>View card</Button>
+            <ModalAction label="View card" onclick={() => lookup(card)} />
           {/if}
           {#if !readOnlyIndex && game.pending}
-            {#if !card.mandatory}<Button variant="primary" disabled={game.busy} onclick={() => run(() => game.noChange())}>
-                No change
-              </Button>{/if}
+            {#if !card.mandatory}<ModalAction
+                label="No change"
+                variant="primary"
+                disabled={game.busy}
+                onclick={() => run(() => game.noChange())}
+              />{/if}
           {:else if !readOnlyIndex && restorable}
-            <Button disabled={game.busy} onclick={() => game.restore(card.id, restoreTrack ?? destination)}>Shuffle into deck</Button>
+            <ModalAction
+              label="Shuffle into deck"
+              disabled={game.busy}
+              onclick={() => game.restore(card.id, restoreTrack ?? destination)}
+            />
           {:else if !readOnlyIndex}
             {#if status === "In deck"}
-              <Button disabled={game.busy} onclick={() => game.discard(card.id)}>Discard</Button>
+              <ModalAction label="Discard" disabled={game.busy} onclick={() => game.discard(card.id)} />
             {:else if status === "Discarded" && restoreTrack}
               {@const target = restoreTrack}
-              <Button disabled={game.busy} onclick={() => game.shuffleIntoDeck(card.id, target)}>Shuffle into deck</Button>
+              <ModalAction label="Shuffle into deck" disabled={game.busy} onclick={() => game.shuffleIntoDeck(card.id, target)} />
             {/if}
             {#if !card.archive && !decks.archived.includes(card.id)}
-              <Button variant="destructive" disabled={game.busy} onclick={() => game.archive(card.id)}>Archive</Button>
+              <ModalAction label="Archive" variant="destructive" disabled={game.busy} onclick={() => game.archive(card.id)} />
             {/if}
           {/if}
         {/if}
@@ -252,20 +285,17 @@
     grid-template-columns: minmax(0, 1fr);
     inline-size: min(32rem, calc(100vw - 2.5rem));
     max-inline-size: 100%;
-    padding-inline: 1rem;
+    padding-inline: 0.5rem;
     gap: 0.5rem;
-    line-height: 1.5;
     overflow-wrap: anywhere;
   }
   .index-panel {
     grid-template-rows: minmax(0, 1fr);
     block-size: 45rem;
     max-block-size: 100%;
-    padding-block-end: 0;
   }
   p {
     color: var(--muted-foreground);
-    text-wrap: pretty;
   }
   .question {
     color: var(--foreground);
@@ -275,10 +305,10 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    inline-size: min(30rem, calc(100vw - 4.5rem));
-    padding-block-start: 0.875rem;
+    inline-size: min(31rem, calc(100vw - 3.5rem));
+    padding-block-start: 0.5rem;
     gap: 0.5rem;
-    border-block-start: 1px solid var(--control-border);
+    border-block-start: var(--border-width) solid var(--control-border);
   }
   .controls :global(.export) {
     margin-inline-end: auto;
@@ -308,11 +338,7 @@
     gap: 0.25rem;
   }
   input {
-    min-width: 0;
     padding: 0.6rem;
-    border: var(--border-width) solid var(--grey-2);
-    border-radius: var(--radius-control);
-    background: var(--background);
-    color: var(--foreground);
+    border-color: var(--grey-2);
   }
 </style>

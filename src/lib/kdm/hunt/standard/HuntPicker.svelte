@@ -119,7 +119,7 @@
     {/each}
   </div>
   {#snippet footer()}
-    <Button class="close full-width" onclick={close}>Close</Button>
+    <Button aria-keyshortcuts="Escape" class="close full-width" onclick={close}>Close</Button>
   {/snippet}
 </Modal>
 

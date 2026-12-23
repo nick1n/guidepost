@@ -290,11 +290,18 @@
       >
         {#if game.reference}
           {game.fromIndex ? "Card index" : "Return to deck"}
-        {:else if game.pending}
-          Resolve
         {:else}
-          Draw
-          <span class="control-icon i-material-symbols:playing-cards-outline" aria-hidden="true"></span>
+          {game.pending ? "Resolve" : "Draw"}
+          {#key game.pending}
+            <span
+              class={[
+                "control-icon",
+                "icon-change",
+                game.pending ? "i-material-symbols:check-circle-outline" : "i-material-symbols:playing-cards-outline",
+              ]}
+              aria-hidden="true"
+            ></span>
+          {/key}
         {/if}
       </Button>
     {/if}
@@ -376,7 +383,6 @@
       background: radial-gradient(ellipse at 50% 42%, currentColor, transparent 115%);
       content: "";
       color: var(--glow, color-mix(var(--grey-4) 14%, transparent));
-      opacity: 1;
       pointer-events: none;
       transition:
         opacity var(--duration-medium) var(--ease-standard),
@@ -473,7 +479,6 @@
 
   input {
     background: transparent;
-    color: var(--foreground);
   }
 
   main :global(.crest) {
@@ -565,7 +570,7 @@
   }
 
   .tracks :global(.primary-action) {
-    min-inline-size: clamp(5.125rem, 22vw, 8rem);
+    min-inline-size: clamp(7rem, 22vw, 8rem);
   }
 
   .deck-icon {
@@ -576,7 +581,7 @@
     line-height: 1;
   }
 
-  :global(.primary-action) .control-icon {
+  .i-material-symbols\:playing-cards-outline {
     scale: 1 -1;
   }
 
@@ -611,17 +616,33 @@
     background: var(--panel);
   }
 
+  @keyframes pulse-glow {
+    50% {
+      scale: var(--pulse-strength);
+      filter: brightness(var(--pulse-strength)) saturate(var(--pulse-strength));
+    }
+  }
+
   @media (hover: hover) {
     .landing:has(:global(.deck:enabled:hover))::before {
       opacity: 1;
+      @media (prefers-reduced-motion: no-preference) {
+        animation: pulse-glow var(--pulse-duration) ease-in-out infinite;
+      }
     }
     .landing:has(:global(.deck[data-track="path"]:enabled:hover))::before {
+      --pulse-duration: 7s;
+      --pulse-strength: 1.1;
       color: var(--path-glow);
     }
     .landing:has(:global(.deck[data-track="trail"]:enabled:hover))::before {
+      --pulse-duration: 5s;
+      --pulse-strength: 1.2;
       color: var(--trail-glow);
     }
     .landing:has(:global(.deck[data-track="unknown"]:enabled:hover))::before {
+      --pulse-duration: 3s;
+      --pulse-strength: 1.35;
       color: var(--unknown-glow);
     }
     .settlement-name[aria-disabled="false"]:hover {

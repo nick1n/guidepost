@@ -9,6 +9,7 @@
 
 <script lang="ts">
   import Button from "#lib/components/ui/Button.svelte";
+  import SearchInput from "#lib/components/ui/SearchInput.svelte";
   import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
   import { beforeNavigate } from "$app/navigation";
   import { flushSync, onDestroy, onMount, untrack } from "svelte";
@@ -78,17 +79,12 @@
   let swipeFeedback = $state(false);
   let swipeFeedbackTimer: Timeout;
   const showSwipeTabs = $derived((dragDistance !== 0 || swipeFeedback) && !categoriesVisible);
-  let searchInput: HTMLInputElement | undefined;
+  let searchInput = $state<HTMLInputElement>();
 
   function showMoreItems() {
     const top = window.scrollY;
     flushSync(browsing.showMoreItems);
     window.scrollTo({ top, behavior: "instant" });
-  }
-
-  function clearSearchText() {
-    browsing.setQuery("");
-    searchInput?.focus();
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -270,25 +266,13 @@
         </div>
       </div>
       <div class="search-row">
-        <div class="search-field">
-          <input
-            id="catalog-search"
-            type="search"
-            bind:this={searchInput}
-            bind:value={() => browsing.query, browsing.setQuery}
-            aria-keyshortcuts="/ Control+k Meta+k"
-            aria-describedby="search-shortcut"
-            placeholder="Name, alias, or tag"
-          />
-          <span id="search-shortcut" class={["shortcut", browsing.query && "is-hidden"]}>
-            <span class="visually-hidden">Press </span><kbd>/</kbd><span class="visually-hidden"> to focus search</span>
-          </span>
-          {#if browsing.query}
-            <button class="clear-text" type="button" aria-label="Clear search text" onclick={clearSearchText}>
-              <span class="control-icon i-material-symbols:close" aria-hidden="true"></span>
-            </button>
-          {/if}
-        </div>
+        <SearchInput
+          id="catalog-search"
+          bind:element={searchInput}
+          bind:value={() => browsing.query, browsing.setQuery}
+          aria-keyshortcuts="/ Control+k Meta+k"
+          placeholder="Name, alias, or tag"
+        />
         {#if browsing.selectedTags.length}
           <section class="tag-filters" aria-label="Selected tags">
             {#each browsing.selectedTags as tag (tag)}
@@ -766,19 +750,6 @@
   .search {
     color: var(--muted-foreground);
   }
-  .shortcut {
-    grid-area: 1 / 1;
-    align-self: center;
-    justify-self: end;
-    margin-inline-end: 0.5rem;
-    color: var(--muted-foreground);
-    font-size: var(--text-sm);
-    pointer-events: none;
-
-    &.is-hidden {
-      visibility: hidden;
-    }
-  }
   .search-controls {
     --button-background: var(--background);
 
@@ -814,34 +785,6 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.5rem;
-  }
-  .search-field {
-    display: grid;
-    min-inline-size: 0;
-  }
-  input[type="search"] {
-    grid-area: 1 / 1;
-    padding-inline-end: 2.5rem;
-
-    &::-webkit-search-cancel-button {
-      display: none;
-    }
-  }
-  .clear-text {
-    display: grid;
-    grid-area: 1 / 1;
-    place-items: center;
-    align-self: stretch;
-    justify-self: end;
-    inline-size: 2.25rem;
-    border-radius: 0 var(--radius-control) var(--radius-control) 0;
-    color: var(--muted-foreground);
-
-    @media (hover: hover) {
-      &:enabled:hover {
-        background: var(--control-border);
-      }
-    }
   }
   .tag-filters {
     grid-row: 2;

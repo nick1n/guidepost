@@ -28,17 +28,34 @@ await runBrowser(
       "Pack 1 and Pack 4 default off",
     );
 
+    const apply = menuButton("Apply");
+    const cancelChanges = menuButton("Cancel changes");
+    assert(await evaluate(`${apply}.disabled && ${cancelChanges}.disabled`), "Unchanged settings cannot be applied or cancelled");
     await choose(1);
-    assert(await evaluate(`${pack(1)}.checked`), "Pack 1 can be checked");
+    await waitFor(`!${apply}.disabled && !${cancelChanges}.disabled`);
+    await choose(1);
+    await waitFor(`${apply}.disabled && ${cancelChanges}.disabled`);
+    assert(await evaluate(`!${pack(1)}.checked`), "Returning a pack to its saved value clears the pending changes");
+
     const flowerKnight = `${drawer}.querySelector('input[id$="-expansion-flower-knight"]')`;
     assert(await evaluate(`!${flowerKnight}.closest("details").open`), "Expansions start collapsed");
     await evaluate(`${flowerKnight}.closest("details").querySelector("summary").click()`);
     assert(await evaluate(`${flowerKnight}.closest("details").open`), "Expansions can be opened");
+    await activateMenuButton("Mark owned expansions");
+    assert(
+      await evaluate(`${apply}.disabled && ${cancelChanges}.disabled`),
+      "Marking owned expansions with none owned leaves settings unchanged",
+    );
+
+    await choose(1);
+    assert(await evaluate(`${pack(1)}.checked`), "Pack 1 can be checked");
     await evaluate(`${flowerKnight}.click()`);
     await choose(2);
     assert(await evaluate(`${pack(2)}.checked && ${flowerKnight}.checked`), "Pack 2 uses the selected expansion");
     await choose(2);
     assert(await evaluate(`!${pack(2)}.checked && ${flowerKnight}.checked`), "Disabling Pack 2 preserves the expansion selection");
+    const gorm = `${drawer}.querySelector('input[id$="-expansion-gorm"]')`;
+    await evaluate(`${gorm}.click()`);
     const objectOfDesire = `${drawer}.querySelector('input[id$="-object-of-desire"]')`;
     await evaluate(`${objectOfDesire}.click()`);
     assert(await evaluate(`${objectOfDesire}.checked`), "Object of Desire can be enabled");
@@ -57,6 +74,14 @@ await runBrowser(
     await choose(4);
     await activateMenuButton("Apply");
     await waitFor(`${drawer}.innerText.includes('Deck settings saved.')`);
+    await evaluate(`${flowerKnight}.click()`);
+    await waitFor(`!${apply}.disabled && !${cancelChanges}.disabled`);
+    await evaluate(`${flowerKnight}.click()`);
+    await waitFor(`${apply}.disabled && ${cancelChanges}.disabled`);
+    assert(
+      await evaluate(`${flowerKnight}.checked && ${gorm}.checked`),
+      "Reselecting expansions in a different order clears pending changes",
+    );
     await activate("Back to menu");
     await activate("Close menu");
     await waitFor(`!${drawer}.open`);
@@ -116,6 +141,58 @@ await runBrowser(
     const recent = "document.querySelector('dialog[open] input[value=recent]')";
     await waitFor(recent);
     await settle("dialog[open]");
+    const search = "document.querySelector('dialog[open] [data-card-index-search]')";
+    const hintKey = `document.getElementById(${search}.getAttribute('aria-describedby')).querySelector('kbd')`;
+    assert(await evaluate(`${hintKey}.checkVisibility() && ${hintKey}.textContent === '/'`), "Empty search shows the slash shortcut");
+    await send("Input.insertText", { text: "zzzzzz" });
+    await waitFor("document.querySelector('dialog[open]').innerText.includes('No events match.')");
+    assert(await evaluate(`!${hintKey}.checkVisibility()`), "Typing hides the shortcut behind the clear button");
+    await key("Enter");
+    assert(await evaluate(`document.activeElement === ${search}`), "Enter with no matches keeps search focused");
+    await activate("Clear search text");
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "t", code: "KeyT", text: "t", windowsVirtualKeyCode: 84 });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "t", code: "KeyT", windowsVirtualKeyCode: 84 });
+    await waitFor(`${search}.value === "t"`);
+    await activate("Clear search text");
+    await send("Input.insertText", { text: "lantern" });
+    await waitFor(`${search}.value === "lantern"`);
+    for (const tab of ["cards", "recent", "guide"]) {
+      const input = `document.querySelector('dialog[open] input[value=${tab}]')`;
+      await evaluate(`${input}.click(); ${input}.focus()`);
+      await settle("dialog[open]");
+      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "/", code: "Slash", text: "/", windowsVirtualKeyCode: 191 });
+      await send("Input.dispatchKeyEvent", { type: "keyUp", key: "/", code: "Slash", windowsVirtualKeyCode: 191 });
+      await waitFor(`${search} && document.activeElement === ${search}`);
+      assert(await evaluate(`${search}.value === "lantern"`), `Slash from ${tab} focuses search and preserves its text`);
+    }
+    await settle("dialog[open]");
+    const firstMatch = await evaluate(`document.querySelector('dialog[open] [aria-label="Matching cards"] strong').textContent`);
+    await key("Enter");
+    await waitFor("document.querySelector('dialog[open] h2')?.textContent.trim() === 'Edit card'");
+    assert(
+      (await evaluate("document.querySelector('dialog[open] .summary h3').textContent")) === firstMatch,
+      "Enter opens the first visible search result",
+    );
+    const back = `document.querySelector('dialog[open] footer button[aria-keyshortcuts="B"]')`;
+    const hint = `getComputedStyle(${back}.querySelector('.letter')).textDecorationLine`;
+    for (const [modifier, modifiers, code] of [
+      ["Control", 2, 17],
+      ["Alt", 1, 18],
+    ] as const) {
+      const info = { key: modifier, code: modifier + "Left", windowsVirtualKeyCode: code };
+      await send("Input.dispatchKeyEvent", { ...info, type: "keyDown", modifiers });
+      await waitFor(`${hint} === "underline"`);
+      await send("Input.dispatchKeyEvent", { ...info, type: "keyUp" });
+      await waitFor(`${hint} === "none"`);
+    }
+    await key("b", "KeyB", 66);
+    await waitFor(`${search}?.value === "lantern" && ${search}.checkVisibility()`);
+    await activate("Clear search text");
+    await waitFor(`${search}.value === "" && document.activeElement === ${search}`);
+    assert(
+      !(await evaluate(`document.querySelector('dialog[open] [aria-label="Clear search text"]')`)),
+      "Clearing hides the search button",
+    );
     const tabPosition = `(() => {
       const { x, y } = ${recent}.closest("label").getBoundingClientRect();
       return JSON.stringify([x, y]);
@@ -138,7 +215,7 @@ await runBrowser(
     await waitFor(`Math.abs(${listLeft} - ${initialLeft - 60}) < 1`);
     assert(
       await evaluate(`!${recent}.checked && document.querySelector('[aria-label="Recent draws"]')?.closest('[inert]') != null`),
-      "Dragging previews Recent without selecting it",
+      "Dragging previews the Hunt log without selecting it",
     );
     await release();
     await settle("dialog[open]");
@@ -153,14 +230,16 @@ await runBrowser(
     await waitFor("document.querySelector('dialog[open] input[value=cards]:checked')");
     await settle("dialog[open]");
     assert(await evaluate("!document.querySelector('[aria-label=\"Recent draws\"]')"), "The previous list leaves after the slide");
-    assert((await evaluate(tabPosition)) === initialPosition, "Swiping left and right returns to Cards without opening a card");
+    assert((await evaluate(tabPosition)) === initialPosition, "Swiping left and right returns to Card index without opening a card");
     await evaluate("document.querySelector('dialog[open] input[value=guide]').click()");
     await waitFor("document.querySelector('dialog[open] kbd')");
     assert((await evaluate(tabPosition)) === initialPosition, "Guide keeps the index navigation in place");
+    await key("c", "KeyC", 67);
+    assert(await evaluate("!!document.querySelector('dialog[open] kbd')"), "C does not activate Close");
     await evaluate(`${recent}.click()`);
     const lastDraw = `document.querySelector('dialog[open] [aria-label="Recent draws"] button')`;
     await waitFor(lastDraw);
-    assert((await evaluate(tabPosition)) === initialPosition, "Recent keeps the index navigation in place");
+    assert((await evaluate(tabPosition)) === initialPosition, "Hunt log keeps the index navigation in place");
     await evaluate(`${lastDraw}.click()`);
     await waitFor("document.querySelector('dialog[open] h2')?.textContent.trim() === 'Edit card'");
     assert((await evaluate("location.hash")) === drawHash, "Inspecting the recent draw in the card index preserves the draw");

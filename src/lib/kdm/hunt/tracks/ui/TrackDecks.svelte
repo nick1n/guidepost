@@ -219,7 +219,6 @@
     isolation: isolate;
     text-align: center;
     touch-action: pan-y pinch-zoom;
-    user-select: none;
     -webkit-touch-callout: none;
     transition:
       translate var(--lift-transition),

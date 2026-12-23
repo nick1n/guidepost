@@ -89,7 +89,6 @@
 
   .card {
     display: grid;
-    grid-area: 1 / 1;
     aspect-ratio: 1122 / 1797;
     inline-size: 100%;
     border-radius: var(--radius-card);

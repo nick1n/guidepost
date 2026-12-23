@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Button from "./Button.svelte";
+  import ModalAction from "./ModalAction.svelte";
   import { flushSync, type Snippet } from "svelte";
   import type { KeyboardEventHandler, FocusEventHandler } from "svelte/elements";
   import { createSwipeDismiss } from "#lib/swipe-dismiss.svelte.ts";
@@ -8,7 +8,7 @@
 
   interface Props {
     title: string;
-    fullWidthOnMobile?: boolean;
+    hideTitle?: boolean;
     description?: string;
     descriptionId?: string;
     children?: Snippet;
@@ -26,7 +26,7 @@
 
   let {
     title,
-    fullWidthOnMobile = false,
+    hideTitle = false,
     description,
     descriptionId,
     children,
@@ -45,6 +45,8 @@
   const id = $props.id();
   const describedBy = $derived(descriptionId ?? (description ? `${id}-description` : undefined));
   let open = $state(false);
+  let showShortcuts = $state(false);
+  let footerElement: HTMLElement;
   const dismissal = createSwipeDismiss(dismiss);
 
   export function show() {
@@ -68,6 +70,7 @@
     flushSync(() => dismissal.reset());
     element.close();
     open = false;
+    showShortcuts = false;
     return true;
   }
 
@@ -88,11 +91,38 @@
     event.preventDefault();
     dismiss();
   }
+
+  function handleShortcut(event: KeyboardEvent) {
+    if (!open || event.defaultPrevented || event.isComposing || event.repeat) return;
+    // Replacing the focused panel can leave focus on the body until the next Tab.
+    const target = event.target;
+    if (!(target instanceof Node) || (target !== document.body && !element?.contains(target))) return;
+    showShortcuts = event.ctrlKey || event.altKey;
+    if (showShortcuts || event.metaKey || event.shiftKey || !/^[a-z]$/i.test(event.key)) return;
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || target.closest("input:not([type=radio], [type=checkbox]), textarea, select"))
+    )
+      return;
+    const action = footerElement.querySelector<HTMLElement>(`:is(button:enabled, a[href])[aria-keyshortcuts="${event.key.toUpperCase()}"]`);
+    if (!action) return;
+    event.preventDefault();
+    action.click();
+  }
+
+  function onkeyup(event: KeyboardEvent) {
+    if (showShortcuts) showShortcuts = event.ctrlKey || event.altKey;
+  }
+
+  function onblur() {
+    showShortcuts = false;
+  }
 </script>
+
+<svelte:window onkeydown={handleShortcut} {onkeyup} {onblur} />
 
 <div class={["scrim", open && "is-open"]} aria-hidden="true"></div>
 <dialog
-  class={fullWidthOnMobile ? "full-width-mobile" : undefined}
   bind:this={element}
   aria-labelledby={id}
   aria-describedby={describedBy}
@@ -108,7 +138,7 @@
   <div class="sheet">
     <header data-drag-handle>
       <DragHandle />
-      <h2 {id} style:justify-self={description || icon ? "stretch" : "center"}>
+      <h2 {id} class={hideTitle ? "visually-hidden" : undefined} style:justify-self={description || icon ? "stretch" : "center"}>
         {title}
         {#if icon}<span class={["icon", icon]} aria-hidden="true"></span>{/if}
       </h2>
@@ -123,14 +153,14 @@
         {@render children?.()}
       {/if}
     </div>
-    <footer>
+    <footer bind:this={footerElement} data-show-shortcuts={showShortcuts || undefined}>
       {#if footer || onconfirm}
         <div class="actions">
           {#if footer}
             {@render footer()}
           {:else}
-            <Button class="action" onclick={dismiss}>Cancel</Button>
-            <Button class="action confirm" {variant} onclick={confirm} disabled={confirmDisabled}>{confirmLabel}</Button>
+            <ModalAction class="action" label="Cancel" onclick={dismiss} />
+            <ModalAction class="action confirm" label={confirmLabel} reserved="C" {variant} onclick={confirm} disabled={confirmDisabled} />
           {/if}
         </div>
       {/if}
@@ -156,8 +186,8 @@
     }
   }
   dialog {
-    inline-size: max-content;
-    max-inline-size: calc(100% - 2rem);
+    inline-size: 100%;
+    max-inline-size: 100%;
     max-block-size: calc(var(--viewport-height) - 2rem);
     margin: auto;
     padding: 0;
@@ -194,12 +224,6 @@
       opacity var(--duration-fast) var(--ease-standard),
       translate var(--duration-fast) var(--ease-standard);
   }
-  @media (width < 32rem) {
-    .full-width-mobile {
-      inline-size: 100%;
-      max-inline-size: 100%;
-    }
-  }
   dialog[open] .sheet {
     translate: 0 var(--drag);
     opacity: 1;
@@ -232,14 +256,22 @@
     overscroll-behavior-y: contain;
   }
   footer {
-    padding: var(--modal-footer-padding, 0.5rem 1rem 1rem);
+    padding: 0.5rem;
   }
   .content {
     display: grid;
-    inline-size: min(24rem, calc(100vw - 4rem));
     padding: 1rem;
     gap: 1rem;
     text-align: start;
+  }
+  @media (min-width: 32rem) {
+    dialog {
+      inline-size: max-content;
+      max-inline-size: calc(100% - 2rem);
+    }
+    .content {
+      inline-size: 24rem;
+    }
   }
   .icon {
     --size-icon: var(--size-icon-control);

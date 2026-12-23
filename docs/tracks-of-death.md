@@ -21,7 +21,9 @@ Accept 000, 100 and stable slugs for named cards. Prompt for ambiguous codes and
 
 Show the editable settlement name at the top, three large stacked deck buttons and **Settings** and **Menu** at the bottom. Renaming preserves the save. Settings opens the same panel as the Tracks gear.
 
-Use centered icons and a single visible card edge at rest. On hover, fan the two cards behind the deck unless reduced motion is enabled. On narrow screens, stack the decks vertically, place the remaining count at the top left, and fade artwork beneath the centered text. On wide screens, show the decks side by side with the count below the text.
+Use centered icons and a single visible card edge at rest. On hover, fan the two cards behind the deck and pulse the matching page glow. Make the pulse slow and subtle for The Beaten Path, faster and stronger for The Monster's Trail, and strongest for The Unknown Way. With reduced motion, keep the glow steady and the cards stacked.
+
+On narrow screens, stack the decks vertically, place the remaining count at the top left, and fade artwork beneath the centered text. On wide screens, show the decks side by side with the count below the text.
 
 Show a discard count only when the deck has cards to shuffle back in. Place it at the top right on narrow screens. On wide screens, place it beside the remaining count or at the top left when “Resolve current event” replaces that count.
 

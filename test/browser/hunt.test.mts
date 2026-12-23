@@ -169,6 +169,8 @@ await runBrowser(
       assert(await evaluate(state(1, "card back")), "Reload restores the linked face");
 
       await openPicker();
+      const fullWidth = await evaluate(`${picker}.offsetWidth === document.documentElement.clientWidth`);
+      assert(fullWidth === (width === 390), `The picker fills only narrow viewports at ${width}px`);
       await activate("tens 0");
       await activate("ones 0");
       await evaluate(`${picker}.querySelector('.close').click()`);

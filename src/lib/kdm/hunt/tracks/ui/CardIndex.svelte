@@ -1,7 +1,7 @@
 <script module lang="ts">
   const sections = [
-    { value: "cards", label: "Cards" },
-    { value: "recent", label: "Recent" },
+    { value: "cards", label: "Card index" },
+    { value: "recent", label: "Hunt log" },
     { value: "guide", label: "Guide" },
   ] as const;
   export type IndexSection = (typeof sections)[number]["value"];
@@ -9,10 +9,11 @@
 
 <script lang="ts">
   import { tick } from "svelte";
-  import Accordion from "#lib/components/ui/Accordion.svelte";
+  import HoldRipple from "#lib/components/gestures/HoldRipple.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import CardSummary from "./CardSummary.svelte";
   import Field from "#lib/components/ui/Field.svelte";
+  import SearchInput from "#lib/components/ui/SearchInput.svelte";
   import SegmentedControl from "#lib/components/ui/SegmentedControl.svelte";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
   import { byId, cards, isSecret, type Card, type Track } from "../cards.ts";
@@ -28,6 +29,8 @@
 
   let { game, edit, section, onselect }: Props = $props();
   let search = $state("");
+  let searchInput = $state<HTMLInputElement>();
+  let showRemoveHint = $state(false);
   const filters = (["All", "In deck", "Discarded", "Archived"] as const).map((value) => ({ value, label: value }));
   let filter = $state<(typeof filters)[number]["value"]>("All");
   const decks = $derived(game.state);
@@ -76,6 +79,7 @@
   }
 
   function selectSection(next: IndexSection, offset = sections.findIndex((option) => option.value === next) - index) {
+    showRemoveHint = false;
     adjacent = { value: section, side: -Math.sign(offset) };
     onselect(next);
     void settle();
@@ -86,6 +90,14 @@
     selectSection(neighbor(offset), offset);
   }
 
+  export async function focusSearch() {
+    if (section !== "cards") {
+      selectSection("cards");
+      await tick();
+    }
+    searchInput?.focus();
+  }
+
   function entry(card: Card, frame?: NonNullable<TracksGame["state"]>["recent"][number]) {
     const track = frame?.source ?? game.trackFor(card.id);
     const status = cardStatus(decks, card.id);
@@ -93,6 +105,15 @@
   }
 
   const matches = $derived(results.map((card) => entry(card)).filter((row) => filter === "All" || row.status === filter));
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.key !== "Enter" || event.isComposing || event.repeat || event.defaultPrevented) return;
+    const first = matches[0];
+    if (!first) return;
+    event.preventDefault();
+    edit(first.card, first.track ?? null);
+  }
+
   const recent = $derived(
     (decks?.recent ?? []).flatMap((frame) => {
       const card = byId.get(frame.id);
@@ -100,6 +121,32 @@
     }),
   );
 </script>
+
+{#snippet outcome(code: string, text: string)}
+  <li>
+    <strong>{code}</strong>
+    <span>{text}</span>
+    <HoldRipple
+      ontap={() => (showRemoveHint = true)}
+      onhold={() => game.removeRecord(code)}
+      holdHint="Hold or press Shift+Enter to remove this recorded outcome."
+    >
+      {#snippet children(events, paint)}
+        <button
+          type="button"
+          class="remove"
+          aria-label={`Remove recorded outcome for ${code}`}
+          title="Hold to remove recorded outcome"
+          disabled={game.busy || !!game.error}
+          {...events}
+        >
+          {@render paint()}
+          <span class="control-icon i-material-symbols:delete-outline" aria-hidden="true"></span>
+        </button>
+      {/snippet}
+    </HoldRipple>
+  </li>
+{/snippet}
 
 <div
   class="index"
@@ -110,22 +157,34 @@
     {#each panels as { value } (value)}
       <div class="content" inert={value !== section}>
         {#if value === "cards"}
-          <Field label="Find an event">
+          <Field>
             {#snippet children({ id })}
-              <input {id} class="full-width" type="search" bind:value={search} placeholder="Number or name" data-card-index-search />
+              <label for={id}>Find an event</label>
+              <SearchInput
+                {id}
+                bind:element={searchInput}
+                bind:value={search}
+                {onkeydown}
+                placeholder="Number or name"
+                aria-keyshortcuts="/"
+                data-card-index-search
+              />
             {/snippet}
           </Field>
           <SegmentedControl options={filters} value={filter} onselect={(value) => (filter = value)} />
+        {:else if value === "recent"}
           {#if decks && (decks.pickaxe || decks.survivor || decks.resources.length || Object.keys(decks.notes).length)}
-            <Accordion title="Recorded outcomes">
-              <ul class="records">
-                {#if decks.pickaxe}<li>20A Pickaxe archived</li>{/if}
-                {#if decks.survivor}<li>50B {decks.survivor}</li>{/if}
-                {#if decks.resources.length}<li>86A {decks.resources.join(", ")}</li>{/if}
-                {#each Object.entries(decks.notes) as [code, note] (code)}<li>{code} {note}</li>{/each}
-              </ul>
-            </Accordion>
+            <h3>
+              Recorded outcomes{#if showRemoveHint}<span class="hint">Hold to remove</span>{/if}
+            </h3>
+            <ul class="records">
+              {#if decks.pickaxe}{@render outcome("20A", "Pickaxe archived")}{/if}
+              {#if decks.survivor}{@render outcome("50B", decks.survivor)}{/if}
+              {#if decks.resources.length}{@render outcome("86A", decks.resources.join(", "))}{/if}
+              {#each Object.entries(decks.notes) as [code, note] (code)}{@render outcome(code, note)}{/each}
+            </ul>
           {/if}
+          <h3>Recent draws</h3>
         {/if}
         {#if value !== "guide"}
           {@const rows = value === "cards" ? matches : recent}
@@ -234,7 +293,6 @@
     padding-block-end: 0.5rem;
   }
   hr {
-    border: 0;
     border-block-start: var(--border-width) solid var(--color-divider);
   }
   .shortcuts {
@@ -242,23 +300,20 @@
     grid-template-columns: max-content minmax(0, 1fr);
     align-items: baseline;
     margin-block: 0.25rem;
-    gap: 0.5rem 0.5rem;
+    gap: 0.5rem;
     font-size: var(--text-sm);
   }
   dt {
     white-space: nowrap;
   }
+  label,
   h3 {
     font-weight: var(--font-bold);
-  }
-  dd {
-    color: var(--muted-foreground);
+    font-size: var(--text-md);
   }
 
   .guide-links {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
   }
 
   .cards {
@@ -267,36 +322,74 @@
     padding: 0.25rem;
     overflow-y: auto;
     overscroll-behavior: contain;
-    list-style: none;
   }
 
   .records {
-    padding-inline-start: 1.25rem;
+    padding-inline: 0.5rem 0.125rem;
+    border-radius: var(--radius-control);
+    background: var(--card);
   }
-
-  .entry {
-    display: flex;
+  .records li {
+    display: grid;
+    grid-template-columns: 3ch minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.375rem;
+    padding-block: 0.125rem;
+    gap: 0.25rem;
     & + & {
       border-block-start: 1px solid var(--control-border);
     }
   }
+  .records strong {
+    color: var(--accent-blue);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .remove {
+    display: grid;
+    position: relative;
+    place-items: center;
+    min-inline-size: var(--size-control);
+    min-block-size: var(--size-control);
+    border-radius: var(--radius-control);
+    color: var(--muted-foreground);
+    &:disabled {
+      color: var(--control-disabled-foreground);
+    }
+  }
+  .content > h3 {
+    display: flex;
+    column-gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .records + h3 {
+    margin-block-start: 0.5rem;
+  }
+  .hint {
+    font-weight: var(--font-normal);
+    font-size: var(--text-sm);
+  }
+
+  .entry {
+    border-block-start: var(--border-width) solid var(--control-border);
+  }
 
   .card {
-    min-inline-size: 0;
-    border-radius: 0;
     text-align: start;
-    transition: var(--transition-colors);
   }
 
   @media (hover: hover) {
+    .remove:enabled:hover {
+      background: var(--control-destructive-hover-background);
+      color: var(--foreground);
+    }
     .card:enabled:hover {
       background: var(--control-hover-background);
     }
   }
 
-  p {
+  .content > p {
     color: var(--muted-foreground);
   }
 </style>

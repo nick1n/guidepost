@@ -13,11 +13,11 @@
 <style>
   section {
     display: grid;
-    gap: 0.75rem;
+    gap: 0.5rem;
 
     &:not(:first-child) {
-      margin-block: 0.75rem;
-      padding-block-start: 0.75rem;
+      margin-block-start: 0.5rem;
+      padding-block-start: 0.5rem;
       border-block-start: var(--border-width) solid var(--grey-7);
     }
   }

@@ -55,7 +55,17 @@
   }
   const pillarOptions = settings.pillars.map(contentOption);
   const promoOptions = settings.promos.map(contentOption);
+  const hasChanges = $derived(edit !== undefined && !sameConfig(comparableConfig(edit), comparableConfig(game.config)));
   const applied = $derived(requested !== undefined && requested === edit && sameConfig(requested, game.config));
+
+  function comparableConfig(config: typeof game.config) {
+    return {
+      ...config,
+      expansions: config.expansions.toSorted(),
+      extras: config.extras.toSorted(),
+      promos: config.promos.toSorted(),
+    };
+  }
 
   function eligibility(packCards: Card[], pack: "pack2" | "pack5") {
     const config = { ...draft, [pack]: true };
@@ -143,7 +153,7 @@
 
   {#snippet ownedExpansions()}
     <Button onclick={() => (edit = { ...draft, expansions: game.expansions.filter(({ owned }) => owned).map(({ id }) => id) })}>
-      Use owned expansions
+      Mark owned expansions
     </Button>
   {/snippet}
   {@render contentSection("Expansions", expansionOptions, ownedExpansions)}
@@ -154,8 +164,8 @@
 <SettingsSection title="Apply deck settings">
   <p>Omit enabled optional events from board setup.</p>
   <div class="buttons">
-    <Button variant="primary" disabled={!edit || applied || !game.ready || game.busy} onclick={apply}>Apply</Button>
-    <Button disabled={!edit || applied || game.busy} onclick={() => (edit = undefined)}>Cancel changes</Button>
+    <Button variant="primary" disabled={!hasChanges || !game.ready || game.busy} onclick={apply}>Apply</Button>
+    <Button disabled={!hasChanges || game.busy} onclick={() => (edit = undefined)}>Cancel changes</Button>
   </div>
   <p class="feedback" role="status">{applied ? "Deck settings saved." : ""}</p>
 </SettingsSection>
@@ -234,8 +244,8 @@
     --accordion-title-font-weight: var(--font-bold);
   }
   .content-sections:not(:first-child) {
-    margin-block: 0.75rem;
-    padding-block-start: 0.75rem;
+    margin-block: 0.5rem;
+    padding-block-start: 0.5rem;
     border-block-start: var(--border-width) solid var(--grey-7);
   }
 
@@ -253,9 +263,6 @@
   }
   fieldset {
     display: grid;
-  }
-  fieldset > :global(* + :not(:has(input[type="checkbox"]) + :has(input[type="checkbox"]))) {
-    margin-block-start: 0.625rem;
   }
   p {
     color: var(--muted-foreground);

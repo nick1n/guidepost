@@ -7,6 +7,7 @@
   import { getActions } from "#lib/app/actions.ts";
   import { getDatePreferences } from "#lib/app/preferences/date-preferences.svelte.ts";
   import Button from "#lib/components/ui/Button.svelte";
+  import ModalAction from "#lib/components/ui/ModalAction.svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
   import Select from "#lib/components/ui/Select.svelte";
   import type { ShopListingsSnapshot } from "#lib/types/shop-listings.ts";
@@ -73,7 +74,7 @@
   }
 </script>
 
-<Modal bind:this={modal} title={selectedListing?.title ?? "Shop listing"} --modal-footer-padding="0.5rem">
+<Modal bind:this={modal} title={selectedListing?.title ?? "Shop listing"}>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (The scroll region supports keyboard scrolling.) -->
   <div class="listing" role="region" aria-label="Shop description" tabindex="0" bind:this={body}>
     {#if content.status === "loading"}
@@ -111,18 +112,18 @@
         {/if}
       {/if}
       {#if listing?.url}
-        <Button href={listing.url} target="_blank" rel="noreferrer">
-          Open in shop <span class="external-icon i-material-symbols:arrow-outward" aria-hidden="true"></span>
-        </Button>
+        <ModalAction label="Open in shop" href={listing.url} target="_blank" rel="noreferrer">
+          <span class="external-icon i-material-symbols:arrow-outward" aria-hidden="true"></span>
+        </ModalAction>
       {/if}
-      <Button {onclick}>Close</Button>
+      <Button aria-keyshortcuts="Escape" {onclick}>Close</Button>
     </div>
   {/snippet}
 </Modal>
 
 <style>
   .listing {
-    inline-size: min(38rem, calc(100vw - 2rem - 2 * var(--border-width)));
+    inline-size: 38rem;
     max-inline-size: 100%;
     min-block-size: 0;
     margin-block-start: 0.75rem;
@@ -206,7 +207,7 @@
     font-size: var(--text-sm);
   }
   .description-version {
-    max-inline-size: calc(100vw - 3rem - 2 * var(--border-width));
+    max-inline-size: 100%;
 
     :global(select) {
       min-inline-size: 0;
