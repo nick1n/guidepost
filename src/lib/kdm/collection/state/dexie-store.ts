@@ -1,14 +1,8 @@
 import { liveQuery } from "dexie";
 import { Cause, Effect, Queue, Result, Schema, Stream } from "effect";
 import { Database, EntryRow, Metadata } from "#lib/app/database.ts";
-import {
-  CollectionSnapshotSchema,
-  collectionKey,
-  entryId,
-  parseCollectionKey,
-  type CollectionSnapshot,
-  type EntryState,
-} from "#lib/types/index.ts";
+import { collectionKey, entryId, parseCollectionKey, type CollectionSnapshot, type EntryState } from "#lib/types/index.ts";
+import { acquisitionKey, SavedCollectionSchema } from "./collection-identity.ts";
 import { StoreError, type CollectionStore } from "./collection-store";
 
 const storeError =
@@ -127,7 +121,8 @@ export class DexieStore implements CollectionStore {
     const decoded = Schema.decodeUnknownResult(Schema.Array(EntryRow))(rows);
     if (Result.isFailure(decoded)) throw new StoreError({ operation, reason: "invalid-data", cause: decoded.failure });
     for (const row of decoded.success) {
-      if (row.ownerId !== this.ownerId || row.id !== entryId(this.ownerId, row.contentId, row.editionId)) {
+      const key = collectionKey(row.contentId, row.editionId);
+      if (key !== acquisitionKey(key) || row.ownerId !== this.ownerId || row.id !== entryId(this.ownerId, row.contentId, row.editionId)) {
         throw new StoreError({ operation, reason: "invalid-data", cause: "Collection row identity is inconsistent" });
       }
     }
@@ -144,7 +139,7 @@ export class DexieStore implements CollectionStore {
   }
 
   private write = Effect.fn("DexieStore.write")({ self: this }, function* (state: CollectionSnapshot, operation: "save" | "clear") {
-    const validated = yield* Schema.decodeUnknownEffect(CollectionSnapshotSchema)(state).pipe(
+    const validated = yield* Schema.decodeUnknownEffect(SavedCollectionSchema)(state).pipe(
       Effect.mapError(storeError(operation, "invalid-data")),
     );
     const rows = yield* Effect.try({ try: () => this.rows(validated), catch: storeError(operation, "invalid-data") });

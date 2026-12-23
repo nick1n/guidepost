@@ -8,7 +8,15 @@
     { value: "default", label: "Default", minBlockSize: "2.75rem" },
     { value: "comfortable", label: "Comfortable", minBlockSize: "3.5rem" },
   ];
-  const titles = { main: "Menu", account: "Account", notifications: "Notification log", settings: "Settings", workbook: "Import workbook" };
+  const titles = {
+    main: "Menu",
+    account: "Account",
+    notifications: "Notification log",
+    settings: "Settings",
+    workbook: "Import workbook",
+    hunt: "Hunt event settings",
+    tracks: "Tracks of Death settings",
+  };
   const noticePresentation = {
     error: { icon: "i-material-symbols:warning-outline", prefix: "Error: " },
     success: { icon: "i-material-symbols:check-circle-outline", prefix: "Success: " },
@@ -54,6 +62,8 @@
   import MenuButton from "./MenuButton.svelte";
   import ShowdownSettings from "#lib/kdm/showdown/ui/ShowdownSettings.svelte";
   import HuntSettings from "#lib/kdm/hunt/HuntSettings.svelte";
+  import TracksSettings from "#lib/kdm/hunt/tracks/TracksSettings.svelte";
+  import { getTracksGame } from "#lib/kdm/hunt/tracks/game.svelte.ts";
   import Controls from "#lib/kdm/collection/workbook/Controls.svelte";
 
   const menu = getSiteMenu();
@@ -63,6 +73,7 @@
   const money = getCurrencyPreferences();
   const log = getNotificationLog();
   const actions = getActions();
+  const tracksGame = getTracksGame();
   interface Props {
     onreset: () => Effect.Effect<void, ResetError>;
     onupdate: ReturnType<typeof createUpdateSession>["update"];
@@ -74,6 +85,7 @@
   let resetDialog: Modal;
   const id = $props.id();
   let view = $state<keyof typeof titles>("main");
+  let tracksSettingsRequested = false;
   let content: HTMLDivElement;
   let fullscreen = $state(false);
   let fullscreenAvailable = $state(false);
@@ -117,8 +129,13 @@
     onchange(open) {
       menu.open = open;
       menu.onback = undefined;
-      if (open) view = "main";
-      else {
+      if (open) {
+        view = "main";
+        if (tracksSettingsRequested) {
+          tracksSettingsRequested = false;
+          void showView("tracks");
+        }
+      } else {
         if (content) content.scrollTop = 0;
         dismissal.reset();
       }
@@ -127,6 +144,10 @@
   });
   const dismissal = createSwipeDismiss(session.close);
   const onnavigate = session.navigate;
+  const huntModes = [
+    { label: "Hunt Events", subtitle: "Roll or look up a standard hunt event", view: "hunt", tracks: false },
+    { label: "Tracks of Death", subtitle: "Draw from your settlement's track decks", view: "tracks", tracks: true },
+  ] as const;
 
   // Browser history owns visibility; the session synchronizes the drawer and its browser resources.
   $effect(() => {
@@ -136,6 +157,15 @@
 
   onMount(() => {
     const unregister = menu.register({ open: session.open, close: session.close });
+    tracksGame.openSettings = async () => {
+      if (menu.open) {
+        await showView("tracks");
+        return;
+      }
+      tracksSettingsRequested = true;
+      await session.open();
+      if (!page.state.siteMenu) tracksSettingsRequested = false;
+    };
     fullscreenAvailable = Boolean(document.fullscreenEnabled);
     fullscreen = Boolean(document.fullscreenElement);
     online = navigator.onLine;
@@ -339,6 +369,31 @@
                 {/if}
               </div>
             {/if}
+            {#if view === "main" && page.route.id === "/kdm/hunt"}
+              <div class="menu-group" role="group" aria-label="Hunt mode">
+                {#each huntModes as mode (mode.view)}
+                  <div class="hunt-mode">
+                    <MenuRow
+                      label={mode.label}
+                      subtitle={mode.subtitle}
+                      aria-pressed={mode.tracks === tracksGame.tracks}
+                      onclick={() => session.navigateTo(() => tracksGame.switchMode(mode.tracks))}
+                    >
+                      {#snippet leading()}
+                        {#if mode.tracks === tracksGame.tracks}
+                          <span class="row-icon i-material-symbols:check" aria-hidden="true"></span>
+                        {:else}
+                          <span class="row-icon playing-cards i-material-symbols:playing-cards-outline" aria-hidden="true"></span>
+                        {/if}
+                      {/snippet}
+                    </MenuRow>
+                    <button type="button" aria-label={titles[mode.view]} onclick={() => showView(mode.view)}>
+                      <span class="row-icon i-material-symbols:settings-outline" aria-hidden="true"></span>
+                    </button>
+                  </div>
+                {/each}
+              </div>
+            {/if}
             {#if page.route.id === "/kdm/collection"}
               <Controls
                 showButtons={view === "main"}
@@ -419,6 +474,10 @@
                   <p>Saved collection changes and notifications will appear here.</p>
                 </div>
               {/if}
+            {:else if view === "hunt"}
+              <HuntSettings />
+            {:else if view === "tracks"}
+              <TracksSettings />
             {:else if view === "settings"}
               <div class="preferences">
                 <Field label="Date format" id={`${id}-date-format`}>
@@ -782,6 +841,30 @@
     border-radius: var(--radius-control);
     background: var(--panel);
   }
+  .hunt-mode {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 3.5rem;
+
+    & + & {
+      border-block-start: var(--border-width) solid var(--grey-7);
+    }
+
+    & > button {
+      display: grid;
+      place-items: center;
+      border-inline-start: var(--border-width) solid var(--grey-7);
+
+      &:focus-visible {
+        outline-offset: calc(-2 * var(--border-width));
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          background: var(--control-hover-background);
+        }
+      }
+    }
+  }
   .brand {
     display: flex;
     align-items: center;
@@ -795,6 +878,9 @@
     --size-icon: 1.5rem;
     flex: none;
     color: var(--accent);
+  }
+  .playing-cards {
+    scale: 1 -1;
   }
   :is([data-kind], .menu-group :global(.row[data-kind])) {
     --notice-color: var(--accent-blue);
@@ -867,6 +953,7 @@
     padding: 0.5rem var(--toggle-padding-inline) var(--toggle-padding-block) 1rem;
     gap: 0.75rem;
     border-block-start: var(--border-width) solid var(--grey-7);
+    background: var(--panel);
     color: var(--muted-foreground);
     font-size: var(--text-sm);
   }

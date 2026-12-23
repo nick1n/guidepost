@@ -1,19 +1,20 @@
 <script lang="ts" generics="Value extends string">
   interface Props {
-    label: string;
+    label?: string;
+    variant?: "segments" | "underline";
     options: readonly { value: Value; label: string; minBlockSize?: string }[];
     value: Value;
     onselect: (value: Value) => void;
   }
 
-  let { label, options, value, onselect }: Props = $props();
+  let { label, variant = "segments", options, value, onselect }: Props = $props();
 
   const name = $props.id();
 </script>
 
 <fieldset class="settings-group">
-  <legend>{label}</legend>
-  <div class="segments">
+  {#if label}<legend>{label}</legend>{/if}
+  <div class={variant}>
     {#each options as option (option.value)}
       <label style:min-block-size={option.minBlockSize}>
         <input
@@ -37,6 +38,47 @@
     align-items: center;
     gap: 0.25rem;
   }
+  .underline {
+    display: flex;
+    box-shadow: inset 0 -2px var(--control-border);
+  }
+  .underline label {
+    border: 0;
+    border-radius: 0;
+    border-block-end: var(--border-width) solid transparent;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: var(--text-md);
+
+    &:has(:checked) {
+      border-block-end-color: var(--control-selected-border);
+      color: var(--foreground);
+    }
+  }
+  @supports (anchor-name: --active-segment) and (anchor-scope: --active-segment) {
+    .underline {
+      position: relative;
+      anchor-scope: --active-segment;
+    }
+    .underline label:has(:checked) {
+      anchor-name: --active-segment;
+      border-block-end-color: transparent;
+    }
+    .underline::after {
+      position: absolute;
+      position-anchor: --active-segment;
+      inset-block-end: anchor(bottom);
+      inset-inline-end: anchor(right);
+      inset-inline-start: anchor(left);
+      border-block-end: var(--border-width) solid var(--control-selected-border);
+      content: "";
+      pointer-events: none;
+      transition:
+        inset-block-end var(--duration-fast) var(--ease-standard),
+        inset-inline-start var(--duration-fast) var(--ease-standard),
+        inset-inline-end var(--duration-fast) var(--ease-standard);
+    }
+  }
   label {
     display: grid;
     flex: 1 1 3.5rem;
@@ -52,7 +94,7 @@
     text-align: center;
     transition: var(--transition-colors);
 
-    &:where(:has(:checked)) {
+    .segments &:where(:has(:checked)) {
       border-color: var(--control-selected-border);
       background: var(--control-selected-background);
     }
@@ -62,7 +104,11 @@
     }
   }
   @media (hover: hover) {
-    label:where(:hover:has(:enabled)) {
+    .underline label:where(:hover:has(:enabled)) {
+      background: var(--control-hover-background);
+      color: var(--foreground);
+    }
+    .segments label:where(:hover:has(:enabled)) {
       border-color: var(--control-hover-border);
       background: var(--control-hover-background);
 
@@ -73,7 +119,10 @@
     }
   }
   @media (forced-colors: active) {
-    label:has(:checked) {
+    .underline::after {
+      content: none;
+    }
+    :is(.segments, .underline) label:has(:checked) {
       border-color: Highlight;
     }
   }

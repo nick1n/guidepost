@@ -45,6 +45,7 @@ it.effect("rejects malformed, unsupported, and invalid backups as typed errors",
     for (const json of [
       "{",
       JSON.stringify({ formatVersion: 2, entries: {} }),
+      JSON.stringify({ formatVersion: 1, entries: { [collectionKey("kingdom-death-simulator", "dwelling-key")]: { owned: true } } }),
       JSON.stringify({ formatVersion: 1, entries: { [primaryKey]: { copyNumber: "42" } } }),
       JSON.stringify({ formatVersion: 1, entries: {}, extra: true }),
       JSON.stringify({ formatVersion: 1, entries: { [primaryKey]: { owned: true, wished: true } } }),

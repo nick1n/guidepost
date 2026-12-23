@@ -2,8 +2,9 @@
   import Field from "#lib/components/ui/Field.svelte";
   import KdCheckbox from "#lib/components/ui/KdCheckbox.svelte";
   import { page } from "$app/state";
-  import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
+  import { createHashRoute, getHashNavigation } from "#lib/app/navigation/hash-route.svelte.ts";
   import { huntHash } from "./url.ts";
+  import { readHash } from "#lib/app/navigation/hash.ts";
   import { getHuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
   import Select from "#lib/components/ui/Select.svelte";
   import SettingsSection from "#lib/components/ui/SettingsSection.svelte";
@@ -11,7 +12,8 @@
 
   const preferences = getHuntPreferences();
   const route = createHashRoute(huntHash);
-  const inHunt = $derived(page.route.id === "/kdm/hunt");
+  const navigation = getHashNavigation();
+  const inHunt = $derived(page.route.id === "/kdm/hunt" && readHash(navigation.hash ?? page.url.hash)?.[0] !== "tracks");
   const option = $derived(inHunt ? (route.value.art ?? preferences.option) : preferences.option);
   const expansions = $derived(preferences.expansions);
   const id = $props.id();

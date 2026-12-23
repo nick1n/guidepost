@@ -1,7 +1,17 @@
 import { errorMessage } from "#lib/helpers.ts";
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
-import { catalogPath, gameplaySchemaPath, generateCoreEditions, generateTypes, schemaPath } from "./generate-types.mts";
+import {
+  catalogPath,
+  gameplaySchemaPath,
+  generateCoreEditions,
+  generateTypes,
+  schemaPath,
+  trackCardsPath,
+  trackCardsSchemaPath,
+} from "./generate-types.mts";
+
+const watchedPaths = new Set([schemaPath, gameplaySchemaPath, trackCardsSchemaPath, trackCardsPath, catalogPath]);
 
 export function schemaTypes(): Plugin {
   let cleanup = () => {};
@@ -16,7 +26,7 @@ export function schemaTypes(): Plugin {
 
       function onSchemaChange(file: string) {
         const path = resolve(file);
-        if (path !== schemaPath && path !== gameplaySchemaPath && path !== catalogPath) return;
+        if (!watchedPaths.has(path)) return;
         schemaChanged ||= path !== catalogPath;
         clearTimeout(timer);
         timer = setTimeout(() => {
@@ -34,7 +44,7 @@ export function schemaTypes(): Plugin {
         }, 75);
       }
 
-      server.watcher.add([schemaPath, gameplaySchemaPath, catalogPath]);
+      server.watcher.add([...watchedPaths]);
       server.watcher.on("change", onSchemaChange);
       server.watcher.on("add", onSchemaChange);
       cleanup = () => {

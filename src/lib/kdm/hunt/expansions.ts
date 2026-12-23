@@ -21,7 +21,7 @@ export const huntExpansions = {
   },
   bravadoBeta: {
     checkboxId: "bravado-beta",
-    label: "Great Game Hunter - Bravado",
+    label: "Great Game Hunter",
     ownershipKeys: ["first-run", "deathgrey", "encore"].map((edition) => collectionKey("great-game-hunter-bravado", edition)),
     event: 78,
     suffix: "-beta",

@@ -22,7 +22,7 @@ import {
   type CollectionWorkbookRow,
 } from "#lib/types/workbook.ts";
 import { normalizeSnapshot } from "#lib/types/collection.ts";
-import { acquisitionKey, mergeSharedAcquisitions } from "./collection-identity.ts";
+import { acquisitionKey, mergeSharedAcquisitions, SavedCollectionSchema } from "./collection-identity.ts";
 export type { WorkbookMap, WorkbookRow } from "#lib/types/workbook.ts";
 
 export class TransferError extends Schema.TaggedError<TransferError>()("TransferError", {
@@ -34,7 +34,7 @@ export class TransferError extends Schema.TaggedError<TransferError>()("Transfer
 
 const BackupSchema = Schema.Struct({
   formatVersion: Schema.Literal(1),
-  entries: CollectionSnapshotSchema,
+  entries: SavedCollectionSchema,
 });
 const BackupJsonSchema = Schema.fromJsonString(BackupSchema);
 
@@ -92,7 +92,7 @@ const validateSnapshot = Effect.fn("CollectionTransfer.validateSnapshot")(functi
 });
 
 export const encodeBackup = Effect.fn("CollectionTransfer.encodeBackup")(function* (snapshot: CollectionSnapshot, catalog: Catalog) {
-  const entries = yield* Schema.decodeUnknownEffect(CollectionSnapshotSchema, { onExcessProperty: "error" })(snapshot).pipe(
+  const entries = yield* Schema.decodeUnknownEffect(SavedCollectionSchema, { onExcessProperty: "error" })(snapshot).pipe(
     Effect.mapError(() => invalid("export", "Collection data is invalid.")),
   );
   yield* validateSnapshot(entries, catalog, "export");

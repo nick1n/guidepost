@@ -779,12 +779,6 @@
       visibility: hidden;
     }
   }
-  kbd {
-    padding: 0.125rem 0.25rem;
-    border: var(--border-width) solid var(--color-divider);
-    border-radius: 0.25rem;
-    background: var(--panel);
-  }
   .search-controls {
     --button-background: var(--background);
 

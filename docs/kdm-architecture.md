@@ -17,9 +17,8 @@ The optimistic store keeps confirmed state plus pending field patches. Failed pa
 
 Warm loads are read-only; the `ownerId` index serves reads and entry primary keys serve writes.
 
-[Database](../src/lib/app/database.ts) defines the `guidepost` database. Version one introduced `entries`, `metadata`, and `preferences`;
-version two adds `referenceCardDrafts` without rewriting those tables. The adapters share this schema and database name, with independently owned connections so closing
-one session does not interrupt another. The old collection and preference databases are not migrated or read.
+[Database](../src/lib/app/database.ts) defines the `guidepost` database. Its version 3 schema includes `entries`, `metadata`, `preferences`, `referenceCardDrafts`, and `huntDecks`.
+Each adapter owns its connection so closing one session leaves the others open.
 
 Dexie loads after the browser mounts the app. A metadata `liveQuery` subscription reports stale snapshots through the store interface.
 `Collection` blocks edits and offers an explicit refresh without replacing its current state. Observations never authorize writing
@@ -36,9 +35,8 @@ catalog prices of recorded acquisitions, excluding included-only components. A p
 including nested contents, from the sum. The snapshot stores one ownership flag per edition, so the total treats matching ownership records as part of
 the bundle or set. If the parent has no catalog price, recorded contents can contribute their own prices.
 
-The Digital Dwelling Key and Core Sim are two views of one acquisition. Collection commands save that acquisition under
-`core / sim` and show the same state in both cards. Loads and imports accept either key and preserve ownership if either record
-is owned. Loading a saved collection leaves storage untouched until the next write. Original workbook exports can represent
+The Digital Dwelling Key and Core Sim are two views of one acquisition. Collection storage and JSON backups use
+`core / sim` for both cards. Original workbook exports can represent
 the acquisition on the Dwelling Key row. The Illusionist and Master Dwelling keys supply Core Sim coverage through their inclusions.
 
 The root initializes an empty catalog. Quick Start imports playable core IDs and labels from [core-editions.json](../src/lib/gen/core-editions.json), in catalog order without Resin. Load the full catalog only through the collection route, preserving ownership and pending saves.
@@ -75,9 +73,8 @@ Shared model rows retain separate edition states and whether the included model 
 unchecking a supplied model records a missing-component override, and checking it again clears that override without creating standalone ownership.
 See [workbook mapping](kdm-catalog.md#workbook-mapping) for row-sharing rules.
 
-Metadata schema version 1 validates records; it is separate from Dexie's database version and provides no migration.
-The collection queue has no durable undo. After release, table/index changes need Dexie upgrades, and incompatible records need a
-compatibility or migration policy with preservation tests.
+Metadata schema version 1 validates records independently of Dexie's database version.
+The collection queue has no durable undo.
 
 Reusable dialogs use callbacks and close immediately on confirmation. They own focus, dismissal, and closing-animation guards; parents own persistence. Quick Start navigates independently of its ownership save, even on failure.
 
@@ -127,7 +124,7 @@ The shared [record definition](../src/lib/app/preferences/record.ts) derives a d
 fields, and rejects malformed present values, including `undefined`.
 The session loads the shared [preference adapter](../src/lib/app/preferences/dexie-store.ts) in the browser. Each session has its own
 connection, and the adapter owns loading, transactional patches, and closing.
-Saves preserve unknown fields. Field renames or meaning changes need explicit migration rules.
+Saves preserve unknown fields.
 
 [DatePreferences](../src/lib/app/preferences/date-preferences.svelte.ts) defaults to ISO formatting and caches formatters.
 Catalog calendar dates stay in UTC; timestamps use local time. [GlassPreferences](../src/lib/app/preferences/glass-preferences.svelte.ts)
@@ -162,8 +159,7 @@ in `ui/`, and `state/` owns the draft lifecycle.
 ### Artwork and share codes
 
 Share links encode [backgrounds](../src/lib/kdm/edit/model/backgrounds.ts) and
-[ribbons](../src/lib/kdm/edit/model/ribbons.ts) by position. Inserting a choice can make old links show the
-wrong artwork. Drafts and JSON store names, so only renames and removals need a migration.
+[ribbons](../src/lib/kdm/edit/model/ribbons.ts) by position. Drafts and JSON store artwork names.
 
 Each category has 64 compact codes (0?63). Shortcuts still occupy a slot. Beyond 63, the
 [encoder](../src/lib/kdm/edit/share/options.ts) uses a longer code containing the name.
@@ -174,15 +170,11 @@ Each category has 64 compact codes (0?63). Shortcuts still occupy a slot. Beyond
 | Main ribbons  | 45 ribbons + 1 portrait + 5 injuries + 8 knowledge ranks |   59 |    5 |
 | Armor banners | 34 banners                                               |   34 |   30 |
 
-#### Adding EOD2 artwork while preserving old links
+#### Adding EOD2 artwork
 
-1. Before editing, freeze the current code assignments and shortcuts in the encoder and decoder.
-   Save example links from the release you support. Unversioned links that reused a code are ambiguous.
-2. Append the new background at code 43 and ribbon at 59. Never reuse retired codes.
-3. Add both items to EOD2. Repack `recipe-crests.png` and `template-layers.png` in picker order.
-   Keep the portrait after the last main ribbon. Verify each tile and [optimize the PNGs](development.md#image-assets).
-4. Test old and new links, restore a draft, import older JSON, and compare the preview with the exported PNG.
-   Update the table. This addition leaves 20 background codes and 4 main ribbon codes free.
+Add the background and ribbon to EOD2. Repack `recipe-crests.png` and `template-layers.png` in picker order.
+Keep the portrait after the last main ribbon. Verify each tile and [optimize the PNGs](development.md#image-assets).
+Check share links, draft restoration, and JSON import. Compare the preview with the exported PNG and update the table.
 
 ### Reference card draft
 

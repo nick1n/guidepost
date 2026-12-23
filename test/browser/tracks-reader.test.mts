@@ -1,0 +1,222 @@
+import { runBrowser } from "./support/harness.mts";
+
+await runBrowser(
+  { name: "tracks-reader", diagnostics: "JSON.stringify({url:location.href,text:document.body.innerText})" },
+  async ({ base, send, evaluate, waitFor, activate, assert, key, viewport, settle, saveScreenshot }) => {
+    const path = "document.querySelector('button.deck[data-track=path]')";
+    const draw = "document.querySelector('[data-tracks-primary]')";
+    const trigger = "document.querySelector('button.selection')";
+    const trail = "document.querySelector('button.deck[data-track=trail]')";
+    const card = "document.querySelector('.stage button.card:enabled')";
+    const count = `${trigger}.querySelector('.count').textContent`;
+    await viewport(375, 740, true);
+    await send("Page.navigate", { url: new URL("/kdm/hunt/#/tracks", base).href });
+    await waitFor(`${path} && !${path}.disabled`);
+    const countAboveTitle = `${path}.querySelector('.remaining').getBoundingClientRect().bottom < ${path}.querySelector('strong').getBoundingClientRect().top`;
+    assert(await evaluate(countAboveTitle), "Narrow decks keep the count above the title");
+    assert(await evaluate("!document.querySelector('.deck .discarded')"), "Fresh decks omit the discard count");
+    await saveScreenshot("settlement.png");
+    const center = await evaluate<{ x: number; y: number }>(`(() => {
+      const {x, y, width, height} = ${path}.getBoundingClientRect();
+      return {x: x + width / 2, y: y + height / 2};
+    })()`);
+    const moving = `${path}.getAnimations({subtree:true}).some(animation => animation.effect.getTiming().iterations === Infinity)`;
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...center, button: "left", clickCount: 1 });
+    await waitFor(moving, 2000);
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...center, button: "left", clickCount: 1 });
+    await waitFor(`!${moving}`);
+    assert(await evaluate(`!!${path}`), "Holding the mouse button shuffles without opening the deck");
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [center] });
+    await waitFor(moving);
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await waitFor(`!${moving}`);
+    assert(await evaluate(`!!${path}`), "A long press shuffles without opening the deck");
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...center, button: "left", clickCount: 1 });
+    const dragged = { ...center, x: center.x + 60 };
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...dragged, buttons: 1 });
+    await settle("button.deck[data-track=path]");
+    const pull = await evaluate<number>(`parseFloat(getComputedStyle(${path}).translate)`);
+    assert(pull > 0 && pull < dragged.x - center.x, "The deck follows a straight drag a short distance");
+    assert(await evaluate(`!${moving}`), "A straight drag does not shuffle");
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...dragged, button: "left", clickCount: 1 });
+    await settle("button.deck[data-track=path]");
+    assert(
+      await evaluate(`Math.abs(${path}.getBoundingClientRect().x + ${path}.offsetWidth / 2 - ${center.x}) < 1`),
+      "The deck returns after a drag",
+    );
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...center, button: "left", clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...dragged, buttons: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...center, buttons: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...dragged, buttons: 1 });
+    await waitFor(moving);
+    const savedShuffle = await evaluate(`new Promise(resolve => {
+      const open = indexedDB.open("guidepost");
+      open.onsuccess = () => {
+        const read = open.result.transaction("huntDecks").objectStore("huntDecks").get("settlement-v2");
+        read.onsuccess = () => {
+          const {current, undo} = read.result;
+          const before = undo.at(-1).piles;
+          resolve(undo.length === 3 && String(before.path) !== String(current.piles.path)
+            && String(before.trail) === String(current.piles.trail) && String(before.unknown) === String(current.piles.unknown));
+          open.result.close();
+        };
+      };
+    })`);
+    assert(savedShuffle, "Each gesture saves one shuffle of only the shaken deck");
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...dragged, button: "left", clickCount: 1 });
+    await waitFor(`!${moving}`);
+    assert(await evaluate(`!!${path}`), "Shaking leaves the deck closed on release");
+    const point = (await evaluate(
+      "(() => { const {x,y,width,height} = document.querySelector('button.settings').getBoundingClientRect(); return {x:x+width/2,y:y+height/2}; })()",
+    )) as { x: number; y: number };
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
+    await waitFor("document.querySelector('dialog[open]')?.innerText.includes('Event packs')");
+    await settle("dialog[open]");
+    await evaluate("document.querySelector('dialog[open] summary').scrollIntoView({block:'center',behavior:'instant'})");
+    await saveScreenshot("optional-events.png");
+    await key("Escape", "Escape", 27);
+    await waitFor("!document.querySelector('dialog[open]')");
+    await activate("Edit settlement name, Unnamed Settlement 1");
+    await waitFor("document.activeElement.matches('.settlement-form input')");
+    await send("Input.insertText", { text: "Temporary" });
+    await key("Escape", "Escape", 27);
+    await waitFor("document.activeElement.getAttribute('aria-label') === 'Edit settlement name, Unnamed Settlement 1'");
+    await activate("Edit settlement name, Unnamed Settlement 1");
+    await send("Input.insertText", { text: "Lantern" });
+    await evaluate("document.activeElement.blur()");
+    await waitFor("document.querySelector('h1')?.textContent.includes('Lantern') && !document.querySelector('button.deck').disabled");
+    await activate("Edit settlement name, Lantern");
+    await send("Input.insertText", { text: "Ashfall" });
+    await evaluate("document.querySelector('.settlement-form').requestSubmit()");
+    await waitFor("document.querySelector('h1')?.textContent.includes('Ashfall') && !document.querySelector('button.deck').disabled");
+    await evaluate(`${path}.click()`);
+    await waitFor(`${draw} && !${draw}.disabled && document.activeElement === ${draw}`);
+    const before = Number(await evaluate(count));
+    const summary = "document.querySelector('.deck-summary')";
+    assert(
+      await evaluate(`${summary}?.innerText.includes('The Beaten Path') && !document.querySelector('.stage button') && !${card}`),
+      "An undrawn deck shows its name and leaves Draw in the footer",
+    );
+    await settle(".stage");
+    const glow = "getComputedStyle(document.querySelector('main.tracks'), '::before')";
+    await waitFor(`${glow}.opacity === '1'`);
+    const background = await evaluate(`${glow}.backgroundImage`);
+    await saveScreenshot("ready.png");
+    await evaluate(`const stage = document.querySelector('.stage');
+      function observeDeal() {
+        const moving = stage.querySelector('.presentation');
+        const back = moving?.querySelector('.card:not(.front-facing) img');
+        if (back?.checkVisibility() && moving.getAnimations().length) window.dealtBack = true;
+        if (!window.firstReveal && !window.dealtBack && !matchMedia("(prefers-reduced-motion: reduce)").matches) requestAnimationFrame(observeDeal);
+      }
+      observeDeal();
+      document.querySelector('.stage').addEventListener('transitionrun', event => {
+      if (event.target.matches('button.card') && event.propertyName === 'transform') window.firstReveal = true;
+    }); ${draw}.click()`);
+    const faceDown = ".stage button[aria-label='Face-down card. Flip card']";
+    const hiddenCard = `document.querySelector(${JSON.stringify(faceDown + ":enabled")})`;
+    await waitFor(`location.hash === '#/tracks/draw' && ${hiddenCard} && Number(${count}) === ${before}`);
+    await settle(".stage");
+    assert(await evaluate("window.dealtBack || matchMedia('(prefers-reduced-motion: reduce)').matches"), "The card slides in face down");
+    assert(await evaluate("!window.firstReveal"), "Drawing leaves the card face down");
+    await evaluate(`${hiddenCard}.click()`);
+    await waitFor(`location.hash !== '#/tracks/draw' && ${card} && Number(${count}) === ${before - 1}`);
+    const hash = await evaluate("location.hash");
+    await settle(".stage");
+    assert(await evaluate("window.firstReveal || matchMedia('(prefers-reduced-motion: reduce)').matches"), "The flip reveals the front");
+    assert(
+      await evaluate(`${glow}.opacity === '1' && ${glow}.backgroundImage === ${JSON.stringify(background)}`),
+      "The reader keeps the selected deck gradient",
+    );
+    await saveScreenshot("reader.png");
+    await activate("Open menu");
+    await waitFor("document.querySelector('dialog[open]')?.innerText.includes('Tracks of Death')");
+    await settle("dialog[open]");
+    await saveScreenshot("drawer.png");
+    await key("Escape", "Escape", 27);
+    await waitFor("!document.querySelector('dialog[open]')");
+
+    await evaluate(`${trigger}.focus();${trigger}.click()`);
+    await waitFor(`location.hash === '#/tracks' && ${path} && document.activeElement === ${path}`);
+    assert(await evaluate("!document.querySelector('.reader:not([inert])')"), "The departing reader cannot take focus");
+    await waitFor(`${glow}.opacity === '0'`);
+    assert(await evaluate("!document.querySelector('.reader, dialog[open]')"), "Select deck returns directly to the Tracks page");
+    await key("r", "KeyR", 82);
+    assert(
+      await evaluate(`${path}.querySelector('.remaining').innerText.trim() === '${before - 1} left'`),
+      "Draw shortcut is inactive on the Tracks page",
+    );
+    assert(
+      await evaluate(
+        `${path}.querySelector('.discarded')?.innerText === '1 discarded' && document.querySelectorAll('.deck .discarded').length === 1`,
+      ),
+      "Only the deck that supplied the card shows a discard",
+    );
+    assert(
+      await evaluate(
+        `${path}.querySelector('.remaining').getBoundingClientRect().right < ${path}.querySelector('.discarded').getBoundingClientRect().left`,
+      ),
+      "Narrow decks show the remaining count to the left of the discard count",
+    );
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...center, button: "left", clickCount: 1 });
+    await waitFor(moving);
+    assert(
+      await evaluate(`Number(${path}.querySelector('.remaining b').textContent) === ${before}`),
+      "Shuffling returns the drawn card before the animation",
+    );
+    assert(await evaluate("!document.querySelector('.deck .discarded')"), "Shuffling the last discard back hides the count");
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...center, button: "left", clickCount: 1 });
+    await waitFor(`!${moving}`);
+    await evaluate(`${trail}.click()`);
+    await waitFor(`${trigger}?.getAttribute('aria-label').includes('Monster') && !${draw}.disabled`);
+    assert(await evaluate(`location.hash === '#/tracks' && ${summary} && !${card}`), "Switching decks hides the previous event");
+
+    await key("ArrowUp", "ArrowUp", 38);
+    await waitFor(`${trail} && document.activeElement === ${trail}`);
+    await evaluate(`${path}.click()`);
+    await waitFor(`document.activeElement === ${draw} && !${draw}.disabled && ${summary}`);
+    assert(await evaluate(`location.hash === '#/tracks' && !${card}`), "The shuffled deck opens ready to draw without its previous event");
+    await activate("Undo");
+    await waitFor(`Number(${count}) === ${before - 1} && !${draw}.disabled`);
+    assert((await evaluate("location.hash")) === hash, "Undoing the shuffle restores the discard and keeps the drawn event");
+    await activate("Undo");
+    await waitFor(`location.hash === '#/tracks/draw' && ${hiddenCard}`);
+    await waitFor(`${trigger} && ${trigger}.getAttribute('aria-label').includes('Beaten') && Number(${count}) === ${before}`);
+    await evaluate("window.beforeReload = true");
+    await send("Page.reload");
+    await waitFor(`!window.beforeReload && location.hash === '#/tracks/draw' && ${hiddenCard} && !${trigger}.disabled`);
+    await evaluate(`${trigger}.click()`);
+    await waitFor(`${path} && !${path}.disabled`);
+    assert(
+      await evaluate("[...document.querySelectorAll('h1')].some(heading => heading.textContent.includes('Ashfall'))"),
+      "Reload restores the settlement name",
+    );
+    await viewport(1280, 900, false);
+    assert(
+      await evaluate(`(() => {
+        const deck = ${path};
+        const remaining = deck.querySelector('.remaining');
+        return remaining.innerText.trim() === '${before} cards left' &&
+          remaining.getBoundingClientRect().top > deck.querySelector('.description').getBoundingClientRect().bottom;
+      })()`),
+      "The wide settlement shows the restored card count below the deck description",
+    );
+    await saveScreenshot("settlement-wide.png");
+
+    const hoverDeck = async (deck: string) => {
+      const { x, y } = await evaluate<{ x: number; y: number }>(`(() => {
+        const bounds = ${deck}.getBoundingClientRect();
+        return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+      })()`);
+      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+      await settle("main.tracks");
+      await waitFor(`${deck}.matches(':hover') && ${glow}.opacity === '1'`);
+      return evaluate(`${glow}.backgroundImage`);
+    };
+    const pathGlow = await hoverDeck(path);
+    assert((await hoverDeck(trail)) !== pathGlow, "Moving between decks changes the page glow color");
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+    await waitFor(`${glow}.opacity === '0'`);
+  },
+);

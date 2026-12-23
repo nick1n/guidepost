@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TrackCards",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "cards": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Card"
+      }
+    }
+  },
+  "required": ["cards"],
+  "additionalProperties": false,
+  "$defs": {
+    "Card": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "track": {
+          "enum": ["path", "trail", "unknown"]
+        },
+        "pack": {
+          "enum": [0, 1, 2, 3, 4, 5]
+        },
+        "expansion": {
+          "type": "string"
+        },
+        "role": {
+          "enum": ["secret", "consequence", "promo"]
+        },
+        "image": {
+          "type": "string",
+          "description": "Override the standard Hunt or Tracks artwork path."
+        },
+        "mandatory": { "type": "boolean", "description": "When an outcome is available, the card requires one." },
+        "archive": { "type": "boolean" },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "additions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "followUps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requires": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          },
+          "description": "All listed content options must be enabled."
+        }
+      },
+      "required": ["id", "title", "pack"],
+      "additionalProperties": false
+    }
+  }
+}

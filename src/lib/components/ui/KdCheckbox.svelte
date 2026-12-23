@@ -1,10 +1,21 @@
 <script lang="ts">
   import type { HTMLInputAttributes } from "svelte/elements";
 
-  let { checked = $bindable(), ...attributes }: Omit<HTMLInputAttributes, "type"> = $props();
+  interface Props extends Omit<HTMLInputAttributes, "type"> {
+    indeterminate?: boolean;
+  }
+
+  let { checked = $bindable(), indeterminate = false, ...attributes }: Props = $props();
 </script>
 
-<input {...attributes} type="checkbox" bind:checked />
+<input
+  {...attributes}
+  type="checkbox"
+  bind:checked
+  {@attach (input) => {
+    input.indeterminate = indeterminate;
+  }}
+/>
 
 <style>
   input {
@@ -22,10 +33,16 @@
       var(--transition-colors),
       background-size var(--duration-fast) var(--ease-standard);
 
-    &:where(:checked) {
+    &:where(:checked, :indeterminate) {
       border-color: var(--contrast-foreground);
       background-size:
         100% 100%,
+        auto;
+    }
+
+    &:where(:indeterminate) {
+      background-size:
+        100% 33%,
         auto;
     }
 
@@ -40,7 +57,7 @@
     input:where(:enabled:hover) {
       border-color: var(--control-hover-border);
 
-      &:where(:checked) {
+      &:where(:checked, :indeterminate) {
         border-color: var(--grey-5);
         background-color: var(--control-hover-background);
       }

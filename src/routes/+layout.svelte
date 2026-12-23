@@ -18,6 +18,7 @@
   import { NotificationLog, setNotificationLog } from "#lib/app/notifications/notification-log.svelte.ts";
   import { ShowdownDisplay, setShowdownDisplay } from "#lib/kdm/showdown/display.svelte.ts";
   import { HuntPreferences, setHuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
+  import { TracksGame, setTracksGame } from "#lib/kdm/hunt/tracks/game.svelte.ts";
   import { CopyNumberEdits, setCopyNumberEdits } from "#lib/kdm/collection/state/copy-number-edits.svelte.ts";
   import SiteMenuPanel from "#lib/app/menu/SiteMenu.svelte";
 
@@ -44,8 +45,9 @@
   const preferences = createPreferenceLifecycle(appPreferences, hunts, display);
   const actions = setActions(createActions(Notifications.layerWith(log.record)));
   setHashNavigation(createHashNavigation(actions.run));
+  const tracks = setTracksGame(new TracksGame());
   setCopyNumberEdits(new CopyNumberEdits(collection, actions));
-  const hasPendingWrites = () => collection.hasPendingChanges || preferences.hasPendingChanges;
+  const hasPendingWrites = () => collection.hasPendingChanges || preferences.hasPendingChanges || tracks.busy;
   const updates = createUpdateSession({
     available(available) {
       menu.updateAvailable = available;

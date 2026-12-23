@@ -386,6 +386,13 @@ textarea {
   clip-path: inset(50%);
 }
 
+kbd {
+  padding: 0.125rem 0.25rem;
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: 0.25rem;
+  background: var(--panel);
+}
+
 .control-icon {
   --size-icon: var(--size-icon-control);
 }

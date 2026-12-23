@@ -8,6 +8,7 @@
 
   interface Props {
     title: string;
+    fullWidthOnMobile?: boolean;
     description?: string;
     descriptionId?: string;
     children?: Snippet;
@@ -25,6 +26,7 @@
 
   let {
     title,
+    fullWidthOnMobile = false,
     description,
     descriptionId,
     children,
@@ -90,6 +92,7 @@
 
 <div class={["scrim", open && "is-open"]} aria-hidden="true"></div>
 <dialog
+  class={fullWidthOnMobile ? "full-width-mobile" : undefined}
   bind:this={element}
   aria-labelledby={id}
   aria-describedby={describedBy}
@@ -190,6 +193,12 @@
     transition:
       opacity var(--duration-fast) var(--ease-standard),
       translate var(--duration-fast) var(--ease-standard);
+  }
+  @media (width < 32rem) {
+    .full-width-mobile {
+      inline-size: 100%;
+      max-inline-size: 100%;
+    }
   }
   dialog[open] .sheet {
     translate: 0 var(--drag);

@@ -24,11 +24,18 @@ export class Database extends Dexie {
   readonly metadata: Table<Metadata, string>;
   readonly preferences: Table<unknown, string>;
   readonly referenceCardDrafts: Table<unknown, string>;
+  readonly huntDecks: Table<unknown, string>;
 
   constructor(name = "guidepost") {
     super(name, { autoOpen: false });
-    this.version(1).stores({ entries: "id, ownerId", metadata: "ownerId", preferences: "" });
-    this.version(2).stores({ referenceCardDrafts: "" });
+    this.version(3).stores({
+      entries: "id, ownerId",
+      metadata: "ownerId",
+      preferences: "",
+      referenceCardDrafts: "",
+      huntDecks: "",
+    });
+    this.huntDecks = this.table("huntDecks");
     this.entries = this.table("entries");
     this.metadata = this.table("metadata");
     this.preferences = this.table("preferences");

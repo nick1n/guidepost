@@ -32,6 +32,17 @@ if (!coreEdition) throw new Error("Core 1.6 edition is missing from the catalog"
 const core = collectionKey("core", coreEdition.id);
 const resin = collectionKey("core", "test-resin-edition-id");
 
+it.effect("rejects a display key as a separate acquisition", () =>
+  Effect.gen(function* () {
+    const f = fixture();
+    const store = yield* f.make();
+    yield* store.load();
+    const key = collectionKey("kingdom-death-simulator", "dwelling-key");
+    expect((yield* Effect.flip(store.save({ [key]: { owned: true } }))).reason).toBe("invalid-data");
+    expect(yield* store.load()).toEqual({});
+  }),
+);
+
 it.effect("writes only changed entries and removes only entries absent from the next snapshot", () =>
   Effect.gen(function* () {
     const f = fixture();

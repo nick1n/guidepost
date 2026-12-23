@@ -8,7 +8,7 @@ import { acquisitionKey, mergeSharedAcquisitions } from "./collection-identity.t
 import { decodeBackup, encodeBackup, previewWorkbookRows, exportWorkbookRows, exportCollectionRows } from "./collection-transfer.ts";
 import { ownershipPatch, planOwnership } from "./ownership.ts";
 import type { Catalog, CollectionPatch, CollectionSnapshot, EntryState } from "#lib/types/index.ts";
-import { collectionKey, copyNumberMaximum, CopyNumberSchema, normalizeSnapshot, parseCollectionKey } from "#lib/types/collection.ts";
+import { collectionKey, copyNumberMaximum, CopyNumberSchema, parseCollectionKey } from "#lib/types/collection.ts";
 import { reviewIndex, reviewEditions, type EditionSelection } from "#lib/catalog-view.ts";
 
 type LoadStatus = "pending" | "ready" | "error";
@@ -204,17 +204,10 @@ export class Collection {
     this.saveError = undefined;
     this.needsRefresh = false;
     return yield* Effect.gen({ self: this }, function* () {
-      const load = () =>
-        store.load().pipe(
-          Effect.map((snapshot) => {
-            const merged = mergeSharedAcquisitions(snapshot);
-            return merged === snapshot ? snapshot : normalizeSnapshot(merged);
-          }),
-        );
-      const state = yield* load().pipe(Effect.mapError(persistenceError()));
+      const state = yield* store.load().pipe(Effect.mapError(persistenceError()));
       if (!this.isCurrent(generation)) return yield* Effect.interrupt;
       this.state = state;
-      const writer = new OptimisticStore({ load, save: (next) => store.save(next), clear: () => store.clear() }, state, (next) => {
+      const writer = new OptimisticStore(store, state, (next) => {
         if (this.writer === writer) this.state = next;
       });
       this.writer = writer;
@@ -416,7 +409,7 @@ export class Collection {
   });
 
   restoreBackup = Effect.fn("Collection.restoreBackup")({ self: this }, function* (json: string) {
-    const snapshot = mergeSharedAcquisitions(yield* this.guardGeneration(decodeBackup(json, this.catalogData)));
+    const snapshot = yield* this.guardGeneration(decodeBackup(json, this.catalogData));
     const keys = Object.keys(snapshot);
     const writer = yield* this.requireWriter("save", keys);
     return yield* this.reportSave(writer.replace(snapshot), keys);

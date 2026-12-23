@@ -59,12 +59,12 @@ it.effect("the Digital Dwelling Key and Core Sim record one acquisition", () =>
   }),
 );
 
-it.effect("saved Dwelling Keys and old workbook rows resolve to Core Sim without duplicating ownership", () =>
+it.effect("Core Sim ownership round-trips through the Dwelling Key workbook row", () =>
   Effect.gen(function* () {
     const collection = new Collection(data);
     const dwelling = collectionKey("kingdom-death-simulator", "dwelling-key");
     const sim = collectionKey("core", "sim");
-    const store = makeStore({ [dwelling]: { owned: true }, [sim]: { wished: true } });
+    const store = makeStore({ [sim]: { owned: true } });
     yield* collection.setStore(store);
     yield* collection.refresh();
     expect(collection.get(dwelling)).toEqual({ owned: true });

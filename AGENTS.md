@@ -17,6 +17,7 @@ Read all matching guides and skills before editing. Project contracts take prece
 
 ## Working rules
 
+- While the site is in development, support only current site formats. Omit migrations, fallback readers, and compatibility shims for earlier site versions unless explicitly requested.
 - Preserve unrelated edits, reviewed catalog facts, and the site's theme, copy, and interactions. Never reset the working tree wholesale.
 - Use explicit UTF-8 for text I/O, including scripts and subprocesses. Check bulk diffs for Unicode damage. Omit em dashes and centered dots in user-facing output.
 - Finish every image addition or edit with [lossless optimization](docs/development.md#image-assets). Run `pnpm images:optimize <files...>` on the finished PNGs before building or committing.
@@ -27,7 +28,7 @@ Read all matching guides and skills before editing. Project contracts take prece
 
 ## Delegation
 
-Delegate to lower-cost subagents whenever practical, such as, `gpt-6.1-terra` low for mechanical work and `gpt-6.2-sol` low for bounded implementation or review. Keep architecture, concurrency, persistence, and subtle Effect work with the primary agent or `gpt-6.2-sol` at higher reasoning. Use available model IDs and explain exceptions. Give isolated agents a self-contained brief. The primary agent integrates and verifies the work.
+Always delegate suitable work to the lowest-cost capable subagent. Prefer `gpt-6.1-terra` low for mechanical work and `gpt-6.2-sol` low for bounded implementation or review. Keep architecture, concurrency, persistence, and subtle Effect work with the primary agent or `gpt-6.2-sol` at higher reasoning. Use available model IDs and explain exceptions. Give isolated agents a self-contained brief. The primary agent integrates and verifies the work.
 
 ## Required checks
 

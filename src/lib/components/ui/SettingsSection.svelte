@@ -13,10 +13,13 @@
 <style>
   section {
     display: grid;
-    margin-block: 1rem;
-    padding-block-start: 1rem;
     gap: 0.75rem;
-    border-block-start: var(--border-width) solid var(--grey-7);
+
+    &:not(:first-child) {
+      margin-block: 0.75rem;
+      padding-block-start: 0.75rem;
+      border-block-start: var(--border-width) solid var(--grey-7);
+    }
   }
 
   h3 {

@@ -60,6 +60,7 @@
       position: absolute;
       inset-block: 0;
       inset-inline: calc(-1 * var(--accordion-hover-inset, 0px));
+      inset-inline-start: calc(-1 * var(--accordion-hover-inset-start, var(--accordion-hover-inset, 0px)));
       background: var(--accordion-hover-background, var(--control-selected-background));
       content: "";
       opacity: 0;
@@ -70,16 +71,20 @@
   .heading {
     display: flex;
     flex: 1;
+    align-items: center;
     min-inline-size: 0;
     gap: 0.5rem;
   }
   .title {
     flex: 1;
     min-inline-size: 0;
+    font-weight: var(--accordion-title-font-weight, inherit);
+    font-size: var(--accordion-title-font-size, inherit);
+    font-family: var(--accordion-title-font-family, inherit);
   }
   .detail {
     max-inline-size: 55%;
-    text-align: end;
+    text-align: var(--accordion-detail-align, end);
   }
   .chevron {
     flex: none;

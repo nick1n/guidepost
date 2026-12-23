@@ -1,0 +1,1909 @@
+{
+  "$schema": "./cards.schema.json",
+  "cards": [
+    {
+      "id": "01",
+      "title": "Broken Lanterns",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "02",
+      "title": "Corpse",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "03",
+      "title": "Cancer Pigeons",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "04",
+      "title": "Famine",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "05",
+      "title": "Flesh Fields",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "06",
+      "title": "Faceless Statue",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "07",
+      "title": "Hungry Ground",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "08",
+      "title": "Wailing Smoke",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "09",
+      "title": "Golden Light",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "10",
+      "title": "Harvester",
+      "track": "trail",
+      "pack": 0,
+      "image": "kdm/tracks/10.png"
+    },
+    {
+      "id": "100",
+      "title": "The Finale",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "11",
+      "title": "Monster Droppings",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "12",
+      "title": "Destiny Bound",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "13",
+      "title": "Overload",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "14",
+      "title": "Chance Encounter",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "15",
+      "title": "Man-trap",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "16",
+      "title": "Night Terrors",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "17",
+      "title": "Face to Face",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "18",
+      "title": "Dead Weed",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "19",
+      "title": "Exhalation of Darkness",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "20",
+      "title": "Dry Lands",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "21",
+      "title": "Drawings",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "22",
+      "title": "Acid Rain",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "23",
+      "title": "Clean Water",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "24",
+      "title": "Food from the Mouth of Others",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "25",
+      "title": "Titans in the Dark",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "26",
+      "title": "Pit",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "27",
+      "title": "Man-Stealers",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "28",
+      "title": "Trollbird",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "29",
+      "title": "Dark Blacksmith",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "30",
+      "title": "Rotten Faces",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "31",
+      "title": "Strange Path",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "32",
+      "title": "Sudden Madness",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "33",
+      "title": "It Whispers Your Name",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "34",
+      "title": "Crippling Misery",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "35",
+      "title": "Broken Lantern Oven",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "36",
+      "title": "On the Trail",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "37/path",
+      "title": "Lost",
+      "track": "path",
+      "pack": 0,
+      "image": "kdm/tracks/37-path.png"
+    },
+    {
+      "id": "37/trail",
+      "title": "Lost",
+      "track": "trail",
+      "pack": 0,
+      "image": "kdm/tracks/37-trail.png"
+    },
+    {
+      "id": "37/unknown",
+      "title": "Lost",
+      "track": "unknown",
+      "pack": 0,
+      "image": "kdm/tracks/37-unknown.png"
+    },
+    {
+      "id": "38",
+      "title": "Gregalope",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "39",
+      "title": "Heavy Mist",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "40",
+      "title": "Dream",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "41",
+      "title": "Nightmare",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "42",
+      "title": "Surgeon",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "43",
+      "title": "Fresh Kill",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "44",
+      "title": "Opportunists",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "45",
+      "title": "Jagged Valley",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "46",
+      "title": "River",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "47",
+      "title": "Banquet Trees",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "48",
+      "title": "Death Wager",
+      "track": "path",
+      "pack": 0,
+      "image": "kdm/tracks/48.png"
+    },
+    {
+      "id": "49",
+      "title": "Pus Fields",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "50",
+      "title": "Gibbet",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "51",
+      "title": "Refugees",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "52",
+      "title": "Madflies",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "53",
+      "title": "Mask Salesman",
+      "track": "unknown",
+      "pack": 0,
+      "image": "kdm/tracks/53.png"
+    },
+    {
+      "id": "54",
+      "title": "Bone Storm",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "55",
+      "title": "Mudslide",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "56",
+      "title": "Dead Monster",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "57",
+      "title": "Gorm's Laughter",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "58",
+      "title": "Scent on the Wind",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "59",
+      "title": "Signs of Battle",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "60",
+      "title": "Wildfire",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "61",
+      "title": "Frozen Lightning",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "62",
+      "title": "Space Between the Rocks",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "63",
+      "title": "Feet",
+      "track": "unknown",
+      "pack": 0,
+      "image": "kdm/tracks/63.png"
+    },
+    {
+      "id": "64",
+      "title": "Stone Fountain",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "65",
+      "title": "Statue",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "66",
+      "title": "Forbidden Word",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "67",
+      "title": "Saliva Pools",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "68",
+      "title": "A Familiar Face",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "69",
+      "title": "Time Lapse",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "70",
+      "title": "Tomb of Exellence",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "71",
+      "title": "Found Relic",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "72",
+      "title": "Something to Pass the Time",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "73",
+      "title": "Golden Ember",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "74",
+      "title": "Antler Gouged",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "75",
+      "title": "Oops",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "76",
+      "title": "Dream the Way",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "77",
+      "title": "Sinkhole",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "78",
+      "title": "Dead Great Game Hunter",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "79",
+      "title": "Dying Small Prospector",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "80",
+      "title": "Lovelorn Rock",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "81",
+      "title": "Field of Arms",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "82",
+      "title": "Consuming Grass",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "83",
+      "title": "Flesh Monolith",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "84",
+      "title": "Scribe's Book",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "85",
+      "title": "Test of Courage",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "86",
+      "title": "Putrid Tunnels",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "87",
+      "title": "Weeping Faces",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "88",
+      "title": "The Sword and the Statue",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "89",
+      "title": "Cleaner Birds",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "90",
+      "title": "Light on the Horizon",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "91",
+      "title": "The Beginning",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "92",
+      "title": "Failed Start",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "93",
+      "title": "Lost Survivor",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "94",
+      "title": "Sickening Mess",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "95",
+      "title": "Grim and Frostbitten",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "96",
+      "title": "Cloaked Stranger",
+      "track": "path",
+      "pack": 0
+    },
+    {
+      "id": "97",
+      "title": "Living Stone",
+      "track": "unknown",
+      "pack": 0
+    },
+    {
+      "id": "98",
+      "title": "Bloody Eyes",
+      "track": "trail",
+      "pack": 0
+    },
+    {
+      "id": "99",
+      "title": "Portcullis",
+      "track": "unknown",
+      "pack": 0,
+      "image": "kdm/tracks/99.png"
+    },
+    {
+      "id": "02A",
+      "title": "Corpse",
+      "track": "path",
+      "pack": 1,
+      "targets": ["02B", "02C"]
+    },
+    {
+      "id": "02B",
+      "mandatory": true,
+      "title": "Leftovers",
+      "track": "path",
+      "pack": 1,
+      "targets": ["02A"]
+    },
+    {
+      "id": "02C",
+      "mandatory": true,
+      "title": "Gravesite",
+      "track": "path",
+      "pack": 1,
+      "targets": ["02A"]
+    },
+    {
+      "id": "03A",
+      "title": "Cancer Pigeons",
+      "track": "unknown",
+      "pack": 1,
+      "targets": ["03B"]
+    },
+    {
+      "id": "03B",
+      "title": "Bait",
+      "track": "unknown",
+      "pack": 1
+    },
+    {
+      "id": "04A",
+      "title": "Famine",
+      "track": "trail",
+      "pack": 1,
+      "targets": ["04B"]
+    },
+    {
+      "id": "04B",
+      "title": "Something for Later",
+      "track": "trail",
+      "pack": 1,
+      "targets": ["04A"]
+    },
+    {
+      "id": "07A",
+      "mandatory": true,
+      "title": "Hungry Ground",
+      "track": "unknown",
+      "pack": 1,
+      "targets": ["07B"]
+    },
+    {
+      "id": "07B",
+      "mandatory": true,
+      "title": "Stone Hands",
+      "track": "unknown",
+      "pack": 1,
+      "targets": ["07A"]
+    },
+    {
+      "id": "09A",
+      "mandatory": true,
+      "title": "Golden Light",
+      "track": "unknown",
+      "pack": 1,
+      "targets": ["09B"]
+    },
+    {
+      "id": "09B",
+      "mandatory": true,
+      "title": "Fading Light",
+      "track": "unknown",
+      "pack": 1,
+      "targets": ["09A"]
+    },
+    {
+      "id": "20A",
+      "title": "Dry Lands",
+      "track": "trail",
+      "pack": 1,
+      "targets": ["20B"]
+    },
+    {
+      "id": "20B",
+      "title": "Crystal Lake",
+      "track": "trail",
+      "pack": 1
+    },
+    {
+      "id": "21A",
+      "title": "Drawings",
+      "track": "path",
+      "pack": 1,
+      "targets": ["21B"]
+    },
+    {
+      "id": "21B",
+      "title": "Hieroglyphs",
+      "track": "path",
+      "pack": 1
+    },
+    {
+      "id": "24A",
+      "title": "Food From the Mouth of Others",
+      "track": "path",
+      "pack": 1,
+      "targets": ["24B"]
+    },
+    {
+      "id": "24B",
+      "mandatory": true,
+      "title": "Blood Altar",
+      "track": "path",
+      "pack": 1,
+      "targets": ["24A"]
+    },
+    {
+      "id": "27A",
+      "title": "Man-Stealers",
+      "track": "trail",
+      "pack": 1,
+      "targets": ["27B"]
+    },
+    {
+      "id": "27B",
+      "title": "Man Down",
+      "track": "trail",
+      "pack": 1,
+      "targets": ["27C"]
+    },
+    {
+      "id": "27C",
+      "title": "Man's Justice",
+      "track": "trail",
+      "pack": 1,
+      "targets": ["27A"]
+    },
+    {
+      "id": "46A",
+      "title": "River",
+      "track": "trail",
+      "pack": 1,
+      "targets": ["46B"]
+    },
+    {
+      "id": "46B",
+      "mandatory": true,
+      "title": "Stream",
+      "track": "trail",
+      "pack": 1,
+      "targets": ["46A"]
+    },
+    {
+      "id": "49A",
+      "title": "Pus Fields",
+      "track": "trail",
+      "pack": 1,
+      "targets": ["49B"]
+    },
+    {
+      "id": "49B",
+      "mandatory": true,
+      "title": "Festering Fog Bank",
+      "track": "trail",
+      "pack": 1,
+      "targets": ["49A"]
+    },
+    {
+      "id": "61A",
+      "mandatory": true,
+      "title": "Frozen Lightning",
+      "track": "unknown",
+      "pack": 1,
+      "targets": ["61B"]
+    },
+    {
+      "id": "61B",
+      "mandatory": true,
+      "title": "Magnetic Storm",
+      "track": "unknown",
+      "pack": 1,
+      "targets": ["61C"]
+    },
+    {
+      "id": "61C",
+      "mandatory": true,
+      "title": "Eye of the Storm",
+      "track": "unknown",
+      "pack": 1,
+      "targets": ["61A"]
+    },
+    {
+      "id": "66A",
+      "title": "Forbidden Word",
+      "track": "unknown",
+      "pack": 1,
+      "targets": ["66B"]
+    },
+    {
+      "id": "66B",
+      "mandatory": true,
+      "title": "Forbidden Name",
+      "track": "unknown",
+      "pack": 1,
+      "targets": ["66A"]
+    },
+    {
+      "id": "93A",
+      "title": "Lost Survivor",
+      "track": "path",
+      "pack": 1,
+      "targets": ["93B", "93D"]
+    },
+    {
+      "id": "93B",
+      "title": "Lost Chapter",
+      "track": "path",
+      "pack": 1,
+      "targets": ["93C", "93D"]
+    },
+    {
+      "id": "93C",
+      "mandatory": true,
+      "title": "Last Chapter",
+      "track": "path",
+      "pack": 1,
+      "targets": ["93D"]
+    },
+    {
+      "id": "93D",
+      "mandatory": true,
+      "title": "Memories of What Was",
+      "track": "path",
+      "pack": 1,
+      "targets": ["93A"]
+    },
+    {
+      "id": "95A",
+      "title": "Grim and Frostbitten",
+      "track": "path",
+      "pack": 1,
+      "targets": ["95B"]
+    },
+    {
+      "id": "95B",
+      "title": "Shelter from the Storm",
+      "track": "path",
+      "pack": 1,
+      "targets": ["95A"]
+    },
+    {
+      "id": "05A",
+      "mandatory": true,
+      "title": "Flesh Fields",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-gorm",
+      "targets": ["05B"]
+    },
+    {
+      "id": "05B",
+      "mandatory": true,
+      "title": "Vomit Valley",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-gorm",
+      "targets": ["05C"]
+    },
+    {
+      "id": "05C",
+      "mandatory": true,
+      "title": "Rotting Ravine",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-gorm",
+      "targets": ["05A"]
+    },
+    {
+      "id": "114",
+      "title": "Necropolis",
+      "pack": 2,
+      "role": "secret",
+      "expansion": "expansion-lion-god"
+    },
+    {
+      "id": "12A",
+      "title": "Destiny Bound",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-dragon-king",
+      "followUps": ["200"]
+    },
+    {
+      "id": "134",
+      "title": "Parasitic Shades",
+      "track": "unknown",
+      "pack": 2,
+      "role": "secret",
+      "expansion": "expansion-sunstalker"
+    },
+    {
+      "id": "135",
+      "title": "Fallen Flower Warrior",
+      "pack": 2,
+      "role": "secret",
+      "expansion": "expansion-flower-knight"
+    },
+    {
+      "id": "139",
+      "archive": true,
+      "title": "Deep Well",
+      "track": "path",
+      "pack": 2,
+      "role": "secret",
+      "expansion": "expansion-dung-beetle-knight"
+    },
+    {
+      "id": "144",
+      "archive": true,
+      "title": "The Ancient Keeper",
+      "pack": 2,
+      "role": "secret",
+      "expansion": "expansion-flower-knight"
+    },
+    {
+      "id": "14A",
+      "title": "Chance Encounter",
+      "track": "path",
+      "pack": 2,
+      "expansion": "expansion-lion-knight",
+      "targets": ["14B"]
+    },
+    {
+      "id": "14B",
+      "mandatory": true,
+      "title": "Dark Encounter",
+      "track": "path",
+      "pack": 2,
+      "expansion": "expansion-lion-knight",
+      "targets": ["14A"]
+    },
+    {
+      "id": "15A",
+      "mandatory": true,
+      "title": "Man-Trap",
+      "track": "path",
+      "pack": 2,
+      "expansion": "expansion-manhunter",
+      "targets": ["15B"]
+    },
+    {
+      "id": "15B",
+      "mandatory": true,
+      "title": "Man Hunt",
+      "track": "path",
+      "pack": 2,
+      "expansion": "expansion-manhunter",
+      "targets": ["15A"]
+    },
+    {
+      "id": "18B",
+      "mandatory": true,
+      "title": "Osseous Bloom",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-flower-knight",
+      "targets": ["18A", "18C", "18D", "18E"]
+    },
+    {
+      "id": "18C",
+      "mandatory": true,
+      "title": "Lantern Bud",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-flower-knight",
+      "targets": ["18A", "18B", "18D", "18E"]
+    },
+    {
+      "id": "18E",
+      "mandatory": true,
+      "title": "Thorn Garden",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-flower-knight",
+      "targets": ["18A", "18B", "18C", "18D"]
+    },
+    {
+      "id": "200",
+      "title": "Destiny Fulfilled",
+      "pack": 2,
+      "role": "secret",
+      "expansion": "expansion-dragon-king"
+    },
+    {
+      "id": "22A",
+      "title": "Acid Rain",
+      "track": "path",
+      "pack": 2,
+      "expansion": "expansion-gorm"
+    },
+    {
+      "id": "23A",
+      "title": "Clean Water",
+      "track": "unknown",
+      "pack": 2,
+      "expansion": "expansion-lion-knight",
+      "targets": ["23B"]
+    },
+    {
+      "id": "23B",
+      "title": "Tainted Water",
+      "track": "unknown",
+      "pack": 2,
+      "expansion": "expansion-lion-knight"
+    },
+    {
+      "id": "39A",
+      "title": "Heavy Mist",
+      "track": "unknown",
+      "pack": 2,
+      "expansion": "expansion-slenderman",
+      "followUps": ["39B"]
+    },
+    {
+      "id": "39B",
+      "title": "Face in the Shadows",
+      "pack": 2,
+      "role": "consequence",
+      "expansion": "expansion-slenderman",
+      "followUps": ["143"]
+    },
+    {
+      "id": "43A",
+      "title": "Fresh Kill",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-dung-beetle-knight",
+      "targets": ["43B"]
+    },
+    {
+      "id": "43B",
+      "title": "Smashed Dung Ball",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-dung-beetle-knight"
+    },
+    {
+      "id": "47A",
+      "title": "Banquet Trees",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-lonely-tree",
+      "targets": ["47B"]
+    },
+    {
+      "id": "47B",
+      "mandatory": true,
+      "title": "Harvest Trees",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-lonely-tree",
+      "targets": ["47A"]
+    },
+    {
+      "id": "60A",
+      "title": "Meltdown",
+      "track": "unknown",
+      "pack": 2,
+      "expansion": "expansion-dragon-king",
+      "targets": ["60B"]
+    },
+    {
+      "id": "60B",
+      "title": "Ashes and Dust",
+      "track": "unknown",
+      "pack": 2,
+      "expansion": "expansion-dragon-king",
+      "targets": ["60A"]
+    },
+    {
+      "id": "62A",
+      "title": "Spaces Between the Rocks",
+      "track": "trail",
+      "pack": 2,
+      "expansion": "expansion-lion-god",
+      "followUps": ["114"]
+    },
+    {
+      "id": "64A",
+      "title": "Stone Fountain",
+      "track": "path",
+      "pack": 2,
+      "expansion": "expansion-flower-knight",
+      "targets": ["64B"]
+    },
+    {
+      "id": "64B",
+      "mandatory": true,
+      "title": "Faces in the Fountain",
+      "track": "path",
+      "pack": 2,
+      "expansion": "expansion-flower-knight",
+      "targets": ["64A"]
+    },
+    {
+      "id": "80A",
+      "title": "Lovelorn Rock",
+      "track": "path",
+      "pack": 2,
+      "expansion": "expansion-dung-beetle-knight",
+      "targets": ["80B"],
+      "additions": ["139"]
+    },
+    {
+      "id": "80B",
+      "title": "Rolling Stone",
+      "track": "path",
+      "pack": 2,
+      "expansion": "expansion-dung-beetle-knight",
+      "targets": ["80A"]
+    },
+    {
+      "id": "90A",
+      "title": "Light on the Horizon",
+      "track": "unknown",
+      "pack": 2,
+      "expansion": "expansion-sunstalker",
+      "targets": ["90B"]
+    },
+    {
+      "id": "90B",
+      "title": "Chasing the Light",
+      "track": "unknown",
+      "pack": 2,
+      "expansion": "expansion-sunstalker",
+      "targets": ["90C"]
+    },
+    {
+      "id": "90C",
+      "mandatory": true,
+      "title": "Puddle of Sun",
+      "track": "unknown",
+      "pack": 2,
+      "expansion": "expansion-sunstalker",
+      "targets": ["90A"],
+      "additions": ["134"]
+    },
+    {
+      "id": "000",
+      "mandatory": true,
+      "title": "Dream Spectre",
+      "track": "unknown",
+      "pack": 3,
+      "role": "secret"
+    },
+    {
+      "id": "01A",
+      "title": "Broken Lanterns",
+      "track": "path",
+      "pack": 3,
+      "targets": ["01B"]
+    },
+    {
+      "id": "01B",
+      "mandatory": true,
+      "title": "Lantern Trader",
+      "track": "path",
+      "pack": 3,
+      "targets": ["01A"]
+    },
+    {
+      "id": "101/destiny",
+      "mandatory": true,
+      "archive": true,
+      "title": "The Door to Destiny",
+      "track": "unknown",
+      "pack": 3,
+      "role": "secret"
+    },
+    {
+      "id": "101/madness",
+      "mandatory": true,
+      "archive": true,
+      "title": "The Door to Madness",
+      "track": "unknown",
+      "pack": 3,
+      "role": "secret"
+    },
+    {
+      "id": "101/other-side",
+      "mandatory": true,
+      "archive": true,
+      "title": "The Door to the Other Side",
+      "track": "unknown",
+      "pack": 3,
+      "role": "secret"
+    },
+    {
+      "id": "131",
+      "title": "Bog of Stench",
+      "track": "path",
+      "pack": 3,
+      "role": "secret"
+    },
+    {
+      "id": "137",
+      "title": "Great Game Hunter Camp",
+      "track": "trail",
+      "pack": 3,
+      "role": "secret"
+    },
+    {
+      "id": "141",
+      "title": "Near Death",
+      "pack": 3,
+      "role": "consequence"
+    },
+    {
+      "id": "142",
+      "title": "The Wrong Trail",
+      "pack": 3,
+      "role": "consequence",
+      "followUps": ["143"]
+    },
+    {
+      "id": "143",
+      "title": "Split Up",
+      "pack": 3,
+      "role": "consequence"
+    },
+    {
+      "id": "154",
+      "title": "Burial Cave",
+      "track": "path",
+      "pack": 3,
+      "role": "secret"
+    },
+    {
+      "id": "16A",
+      "title": "Night Terrors",
+      "track": "unknown",
+      "pack": 3,
+      "additions": ["000"]
+    },
+    {
+      "id": "17A",
+      "title": "Face to Face",
+      "track": "trail",
+      "pack": 3,
+      "additions": ["101/other-side"]
+    },
+    {
+      "id": "18A",
+      "mandatory": true,
+      "title": "Dead Weed",
+      "track": "trail",
+      "pack": 3,
+      "targets": ["18B", "18C", "18D", "18E"]
+    },
+    {
+      "id": "18D",
+      "mandatory": true,
+      "title": "Dead Nettles",
+      "track": "trail",
+      "pack": 3,
+      "targets": ["18A", "18B", "18C", "18E"]
+    },
+    {
+      "id": "28A",
+      "title": "Trollbird",
+      "track": "trail",
+      "pack": 3,
+      "targets": ["28B"]
+    },
+    {
+      "id": "28B",
+      "title": "Egg",
+      "track": "trail",
+      "pack": 3,
+      "targets": ["28A"]
+    },
+    {
+      "id": "32A",
+      "mandatory": true,
+      "title": "Sudden Madness",
+      "track": "unknown",
+      "pack": 3,
+      "targets": ["32B"]
+    },
+    {
+      "id": "32B",
+      "mandatory": true,
+      "title": "Spreading Madness",
+      "track": "unknown",
+      "pack": 3,
+      "targets": ["32A"],
+      "additions": ["101/madness"]
+    },
+    {
+      "id": "34A",
+      "title": "Crippling Misery",
+      "track": "path",
+      "pack": 3,
+      "additions": ["154"]
+    },
+    {
+      "id": "36A",
+      "mandatory": true,
+      "title": "On the Trail",
+      "track": "trail",
+      "pack": 3,
+      "followUps": ["141", "142"]
+    },
+    {
+      "id": "40A",
+      "title": "Dream",
+      "track": "unknown",
+      "pack": 3,
+      "targets": ["40B"]
+    },
+    {
+      "id": "40B",
+      "mandatory": true,
+      "title": "Vivid Dream",
+      "track": "unknown",
+      "pack": 3,
+      "targets": ["40A"],
+      "additions": ["000"]
+    },
+    {
+      "id": "41A",
+      "title": "Nightmare",
+      "track": "unknown",
+      "pack": 3,
+      "targets": ["41B"]
+    },
+    {
+      "id": "41B",
+      "mandatory": true,
+      "title": "Vivid Nightmare",
+      "track": "unknown",
+      "pack": 3,
+      "targets": ["41A"],
+      "additions": ["000"]
+    },
+    {
+      "id": "48A",
+      "title": "Death Wager",
+      "track": "path",
+      "pack": 3
+    },
+    {
+      "id": "50A",
+      "title": "Gibbet",
+      "track": "path",
+      "pack": 3,
+      "targets": ["50B"]
+    },
+    {
+      "id": "50B",
+      "mandatory": true,
+      "title": "Gallows",
+      "track": "path",
+      "pack": 3,
+      "targets": ["50A"]
+    },
+    {
+      "id": "55A",
+      "mandatory": true,
+      "title": "Mudslide",
+      "track": "unknown",
+      "pack": 3,
+      "additions": ["131"]
+    },
+    {
+      "id": "56A",
+      "mandatory": true,
+      "title": "Dead Monster",
+      "track": "trail",
+      "pack": 3,
+      "targets": ["56B"]
+    },
+    {
+      "id": "56B",
+      "mandatory": true,
+      "title": "Living Moss",
+      "track": "trail",
+      "pack": 3,
+      "targets": ["56A"]
+    },
+    {
+      "id": "69A",
+      "title": "Time Lapse",
+      "track": "unknown",
+      "pack": 3,
+      "additions": ["101/destiny"]
+    },
+    {
+      "id": "70A",
+      "additions": ["labyrinth/path", "labyrinth/trail", "labyrinth/unknown"],
+      "title": "Tomb of Excellence",
+      "track": "path",
+      "pack": 3
+    },
+    {
+      "id": "76A",
+      "title": "Dream the Way",
+      "track": "unknown",
+      "pack": 3,
+      "additions": ["000"]
+    },
+    {
+      "id": "78A",
+      "title": "Dead Great Game Hunter",
+      "track": "unknown",
+      "pack": 3,
+      "additions": ["137"]
+    },
+    {
+      "id": "84A",
+      "title": "Scribe's Book",
+      "track": "path",
+      "pack": 3
+    },
+    {
+      "id": "91A",
+      "title": "The Beginning",
+      "track": "path",
+      "pack": 3,
+      "targets": ["91B"]
+    },
+    {
+      "id": "91B",
+      "title": "Stone Shrine",
+      "track": "path",
+      "pack": 3
+    },
+    {
+      "id": "labyrinth/path",
+      "title": "Labyrinth",
+      "track": "path",
+      "pack": 3,
+      "role": "secret"
+    },
+    {
+      "id": "labyrinth/trail",
+      "title": "Labyrinth",
+      "track": "trail",
+      "pack": 3,
+      "role": "secret"
+    },
+    {
+      "id": "labyrinth/unknown",
+      "title": "Labyrinth",
+      "track": "unknown",
+      "pack": 3,
+      "role": "secret"
+    },
+    {
+      "id": "06A",
+      "title": "Faceless Statue",
+      "track": "path",
+      "pack": 4
+    },
+    {
+      "id": "19A",
+      "title": "Exhalation of Darkness",
+      "track": "trail",
+      "pack": 4,
+      "targets": ["19B"]
+    },
+    {
+      "id": "19B",
+      "mandatory": true,
+      "title": "Inhalation of Light",
+      "track": "trail",
+      "pack": 4,
+      "targets": ["19A"]
+    },
+    {
+      "id": "35A",
+      "mandatory": true,
+      "title": "Broken Lantern Oven",
+      "track": "path",
+      "pack": 4,
+      "targets": ["35B"]
+    },
+    {
+      "id": "35B",
+      "mandatory": true,
+      "title": "Masked Warriors",
+      "track": "path",
+      "pack": 4,
+      "targets": ["35C", "35A"]
+    },
+    {
+      "id": "35C",
+      "mandatory": true,
+      "archive": true,
+      "title": "Scattered Masks",
+      "track": "path",
+      "pack": 4,
+      "targets": ["35A"]
+    },
+    {
+      "id": "44A",
+      "title": "Opportunists",
+      "track": "trail",
+      "pack": 4,
+      "targets": ["44B"]
+    },
+    {
+      "id": "44B",
+      "mandatory": true,
+      "title": "Unchecked Predation",
+      "track": "trail",
+      "pack": 4,
+      "targets": ["44A"]
+    },
+    {
+      "id": "45A",
+      "mandatory": true,
+      "title": "Jagged Valley",
+      "track": "trail",
+      "pack": 4,
+      "targets": ["45B"]
+    },
+    {
+      "id": "45B",
+      "mandatory": true,
+      "title": "Shoreline",
+      "track": "trail",
+      "pack": 4,
+      "targets": ["45A"]
+    },
+    {
+      "id": "54A",
+      "title": "Bone Storm",
+      "track": "trail",
+      "pack": 4,
+      "targets": ["54B"]
+    },
+    {
+      "id": "54B",
+      "title": "Waystation",
+      "track": "trail",
+      "pack": 4,
+      "targets": ["54A"]
+    },
+    {
+      "id": "79A",
+      "mandatory": true,
+      "title": "Dying Prospector",
+      "track": "path",
+      "pack": 4,
+      "targets": ["79B"]
+    },
+    {
+      "id": "79B",
+      "title": "Broken Caravan",
+      "track": "path",
+      "pack": 4
+    },
+    {
+      "id": "82A",
+      "title": "Consuming Grass",
+      "track": "unknown",
+      "pack": 4,
+      "targets": ["82B"]
+    },
+    {
+      "id": "82B",
+      "targets": ["82A"],
+      "archive": true,
+      "title": "Overgrown Ruins",
+      "track": "unknown",
+      "pack": 4,
+      "followUps": ["82A"]
+    },
+    {
+      "id": "85A",
+      "role": "promo",
+      "title": "Test of Courage",
+      "track": "path",
+      "pack": 4
+    },
+    {
+      "id": "86A",
+      "targets": ["86B"],
+      "title": "Putrid Tunnels",
+      "track": "path",
+      "pack": 4
+    },
+    {
+      "id": "86B",
+      "targets": ["86A"],
+      "title": "Wretched Accompaniment",
+      "track": "path",
+      "pack": 4
+    },
+    {
+      "id": "87A",
+      "title": "Weeping Faces",
+      "track": "unknown",
+      "pack": 4,
+      "targets": ["87B"]
+    },
+    {
+      "id": "87B",
+      "mandatory": true,
+      "title": "Mirror World",
+      "track": "unknown",
+      "pack": 4,
+      "targets": ["87A"]
+    },
+    {
+      "id": "89A",
+      "title": "Cleaner Birds",
+      "track": "unknown",
+      "pack": 4,
+      "targets": ["89B"]
+    },
+    {
+      "id": "89B",
+      "mandatory": true,
+      "title": "The Egg",
+      "track": "unknown",
+      "pack": 4,
+      "targets": ["89A"]
+    },
+    {
+      "id": "78/beta",
+      "title": "Dead Great Game Hunter - Bravado",
+      "track": "unknown",
+      "pack": 0,
+      "role": "promo",
+      "image": "kdm/hunts/ccg/ccg-78-beta.png"
+    },
+    {
+      "id": "38/ce",
+      "role": "promo",
+      "title": "Gregalope (CE)",
+      "track": "trail",
+      "pack": 0,
+      "image": "kdm/hunts/ccg/ccg-38-ce.png"
+    },
+    {
+      "id": "baby-and-the-sword",
+      "followUps": ["10"],
+      "archive": true,
+      "title": "Baby and the Sword",
+      "track": "trail",
+      "pack": 0,
+      "role": "promo"
+    },
+    {
+      "id": "dead-warrior",
+      "archive": true,
+      "title": "Dead Warrior",
+      "track": "path",
+      "pack": 0,
+      "role": "promo"
+    },
+    {
+      "id": "object-of-desire",
+      "title": "Object of Desire",
+      "track": "trail",
+      "pack": 0,
+      "role": "promo"
+    },
+    {
+      "id": "sword-in-the-stone",
+      "archive": true,
+      "title": "Sword in the Stone",
+      "track": "unknown",
+      "pack": 0,
+      "role": "promo"
+    },
+    {
+      "id": "ash-and-smoke",
+      "title": "Ash and Smoke",
+      "track": "path",
+      "pack": 5,
+      "requires": ["arc"]
+    },
+    {
+      "id": "bleeding-critter",
+      "title": "Bleeding Critter",
+      "track": "path",
+      "pack": 5
+    },
+    {
+      "id": "bug-collector",
+      "title": "Bug Collector",
+      "track": "path",
+      "pack": 5,
+      "requires": ["expansion-flower-knight"]
+    },
+    {
+      "id": "firenado",
+      "title": "Firenado",
+      "track": "path",
+      "pack": 5
+    },
+    {
+      "id": "frozen-bundle",
+      "title": "Frozen Bundle",
+      "track": "path",
+      "pack": 5,
+      "requires": ["fade"]
+    },
+    {
+      "id": "golden-dagger",
+      "title": "Golden Dagger",
+      "track": "path",
+      "pack": 5,
+      "requires": ["zelda"]
+    },
+    {
+      "id": "plain-of-agony",
+      "title": "Plain of Agony",
+      "track": "path",
+      "pack": 5
+    },
+    {
+      "id": "salt-lake",
+      "title": "Salt Lake",
+      "track": "path",
+      "pack": 5,
+      "requires": ["expansion-sunstalker"]
+    },
+    {
+      "id": "the-doll",
+      "title": "The Doll",
+      "track": "path",
+      "pack": 5,
+      "requires": ["doll"]
+    },
+    {
+      "id": "the-trinket-creature",
+      "title": "The Trinket Creature",
+      "track": "path",
+      "pack": 5
+    },
+    {
+      "id": "bog-of-stench",
+      "title": "Bog of Stench",
+      "track": "trail",
+      "pack": 5,
+      "requires": ["expansion-frogdog", "scout"]
+    },
+    {
+      "id": "crab-spider-migration",
+      "title": "Crab Spider Migration",
+      "track": "trail",
+      "pack": 5,
+      "requires": ["arc"]
+    },
+    {
+      "id": "exquisite-aroma",
+      "title": "Exquisite Aroma",
+      "track": "trail",
+      "pack": 5,
+      "requires": ["lunar-twilight-knight"]
+    },
+    {
+      "id": "obsidian-shards",
+      "title": "Obsidian Shards",
+      "track": "trail",
+      "pack": 5,
+      "requires": ["scout"]
+    },
+    {
+      "id": "overgrown-ruins",
+      "title": "Overgrown Ruins",
+      "track": "trail",
+      "pack": 5,
+      "requires": ["expansion-flower-knight"],
+      "followUps": ["82", "82A"]
+    },
+    {
+      "id": "quivering-eye",
+      "title": "Quivering Eye",
+      "track": "trail",
+      "pack": 5
+    },
+    {
+      "id": "steam-vent",
+      "title": "Steam Vent",
+      "track": "trail",
+      "pack": 5
+    },
+    {
+      "id": "thoughts-of-what-was",
+      "title": "Thoughts of What Was",
+      "track": "trail",
+      "pack": 5
+    },
+    {
+      "id": "tolosh-lagoon",
+      "title": "Tolosh Lagoon",
+      "track": "trail",
+      "pack": 5
+    },
+    {
+      "id": "vermin-swarm",
+      "title": "Vermin Swarm",
+      "track": "trail",
+      "pack": 5,
+      "requires": ["arc"]
+    },
+    {
+      "id": "bathhouse",
+      "title": "Bathhouse",
+      "track": "unknown",
+      "pack": 5
+    },
+    {
+      "id": "burial-chamber-of-the-hero",
+      "title": "Burial Chamber of the Hero",
+      "track": "unknown",
+      "pack": 5,
+      "requires": ["before-the-wall", "beyond-the-wall"]
+    },
+    {
+      "id": "dark-vibrations",
+      "title": "Dark Vibrations",
+      "track": "unknown",
+      "pack": 5,
+      "requires": ["expansion-spidicules"]
+    },
+    {
+      "id": "figure-in-the-mist",
+      "title": "Figure in the Mist",
+      "track": "unknown",
+      "pack": 5,
+      "requires": ["arc"]
+    },
+    {
+      "id": "forgotten-larder",
+      "title": "Forgotten Larder",
+      "track": "unknown",
+      "pack": 5,
+      "requires": ["arc"]
+    },
+    {
+      "id": "moth-shambler",
+      "title": "Moth Shambler",
+      "track": "unknown",
+      "pack": 5
+    },
+    {
+      "id": "secret-tunnel",
+      "title": "Secret Tunnel",
+      "track": "unknown",
+      "pack": 5
+    },
+    {
+      "id": "star-scale",
+      "title": "Star Scale",
+      "track": "unknown",
+      "pack": 5,
+      "requires": ["expansion-dragon-king"]
+    },
+    {
+      "id": "the-facestealer",
+      "title": "The Facestealer",
+      "track": "unknown",
+      "pack": 5
+    },
+    {
+      "id": "the-nightmare-door",
+      "title": "The Nightmare Door",
+      "track": "unknown",
+      "pack": 5,
+      "requires": ["expansion-slenderman"]
+    }
+  ]
+}
