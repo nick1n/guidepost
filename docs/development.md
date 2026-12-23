@@ -34,7 +34,7 @@ New-Item -ItemType Junction -Path .claude/skills/effect -Target (Resolve-Path .a
 
 The [shared build](../.github/workflows/build-site.yml) checks types, validates the catalog, and verifies the built site. [Pull requests](../.github/workflows/ci.yml) also run client tests and build under `/guidepost`. Run script and browser suites locally. [Deployment](../.github/workflows/deploy-pages.yml) runs on `main` after a push or manual dispatch. Pushes limited to Markdown and Dependabot configuration skip deployment. Restrict the `github-pages` environment to `main`.
 
-[Dependabot](../.github/dependabot.yml) groups package and action updates monthly with automatic rebasing disabled. Upgrade TypeScript majors manually because SvelteKit and svelte-check require the JavaScript compiler API. Upgrade UnoCSS packages together and review the scoped integration patch.
+[Dependabot](../.github/dependabot.yml) groups package and action updates monthly with automatic rebasing disabled. Upgrade UnoCSS packages together and review the scoped integration patch.
 
 After SvelteKit or UnoCSS integration upgrades, run `pnpm build` and `pnpm check:build` to verify stylesheet links and catch `%unocss-svelte-scoped.global%` in generated HTML. Check that production CSS still contains safelisted icon rules.
 
