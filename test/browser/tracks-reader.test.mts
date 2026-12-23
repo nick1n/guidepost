@@ -10,7 +10,7 @@ await runBrowser(
     const card = "document.querySelector('.stage button.card:enabled')";
     const count = `${trigger}.querySelector('.count').textContent`;
     await viewport(375, 740, true);
-    await send("Page.navigate", { url: new URL("/kdm/hunt/#/tracks", base).href });
+    await send("Page.navigate", { url: new URL("/kdm/tracks/", base).href });
     await waitFor(`${path} && !${path}.disabled`);
     const countAboveTitle = `${path}.querySelector('.remaining').getBoundingClientRect().bottom < ${path}.querySelector('strong').getBoundingClientRect().top`;
     assert(await evaluate(countAboveTitle), "Narrow decks keep the count above the title");
@@ -21,10 +21,13 @@ await runBrowser(
       return {x: x + width / 2, y: y + height / 2};
     })()`);
     const moving = `${path}.getAnimations({subtree:true}).some(animation => animation.effect.getTiming().iterations === Infinity)`;
+    const ripple = `${path}.querySelector('.ripple')`;
     await send("Input.dispatchMouseEvent", { type: "mousePressed", ...center, button: "left", clickCount: 1 });
+    await waitFor(`${ripple}?.getAnimations().some(animation => animation.playState === 'running') && !${moving}`);
     await waitFor(moving, 2000);
+    assert(await evaluate(`${ripple}?.classList.contains('complete')`), "The hold ripple fills the deck as shuffling starts");
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...center, button: "left", clickCount: 1 });
-    await waitFor(`!${moving}`);
+    await waitFor(`!${moving} && !${ripple}`);
     assert(await evaluate(`!!${path}`), "Holding the mouse button shuffles without opening the deck");
     await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [center] });
     await waitFor(moving);
@@ -122,7 +125,7 @@ await runBrowser(
     }); ${draw}.click()`);
     const faceDown = ".stage button[aria-label='Face-down card. Flip card']";
     const hiddenCard = `document.querySelector(${JSON.stringify(faceDown + ":enabled")})`;
-    await waitFor(`location.hash.startsWith('#/tracks/') && ${hiddenCard} && Number(${count}) === ${before}`);
+    await waitFor(`location.hash.startsWith('#/') && ${hiddenCard} && Number(${count}) === ${before}`);
     const hash = await evaluate("location.hash");
     await settle(".stage");
     assert(await evaluate("window.dealtBack || matchMedia('(prefers-reduced-motion: reduce)').matches"), "The card slides in face down");
@@ -147,7 +150,7 @@ await runBrowser(
     await waitFor("!document.querySelector('dialog[open]')");
 
     await evaluate(`${trigger}.focus();${trigger}.click()`);
-    await waitFor(`location.hash === '#/tracks' && ${path} && document.activeElement === ${path}`);
+    await waitFor(`location.hash === '' && ${path} && document.activeElement === ${path}`);
     assert(await evaluate("!document.querySelector('.reader:not([inert])')"), "The departing reader cannot take focus");
     await waitFor(`${glow}.opacity === '0'`);
     assert(await evaluate("!document.querySelector('.reader, dialog[open]')"), "Select deck returns directly to the Tracks page");
@@ -179,13 +182,13 @@ await runBrowser(
     await waitFor(`!${moving}`);
     await evaluate(`${trail}.click()`);
     await waitFor(`${trigger}?.getAttribute('aria-label').includes('Monster') && !${draw}.disabled`);
-    assert(await evaluate(`location.hash === '#/tracks' && ${summary} && !${card}`), "Switching decks hides the previous event");
+    assert(await evaluate(`location.hash === '' && ${summary} && !${card}`), "Switching decks hides the previous event");
 
     await key("ArrowUp", "ArrowUp", 38);
     await waitFor(`${trail} && document.activeElement === ${trail}`);
     await evaluate(`${path}.click()`);
     await waitFor(`document.activeElement === ${draw} && !${draw}.disabled && ${summary}`);
-    assert(await evaluate(`location.hash === '#/tracks' && !${card}`), "The shuffled deck opens ready to draw without its previous event");
+    assert(await evaluate(`location.hash === '' && !${card}`), "The shuffled deck opens ready to draw without its previous event");
     await activate("Undo");
     await waitFor(`Number(${count}) === ${before - 1} && !${draw}.disabled`);
     assert((await evaluate("location.hash")) === hash, "Undoing the shuffle restores the discard and keeps the drawn event");

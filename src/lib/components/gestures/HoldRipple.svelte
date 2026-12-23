@@ -1,25 +1,9 @@
-<script module lang="ts">
-  import { clamp } from "#lib/helpers.ts";
-  import { DURATION_FAST, DURATION_HOLD } from "#lib/constants.ts";
-
-  const rippleFadeDuration = 270;
-  const holdDelay = DURATION_HOLD * 0.125;
-
-  type Point = { x: number; y: number; bounds: DOMRect };
-  type Press = Point & { id: number };
-  type Ripple = { x: number; y: number; radius: number; scale: number; complete: boolean; fading: boolean };
-
-  function measureRipple(surface: HTMLElement, point?: Point, bounds = surface.getBoundingClientRect()) {
-    const width = surface.clientWidth;
-    const height = surface.clientHeight;
-    const x = point ? ((point.x - bounds.left) * width) / bounds.width : width / 2;
-    const y = point ? ((point.y - bounds.top) * height) / bounds.height : height / 2;
-    return { x, y, radius: Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) };
-  }
-</script>
-
 <script lang="ts">
   import { onDestroy, type Snippet } from "svelte";
+  import { DURATION_FAST, DURATION_HOLD } from "#lib/constants.ts";
+  import RippleLayer from "./RippleLayer.svelte";
+
+  type Press = { id: number; x: number; y: number; bounds: DOMRect };
 
   // Render a native button with the supplied events and place the ripple inside its positioned surface.
   // coverParent lets a header's ripple cover sibling actions without making those actions hold targets.
@@ -33,26 +17,21 @@
 
   let { ontap, onhold, holdHint, coverParent = false, children }: Props = $props();
   const hintId = $props.id();
-  let ripple = $state<Ripple | null>(null);
-  let rippleId = $state(0);
+  let layer: RippleLayer;
   let announcement = $state("");
   let holding = $state(false);
   let pointer: Press | undefined;
   let spaceDown = false;
   let suppressClick = false;
   let completed = false;
-  let rippleStarted = 0;
   let holdTimer: Timeout;
   let fadeTimer: Timeout;
   let watching = false;
 
-  function showRipple(button: HTMLButtonElement, point?: Point) {
+  function showRipple(button: HTMLButtonElement, point?: Press) {
     clearTimeout(fadeTimer);
     const surface = coverParent ? button.parentElement! : button;
-    const geometry = measureRipple(surface, point, !coverParent ? point?.bounds : undefined);
-    rippleId += 1;
-    ripple = { ...geometry, scale: Math.min(1, 8 / geometry.radius), complete: false, fading: false };
-    rippleStarted = performance.now();
+    layer.show(surface, point, coverParent ? undefined : point?.bounds);
     completed = false;
     suppressClick = false;
     announcement = "";
@@ -61,13 +40,7 @@
   function fadeRipple() {
     clearTimeout(fadeTimer);
     holding = false;
-    if (!ripple) return;
-    if (onhold && !ripple.complete) {
-      const progress = clamp(0, (performance.now() - rippleStarted - holdDelay) / (DURATION_HOLD - holdDelay), 1);
-      ripple.scale += (1 - ripple.scale) * progress;
-    }
-    ripple.fading = true;
-    fadeTimer = setTimeout(() => (ripple = null), rippleFadeDuration);
+    layer.fade();
   }
 
   function completeHold() {
@@ -75,7 +48,7 @@
     completed = true;
     holding = true;
     suppressClick = true;
-    if (ripple) ripple.complete = true;
+    layer.complete();
     announcement = onhold?.() ?? "";
   }
 
@@ -138,7 +111,7 @@
       return;
     }
     suppressClick = false;
-    if (!ripple || event.detail === 0) {
+    if (!layer.active() || event.detail === 0) {
       showRipple(event.currentTarget as HTMLButtonElement);
       fadeTimer = setTimeout(fadeRipple, DURATION_FAST / 2);
     }
@@ -237,79 +210,5 @@
 {/if}
 
 {#snippet paint()}
-  <span class="ripple-layer" aria-hidden="true">
-    {#if ripple}
-      {#key rippleId}
-        <span
-          class={["ripple", ripple.complete && "complete", ripple.fading && "fading"]}
-          data-hold={Boolean(onhold)}
-          style:--point-x={`${ripple.x}px`}
-          style:--point-y={`${ripple.y}px`}
-          style:--radius-ripple={`${ripple.radius}px`}
-          style:--scale-ripple={ripple.scale}
-          style:--duration-hold={`${DURATION_HOLD}ms`}
-          style:--delay-hold={`${holdDelay}ms`}
-          style:--duration-ripple-fade={`${rippleFadeDuration}ms`}
-        ></span>
-      {/key}
-    {/if}
-  </span>
+  <RippleLayer bind:this={layer} hold={Boolean(onhold)} />
 {/snippet}
-
-<style>
-  .ripple-layer {
-    position: absolute;
-    inset: 0;
-    overflow: clip;
-    border-radius: inherit;
-    pointer-events: none;
-  }
-  .ripple {
-    position: absolute;
-    inline-size: calc(var(--radius-ripple) * 2);
-    block-size: calc(var(--radius-ripple) * 2);
-    inset-block-start: var(--point-y);
-    inset-inline-start: var(--point-x);
-    translate: -50% -50%;
-    border-radius: 50%;
-    background: var(--foreground);
-    opacity: 0.08;
-    transition: opacity var(--duration-ripple-fade);
-    &.complete {
-      animation: none;
-      opacity: 0.12;
-    }
-    &.fading {
-      opacity: 0;
-    }
-  }
-  @keyframes wave-ripple {
-    from {
-      transform: scale(var(--scale-ripple));
-    }
-    to {
-      transform: scale(1);
-    }
-  }
-  @keyframes hold-ripple {
-    from {
-      transform: scale(var(--scale-ripple));
-    }
-    to {
-      transform: scale(1);
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .ripple:not(.complete) {
-      animation: wave-ripple var(--duration-ripple-fade) ease-out both;
-    }
-    .ripple[data-hold="true"]:not(.complete, .fading) {
-      animation: hold-ripple calc(var(--duration-hold) - var(--delay-hold)) var(--delay-hold) linear both;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ripple {
-      transition: none;
-    }
-  }
-</style>

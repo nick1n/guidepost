@@ -3,34 +3,39 @@ import type { HuntOption } from "./artwork.ts";
 
 type HuntExpansion = {
   checkboxId: string;
-  label: string;
+  item: string;
   ownershipKeys: readonly string[];
   event: number;
+  trackCard: string;
   suffix: string;
   artwork?: HuntOption;
 };
+
+function product<T extends string>(item: T, ...editions: string[]) {
+  return { item, ownershipKeys: editions.map((edition) => collectionKey(item, edition)) };
+}
 
 // Object keys are persisted preference names. Add an entry here to add a Hunt expansion option.
 export const huntExpansions = {
   devilSatan: {
     checkboxId: "devil-satan",
-    label: "Devil Satan",
-    ownershipKeys: [collectionKey("devil-satan", "box")],
+    ...product("devil-satan", "box"),
     event: 85,
+    trackCard: "85A",
     suffix: "-devil",
   },
   bravadoBeta: {
     checkboxId: "bravado-beta",
-    label: "Great Game Hunter",
-    ownershipKeys: ["first-run", "deathgrey", "encore"].map((edition) => collectionKey("great-game-hunter-bravado", edition)),
+    ...product("great-game-hunter-bravado", "first-run", "deathgrey", "encore"),
     event: 78,
+    trackCard: "78/beta",
     suffix: "-beta",
   },
   gregalopeCE: {
     checkboxId: "gregalope-ce",
-    label: "Gregalope CE (CCG only)",
-    ownershipKeys: [collectionKey("ccg-community-edition", "digital-files")],
+    ...product("ccg-community-edition", "digital-files"),
     event: 38,
+    trackCard: "38/ce",
     suffix: "-ce",
     artwork: "ccg",
   },

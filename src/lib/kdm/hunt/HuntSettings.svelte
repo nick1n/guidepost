@@ -1,27 +1,23 @@
 <script lang="ts">
   import Field from "#lib/components/ui/Field.svelte";
   import KdCheckbox from "#lib/components/ui/KdCheckbox.svelte";
-  import { page } from "$app/state";
-  import { createHashRoute, getHashNavigation } from "#lib/app/navigation/hash-route.svelte.ts";
+  import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
   import { huntHash } from "./url.ts";
-  import { readHash } from "#lib/app/navigation/hash.ts";
   import { getHuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
   import Select from "#lib/components/ui/Select.svelte";
   import SettingsSection from "#lib/components/ui/SettingsSection.svelte";
   import { huntArtwork, huntArtworkIds } from "./artwork.ts";
-  import { huntExpansionIds, huntExpansions } from "./expansions.ts";
+  import { cardDetails, huntOptions } from "./tracks/cards.ts";
 
   const preferences = getHuntPreferences();
   const route = createHashRoute(huntHash);
-  const navigation = getHashNavigation();
-  const inHunt = $derived(page.route.id === "/kdm/hunt" && readHash(navigation.hash ?? page.url.hash)?.[0] !== "tracks");
-  const option = $derived(inHunt ? (route.value.art ?? preferences.option) : preferences.option);
+  const option = $derived(route.value.art ?? preferences.option);
   const expansions = $derived(preferences.expansions);
   const id = $props.id();
 
   function onchange(event: Event & { currentTarget: HTMLSelectElement }) {
     const art = preferences.setOption(event.currentTarget.value);
-    if (inHunt && art !== undefined) route.replace({ ...route.value, art });
+    if (art !== undefined) route.replace({ ...route.value, art });
   }
 </script>
 
@@ -37,14 +33,16 @@
   </Field>
   <fieldset class="settings-group">
     <legend>Expansion options</legend>
-    {#each huntExpansionIds as expansionId (expansionId)}
-      {@const expansion = huntExpansions[expansionId]}
-      <Field id={`${id}-${expansion.checkboxId}`} label={expansion.label} inline>
-        {#snippet children({ id })}
+    {#each huntOptions as expansion (expansion.preference)}
+      <Field id={`${id}-${expansion.id}`} label={expansion.label} inline>
+        {#snippet help()}{cardDetails(expansion.card, { showPack: false })}{/snippet}
+        {#snippet children({ id, describedBy })}
           <KdCheckbox
             {id}
-            checked={expansions[expansionId]}
-            onchange={(event) => preferences.setExpansion(expansionId, event.currentTarget.checked)}
+            aria-describedby={describedBy}
+            disabled={!preferences.ready}
+            checked={expansions[expansion.preference]}
+            onchange={(event) => preferences.setExpansion(expansion.preference, event.currentTarget.checked)}
           />
         {/snippet}
       </Field>

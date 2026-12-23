@@ -98,6 +98,7 @@
   function showPanel() {
     if (!modal.show()) return false;
     if (panel === "Card index") void index?.focusSearch();
+    if (panel === "Guide") dialog?.querySelector<HTMLInputElement>("input[value=guide]")?.focus();
     return true;
   }
   // Synchronize menu commands and incoming ambiguous links with the native dialog.
@@ -132,7 +133,7 @@
       {:else}<p>That event is unavailable.</p>{/each}
     {:else if panel === "Reset decks"}
       <p class="question">Rebuild all three decks?</p>
-      <p>Resetting clears saved outcomes, draw history and discoveries. Your settlement name and deck settings stay the same.</p>
+      <p>Resetting clears saved outcomes and draw history. Your settlement name and deck settings stay the same.</p>
     {:else if panel === "Reshuffle"}
       {#if canRefill}
         <p class="question">This deck is empty.</p>

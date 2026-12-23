@@ -67,15 +67,21 @@
           "type": "string",
           "minLength": 1
         },
+        "items": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true,
+          "minItems": 1
+        },
         "key": {
-          "enum": ["extras", "promos", "gregalopeCE"]
+          "enum": ["extras", "promos"]
         },
         "card": {
           "type": "string",
           "minLength": 1
         }
       },
-      "required": ["id", "label", "key"],
+      "required": ["id", "key", "items"],
       "additionalProperties": false
     }
   }

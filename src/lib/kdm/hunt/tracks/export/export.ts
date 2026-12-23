@@ -7,7 +7,7 @@ type TrackerData = {
   notes: Record<string, string>;
   active: string[];
   included: string[];
-  discovered: Record<string, string>;
+  dreamSpectreTrack?: string;
   pickaxe: boolean;
   survivor: string;
   resources: string[];
@@ -23,17 +23,12 @@ const promoRows = new Map(
     return [[card.replaces, card.id] as const];
   }),
 );
-function mark(ctx: CanvasRenderingContext2D, x: number, y: number, active: boolean) {
+function mark(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.beginPath();
-  if (active) {
-    ctx.moveTo(x - 8, y);
-    ctx.lineTo(x - 2, y + 7);
-    ctx.lineTo(x + 9, y - 8);
-    ctx.stroke();
-  } else {
-    ctx.arc(x, y, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.moveTo(x - 8, y);
+  ctx.lineTo(x - 2, y + 7);
+  ctx.lineTo(x + 9, y - 8);
+  ctx.stroke();
 }
 
 function write(ctx: CanvasRenderingContext2D, label: string, x: number, y: number, width: number, size = 28) {
@@ -46,16 +41,11 @@ function writeEventField(ctx: CanvasRenderingContext2D, label: string, { x, row,
   write(ctx, label, x, eventY(row), width);
 }
 
-function drawCheckbox(ctx: CanvasRenderingContext2D, x: number, y: number, checked: boolean) {
+function drawCheckbox(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.save();
   ctx.lineWidth = 2;
   ctx.strokeRect(x - 13, y - 13, 26, 26);
   ctx.restore();
-  if (checked) mark(ctx, x, y, true);
-}
-
-function discoveryLabel([code, track]: [string, string]) {
-  return code + "  " + (track || "Discovered");
 }
 
 function drawFields(ctx: CanvasRenderingContext2D, page: number, data: TrackerData) {
@@ -79,31 +69,26 @@ function drawFields(ctx: CanvasRenderingContext2D, page: number, data: TrackerDa
       const x = event === 18 ? row18[col].x : (eventGrid.columnOverrides[event]?.[col] ?? eventGrid.columns[col]);
 
       if (code === "19A") {
-        drawCheckbox(ctx, x, y, false);
+        drawCheckbox(ctx, x, y);
         write(ctx, "19A | Exhalation of Darkness", x + fields.exhalation.offsetX, y, fields.exhalation.width);
       }
-      if (aliases.some((id) => active.has(id)) || (code === "pickaxe" && data.pickaxe)) mark(ctx, x, y, true);
-      else if (aliases.some((id) => Object.hasOwn(data.discovered, id))) mark(ctx, x, y, false);
+      if (aliases.some((id) => active.has(id)) || (code === "pickaxe" && data.pickaxe)) mark(ctx, x, y);
     });
   }
 
   if (page === 1) {
-    const { settlement, manStealers, survivor, disorder, gear, firstPageNotes } = fields;
+    const { settlement, manStealers, survivor, disorder, gear } = fields;
     write(ctx, data.name, settlement.x, settlement.y, settlement.width, settlement.size);
     writeEventField(ctx, "27A | Man-Stealers", manStealers);
     writeEventField(ctx, data.survivor, survivor);
     if (data.notes["06A"]) writeEventField(ctx, "Disorder: " + data.notes["06A"], disorder);
     if (data.notes["19A"]) writeEventField(ctx, "Gear: " + data.notes["19A"], gear);
-    const notes = Object.entries(data.discovered).filter(([code]) => boxes.has(code) && code !== "000");
-    notes.forEach((entry, index) =>
-      write(ctx, discoveryLabel(entry), firstPageNotes.x, eventY(firstPageNotes.rows[index]), firstPageNotes.width),
-    );
     return boxes;
   }
 
   for (const { id, x, y } of packBoxes) {
     if (byId.get(id)?.pack === 5) boxes.add(id);
-    if (included.has(id)) mark(ctx, x, y, true);
+    if (included.has(id)) mark(ctx, x, y);
   }
   writeEventField(ctx, data.resources.join(", "), fields.resources);
   const promos = data.promos.length ? data.promos : ["None"];
@@ -204,19 +189,12 @@ export async function exportSheets(data: TrackerData): Promise<void> {
 
   const second = await loadTemplate(2);
   const secondBoxes = drawFields(second, 2, data);
-  const notes = Object.entries(data.discovered)
-    .filter(([code]) => !firstBoxes.has(code) || code === "000")
-    .map(discoveryLabel);
   const unboxed = data.active.filter((code) => !firstBoxes.has(code) && !secondBoxes.has(code));
-  if (unboxed.length) notes.unshift("Additional active events: " + unboxed.join(", "));
-  const { secondPageNotes: topNotes, remainingNotes } = fields;
-  notes
-    .slice(0, topNotes.count)
-    .forEach((note, index) => write(second, note, topNotes.x, topNotes.y + index * topNotes.step, topNotes.width, topNotes.size));
-  // The right edge of these event rows has no printed fields.
-  notes
-    .slice(topNotes.count, topNotes.count + remainingNotes.rows.length)
-    .forEach((note, index) => write(second, note, remainingNotes.x, eventY(remainingNotes.rows[index]), remainingNotes.width));
+  const notes = [];
+  if (data.dreamSpectreTrack && data.active.includes("000")) notes.push("000 | Dream Spectre: " + data.dreamSpectreTrack);
+  if (unboxed.length) notes.push("Additional active events: " + unboxed.join(", "));
+  const { x, y, step, width, size } = fields.secondPageNotes;
+  notes.forEach((note, index) => write(second, note, x, y + index * step, width, size));
   const secondPage = await encodePage(second);
   second.canvas.width = 0;
 

@@ -1,5 +1,5 @@
-import { byId, included, isSecret, decks, tracks, type Card, type Track } from "./cards.ts";
-import { active, archive, current, discover, drawCard, evolve, remove, reshufflePile, revealCard, type Decks } from "./decks.ts";
+import { byId, included, decks, tracks, type Card, type Track } from "./cards.ts";
+import { active, archive, current, addEvent, drawCard, evolve, remove, reshufflePile, revealCard, type Decks } from "./decks.ts";
 export function pendingEvent(s: Decks) {
   if (s.pending) return s.pending;
   const event = current(s);
@@ -51,7 +51,7 @@ export function outcomes(s: Decks, card: Card) {
         label: rolls[track] + " Place in " + decks[track].name,
         apply(state) {
           remove(state, id);
-          discover(state, card, track);
+          addEvent(state, card, track);
         },
       });
   }
@@ -100,20 +100,20 @@ export function outcomes(s: Decks, card: Card) {
     choices.push({
       label: "Add missing Labyrinths",
       apply(state) {
-        for (const addition of additions) discover(state, addition, addition.track!);
+        for (const addition of additions) addEvent(state, addition, addition.track!);
       },
     });
   } else if (id !== "69A")
     for (const addition of additions) {
       const track = addition.track!;
       const label = "Add " + addition.label + " to " + decks[track].name;
-      if (!target || !card.mandatory) choices.push({ label, apply: (state) => discover(state, addition, track) });
+      if (!target || !card.mandatory) choices.push({ label, apply: (state) => addEvent(state, addition, track) });
       if (target)
         choices.push({
           label: label + " and replace with " + target.code,
           apply(state) {
             if (!evolve(state, card, target)) return false;
-            discover(state, addition, track);
+            addEvent(state, addition, track);
           },
         });
     }
@@ -125,7 +125,6 @@ export function outcomes(s: Decks, card: Card) {
     const next = byId.get(key)!;
     const follow = (state: Decks) => {
       if (!state.selected || pendingEvent(state)) return false;
-      if (isSecret(next)) state.discoveries[key] ??= "";
       state.links.push({ id: key, source: next.track ?? state.selected, face: "front" });
     };
     choices.push({ label: "Follow " + next.label, apply: follow, navigate: true });
@@ -193,7 +192,7 @@ export function resolveTimeLapse(s: Decks, usedRing: boolean) {
   const event = current(s);
   if (event?.id !== "69A" || pendingEvent(s) !== event.id) return false;
   event.hoursRing = usedRing;
-  if (usedRing) discover(s, destiny, destiny.track!);
+  if (usedRing) addEvent(s, destiny, destiny.track!);
   s.pending = "";
   return true;
 }

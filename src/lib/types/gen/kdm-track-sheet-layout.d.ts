@@ -82,7 +82,6 @@ export interface TrackSheetLayout {
     survivor: EventField;
     disorder: EventField;
     gear: EventField;
-    firstPageNotes: EventNotes;
     resources: EventField;
     promos: {
       x: number;
@@ -97,21 +96,11 @@ export interface TrackSheetLayout {
       step: number;
       width: number;
       size: number;
-      count: number;
     };
-    remainingNotes: EventNotes;
   };
 }
 export interface EventField {
   x: number;
   row: number;
   width: number;
-}
-export interface EventNotes {
-  x: number;
-  width: number;
-  /**
-   * @minItems 1
-   */
-  rows: number[];
 }

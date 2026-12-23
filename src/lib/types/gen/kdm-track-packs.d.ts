@@ -19,7 +19,11 @@ export interface Pack {
 }
 export interface ContentOption {
   id: string;
-  label: string;
-  key: "extras" | "promos" | "gregalopeCE";
+  label?: string;
+  /**
+   * @minItems 1
+   */
+  items: string[];
+  key: "extras" | "promos";
   card?: string;
 }

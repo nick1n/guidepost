@@ -62,8 +62,17 @@ await runBrowser(
 
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await viewport(1280);
-    const keyboardRoutes = new Set(["/", "/kdm/hunt/", "/kdm/start/", "/kdm/showdown1/"]);
-    for (const path of ["/", "/credits/", "/kdm/hunt/", "/kdm/start/", "/kdm/showdown1/", "/kdm/showdown2/", "/kdm/showdown3/"]) {
+    const keyboardRoutes = new Set(["/", "/kdm/hunt/", "/kdm/tracks/", "/kdm/start/", "/kdm/showdown1/"]);
+    for (const path of [
+      "/",
+      "/credits/",
+      "/kdm/hunt/",
+      "/kdm/tracks/",
+      "/kdm/start/",
+      "/kdm/showdown1/",
+      "/kdm/showdown2/",
+      "/kdm/showdown3/",
+    ]) {
       await send("Page.navigate", { url: new URL(path, base).href });
       await waitFor("Boolean(document.querySelector('[data-menu-trigger]') && document.querySelector('dialog[data-swipe-ignore]'))");
       await waitFor("document.documentElement.hasAttribute('data-glass')");
@@ -215,6 +224,14 @@ await runBrowser(
       await evaluate("document.querySelector('dialog[data-swipe-ignore] select').value === 'day-first'"),
       "Date preference survives reload",
     );
+    const themes = "document.querySelector('nav[aria-label=\"Showdown themes\"]')";
+    assert(await evaluate(`!${themes}`), "Collection settings omit the Showdown section");
+    await escape();
+    await send("Page.navigate", { url: new URL("/kdm/showdown4/", base).href });
+    await waitFor("document.querySelector('main.showdown') && document.documentElement.hasAttribute('data-glass')");
+    await open();
+    await settings();
+    assert(await evaluate(`!!${themes}`), "Showdown settings include the theme picker");
     await evaluate("[...document.querySelectorAll('dialog[data-swipe-ignore] a')].find(e=>e.textContent.trim()==='Obsidian').click()");
     await waitFor("location.pathname.includes('showdown1') && Boolean(document.querySelector('main.showdown'))");
     await closed();
@@ -266,6 +283,9 @@ await runBrowser(
     await waitFor("document.querySelector('dialog[data-swipe-ignore] select') !== null");
     assert(true, "Touch tap still opens Settings");
     await screenshot("mobile-settings");
+    await evaluate(
+      "document.querySelector('dialog[data-swipe-ignore] input[type=range]').scrollIntoView({block:'center',behavior:'instant'})",
+    );
     await gesture("dialog[data-swipe-ignore] input[type=range]", 90, "touch");
     assert(
       await evaluate("document.querySelector('dialog[data-swipe-ignore]').open"),

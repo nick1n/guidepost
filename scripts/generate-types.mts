@@ -11,6 +11,9 @@ import { format, resolveConfig } from "prettier";
 import { Schema } from "effect";
 import { WorkbookMapSchema } from "#lib/types/workbook.ts";
 import { editionGameplay } from "#lib/kdm-data.ts";
+import { huntExpansions } from "#lib/kdm/hunt/expansions.ts";
+import type { TrackPacks } from "#lib/types/gen/kdm-track-packs.js";
+import type { TrackCards } from "#lib/types/gen/kdm-track-cards.js";
 import type { Catalog } from "#lib/types/index.ts";
 
 export const schemaPath = fileURLToPath(import.meta.resolve("#static/kdm/catalog/data.schema.json"));
@@ -85,8 +88,14 @@ export async function generateCatalogValidator() {
   return changed || typesChanged;
 }
 
-export async function generateCoreEditions() {
+export async function generateCatalogLookups() {
   const catalog: Catalog = JSON.parse(await readFile(catalogPath, "utf8"));
+  const coreChanged = await generateCoreEditions(catalog);
+  const huntChanged = await generateHuntNames(catalog);
+  return coreChanged || huntChanged;
+}
+
+async function generateCoreEditions(catalog: Catalog) {
   const core = catalog.content.core;
   if (!core) throw new Error("The catalog must contain the core game for Quick Start.");
   const editions = (core.editions ?? [])
@@ -98,6 +107,35 @@ export async function generateCoreEditions() {
     parser: "json",
   });
   return writeChanged(corePath, output);
+}
+
+async function generateHuntNames(catalog: Catalog) {
+  const path = fileURLToPath(new URL("../src/lib/gen/hunt-names.json", import.meta.url));
+  const readTrackData = async (name: string) =>
+    JSON.parse(await readFile(trackSources.find((source) => source.name === name)!.data, "utf8"));
+  const { cards }: TrackCards = await readTrackData("cards");
+  const { pillars, promos }: TrackPacks = await readTrackData("packs");
+  const expansions = [
+    ...new Set(
+      cards.flatMap((card) => [
+        ...(card.pack === 2 && card.expansion ? [card.expansion] : []),
+        ...(card.requires ?? []).filter((id) => id.startsWith("expansion-")),
+      ]),
+    ),
+  ].sort();
+  const ids = new Set([
+    ...Object.values(huntExpansions).map(({ item }) => item),
+    ...[...pillars, ...promos].flatMap((option) => option.items ?? []),
+    ...expansions,
+  ]);
+  const names = Object.fromEntries(
+    [...ids].sort().map((id) => {
+      const item = catalog.content[id] ?? catalog.homebrew[id];
+      if (!item) throw new Error(`Unknown hunt catalog item: ${id}`);
+      return [id, item.name];
+    }),
+  );
+  return writeChanged(path, await format(JSON.stringify({ names, expansions }), { ...(await resolveConfig(path)), parser: "json" }));
 }
 
 async function generateWorkbookSchema() {
@@ -139,12 +177,12 @@ async function generateTrackTypes() {
 
 export async function generateTypes() {
   const validatorChanged = await generateCatalogValidator();
-  const coreChanged = await generateCoreEditions();
   const workbookChanged = await generateWorkbookSchema();
   const catalogTypesChanged = await generateSchemaTypes(schemaPath, outputPath, "static/kdm/catalog/data.schema.json");
   const gameplayTypesChanged = await generateSchemaTypes(gameplaySchemaPath, gameplayTypesPath, "static/kdm/data/schema.json");
   const trackTypesChanged = await generateTrackTypes();
-  return validatorChanged || coreChanged || workbookChanged || catalogTypesChanged || gameplayTypesChanged || trackTypesChanged;
+  const lookupsChanged = await generateCatalogLookups();
+  return lookupsChanged || validatorChanged || workbookChanged || catalogTypesChanged || gameplayTypesChanged || trackTypesChanged;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -73,9 +73,6 @@
   [data-status="Discarded"] {
     color: var(--accent-red);
   }
-  [data-status="Discovered"] {
-    color: var(--accent-blue);
-  }
   [data-track="path"] {
     color: var(--accent-green);
   }

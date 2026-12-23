@@ -113,7 +113,7 @@ The adapters use [Database](../src/lib/app/database.ts), with `app`, `hunt`, and
 unrelated fields. There are no live cross-tab subscriptions or localStorage migrations.
 
 Add Hunt expansion options in [expansions.ts](../src/lib/kdm/hunt/expansions.ts). Each entry defines the saved preference key,
-checkbox, collection ownership keys, and card artwork. A missing or null preference follows recorded ownership.
+checkbox, catalog item, owned editions, and card artwork. Hunt and Tracks settings use [generated names](../src/lib/gen/hunt-names.json) from the catalog. In [Tracks packs](../src/lib/kdm/hunt/tracks/packs.json), list all required catalog IDs in `items`. Use `label` for a gameplay option with a different name from its parent product. A missing or null preference follows recorded ownership.
 Checking or unchecking an option saves a boolean override. A confirmed collection edit that newly records ownership saves a
 true preference if the option is still null.
 The preference transaction preserves existing booleans, including edits from other tabs. Loading or restoring collection

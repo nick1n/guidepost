@@ -17,7 +17,7 @@ export class MenuSession {
   #open = false;
   #opening = false;
   #closing = false;
-  #destination: (() => unknown) | undefined;
+  #destination: string | undefined;
   #returnFocus: HTMLElement | undefined;
   #unlock: (() => void) | undefined;
   #generation = 0;
@@ -104,11 +104,7 @@ export class MenuSession {
   navigate = (event: MouseEvent, href: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    this.navigateTo(() => this.#options.history.navigate(href));
-  };
-
-  navigateTo = (action: () => unknown) => {
-    this.#destination = action;
+    this.#destination = href;
     this.close();
   };
 
@@ -148,10 +144,10 @@ export class MenuSession {
     this.#returnFocus = undefined;
   }
 
-  async #navigate(action: () => unknown) {
+  async #navigate(href: string) {
     const generation = this.#generation;
     try {
-      await action();
+      await this.#options.history.navigate(href);
     } catch {
       if (generation === this.#generation) this.#options.report("The page could not be opened. Please try again.");
     }

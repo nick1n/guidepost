@@ -61,7 +61,7 @@ await runBrowser(
     };
     const settings = async () => {
       await activate("Open menu");
-      await activateMenuButton("Settings");
+      await activateMenuButton("Hunt event settings");
       await waitFor(option);
     };
     const closeMenu = async () => {
@@ -444,12 +444,12 @@ await runBrowser(
     await waitFor("document.querySelector('.slide:not([inert])')");
     const deal = await sampleSlide(".slide");
     await ready();
-    await send("Page.navigate", { url: new URL("/kdm/hunt/#/tracks/000", base).href });
+    await send("Page.navigate", { url: new URL("/kdm/tracks/#/000", base).href });
     await waitFor("document.querySelector('.drawn button.card.front-facing:enabled')");
     await settle(".stage");
     assert((await sampleFlip(100)) === right, "Swiping right from the front matches the standard hunt flip");
     assert((await sampleFlip(-100)) === left, "Swiping left from the back matches the standard hunt flip");
-    await evaluate("location.hash='#/tracks/01'");
+    await evaluate("location.hash='#/01'");
     assert((await sampleSlide(".drawn[inert]")) === discard, "Tracks discards match the standard hunt slide");
     assert((await sampleSlide(".drawn:not([inert]) .presentation")) === deal, "Tracks deals match the standard hunt slide");
   },

@@ -1,3 +1,5 @@
+import { expansions, names } from "#lib/gen/hunt-names.json";
+import { page } from "$app/state";
 import { createContext, untrack } from "svelte";
 import { Effect } from "effect";
 import { getHashNavigation } from "#lib/app/navigation/hash-route.svelte.ts";
@@ -7,7 +9,8 @@ import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
 import { getHuntPreferences } from "../preferences.svelte.ts";
 import type { HuntFace } from "../url.ts";
 import {
-  withGregalope,
+  withHuntPromos,
+  deckPromos,
   active,
   archive,
   configure,
@@ -23,7 +26,7 @@ import {
   type Decks,
   type Save,
 } from "./decks.ts";
-import { byId, cards, included, decks, type Track } from "./cards.ts";
+import { byId, cards, huntOptions, included, decks, type Track } from "./cards.ts";
 import {
   draw,
   removeRecord,
@@ -40,23 +43,12 @@ import { settlement, TracksError } from "./store.ts";
 export type { Track } from "./cards.ts";
 export const defaultSettlementName = "Unnamed Settlement 1";
 export type Panel = "Current event" | "Card index" | "Guide" | "Resolve" | "Reset decks" | "Reshuffle";
-const expansions = [
-  ...new Set(
-    cards.flatMap((card) => [
-      ...(card.pack === 2 && card.expansion ? [card.expansion] : []),
-      ...(card.requires ?? []).filter((id) => id.startsWith("expansion-")),
-    ]),
-  ),
-].sort();
 export class TracksGame {
   private navigation = getHashNavigation();
   private collection = getCollection();
   private preferences = getHuntPreferences();
   private run = getActions().run;
   private saved = $state.raw<Save>();
-  private requested = $state(false);
-  private standard = "";
-  private tracksView = { hash: "#/tracks", blank: false, fromIndex: false, previewFace: "front" as HuntFace };
   private blank = $state(false);
   fromIndex = $state(false);
   private previewFace = $state<HuntFace>("front");
@@ -67,10 +59,14 @@ export class TracksGame {
   editing = $state<string>();
   readonly ready = $derived(!!this.saved);
   readonly name = $derived(this.saved?.name || defaultSettlementName);
-  readonly state = $derived(this.saved && withGregalope(this.saved.current, this.preferences.expansions.gregalopeCE));
+  private huntPromos = $derived.by(() => {
+    const enabled = this.preferences.expansions;
+    return huntOptions.filter(({ preference }) => enabled[preference]).map(({ card }) => card.id);
+  });
+  readonly state = $derived(this.saved && withHuntPromos(this.saved.current, this.huntPromos));
   readonly config = $derived.by(() => {
     const config = this.state?.config ?? emptyConfig();
-    return { ...config, promos: config.promos.filter((id) => id !== "38/ce") };
+    return { ...config, promos: deckPromos(config.promos) };
   });
   readonly selected = $derived(this.state?.selected ?? null);
   readonly counts = $derived({
@@ -86,9 +82,8 @@ export class TracksGame {
     }
     return counts;
   });
-  readonly parts = $derived(readHash(this.navigation.hash ?? "") ?? []);
-  readonly tracks = $derived(this.parts[0] === "tracks");
-  readonly code = $derived(this.tracks ? this.parts.slice(1).join("/") : "");
+  readonly tracks = $derived(page.route.id === "/kdm/tracks");
+  readonly code = $derived(this.tracks ? (readHash(this.navigation.hash ?? "") ?? []).join("/") : "");
   readonly landing = $derived(!this.code && !this.blank);
   readonly frame = $derived(this.state && current(this.state));
   readonly staged = $derived(this.selected ? this.state?.staged?.[this.selected] : undefined);
@@ -112,28 +107,22 @@ export class TracksGame {
   readonly prompt = $derived(this.state ? pendingEvent(this.state) : "");
   readonly pending = $derived(!!this.prompt || !!(this.state && needsOutcome(this.state)));
   readonly canUndo = $derived(!this.reference && !!this.saved?.undo.length);
-  private owns(id: string) {
+  readonly collectionReady = $derived(this.collection.loadStatus === "ready");
+  owns(id: string) {
     return Object.entries(this.collection.state).some(([key, value]) => value.owned && key.startsWith("[" + JSON.stringify(id) + ","));
   }
   readonly expansions = $derived(
     expansions.map((id) => ({
       id,
-      label: id
-        .replace(/^expansion-/, "")
-        .split("-")
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(" "),
+      label: names[id as keyof typeof names],
       owned: this.owns(id),
     })),
   );
   constructor() {
-    // Collection and hash navigation initialize independently on direct links and drawer entry.
+    // The Tracks route and collection can become ready in either order.
     $effect(() => {
-      if ((this.requested || this.tracks) && this.collection.loadStatus !== "pending") untrack(() => this.load());
+      if (this.tracks && this.collection.loadStatus !== "pending") untrack(() => this.load());
     });
-  }
-  ensure() {
-    this.requested = true;
   }
   private load() {
     if (this.saved || this.busy || this.error) return;
@@ -166,41 +155,20 @@ export class TracksGame {
     this.error = "";
     this.load();
   }
-  switchMode(tracks: boolean) {
-    if (tracks === this.tracks) return;
-    if (tracks) {
-      this.standard = this.navigation.hash ?? "";
-      const { hash, blank, fromIndex, previewFace } = this.tracksView;
-      this.blank = blank;
-      this.fromIndex = fromIndex;
-      this.previewFace = previewFace;
-      this.navigation.replace(hash);
-    } else {
-      this.tracksView = {
-        hash: this.navigation.hash ?? "#/tracks",
-        blank: this.blank,
-        fromIndex: this.fromIndex,
-        previewFace: this.previewFace,
-      };
-      this.blank = false;
-      this.fromIndex = false;
-      this.navigation.replace(this.standard);
-    }
-  }
   settings() {
     this.openSettings();
   }
   home() {
     this.fromIndex = false;
     this.blank = false;
-    this.navigation.replace("#/tracks");
+    this.navigation.replace("");
   }
   view(id: string, fromIndex = false) {
     this.fromIndex = fromIndex;
     this.previewFace = "front";
     this.blank = false;
     const code = fromIndex && id === "38" ? "38/base" : id;
-    this.navigation.replace(formatHash(["tracks", ...code.split("/")]));
+    this.navigation.replace(formatHash(code.split("/")));
   }
   returnToDeck() {
     if (this.fromIndex) {
@@ -211,7 +179,7 @@ export class TracksGame {
     if (this.live) this.view(this.live === "38/ce" ? "38" : this.live);
     else if (this.selected) {
       this.blank = true;
-      this.navigation.replace("#/tracks");
+      this.navigation.replace("");
     } else this.home();
   }
   private commit(change: (s: Decks, save: Save) => boolean | void, history = true, navigate = false) {
@@ -311,7 +279,7 @@ export class TracksGame {
     if (sameConfig(config, this.config)) return;
     this.commit((s) => {
       const next = structuredClone($state.snapshot(config));
-      if (this.preferences.expansions.gregalopeCE) next.promos.push("38/ce");
+      next.promos.push(...this.huntPromos);
       configure(s, next);
     });
   }
@@ -399,12 +367,14 @@ export class TracksGame {
   exportSheets() {
     const s = this.state;
     if (!s) return;
+    const events = active(s);
+    const spectre = events.includes("000") && this.trackFor("000");
     const data = {
       name: this.name === defaultSettlementName ? "" : this.name,
       notes: s.notes,
-      active: active(s),
+      active: events,
       included: cards.filter((c) => included(c, s.config)).map((c) => c.id),
-      discovered: Object.fromEntries(Object.entries(s.discoveries).map(([id, t]) => [id, decks[t as Track]?.name ?? ""])),
+      dreamSpectreTrack: spectre ? decks[spectre].name : undefined,
       pickaxe: s.pickaxe,
       survivor: s.survivor,
       resources: s.resources,

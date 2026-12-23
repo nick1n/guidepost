@@ -45,9 +45,7 @@ async function render(page: number, source: string, font: string, form: typeof l
       ctx.fillText(label, x + 21, y + 9, width);
     }
     heading("Promos", 1140, 707, 580);
-    heading("Discoveries and notes", 1840, 707, 650);
-    ctx.font = "25px Nimbus";
-    ctx.fillText("Event rows: check = active, dot = discovered", 1840, 658, 665);
+    heading("Notes", 1840, 707, 650);
   }
   return canvas.toDataURL().split(",")[1];
 }

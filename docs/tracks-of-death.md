@@ -1,21 +1,19 @@
-# Tracks of Death on the Hunt page
+# Tracks of Death
 
-Add Tracks of Death as a second mode on the [Hunt page](../src/routes/kdm/hunt/+page.svelte). Players choose a deck, draw when instructed to roll on the Hunt Event Table, and record only what affects later play. The table handles the board, revealer, rolls and switch timing. Save one settlement locally.
+[Tracks of Death](../src/routes/kdm/tracks/+page.svelte) has its own homepage entry beside Hunt Events. Players choose a deck, draw when instructed to roll on the Hunt Event Table, and record only what affects later play. The table handles the board, revealer, rolls and switch timing. Save one settlement locally.
 
 ## Navigation
 
-In the [menu drawer](../src/lib/app/menu/SiteMenu.svelte), group **Hunt Events** and **Tracks of Death**. Check the active mode. Each row has a separate gear that opens its settings without switching modes. Guard [Standard settings](../src/lib/kdm/hunt/HuntSettings.svelte) URL updates by mode.
-
-Extend the [Hunt hash parser](../src/lib/kdm/hunt/url.ts) on the existing route.
+The [menu drawer](../src/lib/app/menu/SiteMenu.svelte) offers a settings shortcut for the current page. [Standard settings](../src/lib/kdm/hunt/HuntSettings.svelte) update the URL only on the Hunt Events page.
 
 | URL                               | Destination                                                                       |
 | --------------------------------- | --------------------------------------------------------------------------------- |
 | `/kdm/hunt/` and `/kdm/hunt/#/99` | Standard Hunt. Preserve existing dice, Random, artwork and face links.            |
-| `/kdm/hunt/#/tracks`              | Settlement and deck selection.                                                    |
-| `/kdm/hunt/#/tracks/02A`          | Tracks card. Preserve leading zeros and accept lowercase letters.                 |
-| `/kdm/hunt/#/tracks/37/path`      | Disambiguate the three Lost cards. Use the same approach for the three 101 doors. |
+| `/kdm/tracks/`                    | Settlement and deck selection.                                                    |
+| `/kdm/tracks/#/02A`               | Tracks card. Preserve leading zeros and accept lowercase letters.                 |
+| `/kdm/tracks/#/37/path`           | Disambiguate the three Lost cards. Use the same approach for the three 101 doors. |
 
-Accept 000, 100 and stable slugs for named cards. Prompt for ambiguous codes and offer a return to Tracks for unknown ones. Restore a matching live draw with its saved face, otherwise open a read-only reference. Switching modes preserves both views. Replace the hash with the card URL on draw and undo. Opening a link or using browser Back never changes a deck.
+Accept 000, 100 and stable slugs for named cards. Prompt for ambiguous codes and offer a return to Tracks for unknown ones. Restore a matching live draw with its saved face, otherwise open a read-only reference. Replace the hash with the card URL on draw and undo. Opening a link or using browser Back never changes a deck.
 
 ## Settlement screen
 
@@ -45,7 +43,7 @@ Keep Hunt's centered card, glow, flip and slide animations, pinch zoom, loading 
 
 ## Settings
 
-Apply pack and promo changes together. Cancel discards the draft.
+Apply pack and deck-only promo changes together. Cancel discards the draft. The three shared Hunt options save immediately on either page.
 
 | Pack                 | Behavior                                                                                                 |
 | -------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -55,11 +53,11 @@ Apply pack and promo changes together. Cancel discards the draft.
 | 4. Strange Lands     | Independent checkbox, off by default. Include its 23 event cards across 12 families.                     |
 | 5. Additional Events | Off by default. Include eligible additions by deck, expansion and campaign pillar.                       |
 
-Each expansion has one checkbox shared by Packs 2 and 5. **Use owned expansions** refreshes this selection. Later ownership changes leave saved selections intact.
+Each expansion has one checkbox shared by Packs 2 and 5. **Mark owned items** adds owned expansions, pillars and promos without clearing manual choices or changing event packs. Gambler's Chest covers Arc Survivors and Scout. Combined options require every listed item.
 
 - **Artwork** always uses the bannered alternate when available, otherwise the regular face. No Tracks art setting.
-- **Gregalope CE** shares the existing [gregalopeCE preference](../src/lib/kdm/hunt/expansions.ts), including collection defaults and overrides. Standard retains its CCG restriction. Tracks uses its own 38 face regardless of Standard's artist. Preserve the card's position.
-- **Promo alternates** use the settlement’s Promo/CE Events settings. Devil Satan enables 85A Test of Courage with Pack 4. Great Game Hunter - Bravado Beta replaces 78 or Pack 3’s 78A in The Unknown Way. Only 78A can add 137. The tracker uses the 78 box and lists enabled replacements with the other promos.
+- **Gregalope CE**, **Devil Satan** and **Great Game Hunter Bravado** share [Hunt preferences](../src/lib/kdm/hunt/expansions.ts), including collection defaults and overrides. Standard retains its CCG restriction. Tracks uses its own 38 face regardless of Standard's artist. Preserve the card's position.
+- **Promo alternates** use the settlement’s Promo/CE Events settings. Devil Satan enables 85A Test of Courage with Pack 4. Great Game Hunter Bravado replaces 78 or Pack 3’s 78A in The Unknown Way. Only 78A can add 137. The tracker uses the 78 box and lists enabled replacements with the other promos.
 - **Optional events** include Baby and the Sword and Dead Warrior under their pillars and Sword in the Stone under Promo/CE Events. Object of Desire has its own checkbox beside the Lonely Tree expansion option. Each enabled event joins its fixed deck. Dead Warrior goes in The Beaten Path, Baby and the Sword and Object of Desire in The Monster's Trail, and Sword in the Stone in The Unknown Way. Remind players to omit enabled copies from board setup.
 - **Manage decks** offers Export tracker sheets and Reset decks. Confirm reset and offer export first. Clear gameplay and history while retaining the settlement name and settings.
 
@@ -68,12 +66,12 @@ Each expansion has one checkbox shared by Packs 2 and 5. **Use owned expansions*
 Give each card a stable identity separate from its printed code and artwork. Track its family, pack, prerequisites, role, track, faces, linked cards, possible changes and record prompts. Each physical copy occupies one location.
 
 1. **Build and update.** Replace an enabled family's original with A. Reserve later letters, secrets and consequences. When adding a pack mid-game, shuffle newly eligible draws into the remaining cards of their tracks. Preserve unrelated order. A replacement for a used card stays used until reshuffle. Pack 2's 18B/C/E depend on the family with 18A/D in Pack 3.
-2. **Disable and re-enable.** Restore displaced originals in the appropriate piles. Retain evolution, archives, discoveries and records for later reactivation. Defer conflicting changes until a pending record is saved. Applying unchanged settings does nothing. Undo restores settings and affected decks together.
+2. **Disable and re-enable.** Restore displaced originals in the appropriate piles. Retain evolution, archives and records. Secret events removed by a settings change must be unlocked again. Defer conflicting changes until a pending record is saved. Applying unchanged settings does nothing. Undo restores settings and affected decks together.
 3. **Draw and reshuffle.** Shuffle at setup. Keep the staged card in the deck until it is revealed or another card is drawn, then move it to the used pile. Preserve the staged card and pile order across visits. Offer to shuffle eligible used cards when empty. Save before animating. Retrying an image reuses the same draw.
 4. **Evolve.** Follow the card's actual targets. 02A can skip to C, 50B returns to A and 18 chooses a random variation. Set replaced variants aside for possible returns. Keep permanent archives separate. Apply all three Labyrinth insertions from 70A in one undoable action.
-5. **Follow up.** Show 73 part two as another face. For an instructed event, preserve the parent and source position. Return to the parent afterward unless the card directs a change. Track discovery separately from placement and prevent duplicate copies.
+5. **Follow up.** Show 73 part two as another face. For an instructed event, preserve the parent and source position. Return to the parent afterward unless the card directs a change. Following a link does not add the event to a deck. Prevent duplicate copies.
 
-Use a versioned settlement save in the [shared database](../src/lib/app/database.ts). Persist settings, ordered piles, active versions, records, discoveries, selected deck, current draw and source, face, linked events, pending requirements and reversible history. Save related changes atomically. Reject stale writes and duplicate submissions. Keep the last confirmed state on failure.
+Use a versioned settlement save in the [shared database](../src/lib/app/database.ts). Persist settings, ordered piles, active versions, records, discard destinations, selected deck, current draw and source, face, linked events, pending requirements and reversible history. Save related changes atomically. Reject stale writes and duplicate submissions. Keep the last confirmed state on failure.
 
 ### Required tracker fields
 
@@ -97,7 +95,7 @@ pnpm test:browser tracks-export.test.mts --url http://localhost:5173
 
 - Fill the settlement name, events 01–50 on page 1, and pack checklist and events 51–100 on page 2.
 - Mark active versions in both draw and used piles. Exclude displaced and archived versions. Distinguish the three Lost cards, the doors and the selected Gregalope.
-- Fill discoveries, destination tracks and recorded values. Include Pack 4 and Pack 5 selections, 86A resources and enabled promos. Where the original sheets lack boxes, use compact labeled notes on the same page.
+- Check active events and include the current deck for active Dream Spectre and recorded values. Include Pack 4 and Pack 5 selections, 86A resources and enabled promos. Where the original sheets lack boxes, use compact labeled notes on the same page.
 
 ## Deck selection artwork candidates
 
@@ -253,5 +251,5 @@ Verify the intended modifiers before editing [Frozen Bundle](../static/kdm/track
 
 1. **Review content.** Use v4 pages 3–4 for rules and the simulator's 34 cards per track plus Golden Ember part two as a core check. Verify Pack 2 crests, the 42 Shifting Plains images against 41 listed, and cross-pack links. Reconcile missing 27A, Gallows' 80B misprint and the Strange Lands sheet's 32A beside 82 against the card faces. Confirm art permissions and attribution before shipping.
 2. **Test deck operations and storage.** Cover late pack changes, Pack 4 and Pack 5 off/on/off, 86A/B records, partial ownership, nested events, interrupted saves, reload, double taps and exact undo.
-3. **Build and verify the screens.** Check Standard links, shared Gregalope, keyboard and touch controls, reduced motion, narrow phones and short landscape layouts. Verify deck switches leave the current card intact and ordinary draws need no confirmation.
+3. **Build and verify the screens.** Check Standard links, shared Hunt preferences, keyboard and touch controls, reduced motion, narrow phones and short landscape layouts. Verify deck switches leave the current card intact and ordinary draws need no confirmation.
 4. **Check exported sheets.** Print with all five packs, long names, secrets and recorded resources. Verify legibility, correct boxes and exactly two pages.

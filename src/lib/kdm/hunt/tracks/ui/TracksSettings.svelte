@@ -1,12 +1,13 @@
 <script lang="ts">
+  import { names } from "#lib/gen/hunt-names.json";
   import Accordion from "#lib/components/ui/Accordion.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import Field from "#lib/components/ui/Field.svelte";
   import KdCheckbox from "#lib/components/ui/KdCheckbox.svelte";
   import SettingsSection from "#lib/components/ui/SettingsSection.svelte";
-  import { onMount, type Snippet } from "svelte";
+  import type { Snippet } from "svelte";
   import { getHuntPreferences } from "../../preferences.svelte.ts";
-  import { byId, cards, included, type Card } from "../cards.ts";
+  import { byId, cardDetails, cards, huntOptions, included, type Card } from "../cards.ts";
   import { sameConfig } from "../decks.ts";
   import { getTracksGame } from "../game.svelte.ts";
 
@@ -19,9 +20,6 @@
   const id = $props.id();
   let edit = $state.raw<typeof game.config>();
   let requested = $state.raw<typeof game.config>();
-  onMount(() => {
-    void game.ensure();
-  });
   const draft = $derived(edit ?? game.config);
   const expanded = cards.filter((card) => card.pack === 2);
   const additional = cards.filter((card) => card.pack === 5);
@@ -35,26 +33,35 @@
   );
 
   type SelectionKey = "expansions" | "extras" | "promos";
-  interface ContentOption {
-    id: string;
-    label: string;
-    key: SelectionKey | "gregalopeCE";
-    card?: Card;
-  }
+  type ContentOption =
+    | (typeof huntOptions)[number]
+    | {
+        id: string;
+        label: string;
+        items: string[];
+        key: SelectionKey;
+        card?: Card;
+      };
 
   const expansionOptions = $derived(
     game.expansions.flatMap<ContentOption>(({ id, label, owned }) => {
-      const option: ContentOption = { id, label: owned ? `${label} (owned)` : label, key: "expansions" };
+      const option: ContentOption = { id, items: [id], label: owned ? `${label} (owned)` : label, key: "expansions" };
       if (id !== "expansion-lonely-tree") return [option];
-      return [option, { id: "object-of-desire", label, key: "promos", card: byId.get("object-of-desire") }];
+      return [option, { id: "object-of-desire", items: [id], label, key: "promos", card: byId.get("object-of-desire") }];
     }),
   );
-  function contentOption({ id, label, key, card }: OptionData): ContentOption {
+  function contentOption({ id, label, items, key, card }: OptionData): ContentOption {
     const cardId = key === "promos" ? id : card;
-    return { id, label, key, card: cardId ? byId.get(cardId) : undefined };
+    return {
+      id,
+      items,
+      label: label ?? items.map((item) => names[item as keyof typeof names]).join(" + "),
+      key,
+      card: cardId ? byId.get(cardId) : undefined,
+    };
   }
   const pillarOptions = settings.pillars.map(contentOption);
-  const promoOptions = settings.promos.map(contentOption);
+  const promoOptions = [...settings.promos.map(contentOption), ...huntOptions];
   const hasChanges = $derived(edit !== undefined && !sameConfig(comparableConfig(edit), comparableConfig(game.config)));
   const applied = $derived(requested !== undefined && requested === edit && sameConfig(requested, game.config));
 
@@ -79,7 +86,7 @@
 
   function selected(option: ContentOption) {
     const { key } = option;
-    if (key === "gregalopeCE") return preferences.expansions.gregalopeCE;
+    if (key === "hunt") return preferences.expansions[option.preference];
     return optionIds(option).every((id) => draft[key].includes(id));
   }
 
@@ -94,23 +101,27 @@
       changesDraft = true;
     }
     if (changesDraft) edit = next;
-    if (options.some(({ key }) => key === "gregalopeCE") && preferences.expansions.gregalopeCE !== checked) {
-      preferences.setExpansion("gregalopeCE", checked);
+    for (const option of options) {
+      if (option.key === "hunt" && preferences.expansions[option.preference] !== checked) {
+        preferences.setExpansion(option.preference, checked);
+      }
     }
+  }
+
+  function markOwned() {
+    const options = [...expansionOptions, ...pillarOptions, ...promoOptions];
+    const owned = options.filter((option) => {
+      if (selected(option)) return false;
+      if (option.key === "hunt") return preferences.ownsExpansion(option.preference);
+      return option.items.every((item) => game.owns(item));
+    });
+    changeOptions(owned, true);
   }
 
   function setAllPacks(checked: boolean) {
     const next = { ...draft };
     for (const pack of packs) next[pack.id] = checked;
     edit = next;
-  }
-
-  function cardDetails(card: Card) {
-    const title = card.replaces ? (byId.get(card.replaces)?.title ?? card.title) : card.title;
-    const details: string[] = [];
-    if (card.pack) details.push(`Pack ${card.pack}`);
-    if (card.replaces) details.push(`replaces ${card.replaces}`);
-    return details.length ? `${title} (${details.join(", ")})` : title;
   }
 
   function optionHelp(id: string) {
@@ -151,14 +162,12 @@
   {/snippet}
   {@render selectableSection("Event packs", packs.filter((pack) => draft[pack.id]).length, packs.length, setAllPacks, eventPacks)}
 
-  {#snippet ownedExpansions()}
-    <Button onclick={() => (edit = { ...draft, expansions: game.expansions.filter(({ owned }) => owned).map(({ id }) => id) })}>
-      Mark owned expansions
-    </Button>
-  {/snippet}
-  {@render contentSection("Expansions", expansionOptions, ownedExpansions)}
+  {@render contentSection("Expansions", expansionOptions)}
   {@render contentSection("Pillars", pillarOptions)}
   {@render contentSection("Promo/CE Events", promoOptions)}
+  <Button class="full-width" disabled={!game.ready || game.busy || !game.collectionReady || !preferences.ready} onclick={markOwned}>
+    Mark owned items
+  </Button>
 </div>
 
 <SettingsSection title="Apply deck settings">
@@ -201,7 +210,7 @@
   </div>
 {/snippet}
 
-{#snippet contentSection(title: string, options: ContentOption[], footer?: Snippet)}
+{#snippet contentSection(title: string, options: ContentOption[])}
   {#snippet content()}
     <fieldset disabled={!game.ready || game.busy}>
       {#each options as option (option.id)}
@@ -214,13 +223,12 @@
               {id}
               aria-describedby={describedBy}
               checked={selected(option)}
-              disabled={option.key === "gregalopeCE" && !preferences.ready}
+              disabled={option.key === "hunt" && !preferences.ready}
               onchange={(event) => changeOptions([option], event.currentTarget.checked)}
             />
           {/snippet}
         </Field>
       {/each}
-      {@render footer?.()}
     </fieldset>
   {/snippet}
   {@render selectableSection(
@@ -229,7 +237,7 @@
     options.length,
     (checked) => changeOptions(options, checked),
     content,
-    options.some(({ key }) => key === "gregalopeCE") && !preferences.ready,
+    options.some(({ key }) => key === "hunt") && !preferences.ready,
   )}
 {/snippet}
 
@@ -251,6 +259,10 @@
 
   .selectable-section {
     position: relative;
+
+    &:last-of-type {
+      margin-block-end: 0.5rem;
+    }
   }
   .section-checkbox {
     display: grid;

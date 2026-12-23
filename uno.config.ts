@@ -29,6 +29,7 @@ export default defineConfig({
     "i-material-symbols:inventory-2-outline-sharp",
     "i-material-symbols:drive-file-rename-outline-sharp",
     "i-material-symbols:route-outline-sharp",
+    "i-material-symbols:playing-cards-outline-sharp",
     "i-material-symbols:cards-stack-outline-sharp",
     "i-material-symbols:sheets-outline",
     "i-material-symbols:3d-outline-sharp",

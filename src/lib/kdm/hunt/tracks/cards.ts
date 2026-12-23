@@ -1,3 +1,5 @@
+import { names } from "#lib/gen/hunt-names.json";
+import { huntExpansionIds, huntExpansions } from "../expansions.ts";
 import type { Config } from "./decks.ts";
 import type { Card as CardData, Track, TrackCards } from "#lib/types/gen/kdm-track-cards.js";
 import { huntImages } from "../images.ts";
@@ -34,6 +36,20 @@ export function cardPackLabel(card: Card) {
 export const isSecret = (card: Card) => card.role === "secret" || card.role === "consequence";
 
 export const byId = new Map<string, Card>(cards.map((c) => [c.id, c]));
+
+export const huntOptions = huntExpansionIds.map((preference) => {
+  const { checkboxId, item, trackCard } = huntExpansions[preference];
+  return { id: checkboxId, label: names[item], key: "hunt" as const, preference, card: byId.get(trackCard)! };
+});
+
+export function cardDetails(card: Card, { showPack = true } = {}) {
+  const title = card.replaces ? (byId.get(card.replaces)?.title ?? card.title) : card.title;
+  const details: string[] = [];
+  if (showPack && card.pack) details.push(`Pack ${card.pack}`);
+  if (card.replaces) details.push(`replaces ${card.replaces}`);
+  return details.length ? `${title} (${details.join(", ")})` : title;
+}
+
 export function included(c: Card, options: Config) {
   if (!enabled(c, options)) return false;
   if (c.role !== "regular") return true;

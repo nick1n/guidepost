@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import {
-  withGregalope,
+  withHuntPromos,
   active,
   archive,
   configure,
@@ -10,7 +10,8 @@ import {
   cardStatus,
   discardCard,
   shuffleDiscardedCard,
-  discover,
+  addEvent,
+  destination,
   emptyConfig,
   evolve,
   fresh,
@@ -319,7 +320,6 @@ it("resolves each Time Lapse draw once without duplicating Destiny", () => {
   expect(rolled.piles.unknown).toEqual([]);
   expect(resolveTimeLapse(state, true)).toBe(true);
   expect(state.piles.unknown).toEqual(["101/destiny"]);
-  expect(state.discoveries["101/destiny"]).toBe("unknown");
   state.used = [];
   state.piles.unknown.unshift("69A");
   expect(drawAndReveal(state)).toBe(true);
@@ -370,17 +370,48 @@ it("preserves unaffected order and an evolved Pack 4 card through repeated setti
   expect(state.resources).toEqual(["bone", "bone"]);
 });
 
-it("cannot insert the same discovered event twice or restore it after archival", () => {
+it("keeps active secrets through unrelated changes but requires a fresh unlock after disabling their pack", () => {
+  const state = fresh({ ...emptyConfig(), pack3: true });
+  const spectre = byId.get("000")!;
+  addEvent(state, spectre, "trail");
+  addEvent(state, byId.get("101/destiny")!, "unknown");
+  expect(discardCard(state, spectre.id)).toBe(true);
+  configure(state, { ...state.config, pack4: true });
+  expect(state.used).toContain(spectre.id);
+  expect(destination(spectre, state)).toBe("trail");
+  expect(state.piles.unknown).toContain("101/destiny");
+  configure(state, { ...state.config, pack3: false });
+  configure(state, { ...state.config, pack3: true });
+  expect(active(state)).not.toContain(spectre.id);
+  expect(active(state)).not.toContain("101/destiny");
+  expect(destination(spectre, state)).toBe(spectre.track);
+  addEvent(state, spectre, "unknown");
+  expect(state.piles.unknown).toContain(spectre.id);
+});
+
+it("returns Dream Spectre to its assigned deck after drawing and reshuffling", () => {
+  const state = fresh({ ...emptyConfig(), pack3: true });
+  state.selected = "path";
+  state.piles.path = ["000"];
+  expect(drawAndReveal(state)).toBe(true);
+  expect(destination(byId.get("000")!, state)).toBe("path");
+  state.selected = "trail";
+  reshuffle(state, "unknown");
+  expect(state.used).toContain("000");
+  reshuffle(state, "path");
+  expect(state.piles.path).toEqual(["000"]);
+  expect(state.used).not.toContain("000");
+});
+
+it("cannot insert the same secret event twice or restore it after archival", () => {
   const state = fresh({ ...emptyConfig(), pack3: true });
   const secret = byId.get("000")!;
-  discover(state, secret);
-  expect(active(state)).not.toContain(secret.id);
-  discover(state, secret, "unknown");
-  discover(state, secret, "unknown");
+  addEvent(state, secret, "unknown");
+  addEvent(state, secret, "unknown");
   expect(state.piles.unknown.filter((id) => id === secret.id)).toEqual([secret.id]);
   archive(state, secret.id);
   configure(state, state.config);
-  discover(state, secret, "unknown");
+  addEvent(state, secret, "unknown");
   expect(active(state)).not.toContain(secret.id);
   expect(state.archived).toContain(secret.id);
 });
@@ -451,7 +482,7 @@ it("moves a card between a deck and the discard pile only once per action", () =
 it("restores an archived event to the chosen track only once", () => {
   const state = fresh({ ...emptyConfig(), pack3: true });
   const secret = byId.get("000")!;
-  discover(state, secret, "unknown");
+  addEvent(state, secret, "unknown");
   archive(state, secret.id);
 
   expect(restoreArchived(state, secret.id, "path")).toBe(true);
@@ -543,7 +574,7 @@ it.each([
   expect(choices).toHaveLength(id === "80A" ? 3 : 2);
   choices.find((c) => c.label.includes("and replace"))!.apply(state);
   expect(active(state).sort()).toEqual([to, secret].sort());
-  expect(state.discoveries[secret]).toBe(byId.get(secret)?.track);
+  expect(state.piles[byId.get(secret)!.track!]).toContain(secret);
 });
 
 it("moves Dream Spectre without duplicating it and skips already satisfied additions", () => {
@@ -553,7 +584,7 @@ it("moves Dream Spectre without duplicating it and skips already satisfied addit
   choices[1].apply(state);
   expect(state.piles.trail).toEqual(["000"]);
   expect(state.used).toEqual([]);
-  expect(state.discoveries["000"]).toBe("trail");
+  expect(destination(byId.get("000")!, state)).toBe("trail");
   state.recent[0].id = "16A";
   expect(needsOutcome(state)).toBe(false);
 });
@@ -657,20 +688,41 @@ it("clears the Gallows record only on rescue", () => {
   expect(active(state)).toEqual(["50A"]);
 });
 
+it.each([false, true])("shares Bravado and Devil Satan without moving staged or discarded events (Pack 3: %s)", (pack3) => {
+  const original = fresh({ ...emptyConfig(), pack3, pack4: true, promos: ["dead-warrior"] });
+  const hunter = pack3 ? "78A" : "78";
+  original.selected = "unknown";
+  original.staged = { unknown: hunter };
+  discardCard(original, "85");
+  const enabled = withHuntPromos(original, ["78/beta", "85A"]);
+  expect(enabled.piles.unknown).toEqual(original.piles.unknown.map((id) => (id === hunter ? "78/beta" : id)));
+  expect(enabled.staged?.unknown).toBe("78/beta");
+  expect(enabled.used).toEqual(["85A"]);
+  expect(enabled.config.promos).toContain("dead-warrior");
+  expect(withHuntPromos(enabled, [])).toEqual(original);
+});
+
+it("keeps Test of Courage until Pack 4 is enabled", () => {
+  const state = withHuntPromos(fresh(emptyConfig()), ["85A"]);
+  expect(state.piles.path).toContain("85");
+  configure(state, { ...state.config, pack4: true });
+  expect(state.piles.path).toContain("85A");
+});
+
 it("switches Gregalope in place across draw, discard and archive without changing the original snapshot", () => {
   const original = fresh(emptyConfig());
-  const ce = withGregalope(original, true);
+  const ce = withHuntPromos(original, ["38/ce"]);
   expect(ce.piles.trail).toEqual(original.piles.trail.map((id) => (id === "38" ? "38/ce" : id)));
   expect(ce.config.promos).toContain("38/ce");
   expect(active(original)).toContain("38");
   ce.selected = "trail";
   ce.piles.trail = ["38/ce"];
   expect(drawAndReveal(ce)).toBe(true);
-  const base = withGregalope(ce, false);
+  const base = withHuntPromos(ce, []);
   expect(current(base)?.id).toBe("38");
   expect(base.used).toEqual(["38"]);
   archive(base, "38");
-  const restored = withGregalope(base, true);
+  const restored = withHuntPromos(base, ["38/ce"]);
   expect(restored.archived).toEqual(["38/ce"]);
   expect(current(restored)?.id).toBe("38/ce");
   expect(active(restored)).not.toContain("38/ce");
@@ -686,7 +738,7 @@ it("adds all missing Labyrinths in one decision and respects existing and archiv
   expect(needsOutcome(state)).toBe(false);
   const partial = scenario("70A");
   archive(partial, "labyrinth/trail");
-  discover(partial, byId.get("labyrinth/path")!, "path");
+  addEvent(partial, byId.get("labyrinth/path")!, "path");
   outcomes(partial, tomb).choices[0].apply(partial);
   expect(partial.piles).toEqual({ path: ["labyrinth/path"], trail: [], unknown: ["labyrinth/unknown"] });
   expect(needsOutcome(partial)).toBe(false);

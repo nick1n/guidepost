@@ -297,7 +297,7 @@
               class={[
                 "control-icon",
                 "icon-change",
-                game.pending ? "i-material-symbols:check-circle-outline" : "i-material-symbols:playing-cards-outline",
+                game.pending ? "i-material-symbols:warning-outline" : "i-material-symbols:playing-cards-outline",
               ]}
               aria-hidden="true"
             ></span>

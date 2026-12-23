@@ -31,74 +31,60 @@
     {
       "id": "arc",
       "label": "Arc Survivors",
+      "items": ["expansion-gamblers-chest"],
       "key": "extras"
     },
     {
       "id": "scout",
       "label": "Scout",
+      "items": ["expansion-gamblers-chest"],
       "key": "extras"
     },
     {
       "id": "fade",
-      "label": "Pillar - Fade",
+      "items": ["pillar-fade"],
       "key": "extras"
     },
     {
       "id": "baby-and-the-sword",
-      "label": "Pillar - Fade",
+      "items": ["pillar-fade"],
       "key": "promos"
     },
     {
       "id": "dead-warrior",
-      "label": "Pillar - Percival",
+      "items": ["pillar-percival"],
       "key": "promos"
     }
   ],
   "promos": [
     {
       "id": "wall",
-      "label": "Before the Wall + Beyond the Wall",
+      "items": ["before-the-wall", "beyond-the-wall"],
       "key": "extras",
       "card": "burial-chamber-of-the-hero"
     },
     {
       "id": "doll",
-      "label": "Doll",
+      "items": ["doll"],
       "key": "extras",
       "card": "the-doll"
     },
     {
       "id": "zelda",
-      "label": "Early Survivor - Zelda",
+      "items": ["early-survivor-zelda"],
       "key": "extras",
       "card": "golden-dagger"
     },
     {
       "id": "lunar-twilight-knight",
-      "label": "Lunar Twilight Knight",
+      "items": ["lunar-twilight-knight"],
       "key": "extras",
       "card": "exquisite-aroma"
     },
     {
-      "id": "85A",
-      "label": "Devil Satan",
-      "key": "promos"
-    },
-    {
-      "id": "78/beta",
-      "label": "Great Game Hunter - Bravado Beta",
-      "key": "promos"
-    },
-    {
       "id": "sword-in-the-stone",
-      "label": "White Speaker - Sword Hunter",
+      "items": ["white-speaker-sword-hunter"],
       "key": "promos"
-    },
-    {
-      "id": "gregalope",
-      "label": "Gregalope Community Edition",
-      "key": "gregalopeCE",
-      "card": "38/ce"
     }
   ]
 }

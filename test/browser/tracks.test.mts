@@ -1,9 +1,19 @@
+import catalog from "#static/kdm/catalog/data.json" with { type: "json" };
 import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
   { name: "tracks", diagnostics: "JSON.stringify({url:location.href,text:document.body.innerText})" },
   async ({ base, send, evaluate, waitFor, activate, activateMenuButton, menuButton, assert, key, settle }) => {
     const drawer = "document.querySelector('dialog[data-swipe-ignore]')";
+    const optionLabel = (suffix: string) =>
+      evaluate<string>(
+        `${drawer}.querySelector('input[id$="-${suffix}"]').labels[0].querySelector('.inline-copy').firstChild.textContent.trim()`,
+      );
+    const shared = ["devil-satan", "bravado-beta", "gregalope-ce"].map((suffix) => `${drawer}.querySelector('input[id$="-${suffix}"]')`);
+    const descriptions = () =>
+      evaluate<string[]>(
+        `[${shared.join(",")}].map(input => document.getElementById(input.getAttribute('aria-describedby')).textContent.trim())`,
+      );
     const pack = (index: number) => `${drawer}.querySelector('input[id$="-pack${index}"]')`;
     const choose = async (index: number) => {
       const input = pack(index);
@@ -20,14 +30,56 @@ await runBrowser(
     await send("Page.navigate", { url: new URL("/kdm/hunt/#/99", base).href });
     await waitFor("location.hash === '#/99' && document.querySelector('button.card')");
     await openMenu();
-    await activate("Tracks of Death settings");
+    assert(
+      await evaluate(`!!${menuButton("Hunt event settings")} && !${drawer}.innerText.includes("Tracks of Death")`),
+      "Hunt Events offers only its own settings shortcut",
+    );
+    await activateMenuButton("Settings");
+    await waitFor(`${drawer}.querySelector('.preferences')`);
+    assert(await evaluate(`!${drawer}.querySelector('select[id$="-option"]')`), "General settings omit hunt artwork controls");
+    await activate("Back to menu");
+    await activateMenuButton("Hunt event settings");
+    await waitFor(`${drawer}.querySelector('select[id$="-option"]')`);
+    assert(
+      (await optionLabel("bravado-beta")) === catalog.content["great-game-hunter-bravado"].name,
+      "Hunt settings show the catalog name for Bravado",
+    );
+    const standardDetails = await descriptions();
+    assert(standardDetails[0] === "Test of Courage (replaces 85)", "Standard Hunt omits the Tracks pack requirement");
+    assert(standardDetails.every(Boolean), "Each hunt expansion describes its replacement event");
+    assert(await evaluate("location.hash === '#/99'"), "Hunt settings preserve the event link");
+    await send("Page.navigate", { url: new URL("/kdm/tracks/", base).href });
+    await waitFor("document.querySelector('button.deck:enabled')");
+    await openMenu();
+    assert(
+      await evaluate(`!${drawer}.innerText.includes("Hunt Events") && !${drawer}.innerText.includes("Hunt event settings")`),
+      "Tracks has no Hunt Events switcher or shortcut",
+    );
+    await activateMenuButton("Tracks of Death settings");
     await waitFor(`${pack(4)} && !${pack(4)}.matches(':disabled')`);
-    assert(await evaluate("location.hash === '#/99'"), "The Tracks gear leaves Standard Hunt open");
     assert(
       await evaluate(`!${pack(1)}.checked && !${pack(1)}.matches(':disabled') && !${pack(4)}.checked`),
       "Pack 1 and Pack 4 default off",
     );
 
+    assert(
+      (await optionLabel("bravado-beta")) === catalog.content["great-game-hunter-bravado"].name,
+      "Tracks uses the same catalog name for Bravado",
+    );
+    assert(
+      (await optionLabel("wall")) === [catalog.content["before-the-wall"].name, catalog.content["beyond-the-wall"].name].join(" + "),
+      "Combined promos show both catalog names",
+    );
+    assert(
+      (await optionLabel("gregalope-ce")) === catalog.homebrew["ccg-community-edition"].name,
+      "Gregalope uses its homebrew catalog name",
+    );
+    const trackDetails = await descriptions();
+    assert(trackDetails[0] === "Test of Courage (Pack 4, replaces 85)", "Tracks keeps the Pack 4 requirement");
+    assert(
+      trackDetails.slice(1).every((detail, i) => detail === standardDetails[i + 1]),
+      "Other replacement details match",
+    );
     const apply = menuButton("Apply");
     const cancelChanges = menuButton("Cancel changes");
     assert(await evaluate(`${apply}.disabled && ${cancelChanges}.disabled`), "Unchanged settings cannot be applied or cancelled");
@@ -39,13 +91,16 @@ await runBrowser(
 
     const flowerKnight = `${drawer}.querySelector('input[id$="-expansion-flower-knight"]')`;
     assert(await evaluate(`!${flowerKnight}.closest("details").open`), "Expansions start collapsed");
+    const markOwned = menuButton("Mark owned items");
+    await waitFor(`${markOwned} && !${markOwned}.disabled`);
+    assert(
+      await evaluate(`!${markOwned}.closest('details') && ${markOwned}.getClientRects().length > 0`),
+      "Mark owned items is visible with all sections closed",
+    );
+    await activateMenuButton("Mark owned items");
+    assert(await evaluate(`${apply}.disabled && ${cancelChanges}.disabled`), "Marking items with none owned leaves settings unchanged");
     await evaluate(`${flowerKnight}.closest("details").querySelector("summary").click()`);
     assert(await evaluate(`${flowerKnight}.closest("details").open`), "Expansions can be opened");
-    await activateMenuButton("Mark owned expansions");
-    assert(
-      await evaluate(`${apply}.disabled && ${cancelChanges}.disabled`),
-      "Marking owned expansions with none owned leaves settings unchanged",
-    );
 
     await choose(1);
     assert(await evaluate(`${pack(1)}.checked`), "Pack 1 can be checked");
@@ -61,7 +116,7 @@ await runBrowser(
     assert(await evaluate(`${objectOfDesire}.checked`), "Object of Desire can be enabled");
     assert(await evaluate(`!${drawer}.querySelector('[id$="-object-of-desire-deck"]')`), "Enabling Object of Desire keeps its deck fixed");
     const allPromos = `${drawer}.querySelector('input[aria-label="Select all: Promo/CE Events"]')`;
-    const gregalope = `${drawer}.querySelector('input[id$="-gregalope"]')`;
+    const gregalope = shared[2];
     const promoGroup = `${gregalope}.closest("details")`;
     await waitFor(`${allPromos} && !${allPromos}.disabled`);
     await evaluate(`${allPromos}.click()`);
@@ -69,7 +124,7 @@ await runBrowser(
     assert(await evaluate(`${promoGroup}.querySelectorAll("input:checked").length === 8`), "Select all includes all eight promo controls");
     await evaluate(`${allPromos}.click()`);
     await waitFor(`${promoGroup}.querySelector('summary').textContent.includes("0 selected")`);
-    await evaluate(`${gregalope}.click()`);
+    for (const input of shared) await evaluate(`${input}.click()`);
     await waitFor(`${allPromos}.indeterminate && ${gregalope}.checked`);
     await choose(4);
     await activateMenuButton("Apply");
@@ -86,35 +141,29 @@ await runBrowser(
     await activate("Close menu");
     await waitFor(`!${drawer}.open`);
 
+    await send("Page.navigate", { url: new URL("/kdm/hunt/", base).href });
+    await waitFor("document.querySelector('button.card')");
     await openMenu();
-    await activateMenuButton("Tracks of Death");
-    await waitFor(`!${drawer}.open && location.hash === '#/tracks'`);
-    await send("Page.navigate", { url: "about:blank" });
-    await waitFor("location.href === 'about:blank'");
-    await send("Page.navigate", { url: new URL("/kdm/hunt/#/tracks", base).href });
-    await waitFor("location.hash === '#/tracks' && document.querySelector('button.deck:not(:disabled)')");
-
-    await openMenu();
-    await activate("Hunt event settings");
-    const artwork = `${drawer}.querySelector('select[id$="-option"]')`;
-    await waitFor(artwork);
-    assert(
-      await evaluate(`${drawer}.querySelector('input[id$="-gregalope-ce"]').checked`),
-      "Standard Hunt shares the Gregalope selection after reload",
-    );
-    await evaluate(`(() => {
-      const select = ${artwork};
-      select.value = 'fen';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    })()`);
-    assert(await evaluate("location.hash === '#/tracks'"), "Changing Standard artwork from Tracks preserves the Tracks hash");
+    await activateMenuButton("Hunt event settings");
+    await waitFor(`[${shared.join(",")}].every(input => input?.checked && !input.disabled)`);
+    assert(true, "Standard Hunt shares all three Tracks selections after reload");
+    for (const input of shared) await evaluate(`${input}.click()`);
     await activate("Back to menu");
     await activate("Close menu");
     await waitFor(`!${drawer}.open`);
 
+    await send("Page.navigate", { url: base.href });
+    await waitFor("document.querySelector('.landing.is-ready')");
+    const tracksLink = "document.querySelector('a[href*=\"/kdm/tracks\"]')";
+    assert(await evaluate(`${tracksLink}?.textContent.includes('Tracks of Death')`), "The homepage lists Tracks of Death");
+    await evaluate(`${tracksLink}.click()`);
+    await waitFor("location.pathname === '/kdm/tracks/' && !location.hash && document.querySelector('button.deck:not(:disabled)')");
+
     await openMenu();
-    await activate("Tracks of Death settings");
+    await activateMenuButton("Tracks of Death settings");
     await waitFor(`${pack(4)}?.checked`);
+    await waitFor(`[${shared.join(",")}].every(input => input && !input.checked && !input.disabled)`);
+    assert(true, "Turning off all three in Standard Hunt updates Tracks");
     assert(await evaluate(`${pack(1)}.checked && ${pack(4)}.checked`), "Pack 1 and Pack 4 choices persist through reload");
     assert(await evaluate(`${objectOfDesire}.checked`), "Object of Desire stays enabled through reload");
     await waitFor(`(() => {
@@ -130,13 +179,19 @@ await runBrowser(
     await evaluate("document.querySelector('button.deck[data-track=path]').click()");
     await activate("Draw from The Beaten Path");
     await activate("Face-down card. Flip card");
-    await waitFor("location.hash.startsWith('#/tracks/')");
+    await waitFor("location.hash.startsWith('#/')");
     const drawHash = await evaluate<string>("location.hash");
     const cardLabel = "document.querySelector('.drawn button.card.front-facing')?.getAttribute('aria-label')";
     const deckLabel = `document.querySelector('button[aria-label^="Select deck, The Beaten Path,"]')?.getAttribute('aria-label')`;
     await waitFor(`${cardLabel} && ${deckLabel}`);
     const drawnCard = await evaluate<string>(cardLabel);
     const deckCount = await evaluate<string>(deckLabel);
+    await key("?", "Slash", 191);
+    await waitFor("document.querySelector('dialog[open] input[value=guide]:checked')");
+    await settle("dialog[open]");
+    assert(await evaluate("document.activeElement.matches('input[value=guide]')"), "Question mark focuses the Guide tab");
+    await key("Escape", "Escape", 27);
+    await waitFor("!document.querySelector('dialog[open]')");
     await key("/", "Slash", 191);
     const recent = "document.querySelector('dialog[open] input[value=recent]')";
     await waitFor(recent);
@@ -248,24 +303,47 @@ await runBrowser(
     await settle("dialog:has(.events)");
 
     await openMenu();
-    await activate("Tracks of Death settings");
+    await activateMenuButton("Tracks of Death settings");
     await waitFor(menuButton("Export tracker sheets"));
     assert((await evaluate("location.hash")) === drawHash, "Opening the tracker controls preserves the draw");
     await activate("Back to menu");
 
-    await activateMenuButton("Hunt Events");
-    await waitFor(`!${drawer}.open && !location.hash.startsWith('#/tracks') && document.querySelector('button.selection')`);
-    assert(
-      await evaluate("document.querySelector('button.random')?.textContent.includes('Random')"),
-      "Standard Hunt returns with its dice and Random button",
-    );
-
+    await activate("Close menu");
+    await waitFor(`!${drawer}.open`);
+    const drawUrl = await evaluate<string>("location.href");
+    await evaluate(`new Promise((resolve, reject) => {
+      const request = indexedDB.open("guidepost");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("entries", "readwrite");
+        tx.oncomplete = () => { db.close(); resolve(true); };
+        tx.onabort = () => reject(tx.error);
+        const ownerId = "guest";
+        for (const [contentId, editionId] of [
+          ["expansion-lonely-tree", "1-6"], ["expansion-gamblers-chest", "box"], ["pillar-fade", "box"],
+          ["doll", "first-run"], ["before-the-wall", "box"], ["devil-satan", "box"]
+        ]) {
+          tx.objectStore("entries").put({ id: JSON.stringify([ownerId, contentId, editionId]), ownerId, contentId, editionId, state: {owned: true} });
+        }
+      };
+    })`);
+    await send("Page.navigate", { url: "about:blank" });
+    await waitFor("location.href === 'about:blank'");
+    await send("Page.navigate", { url: drawUrl });
+    await waitFor(`${cardLabel} && ${deckLabel}`);
+    assert((await evaluate("location.hash")) === drawHash, "Reload preserves the drawn event link");
+    assert((await evaluate(cardLabel)) === drawnCard, "Reload restores the same drawn card");
+    assert((await evaluate(deckLabel)) === deckCount, "Reload preserves the remaining deck count");
     await openMenu();
-    await activateMenuButton("Tracks of Death");
-    await waitFor(`!${drawer}.open && location.hash.startsWith('#/tracks')`);
-    assert((await evaluate("location.hash")) === drawHash, "Switching back restores the drawn event link");
-    await waitFor(cardLabel);
-    assert((await evaluate(cardLabel)) === drawnCard, "Switching back restores the same drawn card");
-    assert((await evaluate(deckLabel)) === deckCount, "Switching modes preserves the remaining deck count");
+    await activateMenuButton("Tracks of Death settings");
+    await waitFor(`${markOwned} && !${markOwned}.disabled`);
+    await evaluate(`${objectOfDesire}.click()`);
+    await activateMenuButton("Mark owned items");
+    for (const item of ["expansion-lonely-tree", "object-of-desire", "arc", "scout", "fade", "baby-and-the-sword", "doll", "devil-satan"]) {
+      assert(await evaluate(`${drawer}.querySelector('input[id$="-${item}"]').checked`), `Collection selects ${item}`);
+    }
+    assert(await evaluate(`!${drawer}.querySelector('input[id$="-wall"]').checked`), "The Wall requires both products");
+    assert(await evaluate(`${flowerKnight}.checked && !${pack(2)}.checked`), "Manual selections and pack choices are preserved");
   },
 );

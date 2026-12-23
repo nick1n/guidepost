@@ -7,6 +7,7 @@
   import { DURATION_HOLD } from "#lib/constants.ts";
   import { tracks, decks, type Track } from "../cards.ts";
   import type { TrackControls } from "./controls.svelte.ts";
+  import RippleLayer from "#lib/components/gestures/RippleLayer.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
 
   interface Props {
@@ -18,7 +19,8 @@
   let { controls, onselect, restoreSelection }: Props = $props();
   const game = $derived(controls.game);
   const buttons = $state<Partial<Record<Track, HTMLButtonElement>>>({});
-  let press: PointerEvent | undefined;
+  const ripples: Partial<Record<Track, RippleLayer>> = {};
+  let press: { event: PointerEvent; ripple: RippleLayer } | undefined;
   let dragging = $state<Track>();
   let holdTimer: Timeout;
   const shuffling = $derived(controls.available && controls.shuffleRequest);
@@ -49,12 +51,17 @@
   function pressDeck(event: PointerEvent & { currentTarget: HTMLButtonElement }, track: Track) {
     if (!controls.available || event.currentTarget.disabled || !event.isPrimary || event.button !== 0 || press || deckKey) return;
     suppressClick = false;
-    press = event;
+    const ripple = ripples[track]!;
+    ripple.show(event.currentTarget, { x: event.clientX, y: event.clientY });
+    press = { event, ripple };
     stroke = event;
     direction = reversals = 0;
     event.currentTarget.style.removeProperty("--pull");
     event.currentTarget.setPointerCapture(event.pointerId);
-    holdTimer = setTimeout(() => startShuffle(track), DURATION_HOLD);
+    holdTimer = setTimeout(() => {
+      ripple.complete();
+      startShuffle(track);
+    }, DURATION_HOLD);
   }
 
   function shook(event: PointerEvent) {
@@ -72,13 +79,14 @@
   }
 
   function dragDeck(event: PointerEvent & { currentTarget: HTMLButtonElement }, track: Track) {
-    if (press?.pointerId !== event.pointerId) return;
-    const x = event.clientX - press.clientX;
-    const y = event.clientY - press.clientY;
+    if (press?.event.pointerId !== event.pointerId) return;
+    const x = event.clientX - press.event.clientX;
+    const y = event.clientY - press.event.clientY;
     const distance = Math.hypot(x, y);
     if (!dragging && !controls.shuffleRequest) {
       if (distance < 6 || (event.pointerType === "touch" && Math.abs(y) > Math.abs(x))) return;
       dragging = track;
+      press.ripple.fade();
       suppressClick = true;
       clearTimeout(holdTimer);
     }
@@ -88,7 +96,7 @@
   }
 
   function releaseDeck(event?: PointerEvent) {
-    if (!press || (event && event.pointerId !== press.pointerId)) return;
+    if (!press || (event && event.pointerId !== press.event.pointerId)) return;
     clearTimeout(holdTimer);
     if (shuffling && event?.currentTarget instanceof HTMLButtonElement && !prefersReducedMotion.current) {
       const button = event.currentTarget;
@@ -97,6 +105,7 @@
         button.animate([{ transform }, { transform: "none" }], { pseudoElement, duration: 160, easing: "ease-out" });
       }
     }
+    press.ripple.fade();
     press = undefined;
     dragging = undefined;
     stroke = undefined;
@@ -111,6 +120,7 @@
 
   function releaseDeckKey() {
     if (!deckKey) return;
+    ripples[deckKey.track]?.fade();
     clearTimeout(deckKey.timer);
     if (!deckKey.timer) controls.shuffleRequest = undefined;
     deckKey = undefined;
@@ -144,9 +154,11 @@
     if (!track || !canUseDeckKey(track, event)) return;
     event.preventDefault();
     const key = event.key;
+    if (game.landing && buttons[track]) ripples[track]?.show(buttons[track]);
     const timer = setTimeout(() => {
       if (deckKey?.key !== key) return;
       deckKey.timer = undefined;
+      ripples[track]?.complete();
       if (canUseDeckKey(track) && game.refill(track)) controls.shuffleRequest = track;
     }, DURATION_HOLD);
     deckKey = { key, track, timer };
@@ -194,6 +206,7 @@
             {/if}
           </span>
         </span>
+        <RippleLayer bind:this={ripples[track]} hold />
       </button>
     {/each}
   </div>
@@ -209,6 +222,7 @@
   }
 
   .deck {
+    --ripple-color: var(--crest-color);
     --rim: color-mix(in oklab, var(--crest-color) 38%, var(--grey-8));
     --focal-height: 2.625rem;
     --lift-transition: calc(2 * var(--duration-fast)) var(--ease-standard);
@@ -336,10 +350,8 @@
       background: #0b0b0bd9;
     }
     & .discarded {
+      inset-inline: auto 0.5rem;
       color: var(--grey-2);
-      @media (width < 48rem) {
-        inset-inline: auto 0.5rem;
-      }
     }
     & b {
       font-size: 1rem;

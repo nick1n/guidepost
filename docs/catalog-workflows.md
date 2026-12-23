@@ -171,12 +171,13 @@ the dev server watches schema and catalog changes. UnoCSS reads innovation artwo
 Use an icon string such as `"game-icons:fist"`, or an object such as `{ "game-icons": "meeple-circle", "rotate": "30deg" }` for rotated artwork.
 Use `"mirror": "x"` for horizontal mirroring, `"y"` for vertical mirroring, or `"both"` for both axes. Mirroring applies before rotation.
 
-| Generated output                                                                                                                | Source                                                     |
-| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| [Catalog types](../src/lib/types/gen/kdm-data.d.ts) and [browser validator](../src/lib/gen/catalog-validator.js) (with `.d.ts`) | [data.schema.json](../static/kdm/catalog/data.schema.json) |
-| [Core editions](../src/lib/gen/core-editions.json)                                                                              | [data.json](../static/kdm/catalog/data.json)               |
-| [Gameplay types](../src/lib/types/gen/kdm-gameplay.d.ts)                                                                        | [schema.json](../static/kdm/data/schema.json)              |
-| [Workbook map schema](../static/kdm/catalog/workbook-map.schema.json)                                                           | [workbook.ts](../src/lib/types/workbook.ts)                |
+| Generated output                                                                                                                | Source                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [Catalog types](../src/lib/types/gen/kdm-data.d.ts) and [browser validator](../src/lib/gen/catalog-validator.js) (with `.d.ts`) | [data.schema.json](../static/kdm/catalog/data.schema.json)  |
+| [Hunt settings names](../src/lib/gen/hunt-names.json)                                                                           | [Catalog](../static/kdm/catalog/data.json) and hunt options |
+| [Core editions](../src/lib/gen/core-editions.json)                                                                              | [data.json](../static/kdm/catalog/data.json)                |
+| [Gameplay types](../src/lib/types/gen/kdm-gameplay.d.ts)                                                                        | [schema.json](../static/kdm/data/schema.json)               |
+| [Workbook map schema](../static/kdm/catalog/workbook-map.schema.json)                                                           | [workbook.ts](../src/lib/types/workbook.ts)                 |
 
 `workbook.ts` owns both the mapping and normalized-row schemas and types. The generated core edition list supplies Quick Start with
 playable core edition IDs and labels in catalog order, excluding Resin.

@@ -9,7 +9,7 @@ await runBrowser(
       await waitFor(button);
       await evaluate(button + ".click()");
     };
-    await send("Page.navigate", { url: new URL("/kdm/hunt/#/tracks", base).href });
+    await send("Page.navigate", { url: new URL("/kdm/tracks/", base).href });
     await waitFor("document.querySelector('.settings:enabled')");
     await evaluate("document.querySelector('.settings').click()");
     await waitFor("document.querySelector('input[id$=\"-pack4\"]')");
@@ -23,7 +23,7 @@ await runBrowser(
     await evaluate("document.querySelector('button.deck[data-track=unknown]').click()");
     for (const code of ["78A", "76A", "69A"]) {
       await activate("Draw from The Unknown Way");
-      await waitFor(`location.hash==='#/tracks/${code}'`);
+      await waitFor(`location.hash==='#/${code}'`);
       await activate("Face-down card. Flip card");
       await settle(".stage");
       if (code !== "69A") {
@@ -33,7 +33,7 @@ await runBrowser(
           await action("Add 000 Dream Spectre to The Unknown Way");
           await activate("Draw from The Unknown Way");
           await activate("Face-down card. Flip card");
-          await waitFor(`location.hash==='#/tracks/000' && ${primary}?.textContent.includes('Resolve')`);
+          await waitFor(`location.hash==='#/000' && ${primary}?.textContent.includes('Resolve')`);
           await evaluate(primary + ".click()");
           await waitFor("document.querySelector('dialog[open]')?.innerText.includes('Place in')");
           assert(
@@ -43,13 +43,13 @@ await runBrowser(
           await action("1-4 Place in The Beaten Path");
           await waitFor(`${primary}?.textContent.includes('Draw')`);
           await activate("Undo");
-          await waitFor(`location.hash==='#/tracks/000' && ${primary}?.textContent.includes('Resolve')`);
+          await waitFor(`location.hash==='#/000' && ${primary}?.textContent.includes('Resolve')`);
           await activate("Undo");
-          await waitFor(`location.hash==='#/tracks/000' && ${primary}?.textContent.includes('Draw')`);
+          await waitFor(`location.hash==='#/000' && ${primary}?.textContent.includes('Draw')`);
           await activate("Undo");
-          await waitFor(`location.hash==='#/tracks/76A' && ${primary}?.textContent.includes('Draw')`);
+          await waitFor(`location.hash==='#/76A' && ${primary}?.textContent.includes('Draw')`);
           await activate("Undo");
-          await waitFor(`location.hash==='#/tracks/76A' && ${primary}?.textContent.includes('Resolve')`);
+          await waitFor(`location.hash==='#/76A' && ${primary}?.textContent.includes('Resolve')`);
           await evaluate(primary + ".click()");
         }
         await action("No change");
@@ -108,7 +108,7 @@ await runBrowser(
     await evaluate("document.querySelector('button.deck[data-track=path]').click()");
     await activate("Draw from The Beaten Path");
     await activate("Face-down card. Flip card");
-    await waitFor("location.hash==='#/tracks/86A'");
+    await waitFor("location.hash==='#/86A'");
     await waitFor(`${primary}?.textContent.includes('Resolve')`);
     await evaluate(primary + ".click()");
     await action("Record archived resources");
@@ -151,10 +151,10 @@ await runBrowser(
     await send("Page.reload");
     await waitFor(`!window.originalRandom && ${primary}?.textContent.includes('Draw')`);
     await activate("Undo");
-    await waitFor(`location.hash==='#/tracks/86A' && ${primary}?.textContent.includes('Draw')`);
+    await waitFor(`location.hash==='#/86A' && ${primary}?.textContent.includes('Draw')`);
     await activate("Draw from The Beaten Path");
     await activate("Face-down card. Flip card");
-    await waitFor(`location.hash==='#/tracks/86B' && ${primary}?.textContent.includes('Resolve')`);
+    await waitFor(`location.hash==='#/86B' && ${primary}?.textContent.includes('Resolve')`);
     await evaluate("window.beforeReload = true");
     await send("Page.reload");
     await waitFor(`!window.beforeReload && ${primary}?.textContent.includes('Resolve')`);
@@ -167,6 +167,6 @@ await runBrowser(
     await waitFor(`${primary}?.textContent.includes('Resolve')`);
     await evaluate(primary + ".click()");
     await waitFor("document.querySelector('dialog[open]')?.innerText.includes('Recorded resources: Bone')");
-    assert(await evaluate("location.hash==='#/tracks/86B'"), "Undo restores the required record and source event after reload");
+    assert(await evaluate("location.hash==='#/86B'"), "Undo restores the required record and source event after reload");
   },
 );

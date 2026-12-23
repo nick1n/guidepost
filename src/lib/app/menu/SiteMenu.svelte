@@ -108,7 +108,8 @@
   let online = $state(true);
   const latest = $derived(log.notices[0]);
   const notificationKind = $derived(log.unreadKind);
-  const hasNavbar = $derived(page.route.id?.startsWith("/kdm/showdown") || page.route.id === "/kdm/hunt");
+  const inShowdown = $derived(page.route.id?.startsWith("/kdm/showdown"));
+  const hasNavbar = $derived(inShowdown || page.route.id === "/kdm/hunt" || tracksGame.tracks);
 
   function record(message: string, kind: "info" | "error" = "info") {
     log.record({ kind, message, timestamp: Date.now() });
@@ -144,10 +145,6 @@
   });
   const dismissal = createSwipeDismiss(session.close);
   const onnavigate = session.navigate;
-  const huntModes = [
-    { label: "Hunt Events", subtitle: "Roll or look up a standard hunt event", view: "hunt", tracks: false },
-    { label: "Tracks of Death", subtitle: "Draw from your settlement's track decks", view: "tracks", tracks: true },
-  ] as const;
 
   // Browser history owns visibility; the session synchronizes the drawer and its browser resources.
   $effect(() => {
@@ -369,29 +366,16 @@
                 {/if}
               </div>
             {/if}
-            {#if view === "main" && page.route.id === "/kdm/hunt"}
-              <div class="menu-group" role="group" aria-label="Hunt mode">
-                {#each huntModes as mode (mode.view)}
-                  <div class="hunt-mode">
-                    <MenuRow
-                      label={mode.label}
-                      subtitle={mode.subtitle}
-                      aria-pressed={mode.tracks === tracksGame.tracks}
-                      onclick={() => session.navigateTo(() => tracksGame.switchMode(mode.tracks))}
-                    >
-                      {#snippet leading()}
-                        {#if mode.tracks === tracksGame.tracks}
-                          <span class="row-icon i-material-symbols:check" aria-hidden="true"></span>
-                        {:else}
-                          <span class="row-icon playing-cards i-material-symbols:playing-cards-outline" aria-hidden="true"></span>
-                        {/if}
-                      {/snippet}
-                    </MenuRow>
-                    <button type="button" aria-label={titles[mode.view]} onclick={() => showView(mode.view)}>
-                      <span class="row-icon i-material-symbols:settings-outline" aria-hidden="true"></span>
-                    </button>
-                  </div>
-                {/each}
+            {#if view === "main" && (page.route.id === "/kdm/hunt" || tracksGame.tracks)}
+              {@const settings = tracksGame.tracks ? "tracks" : "hunt"}
+              <div class="menu-group">
+                <MenuRow
+                  label={titles[settings]}
+                  subtitle={tracksGame.tracks ? "Choose packs and manage decks" : "Choose card art and expansions"}
+                  icon="i-material-symbols:settings-outline"
+                  chevron
+                  onclick={() => showView(settings)}
+                />
               </div>
             {/if}
             {#if page.route.id === "/kdm/collection"}
@@ -526,8 +510,7 @@
                 />
                 <ToggleButton pressed={glass.enabled} onclick={() => glass.setEnabled(!glass.enabled)}>Glass effects</ToggleButton>
               </div>
-              <HuntSettings />
-              <ShowdownSettings {onnavigate} />
+              {#if inShowdown}<ShowdownSettings {onnavigate} />{/if}
               <div class="reset-settings">
                 <Field>
                   {#snippet children({ describedBy })}
@@ -841,30 +824,6 @@
     border-radius: var(--radius-control);
     background: var(--panel);
   }
-  .hunt-mode {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 3.5rem;
-
-    & + & {
-      border-block-start: var(--border-width) solid var(--grey-7);
-    }
-
-    & > button {
-      display: grid;
-      place-items: center;
-      border-inline-start: var(--border-width) solid var(--grey-7);
-
-      &:focus-visible {
-        outline-offset: calc(-2 * var(--border-width));
-      }
-
-      @media (hover: hover) {
-        &:hover {
-          background: var(--control-hover-background);
-        }
-      }
-    }
-  }
   .brand {
     display: flex;
     align-items: center;
@@ -878,9 +837,6 @@
     --size-icon: 1.5rem;
     flex: none;
     color: var(--accent);
-  }
-  .playing-cards {
-    scale: 1 -1;
   }
   :is([data-kind], .menu-group :global(.row[data-kind])) {
     --notice-color: var(--accent-blue);

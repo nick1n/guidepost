@@ -1,0 +1,42 @@
+{
+  "names": {
+    "before-the-wall": "Before the Wall",
+    "beyond-the-wall": "Beyond the Wall",
+    "ccg-community-edition": "Community Edition",
+    "devil-satan": "Devil Satan",
+    "doll": "Doll",
+    "early-survivor-zelda": "Early Survivor - Zelda",
+    "expansion-dragon-king": "Dragon King Expansion",
+    "expansion-dung-beetle-knight": "Dung Beetle Knight Expansion",
+    "expansion-flower-knight": "Flower Knight Expansion",
+    "expansion-frogdog": "Frogdog Expansion",
+    "expansion-gamblers-chest": "Gambler's Chest Expansion",
+    "expansion-gorm": "Gorm Expansion",
+    "expansion-lion-god": "Lion God Expansion",
+    "expansion-lion-knight": "Lion Knight Expansion",
+    "expansion-lonely-tree": "Lonely Tree Expansion",
+    "expansion-manhunter": "Manhunter Expansion",
+    "expansion-slenderman": "Slenderman Expansion",
+    "expansion-spidicules": "Spidicules Expansion",
+    "expansion-sunstalker": "Sunstalker Expansion",
+    "great-game-hunter-bravado": "Great Game Hunter Bravado",
+    "lunar-twilight-knight": "Lunar Twilight Knight",
+    "pillar-fade": "Pillar - Fade",
+    "pillar-percival": "Pillar - Percival",
+    "white-speaker-sword-hunter": "White Speaker - Sword Hunter"
+  },
+  "expansions": [
+    "expansion-dragon-king",
+    "expansion-dung-beetle-knight",
+    "expansion-flower-knight",
+    "expansion-frogdog",
+    "expansion-gorm",
+    "expansion-lion-god",
+    "expansion-lion-knight",
+    "expansion-lonely-tree",
+    "expansion-manhunter",
+    "expansion-slenderman",
+    "expansion-spidicules",
+    "expansion-sunstalker"
+  ]
+}

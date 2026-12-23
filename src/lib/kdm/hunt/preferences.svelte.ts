@@ -24,9 +24,11 @@ export class HuntPreferences {
 
   get expansions(): Readonly<Record<HuntExpansionId, boolean>> {
     const values = this.#session.values;
-    return mapHuntExpansions(
-      (id) => values[id] ?? huntExpansions[id].ownershipKeys.some((key) => this.collection?.get(key).owned === true),
-    );
+    return mapHuntExpansions((id) => values[id] ?? this.ownsExpansion(id));
+  }
+
+  ownsExpansion(id: HuntExpansionId) {
+    return huntExpansions[id].ownershipKeys.some((key) => this.collection?.get(key).owned === true);
   }
 
   get ready() {

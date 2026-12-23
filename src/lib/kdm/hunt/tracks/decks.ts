@@ -1,10 +1,9 @@
 import { Schema } from "effect";
-import { byId, cards, included, isSecret, tracks, type Card, type Track } from "./cards.ts";
+import { byId, cards, huntOptions, included, isSecret, tracks, type Card, type Track } from "./cards.ts";
 export function cardStatus(s: Decks | undefined, id: string) {
   if (!s || s.archived.includes(id)) return "Archived";
   if (s.used.includes(id)) return "Discarded";
   if (tracks.some((track) => s.piles[track].includes(id))) return "In deck";
-  if (id in s.discoveries) return "Discovered";
   return "Archived";
 }
 const track = Schema.Literals(tracks);
@@ -37,7 +36,7 @@ const state = Schema.Struct({
   used: ids,
   evolved: mapping,
   archived: ids,
-  discoveries: mapping,
+  discardTracks: Schema.optionalKey(Schema.Record(Schema.String, track)),
   recent: Schema.Array(frame),
   links: Schema.Array(frame),
   notes: mapping,
@@ -87,7 +86,6 @@ export function fresh(config: Config): Decks {
     used: [],
     evolved: {},
     archived: [],
-    discoveries: {},
     recent: [],
     links: [],
     notes: {},
@@ -100,6 +98,7 @@ export function fresh(config: Config): Decks {
   return s;
 }
 export function remove(s: Decks, id: string) {
+  if (s.discardTracks) delete s.discardTracks[id];
   for (const track of tracks) if (s.staged?.[track] === id) delete s.staged[track];
   for (const list of [...tracks.map((t) => s.piles[t]), s.used]) {
     const index = list.indexOf(id);
@@ -107,7 +106,8 @@ export function remove(s: Decks, id: string) {
   }
 }
 export function destination(c: Card, s: Decks): Track | null {
-  return tracks.find((t) => t === s.discoveries[c.id]) ?? c.track;
+  if (!isSecret(c)) return c.track;
+  return tracks.find((t) => s.piles[t].includes(c.id)) ?? s.discardTracks?.[c.id] ?? c.track;
 }
 
 export function reshufflePile(s: Decks, track: Track) {
@@ -122,6 +122,7 @@ export function reshufflePile(s: Decks, track: Track) {
   if (s.staged) delete s.staged[track];
   if (s.selected === track) s.links = [];
   s.used = s.used.filter((id) => !returning.includes(id));
+  if (s.discardTracks) for (const id of returning) delete s.discardTracks[id];
   pile.push(...returning);
   shuffle(pile);
   return true;
@@ -133,22 +134,31 @@ function slot(c: Card) {
   if (c.replaces) return c.replaces;
   return c.role === "regular" && c.code !== "37" ? c.family : c.id;
 }
-export function configure(s: Decks, next: Config) {
-  s.config = next;
+function desiredCards(next: Config) {
   const desired = new Map<string, Card>();
   for (const c of cards) {
     if (!included(c, next)) continue;
     if (c.role === "regular") {
       if (c.pack === 0 && !desired.has(slot(c))) desired.set(slot(c), c);
       if (c.pack === 5 || (c.pack > 0 && c.code.endsWith("A"))) desired.set(slot(c), c);
-    } else if (c.role === "promo" || s.discoveries[c.id]) desired.set(slot(c), c);
+    } else if (c.role === "promo") desired.set(slot(c), c);
   }
+  return desired;
+}
+
+export function configure(s: Decks, next: Config) {
+  s.config = next;
+  const desired = desiredCards(next);
   for (const [key, c] of desired) {
     const version = byId.get(s.evolved[key]);
     if (c.pack > 0 && version && included(version, next)) desired.set(key, version);
   }
   for (const id of active(s)) {
     const c = byId.get(id)!;
+    if (isSecret(c)) {
+      if (!included(c, next)) remove(s, id);
+      continue;
+    }
     const replacement = desired.get(slot(c));
     if (replacement?.id === id && !s.archived.includes(id)) {
       const target = destination(c, s);
@@ -192,9 +202,7 @@ export function drawCard(s: Decks) {
 export function revealCard(s: Decks) {
   if (!s.selected) return false;
   const id = s.staged?.[s.selected];
-  if (!id || !s.piles[s.selected].includes(id)) return false;
-  remove(s, id);
-  s.used.push(id);
+  if (!id || !s.piles[s.selected].includes(id) || !discardCard(s, id)) return false;
   s.recent.unshift({ id, source: s.selected, face: "front" });
   s.recent.length = Math.min(100, s.recent.length);
   return true;
@@ -208,10 +216,9 @@ export function evolve(s: Decks, from: Card, to: Card) {
   insert(s.piles[target], to.id);
   return true;
 }
-export function discover(s: Decks, c: Card, target?: Track) {
-  if (s.archived.includes(c.id) || !included(c, s.config)) return;
-  s.discoveries[c.id] = target ?? s.discoveries[c.id] ?? "";
-  if (target && !active(s).includes(c.id)) insert(s.piles[target], c.id);
+export function addEvent(s: Decks, c: Card, target: Track) {
+  if (s.archived.includes(c.id) || !included(c, s.config) || active(s).includes(c.id)) return;
+  insert(s.piles[target], c.id);
 }
 export function archive(s: Decks, id: string) {
   remove(s, id);
@@ -226,14 +233,17 @@ export function restoreArchived(s: Decks, id: string, target: Track) {
   const card = byId.get(id);
   if (!card || !canRestore(s, card)) return false;
   s.archived.splice(s.archived.indexOf(id), 1);
-  if (isSecret(card)) s.discoveries[id] = target;
   insert(s.piles[target], id);
   return true;
 }
 
 export function discardCard(s: Decks, id: string) {
   if (cardStatus(s, id) !== "In deck") return false;
+  const card = byId.get(id)!;
+  const source = destination(card, s);
   remove(s, id);
+  // Remember the source only when it differs from the printed deck.
+  if (source && source !== card.track) (s.discardTracks ??= {})[id] = source;
   s.used.push(id);
   return true;
 }
@@ -245,21 +255,31 @@ export function shuffleDiscardedCard(s: Decks, id: string, target: Track) {
   return true;
 }
 
-// The shared Hunt preference changes the face in place, including after undo.
-export function withGregalope(s: Decks, ce: boolean) {
-  if (s.config.promos.includes("38/ce") === ce) return s;
+const sharedPromos = new Set(huntOptions.map(({ card }) => card.id));
+
+export function deckPromos(promos: string[]) {
+  return promos.filter((id) => !sharedPromos.has(id));
+}
+
+// Project the shared preferences onto each snapshot without reshuffling the settlement or its undo history.
+export function withHuntPromos(s: Decks, enabled: string[]) {
+  if (huntOptions.every(({ card }) => s.config.promos.includes(card.id) === enabled.includes(card.id))) return s;
   const next = structuredClone(s);
-  const from = ce ? "38" : "38/ce";
-  const to = ce ? "38/ce" : "38";
-  if (ce) next.config.promos.push("38/ce");
-  else next.config.promos = next.config.promos.filter((id) => id !== "38/ce");
-  for (const list of [...Object.values(next.piles), next.used, next.archived]) {
-    const index = list.indexOf(from);
-    if (index >= 0) list[index] = to;
+  next.config.promos = [...deckPromos(s.config.promos), ...enabled];
+  const before = desiredCards(s.config);
+  const after = desiredCards(next.config);
+  for (const { card } of huntOptions) {
+    const from = before.get(slot(card))!.id;
+    const to = after.get(slot(card))!.id;
+    if (from === to) continue;
+    for (const list of [...Object.values(next.piles), next.used, next.archived]) {
+      const index = list.indexOf(from);
+      if (index >= 0) list[index] = to;
+    }
+    if (next.staged) {
+      for (const track of tracks) if (next.staged[track] === from) next.staged[track] = to;
+    }
+    for (const frame of [...next.recent, ...next.links]) if (frame.id === from) frame.id = to;
   }
-  if (next.staged) {
-    for (const track of tracks) if (next.staged[track] === from) next.staged[track] = to;
-  }
-  for (const frame of [...next.recent, ...next.links]) if (frame.id === from) frame.id = to;
   return next;
 }

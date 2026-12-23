@@ -51,9 +51,15 @@
         },
         {
           title: "Hunt Events",
-          note: "All 100 random hunt events",
+          note: "Roll on the hunt event table",
           icon: "i-material-symbols:route-outline-sharp",
           href: resolve("/kdm/hunt"),
+        },
+        {
+          title: "Tracks of Death",
+          note: "Draw from three hunt decks",
+          icon: "i-material-symbols:playing-cards-outline-sharp",
+          href: resolve("/kdm/tracks"),
         },
         {
           title: "Reference Card Editor",
@@ -656,6 +662,10 @@
     align-self: center;
     translate: var(--shift-tool-icon, 0);
     transition: translate var(--duration-fast) var(--ease-standard);
+  }
+
+  .i-material-symbols\:playing-cards-outline-sharp {
+    scale: 1 -1;
   }
 
   .tool-main:focus-visible {

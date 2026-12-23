@@ -31,7 +31,7 @@ function sheetImages(pdf: Buffer) {
 await runBrowser(
   { name: "tracks-export", diagnostics: "document.body.innerText" },
   async ({ base, send, evaluate, waitFor, activate, activateMenuButton, assert }) => {
-    await send("Page.navigate", { url: new URL("/kdm/hunt/#/tracks", base).href });
+    await send("Page.navigate", { url: new URL("/kdm/tracks/", base).href });
     await waitFor("document.querySelector('.settings:enabled')");
     await evaluate("document.querySelector('.settings').click()");
     await waitFor("document.querySelector('input[id$=\"-pack4\"]')");
