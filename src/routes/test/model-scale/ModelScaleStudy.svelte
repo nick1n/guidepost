@@ -59,7 +59,7 @@
     {:else}
       {#each slots as top (top)}
         {const active = $derived(levels.includes(top))}
-        {const y = $derived(5 + ((top - 2) * 7) / 8)}
+        {const y = 5 + ((top - 2) * 7) / 8}
         {#if variant === "square-bands" && active}
           <rect x="3" y={y - 1.5} width="18" height="3" fill="currentColor" stroke="none" />
         {:else if variant === "square-dots" && active}
