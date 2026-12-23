@@ -1,0 +1,368 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TrackSheetLayout",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "eventGrid": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "firstY": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rowsPerPage": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rows": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^(?:[1-9][0-9]?|100)$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 6
+          },
+          "description": "Card IDs in printed checkbox order for rows with nonstandard boxes."
+        },
+        "columnOverrides": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^(?:[1-9][0-9]?|100)$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[0-4]$"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "required": ["columns", "firstY", "step", "rowsPerPage", "rows", "columnOverrides"],
+      "additionalProperties": false
+    },
+    "row18": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": ["x", "step"],
+      "additionalProperties": false
+    },
+    "packs": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "properties": {
+              "pack": {
+                "$ref": "../packs.schema.json#/$defs/PackId"
+              },
+              "x": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "step": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": ["pack", "x"],
+            "additionalProperties": false
+          }
+        },
+        "headingInset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "headingGap": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rightEdge": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "firstY": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rowStep": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "labelGap": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "variantLabels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": ["columns", "headingInset", "headingGap", "rightEdge", "firstY", "rowStep", "labelGap", "variantLabels"],
+      "additionalProperties": false
+    },
+    "decks": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "properties": {
+              "track": {
+                "$ref": "../decks.schema.json#/$defs/Track"
+              },
+              "x": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": ["track", "x"],
+            "additionalProperties": false
+          }
+        },
+        "firstY": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rowStep": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "labelWidth": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": ["columns", "firstY", "rowStep", "labelWidth"],
+      "additionalProperties": false
+    },
+    "fields": {
+      "type": "object",
+      "properties": {
+        "settlement": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": ["x", "y", "width", "size"],
+          "additionalProperties": false
+        },
+        "exhalation": {
+          "type": "object",
+          "properties": {
+            "offsetX": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": ["offsetX", "width"],
+          "additionalProperties": false
+        },
+        "manStealers": {
+          "$ref": "#/$defs/EventField"
+        },
+        "survivor": {
+          "$ref": "#/$defs/EventField"
+        },
+        "disorder": {
+          "$ref": "#/$defs/EventField"
+        },
+        "gear": {
+          "$ref": "#/$defs/EventField"
+        },
+        "firstPageNotes": {
+          "$ref": "#/$defs/EventNotes"
+        },
+        "resources": {
+          "$ref": "#/$defs/EventField"
+        },
+        "promos": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "step": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": ["x", "y", "step", "width", "size"],
+          "additionalProperties": false
+        },
+        "secondPageNotes": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "step": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": ["x", "y", "step", "width", "size", "count"],
+          "additionalProperties": false
+        },
+        "remainingNotes": {
+          "$ref": "#/$defs/EventNotes"
+        }
+      },
+      "required": [
+        "settlement",
+        "exhalation",
+        "manStealers",
+        "survivor",
+        "disorder",
+        "gear",
+        "firstPageNotes",
+        "resources",
+        "promos",
+        "secondPageNotes",
+        "remainingNotes"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": ["eventGrid", "row18", "packs", "decks", "fields"],
+  "additionalProperties": false,
+  "$defs": {
+    "EventField": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": ["x", "row", "width"],
+      "additionalProperties": false
+    },
+    "EventNotes": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "required": ["x", "width", "rows"],
+      "additionalProperties": false
+    }
+  }
+}

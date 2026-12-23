@@ -15,9 +15,12 @@ import {
   evolve,
   fresh,
   restoreArchived,
+  sameConfig,
   type Save,
 } from "#lib/kdm/hunt/tracks/decks.ts";
 import { byId, cards, included, tracks } from "#lib/kdm/hunt/tracks/cards.ts";
+import settings from "#lib/kdm/hunt/tracks/packs.json";
+import { packBoxes, sheetLayout } from "#lib/kdm/hunt/tracks/export/sheet-layout.ts";
 import {
   draw,
   reveal,
@@ -37,6 +40,48 @@ const database = databaseFixture();
 function drawAndReveal(state: Parameters<typeof draw>[0]) {
   return draw(state) && reveal(state);
 }
+
+it("covers each optional pack and its events once in settings and on the tracker", () => {
+  const optional = cards.filter((card) => card.pack !== 0);
+  const packIds = [...new Set(optional.map((card) => card.pack))].sort();
+  expect(settings.packs.map(({ id }) => id)).toEqual(packIds);
+  expect(sheetLayout.packs.columns.map(({ pack }) => pack)).toEqual(packIds);
+  expect(packBoxes.map(({ id }) => id).sort()).toEqual(optional.map(({ id }) => id).sort());
+});
+
+it("maps every tracker event box to a known card except the archived pickaxe", () => {
+  const { rows, rowsPerPage } = sheetLayout.eventGrid;
+  for (let event = 1; event <= rowsPerPage * 2; event++) {
+    const ids = rows[event] ?? [String(event).padStart(2, "0")];
+    const markers = ids.filter((id) => !byId.has(id));
+    expect(markers, `Tracker row ${event}`).toEqual(event === 20 ? ["pickaxe"] : []);
+  }
+});
+
+it("links pillar and promo options to existing cards or requirements", () => {
+  const requirements = new Set(cards.flatMap((card) => card.requires ?? []));
+  for (const option of [...settings.pillars, ...settings.promos]) {
+    if (option.key === "promos") expect(byId.get(option.id)?.role, option.id).toBe("promo");
+    else if ("card" in option && typeof option.card === "string") expect(byId.has(option.card), option.card).toBe(true);
+    else expect(requirements.has(option.id), option.id).toBe(true);
+  }
+});
+
+it("gives every replacement record a single valid destination", () => {
+  for (const card of cards.filter((card) => card.record?.replace)) {
+    expect(card.targets, card.id).toHaveLength(1);
+    expect(byId.has(card.targets![0]), card.id).toBe(true);
+  }
+});
+
+it("compares deck settings by field while preserving selection order", () => {
+  const config = { ...emptyConfig(), pack5: true, extras: ["arc", "scout"] };
+  const { extras, ...packsAndContent } = config;
+  expect(sameConfig(config, { extras: [...extras], ...packsAndContent })).toBe(true);
+  expect(sameConfig(config, { ...config, extras: ["scout", "arc"] })).toBe(false);
+  expect(sameConfig(config, { ...config, extras: ["arc", "scout", "scout"] })).toBe(false);
+  expect(sameConfig(config, { ...config, pack5: false })).toBe(false);
+});
 
 it("builds one copy of each active event and draws from the selected track only", () => {
   const state = fresh(emptyConfig());
@@ -67,27 +112,28 @@ it("builds one copy of each active event and draws from the selected track only"
   expect(state.recent).toHaveLength(2);
 });
 
-it("cycles hidden draws through the whole pile and only commits the revealed event", () => {
+it("discards skipped cards without activating their events", () => {
   const state = fresh({ ...emptyConfig(), pack1: true });
   state.selected = "path";
-  state.piles.path = ["24A", "01", "24B"];
+  state.piles.path = ["24B", "01", "24A"];
   const original = [...state.piles.path];
 
-  for (const id of [...original, original[0]]) {
+  for (const [index, id] of original.entries()) {
     expect(draw(state)).toBe(true);
     expect(state.staged?.path).toBe(id);
     expect(current(state)).toBeUndefined();
     expect(state.piles.path).toContain(id);
-    expect(state.used).toEqual([]);
+    expect(state.used).toEqual(original.slice(0, index));
     expect(state.recent).toEqual([]);
     expect(needsOutcome(state)).toBe(false);
     expect(pendingEvent(state)).toBe("");
   }
 
+  expect(draw(state)).toBe(false);
   expect(reveal(state)).toBe(true);
   expect(current(state)).toMatchObject({ id: "24A", source: "path", face: "front" });
-  expect(state.piles.path).toEqual(["01", "24B"]);
-  expect(state.used).toEqual(["24A"]);
+  expect(state.piles.path).toEqual([]);
+  expect(state.used).toEqual(original);
   expect(state.recent).toHaveLength(1);
   expect(needsOutcome(state)).toBe(true);
   expect(draw(state)).toBe(false);

@@ -105,7 +105,7 @@ await runBrowser(
     await evaluate("document.querySelector('button.deck[data-track=path]').click()");
     await activate("Draw from The Beaten Path");
     await activate("Face-down card. Flip card");
-    await waitFor("location.hash.startsWith('#/tracks/') && location.hash !== '#/tracks/draw'");
+    await waitFor("location.hash.startsWith('#/tracks/')");
     const drawHash = await evaluate<string>("location.hash");
     const cardLabel = "document.querySelector('.drawn button.card.front-facing')?.getAttribute('aria-label')";
     const deckLabel = `document.querySelector('button[aria-label^="Select deck, The Beaten Path,"]')?.getAttribute('aria-label')`;

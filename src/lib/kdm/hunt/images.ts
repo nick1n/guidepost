@@ -1,15 +1,10 @@
 import type { HuntValues } from "./preference-store.ts";
+import { huntArtwork } from "./artwork.ts";
 import { huntExpansionIds, huntExpansions } from "./expansions.ts";
-
-const decks = {
-  ccg: { aspectRatio: 1122 / 1797, doubleSided: [73], ext: "png" },
-  fen: { aspectRatio: 1059 / 1500, doubleSided: [], ext: "png" }, // TODO: `doubleSided: [0]` once I get the back of event 100
-  kekasi: { aspectRatio: 958 / 1504, doubleSided: [11, 73], ext: "jpg" },
-};
 
 export function huntImages(card: number, options: HuntValues) {
   const { option } = options;
-  const deck = decks[option];
+  const deck = huntArtwork[option];
   const expansion = huntExpansionIds.find((id) => {
     const variant = huntExpansions[id];
     return options[id] && variant.event === card && (!("artwork" in variant) || variant.artwork === option);

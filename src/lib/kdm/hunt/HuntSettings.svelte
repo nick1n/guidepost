@@ -8,6 +8,7 @@
   import { getHuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
   import Select from "#lib/components/ui/Select.svelte";
   import SettingsSection from "#lib/components/ui/SettingsSection.svelte";
+  import { huntArtwork, huntArtworkIds } from "./artwork.ts";
   import { huntExpansionIds, huntExpansions } from "./expansions.ts";
 
   const preferences = getHuntPreferences();
@@ -28,9 +29,9 @@
   <Field label="Card images by" id={`${id}-option`}>
     {#snippet children({ id })}
       <Select {id} value={option} {onchange}>
-        <option value="ccg">Custom Content Group</option>
-        <option value="fen">Fen</option>
-        <option value="kekasi">Kekasi</option>
+        {#each huntArtworkIds as artworkId (artworkId)}
+          <option value={artworkId}>{huntArtwork[artworkId].label}</option>
+        {/each}
       </Select>
     {/snippet}
   </Field>

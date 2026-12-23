@@ -1,10 +1,11 @@
 import { closeSync, existsSync, openSync, readSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
+import type { HuntOption } from "#lib/kdm/hunt/artwork.ts";
 import { huntImages } from "#lib/kdm/hunt/images.ts";
-import { selectDigit } from "#lib/kdm/hunt/standard/picker.ts";
+import { getDigit, selectDigit } from "#lib/kdm/hunt/standard/picker.ts";
 import { huntExpansionIds, huntExpansions } from "#lib/kdm/hunt/expansions.ts";
-import { huntDefaults, type HuntOption } from "#lib/kdm/hunt/preference-store.ts";
+import { huntDefaults } from "#lib/kdm/hunt/preference-store.ts";
 import { cards, tracksBack } from "#lib/kdm/hunt/tracks/cards.ts";
 
 const sets: readonly HuntOption[] = ["fen", "kekasi", "ccg"];
@@ -36,6 +37,8 @@ it("maps every tens and ones roll to its card, including 00 as card 0", () => {
       const afterTens = selectDigit(47, 10, tens);
       const afterOnes = selectDigit(47, 1, ones);
       const expected = tens * 10 + ones;
+      expect(getDigit(expected, 10)).toBe(tens);
+      expect(getDigit(expected, 1)).toBe(ones);
       expect(selectDigit(afterTens, 1, ones)).toBe(expected);
       expect(selectDigit(afterOnes, 10, tens)).toBe(expected);
     }

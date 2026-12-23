@@ -19,6 +19,19 @@
       ],
     },
     {
+      id: "tracks-of-death",
+      title: "Tracks of Death",
+      list: [
+        { name: "Maximo1984 (creator, playtester)", href: false },
+        { name: "Venim (creator, editor, playtester)", href: false },
+        { name: "Revel911 (book design, editor)", href: false },
+        { name: "WayForger (editor)", href: false },
+        { name: "ChaosFarseer (editor)", href: false },
+        { name: "Likeyama (editor)", href: false },
+        { name: "Cheshire12134 (editor)", href: false },
+      ],
+    },
+    {
       id: "heat",
       title: "Heat: Pedal to the Metal",
       list: [

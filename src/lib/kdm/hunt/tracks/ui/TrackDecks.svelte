@@ -1,56 +1,27 @@
-<script module lang="ts">
-  import { asset } from "$app/paths";
-  import { DURATION_HOLD, type KdIconName } from "#lib/constants.ts";
-  import type { Track, TracksGame } from "../game.svelte.ts";
-  import { names } from "../cards.ts";
-
-  export const tracks = [
-    {
-      id: "path",
-      art: asset("kdm/img/deck-path.png"),
-      icon: "lantern",
-      name: names.path,
-      description: "Familiar ground. Strangers in the lantern light.",
-    },
-    {
-      id: "trail",
-      art: asset("kdm/img/deck-trail.png"),
-      icon: "swords",
-      name: names.trail,
-      description: "Follow the quarry. Risk an ambush.",
-    },
-    {
-      id: "unknown",
-      art: asset("kdm/img/deck-unknown.png"),
-      icon: "eye",
-      name: names.unknown,
-      description: "Rare treasures await those who survive.",
-    },
-  ] satisfies { id: Track; art: string; icon: KdIconName; name: string; description: string }[];
-</script>
-
 <script lang="ts">
+  import { asset } from "$app/paths";
+  import type { AssetPath } from "$app/types";
   import { onDestroy } from "svelte";
   import { on } from "svelte/events";
   import { prefersReducedMotion } from "svelte/motion";
-  import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
+  import { DURATION_HOLD } from "#lib/constants.ts";
+  import { tracks, decks, type Track } from "../cards.ts";
+  import type { TrackControls } from "./controls.svelte.ts";
   import KdIcon from "#lib/components/KdIcon.svelte";
 
   interface Props {
-    game: TracksGame;
-    available: boolean;
-    controlsAvailable: boolean;
-    shuffleRequest?: Track;
+    controls: TrackControls;
     onselect: (track: Track, rect: DOMRect) => void;
     restoreSelection: (node: HTMLElement) => void | (() => void);
   }
 
-  let { game, available, controlsAvailable, shuffleRequest = $bindable(), onselect, restoreSelection }: Props = $props();
-  const menu = getSiteMenu();
+  let { controls, onselect, restoreSelection }: Props = $props();
+  const game = $derived(controls.game);
+  const buttons = $state<Partial<Record<Track, HTMLButtonElement>>>({});
   let press: PointerEvent | undefined;
   let dragging = $state<Track>();
   let holdTimer: Timeout;
-  const shuffling = $derived(available && shuffleRequest);
+  const shuffling = $derived(controls.available && controls.shuffleRequest);
   let stroke: PointerEvent | undefined;
   let direction = 0;
   let reversals = 0;
@@ -63,7 +34,7 @@
       decks,
       "touchmove",
       (event) => {
-        if ((dragging || shuffleRequest) && event.touches.length === 1 && event.cancelable) event.preventDefault();
+        if ((dragging || controls.shuffleRequest) && event.touches.length === 1 && event.cancelable) event.preventDefault();
       },
       { passive: false },
     );
@@ -72,11 +43,11 @@
   function startShuffle(track: Track) {
     clearTimeout(holdTimer);
     suppressClick = true;
-    if (available && game.refill(track)) shuffleRequest = track;
+    if (controls.available && game.refill(track)) controls.shuffleRequest = track;
   }
 
   function pressDeck(event: PointerEvent & { currentTarget: HTMLButtonElement }, track: Track) {
-    if (!available || event.currentTarget.disabled || !event.isPrimary || event.button !== 0 || press || deckKey) return;
+    if (!controls.available || event.currentTarget.disabled || !event.isPrimary || event.button !== 0 || press || deckKey) return;
     suppressClick = false;
     press = event;
     stroke = event;
@@ -105,13 +76,13 @@
     const x = event.clientX - press.clientX;
     const y = event.clientY - press.clientY;
     const distance = Math.hypot(x, y);
-    if (!dragging && !shuffleRequest) {
+    if (!dragging && !controls.shuffleRequest) {
       if (distance < 6 || (event.pointerType === "touch" && Math.abs(y) > Math.abs(x))) return;
       dragging = track;
       suppressClick = true;
       clearTimeout(holdTimer);
     }
-    if (!shuffleRequest && shook(event)) startShuffle(track);
+    if (!controls.shuffleRequest && shook(event)) startShuffle(track);
     const pull = 24 / (80 + distance);
     event.currentTarget.style.setProperty("--pull", `${x * pull}px ${y * pull}px`);
   }
@@ -129,27 +100,19 @@
     press = undefined;
     dragging = undefined;
     stroke = undefined;
-    shuffleRequest = undefined;
+    controls.shuffleRequest = undefined;
   }
 
   let deckKey: { key: string; track: Track; timer?: Timeout } | undefined;
 
-  function canUseDeckKey(track: Track) {
-    return (
-      available &&
-      !press &&
-      !menu.open &&
-      !game.panel &&
-      !document.querySelector("dialog[open]") &&
-      (!game.pending || game.selected === track) &&
-      !document.activeElement?.closest("input, textarea, select, [contenteditable]")
-    );
+  function canUseDeckKey(track: Track, event?: KeyboardEvent) {
+    return controls.available && !press && controls.canUseShortcut(event) && (!game.pending || game.selected === track);
   }
 
   function releaseDeckKey() {
     if (!deckKey) return;
     clearTimeout(deckKey.timer);
-    if (!deckKey.timer) shuffleRequest = undefined;
+    if (!deckKey.timer) controls.shuffleRequest = undefined;
     deckKey = undefined;
   }
 
@@ -158,9 +121,8 @@
     const { track, timer } = deckKey;
     releaseDeckKey();
     if (!timer || !canUseDeckKey(track)) return;
-    const button = document.querySelector<HTMLButtonElement>(`.tracks .deck[data-track="${track}"]`);
-    if (button && !button.disabled) button.click();
-    else if (!game.landing) game.select(track);
+    if (game.landing) selectTrack(track);
+    else game.select(track);
   }
 
   function onblur() {
@@ -170,52 +132,56 @@
 
   onDestroy(onblur);
 
-  function selectTrack(track: Track, event: MouseEvent & { currentTarget: HTMLButtonElement }) {
-    if (!available || (suppressClick && event.detail !== 0)) return;
-
-    onselect(track, event.currentTarget.getBoundingClientRect());
+  function selectTrack(track: Track, event?: MouseEvent) {
+    const button = buttons[track];
+    if (!button || button.disabled || !controls.available || (suppressClick && event?.detail)) return;
+    onselect(track, button.getBoundingClientRect());
   }
-  export function pressKey(event: KeyboardEvent) {
-    const track = tracks[Number(event.key) - 1].id;
-    if (deckKey || !canUseDeckKey(track)) return;
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.ctrlKey || !/^[1-9]$/.test(event.key) || deckKey) return;
+    const track = tracks[Number(event.key) - 1];
+    if (!track || !canUseDeckKey(track, event)) return;
     event.preventDefault();
     const key = event.key;
     const timer = setTimeout(() => {
       if (deckKey?.key !== key) return;
       deckKey.timer = undefined;
-      if (canUseDeckKey(track) && game.refill(track)) shuffleRequest = track;
+      if (canUseDeckKey(track) && game.refill(track)) controls.shuffleRequest = track;
     }, DURATION_HOLD);
     deckKey = { key, track, timer };
   }
 </script>
 
-<svelte:window {onkeyup} {onblur} />
+<svelte:window {onkeydown} {onkeyup} {onblur} />
 {#if game.landing}
   <div class="decks" {@attach restoreSelection} {@attach preserveScroll}>
-    {#each tracks as track, index (track.id)}
-      {@const remaining = game.ready ? game.counts[track.id] : "–"}
-      {@const discarded = game.discarded[track.id]}
+    {#each tracks as track, index (track)}
+      {@const display = decks[track]}
+      {@const remaining = game.ready ? game.counts[track] : "–"}
+      {@const discarded = game.discarded[track]}
       <button
         type="button"
-        class={["deck", dragging === track.id && "dragging", shuffling === track.id && "shuffling"]}
-        data-track={track.id}
+        class={["deck", dragging === track && "dragging", shuffling === track && "shuffling"]}
+        bind:this={buttons[track]}
+        data-track={track}
         aria-keyshortcuts={String(index + 1)}
         data-swipe-ignore
-        disabled={!controlsAvailable || (game.pending && game.selected !== track.id)}
-        onpointerdown={(event) => pressDeck(event, track.id)}
-        onpointermove={(event) => dragDeck(event, track.id)}
+        disabled={!controls.enabled || (game.pending && game.selected !== track)}
+        onpointerdown={(event) => pressDeck(event, track)}
+        onpointermove={(event) => dragDeck(event, track)}
         onlostpointercapture={releaseDeck}
         onpointerup={releaseDeck}
         onpointercancel={releaseDeck}
-        onclick={(event) => selectTrack(track.id, event)}
+        onclick={(event) => selectTrack(track, event)}
       >
         <span class="face">
-          <span class="art full-width" aria-hidden="true" style:--art={`url("${track.art}")`}></span>
-          <span class="crest"><KdIcon i={track.icon} /></span>
-          <strong>{track.name}</strong>
-          <span class="description">{track.description}</span>
+          <span class="art full-width" aria-hidden="true" style:--art={`url("${asset(display.art as AssetPath)}")`}></span>
+          <span class="crest"><KdIcon i={display.icon} /></span>
+          <strong>{display.name}</strong>
+          <span class="description">{display.description}</span>
           <span class="deck-status">
-            {#if game.pending && game.selected === track.id}
+            {#if game.pending && game.selected === track}
               <span class="resolve-prompt">
                 <span class="control-icon i-material-symbols:warning-outline" aria-hidden="true"></span>
                 Resolve current event

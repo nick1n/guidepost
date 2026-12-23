@@ -23,8 +23,8 @@ await runBrowser(
     await evaluate("document.querySelector('button.deck[data-track=unknown]').click()");
     for (const code of ["78A", "76A", "69A"]) {
       await activate("Draw from The Unknown Way");
-      await activate("Face-down card. Flip card");
       await waitFor(`location.hash==='#/tracks/${code}'`);
+      await activate("Face-down card. Flip card");
       await settle(".stage");
       if (code !== "69A") {
         await waitFor(`${primary}?.textContent.includes('Resolve')`);
@@ -45,7 +45,7 @@ await runBrowser(
           await activate("Undo");
           await waitFor(`location.hash==='#/tracks/000' && ${primary}?.textContent.includes('Resolve')`);
           await activate("Undo");
-          await waitFor("location.hash==='#/tracks/draw'");
+          await waitFor(`location.hash==='#/tracks/000' && ${primary}?.textContent.includes('Draw')`);
           await activate("Undo");
           await waitFor(`location.hash==='#/tracks/76A' && ${primary}?.textContent.includes('Draw')`);
           await activate("Undo");

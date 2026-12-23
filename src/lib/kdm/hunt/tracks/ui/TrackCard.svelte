@@ -1,18 +1,20 @@
 <script lang="ts">
   import { asset } from "$app/paths";
   import type { AssetPath } from "$app/types";
-  import { prefersReducedMotion } from "svelte/motion";
+  import { deal } from "../../card-slide.ts";
   import Button from "#lib/components/ui/Button.svelte";
   import { tracksBack, type Card } from "../cards.ts";
+  import type { TrackControls } from "./controls.svelte.ts";
+  import "../../card-flip.css";
 
   interface Props {
     card: Card;
     face: "front" | "back" | "reverse";
     faceDown: boolean;
-    onflip: () => void;
+    controls: TrackControls;
   }
 
-  let { card, face, faceDown, onflip }: Props = $props();
+  let { card, face, faceDown, controls }: Props = $props();
   let attempt = $state(0);
   let frontStatus = $state<"loading" | "loaded" | "failed">("loading");
   let hiddenStatus = $state<"loading" | "loaded" | "failed">("loading");
@@ -22,6 +24,17 @@
   const title = $derived(card.label);
   let arrived = $state(false);
   const showingFront = $derived(face === "front" && !loading && arrived);
+  let rotation = 0;
+
+  function rotateCard(node: HTMLButtonElement) {
+    // Wait for the saved face to change before turning, including the first reveal.
+    if (showingFront !== (rotation % 360 !== 0)) {
+      const direction = controls.flipDirection ?? (showingFront ? "right" : "left");
+      controls.flipDirection = undefined;
+      rotation += direction === "left" ? -180 : 180;
+    }
+    node.style.setProperty("--rotation", `${rotation}deg`);
+  }
 
   function retry() {
     frontStatus = "loading";
@@ -33,53 +46,37 @@
   function cardAsset(path: string) {
     return asset(path as AssetPath);
   }
-
-  function deal(node: HTMLElement) {
-    if (hiddenStatus !== "loaded" || arrived) return;
-    if (prefersReducedMotion.current) {
-      arrived = true;
-      return;
-    }
-    const animation = node.animate(
-      [
-        { transform: "translateX(-150%) rotate(-15deg)", opacity: 0 },
-        { transform: "none", opacity: 1 },
-      ],
-      { duration: 500, easing: "cubic-bezier(0.18, 0.85, 0.36, 1.12)" },
-    );
-    animation.onfinish = () => (arrived = true);
-    return () => animation.cancel();
-  }
 </script>
 
 {#key attempt}
-  <div class="presentation" {@attach deal}>
-    <button
-      class={["card", showingFront && "front-facing", (failed || hiddenStatus !== "loaded") && "concealed"]}
-      type="button"
-      aria-label={faceDown ? "Face-down card. Flip card" : `${title}, ${showingFront ? "front" : "back"}. Flip card`}
-      aria-keyshortcuts="ArrowLeft ArrowRight"
-      disabled={loading || failed || !arrived}
-      onclick={onflip}
-    >
-      <img src={cardAsset(hiddenPath)} alt="" onload={() => (hiddenStatus = "loaded")} onerror={() => (hiddenStatus = "failed")} />
-      <img
-        class="front"
-        src={cardAsset(card.image)}
-        alt={showingFront ? title : ""}
-        onload={() => (frontStatus = "loaded")}
-        onerror={() => (frontStatus = "failed")}
-      />
-    </button>
-    {#if failed}
-      <div class="status" role="alert">
-        <p>This hunt card could not be loaded.</p>
-        <Button onclick={retry}>Retry images</Button>
-      </div>
-    {:else if loading}
-      <p class="visually-hidden" role="status">Loading card…</p>
-    {/if}
+  <div hidden>
+    <img src={cardAsset(hiddenPath)} alt="" onload={() => (hiddenStatus = "loaded")} onerror={() => (hiddenStatus = "failed")} />
+    <img src={cardAsset(card.image)} alt="" onload={() => (frontStatus = "loaded")} onerror={() => (frontStatus = "failed")} />
   </div>
+  {#if hiddenStatus === "loaded" && !failed}
+    <div class="presentation" in:deal onintroend={() => (arrived = true)}>
+      <button
+        class={["card hunt-card", showingFront && "front-facing"]}
+        type="button"
+        aria-label={faceDown ? "Face-down card. Flip card" : `${title}, ${showingFront ? "front" : "back"}. Flip card`}
+        aria-keyshortcuts="ArrowLeft ArrowRight"
+        disabled={loading || !arrived}
+        onclick={() => controls.flip()}
+        {@attach rotateCard}
+      >
+        <img src={cardAsset(hiddenPath)} alt="" />
+        <img class="front" src={cardAsset(card.image)} alt={showingFront ? title : ""} />
+      </button>
+    </div>
+  {/if}
+  {#if failed}
+    <div class="status" role="alert">
+      <p>This hunt card could not be loaded.</p>
+      <Button onclick={retry}>Retry images</Button>
+    </div>
+  {:else if loading}
+    <p class="visually-hidden" role="status">Loading card…</p>
+  {/if}
 {/key}
 
 <style>
@@ -88,7 +85,6 @@
     grid-area: 1 / 1;
     place-items: center;
     inline-size: min(100cqw, 62.44cqh);
-    perspective: 1000px;
   }
 
   .card {
@@ -96,18 +92,8 @@
     grid-area: 1 / 1;
     aspect-ratio: 1122 / 1797;
     inline-size: 100%;
-    transform-style: preserve-3d;
     border-radius: var(--radius-card);
     touch-action: pinch-zoom;
-    transition: transform 500ms var(--ease-standard);
-
-    &.front-facing {
-      transform: rotateY(180deg);
-    }
-
-    &.concealed {
-      display: none;
-    }
   }
 
   img {
@@ -132,11 +118,5 @@
     border-radius: var(--radius-control);
     background: var(--panel);
     text-align: center;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .card {
-      transition: none;
-    }
   }
 </style>

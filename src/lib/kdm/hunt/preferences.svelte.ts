@@ -3,13 +3,8 @@ import { Effect } from "effect";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
 import { PreferenceSession } from "#lib/app/preferences/preference-session.svelte.ts";
 import type { Collection } from "#lib/kdm/collection/state/collection.svelte.ts";
-import {
-  huntPreferenceRecord,
-  isHuntOption,
-  type HuntPreferenceStore,
-  type HuntStorageError,
-  type HuntValues,
-} from "./preference-store.ts";
+import { isHuntOption } from "./artwork.ts";
+import { huntPreferenceRecord, type HuntPreferenceStore, type HuntStorageError, type HuntValues } from "./preference-store.ts";
 import { huntExpansionIds, huntExpansions, mapHuntExpansions, type HuntExpansionId } from "./expansions.ts";
 
 export class HuntPreferences {

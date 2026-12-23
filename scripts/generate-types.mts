@@ -17,10 +17,17 @@ export const schemaPath = fileURLToPath(import.meta.resolve("#static/kdm/catalog
 export const catalogPath = fileURLToPath(import.meta.resolve("#static/kdm/catalog/data.json"));
 export const gameplaySchemaPath = fileURLToPath(import.meta.resolve("#static/kdm/data/schema.json"));
 const gameplayTypesPath = fileURLToPath(new URL("../src/lib/types/gen/kdm-gameplay.d.ts", import.meta.url));
-const trackCardsSchemaSource = "src/lib/kdm/hunt/tracks/cards.schema.json";
-export const trackCardsSchemaPath = fileURLToPath(new URL("../" + trackCardsSchemaSource, import.meta.url));
-export const trackCardsPath = fileURLToPath(import.meta.resolve("#lib/kdm/hunt/tracks/cards.json"));
-const trackCardsTypesPath = fileURLToPath(new URL("../src/lib/types/gen/kdm-track-cards.d.ts", import.meta.url));
+export const trackSources = ["cards", "decks", "packs", "export/sheet-layout"].map((path) => {
+  const name = path.split("/").at(-1)!;
+  const source = `src/lib/kdm/hunt/tracks/${path}.schema.json`;
+  return {
+    name,
+    source,
+    schema: fileURLToPath(new URL("../" + source, import.meta.url)),
+    data: fileURLToPath(new URL(`../src/lib/kdm/hunt/tracks/${path}.json`, import.meta.url)),
+    types: fileURLToPath(new URL(`../src/lib/types/gen/kdm-track-${name}.d.ts`, import.meta.url)),
+  };
+});
 const workbookSchemaPath = fileURLToPath(import.meta.resolve("#static/kdm/catalog/workbook-map.schema.json"));
 const outputPath = fileURLToPath(new URL("../src/lib/types/gen/kdm-data.d.ts", import.meta.url));
 const corePath = fileURLToPath(new URL("../src/lib/gen/core-editions.json", import.meta.url));
@@ -115,12 +122,19 @@ async function generateSchemaTypes(schema: string, outputPath: string, source: s
   return writeChanged(outputPath, output);
 }
 
-async function generateTrackCardsTypes() {
-  const schema = JSON.parse(await readFile(trackCardsSchemaPath, "utf8"));
-  const data = JSON.parse(await readFile(trackCardsPath, "utf8"));
+async function generateTrackTypes() {
   const ajv = new Ajv2020({ allErrors: true });
-  if (!ajv.validate(schema, data)) throw new Error("Track cards: " + ajv.errorsText());
-  return generateSchemaTypes(trackCardsSchemaPath, trackCardsTypesPath, trackCardsSchemaSource);
+  for (const { source, schema } of trackSources) {
+    const definition = JSON.parse(await readFile(schema, "utf8"));
+    ajv.addSchema(definition, source);
+  }
+  let changed = false;
+  for (const { name, source, schema, data, types } of trackSources) {
+    const values = JSON.parse(await readFile(data, "utf8"));
+    if (!ajv.validate(source, values)) throw new Error(`Track ${name}: ${ajv.errorsText()}`);
+    if (await generateSchemaTypes(schema, types, source)) changed = true;
+  }
+  return changed;
 }
 
 export async function generateTypes() {
@@ -129,8 +143,8 @@ export async function generateTypes() {
   const workbookChanged = await generateWorkbookSchema();
   const catalogTypesChanged = await generateSchemaTypes(schemaPath, outputPath, "static/kdm/catalog/data.schema.json");
   const gameplayTypesChanged = await generateSchemaTypes(gameplaySchemaPath, gameplayTypesPath, "static/kdm/data/schema.json");
-  const trackCardsTypesChanged = await generateTrackCardsTypes();
-  return validatorChanged || coreChanged || workbookChanged || catalogTypesChanged || gameplayTypesChanged || trackCardsTypesChanged;
+  const trackTypesChanged = await generateTrackTypes();
+  return validatorChanged || coreChanged || workbookChanged || catalogTypesChanged || gameplayTypesChanged || trackTypesChanged;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -6,9 +6,14 @@
   import SettingsSection from "#lib/components/ui/SettingsSection.svelte";
   import { onMount, type Snippet } from "svelte";
   import { getHuntPreferences } from "../../preferences.svelte.ts";
-  import { byId, cards, included, pillars, type Card } from "../cards.ts";
+  import { byId, cards, included, type Card } from "../cards.ts";
+  import { sameConfig } from "../decks.ts";
   import { getTracksGame } from "../game.svelte.ts";
 
+  import type { TrackPacks, ContentOption as OptionData } from "#lib/types/gen/kdm-track-packs.js";
+  import packData from "../packs.json";
+
+  const settings = packData as TrackPacks;
   const game = getTracksGame();
   const preferences = getHuntPreferences();
   const id = $props.id();
@@ -20,25 +25,14 @@
   const draft = $derived(edit ?? game.config);
   const expanded = cards.filter((card) => card.pack === 2);
   const additional = cards.filter((card) => card.pack === 5);
-  const eligibleExpanded = $derived(expanded.filter((card) => included(card, { ...draft, pack2: true })).length);
-  const eligibleAdditional = $derived(additional.filter((card) => included(card, { ...draft, pack5: true })).length);
-  const packs = $derived([
-    { id: "pack1", label: "Pack 1: Hunter's Tales", help: "Evolving hunts using only core game content." },
-    {
-      id: "pack2",
-      label: "Pack 2: Expanded Horizons",
-      help: "Adds events from your selected expansions.",
-      value: `${eligibleExpanded}/${expanded.length} eligible`,
-    },
-    { id: "pack3", label: "Pack 3: Shifting Plains", help: "Vivid dreams, nightmares, and hidden doors." },
-    { id: "pack4", label: "Pack 4: Strange Lands", help: "Explore ruined settlements and hidden passages." },
-    {
-      id: "pack5",
-      label: "Pack 5: Additional Events",
-      help: "Vermin, hazards, and rare finds.",
-      value: `${eligibleAdditional}/${additional.length} eligible`,
-    },
-  ] as const);
+  const packs = $derived(
+    settings.packs.map(({ id, title, help }) => {
+      let value: string | undefined;
+      if (id === 2) value = eligibility(expanded, "pack2");
+      if (id === 5) value = eligibility(additional, "pack5");
+      return { id: `pack${id}` as const, label: `Pack ${id}: ${title}`, help, value };
+    }),
+  );
 
   type SelectionKey = "expansions" | "extras" | "promos";
   interface ContentOption {
@@ -55,23 +49,19 @@
       return [option, { id: "object-of-desire", label, key: "promos", card: byId.get("object-of-desire") }];
     }),
   );
-  const pillarOptions = pillars.flatMap<ContentOption>(({ id, label, promoId }) => {
-    const options: ContentOption[] = [];
-    if (id !== "percival") options.push({ id, label, key: "extras" });
-    if (promoId) options.push({ id: promoId, label, key: "promos", card: byId.get(promoId) });
-    return options;
-  });
-  const promoOptions: ContentOption[] = [
-    { id: "wall", label: "Before the Wall + Beyond the Wall", key: "extras", card: byId.get("burial-chamber-of-the-hero") },
-    { id: "doll", label: "Doll", key: "extras", card: byId.get("the-doll") },
-    { id: "zelda", label: "Early Survivor - Zelda", key: "extras", card: byId.get("golden-dagger") },
-    { id: "lunar-twilight-knight", label: "Lunar Twilight Knight", key: "extras", card: byId.get("exquisite-aroma") },
-    { id: "85A", label: "Devil Satan", key: "promos", card: byId.get("85A") },
-    { id: "78/beta", label: "Great Game Hunter - Bravado Beta", key: "promos", card: byId.get("78/beta") },
-    { id: "sword-in-the-stone", label: "White Speaker - Sword Hunter", key: "promos", card: byId.get("sword-in-the-stone") },
-    { id: "gregalope", label: "Gregalope Community Edition", key: "gregalopeCE", card: byId.get("38/ce") },
-  ];
-  const applied = $derived(requested === edit && Boolean(requested) && JSON.stringify(requested) === JSON.stringify(game.config));
+  function contentOption({ id, label, key, card }: OptionData): ContentOption {
+    const cardId = key === "promos" ? id : card;
+    return { id, label, key, card: cardId ? byId.get(cardId) : undefined };
+  }
+  const pillarOptions = settings.pillars.map(contentOption);
+  const promoOptions = settings.promos.map(contentOption);
+  const applied = $derived(requested !== undefined && requested === edit && sameConfig(requested, game.config));
+
+  function eligibility(packCards: Card[], pack: "pack2" | "pack5") {
+    const config = { ...draft, [pack]: true };
+    const eligible = packCards.filter((card) => included(card, config)).length;
+    return `${eligible}/${packCards.length} eligible`;
+  }
 
   function optionIds({ id, key, card }: ContentOption) {
     return key === "extras" ? (card?.requires ?? [id]) : [id];
@@ -135,7 +125,7 @@
   {#snippet eventPacks()}
     <fieldset disabled={!game.ready || game.busy}>
       {#each packs as pack (pack.id)}
-        <Field inline label={pack.label} id={`${id}-${pack.id}`} value={"value" in pack ? pack.value : undefined}>
+        <Field inline label={pack.label} id={`${id}-${pack.id}`} value={pack.value}>
           {#snippet help()}{pack.help}{/snippet}
           {#snippet children({ id, describedBy })}
             <KdCheckbox

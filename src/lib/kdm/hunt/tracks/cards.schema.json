@@ -28,10 +28,10 @@
           "minLength": 1
         },
         "track": {
-          "enum": ["path", "trail", "unknown"]
+          "$ref": "./decks.schema.json#/$defs/Track"
         },
         "pack": {
-          "enum": [0, 1, 2, 3, 4, 5]
+          "anyOf": [{ "const": 0 }, { "$ref": "./packs.schema.json#/$defs/PackId" }]
         },
         "expansion": {
           "type": "string"
@@ -45,6 +45,17 @@
         },
         "mandatory": { "type": "boolean", "description": "When an outcome is available, the card requires one." },
         "archive": { "type": "boolean" },
+        "record": {
+          "type": "object",
+          "properties": {
+            "label": { "type": "string", "minLength": 1 },
+            "text": { "type": "boolean" },
+            "replace": { "type": "boolean" },
+            "required": { "type": "boolean" }
+          },
+          "required": ["label"],
+          "additionalProperties": false
+        },
         "targets": {
           "type": "array",
           "items": {

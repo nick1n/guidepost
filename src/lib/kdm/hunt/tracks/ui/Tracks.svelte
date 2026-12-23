@@ -9,19 +9,16 @@
   import HuntSelection from "../../HuntSelection.svelte";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
   import { defaultSettlementName, type Track, type TracksGame } from "../game.svelte.ts";
-  import TrackDecks, { tracks } from "./TrackDecks.svelte";
+  import { decks } from "../cards.ts";
+  import { TrackControls } from "./controls.svelte.ts";
+  import TrackDecks from "./TrackDecks.svelte";
   import TrackReader from "./TrackReader.svelte";
 
-  let decks: TrackDecks;
-  let reader = $state<TrackReader>();
   let { game }: { game: TracksGame } = $props();
   const nameId = $props.id();
   const menu = getSiteMenu();
-  const selected = $derived(tracks.find((track) => track.id === game.selected));
-  const available = $derived(game.ready && !game.busy && !game.error);
-  let shuffleRequest = $state<Track>();
-  // Preserve pointer capture during a shuffle and keep controls steady behind dialogs.
-  const controlsAvailable = $derived(game.ready && (!game.busy || !!game.panel || !!shuffleRequest) && !game.error);
+  const controls = $derived(new TrackControls(game, menu));
+  const selected = $derived(game.selected);
   let editing = $state(false);
   let name = $state("");
   let nameTrigger = $state<HTMLButtonElement>();
@@ -40,7 +37,7 @@
   }
 
   function editName() {
-    if (!available) return;
+    if (!controls.available) return;
     name = game.name;
     editing = true;
   }
@@ -48,7 +45,7 @@
   async function closeName(save = false, restoreFocus = true) {
     if (!editing) return;
     editing = false;
-    if (save && available && name.trim() !== game.name) game.rename(name.trim());
+    if (save && controls.available && name.trim() !== game.name) game.rename(name.trim());
     if (restoreFocus) {
       await tick();
       nameTrigger?.focus();
@@ -137,48 +134,35 @@
   }
 
   function primaryAction() {
-    if (!available) return;
+    if (!controls.available) return;
     if (game.reference) game.returnToDeck();
     else if (game.pending) game.resolve();
     else if (selected) game.draw();
   }
 
   function swipeReader(direction: SwipeDirection) {
-    reader?.swipeReader(direction);
+    if (game.landing || controls.blocked()) return;
+    if (direction === "up") goHome();
+    else if (direction === "left" || direction === "right") controls.flip(direction);
   }
+
   function onkeydown(event: KeyboardEvent) {
     if (event.key === "Escape" && editing && !menu.open) {
       event.preventDefault();
       void closeName();
       return;
     }
-    if (
-      menu.open ||
-      game.panel ||
-      event.defaultPrevented ||
-      event.repeat ||
-      event.altKey ||
-      event.metaKey ||
-      event.isComposing ||
-      document.querySelector("dialog[open]") ||
-      (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))
-    )
-      return;
+    if (!controls.canUseShortcut(event)) return;
 
     if (event.ctrlKey) {
-      if (event.shiftKey || event.key.toLowerCase() !== "z" || !available || !game.canUndo) return;
+      if (event.shiftKey || event.key.toLowerCase() !== "z" || !controls.available || !game.canUndo) return;
       event.preventDefault();
       game.undo();
       return;
     }
 
-    if (/^[1-3]$/.test(event.key)) {
-      decks.pressKey(event);
-      return;
-    }
-
     if (event.key === "/" || event.key === "?") {
-      if (!available) return;
+      if (!controls.available) return;
       event.preventDefault();
       game.panel = event.key === "?" ? "Guide" : "Card index";
       return;
@@ -194,11 +178,11 @@
       case "arrowleft":
       case "arrowright":
         event.preventDefault();
-        reader?.flip();
+        controls.flip(event.key === "ArrowLeft" ? "left" : "right");
         break;
       case "d":
       case "r":
-        if (!available || game.reference || (!selected && !game.pending)) return;
+        if (!controls.available || game.reference || (!selected && !game.pending)) return;
         event.preventDefault();
         primaryAction();
         break;
@@ -209,7 +193,7 @@
 <svelte:window {onkeydown} />
 <main
   class={["tracks", game.landing && "landing"]}
-  data-track={selected?.id}
+  data-track={selected}
   {@attach swipe({ directions: ["left", "right", "up"], onSwipe: swipeReader })}
 >
   {#if game.landing}
@@ -237,7 +221,7 @@
             type="button"
             aria-label={`Edit settlement name, ${game.name}`}
             bind:this={nameTrigger}
-            aria-disabled={!controlsAvailable}
+            aria-disabled={!controls.enabled}
             onclick={editName}
           >
             {game.name}
@@ -247,11 +231,11 @@
       {/if}
     </header>
   {/if}
-  <TrackDecks bind:this={decks} {game} {available} {controlsAvailable} bind:shuffleRequest onselect={selectTrack} {restoreSelection} />
+  <TrackDecks {controls} onselect={selectTrack} {restoreSelection} />
   {#if !game.landing}
     <h1 class="visually-hidden">Tracks of Death</h1>
     <div class="reader" in:openReader out:closeReader>
-      <TrackReader bind:this={reader} {game} {selected} {available} {controlsAvailable} {goHome} />
+      <TrackReader {controls} />
     </div>
   {/if}
 
@@ -272,8 +256,8 @@
         aria-label="Card index"
         title="Card index (/)"
         aria-keyshortcuts="/"
-        disabled={!controlsAvailable}
-        onclick={() => available && (game.panel = "Card index")}
+        disabled={!controls.enabled}
+        onclick={() => controls.available && (game.panel = "Card index")}
       >
         <span class="control-icon i-material-symbols:search" aria-hidden="true"></span>
       </HuntSelection>
@@ -283,25 +267,25 @@
       </Button>
     {:else}
       <HuntSelection
-        aria-label={selected ? `Select deck, ${selected.name}, ${game.counts[selected.id]} remaining` : "Select deck"}
+        aria-label={selected ? `Select deck, ${decks[selected].name}, ${game.counts[selected]} remaining` : "Select deck"}
         title="Select deck (Up/Down arrows)"
-        label={selected?.name ?? "Tracks of Death"}
+        label={selected ? decks[selected].name : "Tracks of Death"}
         action="Select deck"
         onclick={goHome}
         disabled={!game.ready || (game.busy && !game.panel)}
       >
         <span class="deck-icon"><KdIcon i="deck-lantern" /></span>
         {#if selected}
-          <span class="stock" aria-hidden="true"><b class="count">{game.counts[selected.id]}</b>left</span>
+          <span class="stock" aria-hidden="true"><b class="count">{game.counts[selected]}</b>left</span>
         {/if}
       </HuntSelection>
       <Button
         class="primary-action"
         data-tracks-primary
-        {@attach focusReader(available)}
+        {@attach focusReader(controls.available)}
         aria-keyshortcuts={game.reference ? undefined : "D R"}
-        aria-label={!game.pending && !game.reference && selected ? `Draw from ${selected.name}` : undefined}
-        disabled={!controlsAvailable || (!selected && !game.reference && !game.pending)}
+        aria-label={!game.pending && !game.reference && selected ? `Draw from ${decks[selected].name}` : undefined}
+        disabled={!controls.enabled || (!selected && !game.reference && !game.pending)}
         onclick={primaryAction}
       >
         {#if game.reference}
@@ -322,8 +306,8 @@
           aria-label="Undo"
           title="Undo (Ctrl+Z)"
           aria-keyshortcuts="Control+Z"
-          disabled={!controlsAvailable || !game.canUndo}
-          onclick={() => available && game.undo()}
+          disabled={!controls.enabled || !game.canUndo}
+          onclick={() => controls.available && game.undo()}
         >
           <span class="menu-icon control-icon i-material-symbols:undo" aria-hidden="true"></span>
         </button>

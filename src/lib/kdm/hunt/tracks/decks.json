@@ -1,0 +1,23 @@
+{
+  "$schema": "./decks.schema.json",
+  "decks": {
+    "path": {
+      "name": "The Beaten Path",
+      "art": "kdm/img/deck-path.png",
+      "icon": "lantern",
+      "description": "Familiar ground. Strangers in the lantern light."
+    },
+    "trail": {
+      "name": "The Monster's Trail",
+      "art": "kdm/img/deck-trail.png",
+      "icon": "swords",
+      "description": "Follow the quarry. Risk an ambush."
+    },
+    "unknown": {
+      "name": "The Unknown Way",
+      "art": "kdm/img/deck-unknown.png",
+      "icon": "eye",
+      "description": "Rare treasures await those who survive."
+    }
+  }
+}

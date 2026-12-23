@@ -1,5 +1,8 @@
 /* Generated from src/lib/kdm/hunt/tracks/cards.schema.json. Do not edit. Run pnpm generate:types to regenerate. */
 
+export type Track = "path" | "trail" | "unknown";
+export type PackId = 1 | 2 | 3 | 4 | 5;
+
 export interface TrackCards {
   $schema?: string;
   cards: Card[];
@@ -7,8 +10,8 @@ export interface TrackCards {
 export interface Card {
   id: string;
   title: string;
-  track?: "path" | "trail" | "unknown";
-  pack: 0 | 1 | 2 | 3 | 4 | 5;
+  track?: Track;
+  pack: 0 | PackId;
   expansion?: string;
   role?: "secret" | "consequence" | "promo";
   /**
@@ -20,6 +23,12 @@ export interface Card {
    */
   mandatory?: boolean;
   archive?: boolean;
+  record?: {
+    label: string;
+    text?: boolean;
+    replace?: boolean;
+    required?: boolean;
+  };
   targets?: string[];
   additions?: string[];
   followUps?: string[];

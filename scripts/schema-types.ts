@@ -1,17 +1,9 @@
 import { errorMessage } from "#lib/helpers.ts";
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
-import {
-  catalogPath,
-  gameplaySchemaPath,
-  generateCoreEditions,
-  generateTypes,
-  schemaPath,
-  trackCardsPath,
-  trackCardsSchemaPath,
-} from "./generate-types.mts";
+import { catalogPath, gameplaySchemaPath, generateCoreEditions, generateTypes, schemaPath, trackSources } from "./generate-types.mts";
 
-const watchedPaths = new Set([schemaPath, gameplaySchemaPath, trackCardsSchemaPath, trackCardsPath, catalogPath]);
+const watchedPaths = new Set([schemaPath, gameplaySchemaPath, ...trackSources.flatMap(({ schema, data }) => [schema, data]), catalogPath]);
 
 export function schemaTypes(): Plugin {
   let cleanup = () => {};

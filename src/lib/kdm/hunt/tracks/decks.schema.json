@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TrackDecks",
+  "type": "object",
+  "properties": {
+    "decks": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/Track" },
+      "minProperties": 3,
+      "additionalProperties": { "$ref": "#/$defs/Deck" }
+    },
+    "$schema": {
+      "type": "string"
+    }
+  },
+  "required": ["decks"],
+  "additionalProperties": false,
+  "$defs": {
+    "Track": {
+      "title": "Track",
+      "type": "string",
+      "enum": ["path", "trail", "unknown"]
+    },
+    "Deck": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "art": {
+          "type": "string",
+          "pattern": "^kdm/img/[a-z0-9-]+\\.png$"
+        },
+        "icon": {
+          "enum": ["lantern", "swords", "eye"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["name", "art", "icon", "description"],
+      "additionalProperties": false
+    }
+  }
+}

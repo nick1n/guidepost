@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { byId, cards, included, tracks, type Card, type Track } from "./cards.ts";
+import { byId, cards, included, isSecret, tracks, type Card, type Track } from "./cards.ts";
 export function cardStatus(s: Decks | undefined, id: string) {
   if (!s || s.archived.includes(id)) return "Archived";
   if (s.used.includes(id)) return "Discarded";
@@ -20,6 +20,7 @@ const config = Schema.Struct({
   extras: ids,
   promos: ids,
 });
+export const sameConfig = Schema.toEquivalence(config);
 const frame = Schema.Struct({
   id: Schema.String,
   source: track,
@@ -180,8 +181,7 @@ export function drawCard(s: Decks) {
   const pile = s.piles[s.selected];
   const previous = s.staged?.[s.selected];
   if (previous && pile.length === 1) return false;
-  const index = previous ? pile.indexOf(previous) : -1;
-  if (index >= 0) pile.push(...pile.splice(index, 1));
+  if (previous) discardCard(s, previous);
   const id = pile[0];
   if (!id) return false;
   (s.staged ??= {})[s.selected] = id;
@@ -226,7 +226,7 @@ export function restoreArchived(s: Decks, id: string, target: Track) {
   const card = byId.get(id);
   if (!card || !canRestore(s, card)) return false;
   s.archived.splice(s.archived.indexOf(id), 1);
-  if (card?.role === "secret" || card?.role === "consequence") s.discoveries[id] = target;
+  if (isSecret(card)) s.discoveries[id] = target;
   insert(s.piles[target], id);
   return true;
 }

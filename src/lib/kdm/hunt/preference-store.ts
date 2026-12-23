@@ -1,10 +1,8 @@
 import { Schema } from "effect";
 import { definePreferenceRecord, type PreferenceStore } from "#lib/app/preferences/record.ts";
+import { defaultHuntArtwork, HuntOptionSchema } from "./artwork.ts";
 import { mapHuntExpansions } from "./expansions.ts";
 
-const HuntOptionSchema = Schema.Literals(["fen", "kekasi", "ccg"]);
-export type HuntOption = typeof HuntOptionSchema.Type;
-export const isHuntOption = Schema.is(HuntOptionSchema);
 const expansionPreference = Schema.NullOr(Schema.Boolean);
 
 export class HuntStorageError extends Schema.TaggedError<HuntStorageError>()("HuntStorageError", {
@@ -26,7 +24,7 @@ export const huntPreferenceRecord = definePreferenceRecord({
     ...mapHuntExpansions(() => expansionPreference),
   }),
   // Null follows the collection. Both booleans are saved overrides.
-  defaults: { option: "ccg", ...mapHuntExpansions(() => null) },
+  defaults: { option: defaultHuntArtwork, ...mapHuntExpansions(() => null) },
   error: (operation, cause) => new HuntStorageError({ operation, cause }),
 });
 

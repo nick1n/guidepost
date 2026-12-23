@@ -1,4 +1,4 @@
-import { isHuntOption, type HuntOption } from "./preference-store.ts";
+import { defaultHuntArtwork, isHuntOption, type HuntOption } from "./artwork.ts";
 import { formatHash, readHash } from "#lib/app/navigation/hash.ts";
 
 export type HuntFace = "front" | "back" | "reverse";
@@ -10,15 +10,15 @@ export function readHuntHash(hash: string): HuntView {
   const [event = "", art, show] = segments;
   return {
     event: /^\d{1,2}$/.test(event) ? Number(event) : 1,
-    art: isHuntOption(art) ? art : "ccg",
+    art: isHuntOption(art) ? art : defaultHuntArtwork,
     show: show === "front" || show === "reverse" ? show : "back",
   };
 }
 
 export function formatHuntHash(state: HuntView) {
-  const art = state.art ?? "ccg";
+  const art = state.art ?? defaultHuntArtwork;
   const segments = [String(state.event)];
-  if (art !== "ccg" || state.show !== "back") segments.push(art);
+  if (art !== defaultHuntArtwork || state.show !== "back") segments.push(art);
   if (state.show !== "back") segments.push(state.show);
   return formatHash(segments);
 }

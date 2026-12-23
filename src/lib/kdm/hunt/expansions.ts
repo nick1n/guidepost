@@ -1,5 +1,5 @@
 import { collectionKey } from "#lib/types/collection.ts";
-import type { HuntOption } from "./preference-store.ts";
+import type { HuntOption } from "./artwork.ts";
 
 type HuntExpansion = {
   checkboxId: string;

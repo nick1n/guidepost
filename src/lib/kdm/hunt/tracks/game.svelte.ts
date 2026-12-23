@@ -17,12 +17,13 @@ import {
   emptyConfig,
   fresh,
   restoreArchived,
+  sameConfig,
   shuffleDiscardedCard,
   type Config,
   type Decks,
   type Save,
 } from "./decks.ts";
-import { byId, cards, included, names, type Track } from "./cards.ts";
+import { byId, cards, included, decks, type Track } from "./cards.ts";
 import {
   draw,
   reveal,
@@ -46,7 +47,6 @@ const expansions = [
     ]),
   ),
 ].sort();
-const labels: Record<string, string> = { "expansion-dung-beetle-knight": "Dung Beetle Knight", "expansion-lonely-tree": "Lonely Tree" };
 export class TracksGame {
   private navigation = getHashNavigation();
   private collection = getCollection();
@@ -88,13 +88,11 @@ export class TracksGame {
   readonly parts = $derived(readHash(this.navigation.hash ?? "") ?? []);
   readonly tracks = $derived(this.parts[0] === "tracks");
   readonly code = $derived(this.tracks ? this.parts.slice(1).join("/") : "");
-  private readonly drawView = $derived(this.code === "draw");
   readonly landing = $derived(!this.code && !this.blank);
   readonly frame = $derived(this.state && current(this.state));
   readonly staged = $derived(this.selected ? this.state?.staged?.[this.selected] : undefined);
-  readonly faceDown = $derived(this.drawView && !!this.staged);
 
-  readonly live = $derived(this.frame?.id);
+  readonly live = $derived(this.staged ?? this.frame?.id);
   readonly matches = $derived.by(() => {
     const code = this.code.toLowerCase();
     if (!code) return [];
@@ -105,10 +103,10 @@ export class TracksGame {
   });
   readonly reference = $derived(
     !!this.code &&
-      !this.drawView &&
       (this.fromIndex || this.code.toLowerCase() === "38/base" || this.matches.length !== 1 || this.matches[0]?.id !== this.live),
   );
-  readonly card = $derived(this.reference ? this.matches[0] : byId.get((this.drawView ? this.staged : this.live) ?? ""));
+  readonly faceDown = $derived(!!this.code && !this.reference && !!this.staged);
+  readonly card = $derived(this.reference ? this.matches[0] : byId.get(this.live ?? ""));
   readonly face = $derived(this.reference ? this.previewFace : (this.frame?.face ?? "back"));
   readonly prompt = $derived(this.state ? pendingEvent(this.state) : "");
   readonly pending = $derived(!!this.prompt || !!(this.state && needsOutcome(this.state)));
@@ -119,13 +117,11 @@ export class TracksGame {
   readonly expansions = $derived(
     expansions.map((id) => ({
       id,
-      label:
-        labels[id] ??
-        id
-          .replace(/^expansion-/, "")
-          .split("-")
-          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-          .join(" "),
+      label: id
+        .replace(/^expansion-/, "")
+        .split("-")
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(" "),
       owned: this.owns(id),
     })),
   );
@@ -211,10 +207,7 @@ export class TracksGame {
       this.panel = "Card index";
       return;
     }
-    if (this.staged) {
-      this.blank = false;
-      this.navigation.replace("#/tracks/draw");
-    } else if (this.frame) this.view(this.frame.id === "38/ce" ? "38" : this.frame.id);
+    if (this.live) this.view(this.live === "38/ce" ? "38" : this.live);
     else if (this.selected) {
       this.blank = true;
       this.navigation.replace("#/tracks");
@@ -314,7 +307,7 @@ export class TracksGame {
       this.resolve();
       return;
     }
-    if (JSON.stringify(config) === JSON.stringify(this.config)) return;
+    if (sameConfig(config, this.config)) return;
     this.commit((s) => {
       const next = structuredClone($state.snapshot(config));
       if (this.preferences.expansions.gregalopeCE) next.promos.push("38/ce");
@@ -403,11 +396,11 @@ export class TracksGame {
     const s = this.state;
     if (!s) return;
     const data = {
-      name: this.name,
+      name: this.name === defaultSettlementName ? "" : this.name,
       notes: s.notes,
       active: active(s),
       included: cards.filter((c) => included(c, s.config)).map((c) => c.id),
-      discovered: Object.fromEntries(Object.entries(s.discoveries).map(([id, t]) => [id, names[t as Track] ?? ""])),
+      discovered: Object.fromEntries(Object.entries(s.discoveries).map(([id, t]) => [id, decks[t as Track]?.name ?? ""])),
       pickaxe: s.pickaxe,
       survivor: s.survivor,
       resources: s.resources,

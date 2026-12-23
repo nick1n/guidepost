@@ -1,12 +1,11 @@
 <script module lang="ts">
   import { asset } from "$app/paths";
   import type { AssetPath } from "$app/types";
-  import { backOut, cubicOut } from "svelte/easing";
+  import { deal, discard } from "../card-slide.ts";
   import { prefersReducedMotion } from "svelte/motion";
   import { huntDefaults } from "#lib/kdm/hunt/preference-store.ts";
   import { huntImages } from "../images.ts";
 
-  const duration = 500;
   const selectionDelay = 250;
   const defaultImages = huntImages(1, huntDefaults);
 
@@ -14,18 +13,11 @@
   function cardAsset(path: string) {
     return asset(path as AssetPath);
   }
-
-  function slide(_node: Element, { dir }: { dir: 1 | -1 }) {
-    return {
-      duration: prefersReducedMotion.current ? 0 : duration,
-      easing: dir === -1 ? backOut : cubicOut,
-      css: (t: number, u: number) => `translate: ${dir * u * 150}%; rotate: ${dir * u * 15}deg; opacity: ${t}`,
-    };
-  }
 </script>
 
 <script lang="ts">
   import HuntSelection from "../HuntSelection.svelte";
+  import "../card-flip.css";
   import Button from "#lib/components/ui/Button.svelte";
   import { onDestroy, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
@@ -36,6 +28,7 @@
   import MenuButton from "#lib/app/menu/MenuButton.svelte";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
   import { huntHash, type HuntFace } from "#lib/kdm/hunt/url.ts";
+  import { getDigit } from "./picker.ts";
 
   const preferences = getHuntPreferences();
   const route = createHashRoute(huntHash);
@@ -83,8 +76,8 @@
   const loading = $derived(!canLoad || sources.some((src) => imageStatus.get(src) !== "loaded"));
   const loadError = $derived(sources.some((src) => imageStatus.get(src) === "failed"));
   const busy = $derived(drawing || loading || selecting || !!exitingElement || images.front !== requestedImages.front);
-  const first = $derived(drawing ? firstRand : Math.floor(card / 10));
-  const second = $derived(drawing ? secondRand : card % 10);
+  const first = $derived(drawing ? firstRand : getDigit(card, 10));
+  const second = $derived(drawing ? secondRand : getDigit(card, 1));
   const face = $derived.by(() => {
     if (showCard) return "front";
     if (concealedFace === "reverse" && images.reverse) return "reverse";
@@ -312,7 +305,7 @@
   <meta name="description" content="Draw and select all 100 Kingdom Death: Monster hunt events with card images by Fen, Kekasi, and CCG." />
 </svelte:head>
 
-<main style:--duration-flip={`${duration}ms`} {@attach swipe({ directions: ["left", "right", "up"], onSwipe: swipeHunt })}>
+<main {@attach swipe({ directions: ["left", "right", "up"], onSwipe: swipeHunt })}>
   <h1 class="visually-hidden">Hunt events</h1>
   <div hidden>
     {#each sources as src (src)}
@@ -323,9 +316,9 @@
   </div>
   <div class="stage" style:--aspect={images.aspectRatio}>
     {#if !busy && !loadError}
-      <div class="slide" bind:this={slideElement} {onoutrostart} {onoutroend} in:slide={{ dir: -1 }} out:slide={{ dir: 1 }}>
+      <div class="slide" bind:this={slideElement} {onoutrostart} {onoutroend} in:deal out:discard>
         <button
-          class="card"
+          class="card hunt-card"
           type="button"
           aria-label={`Flip hunt event ${presented.event}, showing ${face}`}
           aria-keyshortcuts="ArrowLeft ArrowRight"
@@ -423,11 +416,8 @@
     position: relative;
     aspect-ratio: var(--aspect);
     inline-size: min(100cqw, calc(100cqh * var(--aspect)));
-    transform: perspective(1000px) rotateY(var(--rotation));
-    transform-style: preserve-3d;
     border-radius: var(--radius-card);
     box-shadow: 0 0.75rem 3rem #00000080;
-    transition: transform var(--duration-flip) cubic-bezier(0.3, 1.4, 0.6, 1);
   }
   img {
     position: absolute;
@@ -581,7 +571,6 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .card,
     .die {
       transition: none;
     }

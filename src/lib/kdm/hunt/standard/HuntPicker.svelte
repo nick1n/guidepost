@@ -6,7 +6,7 @@
   import Button from "#lib/components/ui/Button.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
-  import { selectDigit } from "./picker.ts";
+  import { getDigit, selectDigit } from "./picker.ts";
 
   let { card, onselect }: { card: number; onselect: (card: number) => void } = $props();
   const id = $props.id();
@@ -32,10 +32,6 @@
     numberPlace = column ? activePlace : 10;
   }
 
-  function selectedDigit(place: number) {
-    return place === 10 ? Math.floor(card / 10) : card % 10;
-  }
-
   function focusDigit(place: number, digit: number) {
     dialog?.querySelector<HTMLButtonElement>(`[data-place="${place}"] [data-digit="${digit}"]`)?.focus();
   }
@@ -57,12 +53,12 @@
       if (event.repeat) return;
       chooseDigit(numberPlace, Number(event.key));
       numberPlace = numberPlace === 10 ? 1 : 10;
-      focusDigit(numberPlace, selectedDigit(numberPlace));
+      focusDigit(numberPlace, getDigit(card, numberPlace));
       return;
     }
     const button = (event.target as Element).closest<HTMLButtonElement>("button[data-digit]");
     const place = button ? Number(button.closest<HTMLElement>("[data-place]")?.dataset.place) : activePlace;
-    const index = digits.indexOf(selectedDigit(place));
+    const index = digits.indexOf(getDigit(card, place));
     let digit: number;
     switch (event.key) {
       case "ArrowUp":
@@ -81,7 +77,7 @@
       case "ArrowRight": {
         event.preventDefault();
         const next = event.key === "ArrowLeft" ? 10 : 1;
-        focusDigit(next, selectedDigit(next));
+        focusDigit(next, getDigit(card, next));
         return;
       }
       default:
@@ -99,7 +95,7 @@
   </p>
   <div class="dice">
     {#each [10, 1] as place (place)}
-      {@const selected = selectedDigit(place)}
+      {@const selected = getDigit(card, place)}
       <fieldset class={place === 1 ? "ones" : undefined} data-place={place}>
         <legend>{place === 10 ? "tens" : "ones"}</legend>
         <div class="stack">

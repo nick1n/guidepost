@@ -1,8 +1,10 @@
 import type { Config } from "./decks.ts";
-import type { Card as CardData, TrackCards } from "#lib/types/gen/kdm-track-cards.js";
+import type { Card as CardData, Track, TrackCards } from "#lib/types/gen/kdm-track-cards.js";
 import { huntImages } from "../images.ts";
 import { huntDefaults } from "../preference-store.ts";
 import data from "./cards.json";
+import type { Deck } from "#lib/types/gen/kdm-track-decks.js";
+import deckData from "./decks.json";
 
 export const tracksBack = huntImages(0, huntDefaults).back;
 
@@ -22,19 +24,15 @@ function prepareCard(card: CardData) {
 export const cards = (data as TrackCards).cards.map(prepareCard);
 export type Card = (typeof cards)[number];
 
-export const tracks = ["path", "trail", "unknown"] as const;
-export type Track = (typeof tracks)[number];
-export const names = { path: "The Beaten Path", trail: "The Monster's Trail", unknown: "The Unknown Way" };
-export const packLabels = ["Base", "Pack 1", "Pack 2", "Pack 3", "Pack 4", "Pack 5"] as const;
-export const cardPackLabel = (card: Card) => (card.role === "promo" ? "Promo event" : packLabels[card.pack]);
+export type { Track };
+export const decks: Record<Track, Deck> = deckData.decks as Record<keyof typeof deckData.decks, Deck>;
+export const tracks = Object.keys(decks) as Track[];
+export function cardPackLabel(card: Card) {
+  if (card.role === "promo") return "Promo event";
+  return card.pack ? `Pack ${card.pack}` : "Base";
+}
 export const isSecret = (card: Card) => card.role === "secret" || card.role === "consequence";
 
-export const pillars = [
-  { id: "arc", label: "Arc Survivors" },
-  { id: "scout", label: "Scout" },
-  { id: "fade", label: "Pillar - Fade", promoId: "baby-and-the-sword" },
-  { id: "percival", label: "Pillar - Percival", promoId: "dead-warrior" },
-];
 export const byId = new Map<string, Card>(cards.map((c) => [c.id, c]));
 export function included(c: Card, options: Config) {
   if (!enabled(c, options)) return false;

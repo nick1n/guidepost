@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cardPackLabel, isSecret, names, type Card, type Track } from "../cards.ts";
+  import { cardPackLabel, isSecret, decks, type Card, type Track } from "../cards.ts";
 
   interface Props {
     card: Card;
@@ -18,7 +18,7 @@
       <span>{card.title}</span>
     </svelte:element>
     <span class="subtitle">
-      {#if track}<span data-track={track}>{names[track]}</span>{/if}
+      {#if track}<span data-track={track}>{decks[track].name}</span>{/if}
       {#if isSecret(card)}<span>Secret Hunt Event</span>{/if}
       <span>{cardPackLabel(card)}</span>
     </span>

@@ -12,11 +12,10 @@ Extend the [Hunt hash parser](../src/lib/kdm/hunt/url.ts) on the existing route.
 | --------------------------------- | --------------------------------------------------------------------------------- |
 | `/kdm/hunt/` and `/kdm/hunt/#/99` | Standard Hunt. Preserve existing dice, Random, artwork and face links.            |
 | `/kdm/hunt/#/tracks`              | Settlement and deck selection.                                                    |
-| `/kdm/hunt/#/tracks/draw`         | Face-down draw from the saved selected deck.                                      |
 | `/kdm/hunt/#/tracks/02A`          | Tracks card. Preserve leading zeros and accept lowercase letters.                 |
 | `/kdm/hunt/#/tracks/37/path`      | Disambiguate the three Lost cards. Use the same approach for the three 101 doors. |
 
-Accept 000, 100 and stable slugs for named cards. Prompt for ambiguous codes and offer a return to Tracks for unknown ones. Restore a matching live draw, otherwise open a read-only reference. Switching modes preserves both views. Replace the hash on draw and undo. Opening a link or using browser Back never changes a deck.
+Accept 000, 100 and stable slugs for named cards. Prompt for ambiguous codes and offer a return to Tracks for unknown ones. Restore a matching live draw with its saved face, otherwise open a read-only reference. Switching modes preserves both views. Replace the hash with the card URL on draw and undo. Opening a link or using browser Back never changes a deck.
 
 ## Settlement screen
 
@@ -37,7 +36,7 @@ Show a discard count only when the deck has cards to shuffle back in. Place it a
 Keep Hunt's centered card, glow, flip and slide animations, pinch zoom, loading and retry behavior. Use one footer row for deck selection, Draw, Undo and Menu.
 
 - **Deck selector** shows the KD lantern deck icon in the selected track color and the remaining count. Tap, swipe up, press slash or use up/down arrows to return directly to the settlement screen. Reopening a deck restores its face-down draw or last revealed event and saved face. Before the first draw, show the deck name and remaining count. Keep Draw in the footer.
-- **Draw** deals one card face down. Drawing again puts the unseen card at the bottom and deals the next card. R does the same when enabled. Tap, swipe horizontally or use left/right arrows to flip. The first flip activates the event and moves the card to the discard pile. Ignore repeated keys and suppress shortcuts in dialogs.
+- **Draw** deals one card face down. Drawing again discards the unseen card and deals the next card. R does the same when enabled. Tap, swipe horizontally or use left/right arrows to flip. The first flip activates the event and moves the card to the discard pile. Ignore repeated keys and suppress shortcuts in dialogs.
 - **Resolve** replaces Draw when a revealed event can change the decks or needs a record. Choose the applicable outcome, or select No change for a conditional result that did not occur. Closing the modal leaves the decision open. Resolve the event before switching decks or drawing again.
 - **Undo** reverses the last committed gameplay action, including its pile order, records and displayed card. Undoing a required record restores Resolve. Disable while saving or when history is empty.
 - **Card index** opens from the bottom-left corner of deck selection. Search by number or title, review recorded outcomes, edit eligible recent draws, or read the guide. Previewing a card does not draw it or record an outcome.
@@ -68,7 +67,7 @@ Give each card a stable identity separate from its printed code and artwork. Tra
 
 1. **Build and update.** Replace an enabled family's original with A. Reserve later letters, secrets and consequences. When adding a pack mid-game, shuffle newly eligible draws into the remaining cards of their tracks. Preserve unrelated order. A replacement for a used card stays used until reshuffle. Pack 2's 18B/C/E depend on the family with 18A/D in Pack 3.
 2. **Disable and re-enable.** Restore displaced originals in the appropriate piles. Retain evolution, archives, discoveries and records for later reactivation. Defer conflicting changes until a pending record is saved. Applying unchanged settings does nothing. Undo restores settings and affected decks together.
-3. **Draw and reshuffle.** Shuffle at setup, keep face-down draws in the deck, and move revealed cards to the used pile. Preserve the staged card and pile order across visits. Offer to shuffle eligible used cards when empty. Save before animating. Retrying an image reuses the same draw.
+3. **Draw and reshuffle.** Shuffle at setup. Keep the staged card in the deck until it is revealed or another card is drawn, then move it to the used pile. Preserve the staged card and pile order across visits. Offer to shuffle eligible used cards when empty. Save before animating. Retrying an image reuses the same draw.
 4. **Evolve.** Follow the card's actual targets. 02A can skip to C, 50B returns to A and 18 chooses a random variation. Set replaced variants aside for possible returns. Keep permanent archives separate. Apply all three Labyrinth insertions from 70A in one undoable action.
 5. **Follow up.** Show 73 part two as another face. For an instructed event, preserve the parent and source position. Return to the parent afterward unless the card directs a change. Track discovery separately from placement and prevent duplicate copies.
 

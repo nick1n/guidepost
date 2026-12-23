@@ -66,6 +66,12 @@ await runBrowser(
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...dragged, button: "left", clickCount: 1 });
     await waitFor(`!${moving}`);
     assert(await evaluate(`!!${path}`), "Shaking leaves the deck closed on release");
+    const digit = { key: "1", code: "Digit1", windowsVirtualKeyCode: 49 };
+    await send("Input.dispatchKeyEvent", { type: "keyDown", ...digit });
+    await waitFor(moving);
+    await send("Input.dispatchKeyEvent", { type: "keyUp", ...digit });
+    await waitFor(`!${moving}`);
+    assert(await evaluate(`!!${path}`), "Holding a number shuffles without selecting the deck");
     const point = (await evaluate(
       "(() => { const {x,y,width,height} = document.querySelector('button.settings').getBoundingClientRect(); return {x:x+width/2,y:y+height/2}; })()",
     )) as { x: number; y: number };
@@ -90,7 +96,7 @@ await runBrowser(
     await send("Input.insertText", { text: "Ashfall" });
     await evaluate("document.querySelector('.settlement-form').requestSubmit()");
     await waitFor("document.querySelector('h1')?.textContent.includes('Ashfall') && !document.querySelector('button.deck').disabled");
-    await evaluate(`${path}.click()`);
+    await key("1", "Digit1", 49);
     await waitFor(`${draw} && !${draw}.disabled && document.activeElement === ${draw}`);
     const before = Number(await evaluate(count));
     const summary = "document.querySelector('.deck-summary')";
@@ -116,13 +122,14 @@ await runBrowser(
     }); ${draw}.click()`);
     const faceDown = ".stage button[aria-label='Face-down card. Flip card']";
     const hiddenCard = `document.querySelector(${JSON.stringify(faceDown + ":enabled")})`;
-    await waitFor(`location.hash === '#/tracks/draw' && ${hiddenCard} && Number(${count}) === ${before}`);
+    await waitFor(`location.hash.startsWith('#/tracks/') && ${hiddenCard} && Number(${count}) === ${before}`);
+    const hash = await evaluate("location.hash");
     await settle(".stage");
     assert(await evaluate("window.dealtBack || matchMedia('(prefers-reduced-motion: reduce)').matches"), "The card slides in face down");
     assert(await evaluate("!window.firstReveal"), "Drawing leaves the card face down");
     await evaluate(`${hiddenCard}.click()`);
-    await waitFor(`location.hash !== '#/tracks/draw' && ${card} && Number(${count}) === ${before - 1}`);
-    const hash = await evaluate("location.hash");
+    await waitFor(`${card} && Number(${count}) === ${before - 1}`);
+    assert((await evaluate("location.hash")) === hash, "Flipping preserves the card URL");
     await settle(".stage");
     assert(await evaluate("window.firstReveal || matchMedia('(prefers-reduced-motion: reduce)').matches"), "The flip reveals the front");
     assert(
@@ -134,6 +141,8 @@ await runBrowser(
     await waitFor("document.querySelector('dialog[open]')?.innerText.includes('Tracks of Death')");
     await settle("dialog[open]");
     await saveScreenshot("drawer.png");
+    await key("2", "Digit2", 50);
+    assert(await evaluate(`!!${card} && !!document.querySelector('dialog[open]')`), "The menu blocks deck shortcuts");
     await key("Escape", "Escape", 27);
     await waitFor("!document.querySelector('dialog[open]')");
 
@@ -181,11 +190,11 @@ await runBrowser(
     await waitFor(`Number(${count}) === ${before - 1} && !${draw}.disabled`);
     assert((await evaluate("location.hash")) === hash, "Undoing the shuffle restores the discard and keeps the drawn event");
     await activate("Undo");
-    await waitFor(`location.hash === '#/tracks/draw' && ${hiddenCard}`);
+    await waitFor(`location.hash === ${JSON.stringify(hash)} && ${hiddenCard}`);
     await waitFor(`${trigger} && ${trigger}.getAttribute('aria-label').includes('Beaten') && Number(${count}) === ${before}`);
     await evaluate("window.beforeReload = true");
     await send("Page.reload");
-    await waitFor(`!window.beforeReload && location.hash === '#/tracks/draw' && ${hiddenCard} && !${trigger}.disabled`);
+    await waitFor(`!window.beforeReload && location.hash === ${JSON.stringify(hash)} && ${hiddenCard} && !${trigger}.disabled`);
     await evaluate(`${trigger}.click()`);
     await waitFor(`${path} && !${path}.disabled`);
     assert(

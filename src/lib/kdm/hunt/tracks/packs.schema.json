@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TrackPacks",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "minLength": 1
+    },
+    "packs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Pack"
+      },
+      "uniqueItems": true,
+      "minItems": 5,
+      "maxItems": 5
+    },
+    "pillars": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ContentOption"
+      },
+      "uniqueItems": true
+    },
+    "promos": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ContentOption"
+      },
+      "uniqueItems": true
+    }
+  },
+  "required": ["packs", "pillars", "promos"],
+  "additionalProperties": false,
+  "$defs": {
+    "PackId": {
+      "title": "PackId",
+      "enum": [1, 2, 3, 4, 5]
+    },
+    "Pack": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/PackId"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "help": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["id", "title", "help"],
+      "additionalProperties": false
+    },
+    "ContentOption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key": {
+          "enum": ["extras", "promos", "gregalopeCE"]
+        },
+        "card": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["id", "label", "key"],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,20 +1,12 @@
-import { byId, included, isSecret, names, tracks, type Card, type Track } from "./cards.ts";
+import { byId, included, isSecret, decks, tracks, type Card, type Track } from "./cards.ts";
 import { active, archive, current, discover, drawCard, evolve, remove, reshufflePile, revealCard, type Decks } from "./decks.ts";
 export function pendingEvent(s: Decks) {
   if (s.pending) return s.pending;
   const event = current(s);
   return event?.id === "69A" && event.hoursRing === undefined ? event.id : "";
 }
-export const records: Record<string, { label: string; text?: boolean; replace?: boolean; required?: boolean }> = {
-  "20A": { label: "Record archived pickaxe" },
-  "50B": { label: "Record lost survivor", text: true, replace: true },
-  "86A": { label: "Record archived resources", replace: true },
-  "86B": { label: "Return archived resources", replace: true, required: true },
-  "06A": { label: "Record disorder", text: true },
-  "19A": { label: "Record hanging gear", text: true, replace: true },
-};
 function recordTarget(card: Card) {
-  return records[card.id]?.replace ? card.targets?.[0] : undefined;
+  return card.record?.replace ? card.targets?.[0] : undefined;
 }
 export const destiny = byId.get(byId.get("69A")!.additions![0])!;
 export function draw(s: Decks) {
@@ -24,7 +16,7 @@ export function draw(s: Decks) {
 export function reveal(s: Decks) {
   if (pendingEvent(s) || needsOutcome(s) || !revealCard(s)) return false;
   const id = s.recent[0].id;
-  if (records[id]?.required) s.pending = id;
+  if (byId.get(id)?.record?.required) s.pending = id;
   return true;
 }
 export function reshuffle(s: Decks, track: Track) {
@@ -50,13 +42,13 @@ export function outcomes(s: Decks, card: Card) {
   const [target] = targets;
   const replacement = recordTarget(card);
   const canRecord = live.includes(id) && (id !== "20A" || !s.pickaxe) && (!replacement || available(replacement));
-  const record = canRecord ? records[id]?.label : undefined;
+  const record = canRecord ? card.record?.label : undefined;
 
   if (id === "000") {
     const rolls = { path: "1-4", trail: "5-8", unknown: "9+" };
     for (const track of tracks)
       choices.push({
-        label: rolls[track] + " Place in " + names[track],
+        label: rolls[track] + " Place in " + decks[track].name,
         apply(state) {
           remove(state, id);
           discover(state, card, track);
@@ -114,7 +106,7 @@ export function outcomes(s: Decks, card: Card) {
   } else if (id !== "69A")
     for (const addition of additions) {
       const track = addition.track!;
-      const label = "Add " + addition.label + " to " + names[track];
+      const label = "Add " + addition.label + " to " + decks[track].name;
       if (!target || !card.mandatory) choices.push({ label, apply: (state) => discover(state, addition, track) });
       if (target)
         choices.push({
@@ -172,11 +164,12 @@ export function finishOutcome(s: Decks) {
 }
 export function saveRecord(s: Decks, value: string, resources: string[] = []) {
   const id = s.pending;
-  if (!records[id]) return false;
-  if (records[id].text && !value.trim()) return false;
+  const card = byId.get(id);
+  if (!card?.record) return false;
+  if (card.record.text && !value.trim()) return false;
   if (id === "86A" && (resources.length < 1 || resources.length > 2)) return false;
-  const target = recordTarget(byId.get(id)!);
-  if (target && !s.archived.includes(target) && !evolve(s, byId.get(id)!, byId.get(target)!)) return false;
+  const target = recordTarget(card);
+  if (target && !s.archived.includes(target) && !evolve(s, card, byId.get(target)!)) return false;
   if (current(s)?.id === id) finishOutcome(s);
   if (id === "06A" || id === "19A") s.notes[id] = value.trim();
   if (id === "20A") s.pickaxe = true;

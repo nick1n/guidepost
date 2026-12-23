@@ -1,0 +1,104 @@
+{
+  "$schema": "./packs.schema.json",
+  "packs": [
+    {
+      "id": 1,
+      "title": "Hunter's Tales",
+      "help": "Evolving hunts using only core game content."
+    },
+    {
+      "id": 2,
+      "title": "Expanded Horizons",
+      "help": "Adds events from your selected expansions."
+    },
+    {
+      "id": 3,
+      "title": "Shifting Plains",
+      "help": "Vivid dreams, nightmares, and hidden doors."
+    },
+    {
+      "id": 4,
+      "title": "Strange Lands",
+      "help": "Explore ruined settlements and hidden passages."
+    },
+    {
+      "id": 5,
+      "title": "Additional Events",
+      "help": "Vermin, hazards, and rare finds."
+    }
+  ],
+  "pillars": [
+    {
+      "id": "arc",
+      "label": "Arc Survivors",
+      "key": "extras"
+    },
+    {
+      "id": "scout",
+      "label": "Scout",
+      "key": "extras"
+    },
+    {
+      "id": "fade",
+      "label": "Pillar - Fade",
+      "key": "extras"
+    },
+    {
+      "id": "baby-and-the-sword",
+      "label": "Pillar - Fade",
+      "key": "promos"
+    },
+    {
+      "id": "dead-warrior",
+      "label": "Pillar - Percival",
+      "key": "promos"
+    }
+  ],
+  "promos": [
+    {
+      "id": "wall",
+      "label": "Before the Wall + Beyond the Wall",
+      "key": "extras",
+      "card": "burial-chamber-of-the-hero"
+    },
+    {
+      "id": "doll",
+      "label": "Doll",
+      "key": "extras",
+      "card": "the-doll"
+    },
+    {
+      "id": "zelda",
+      "label": "Early Survivor - Zelda",
+      "key": "extras",
+      "card": "golden-dagger"
+    },
+    {
+      "id": "lunar-twilight-knight",
+      "label": "Lunar Twilight Knight",
+      "key": "extras",
+      "card": "exquisite-aroma"
+    },
+    {
+      "id": "85A",
+      "label": "Devil Satan",
+      "key": "promos"
+    },
+    {
+      "id": "78/beta",
+      "label": "Great Game Hunter - Bravado Beta",
+      "key": "promos"
+    },
+    {
+      "id": "sword-in-the-stone",
+      "label": "White Speaker - Sword Hunter",
+      "key": "promos"
+    },
+    {
+      "id": "gregalope",
+      "label": "Gregalope Community Edition",
+      "key": "gregalopeCE",
+      "card": "38/ce"
+    }
+  ]
+}

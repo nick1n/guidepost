@@ -30,7 +30,7 @@ function sheetImages(pdf: Buffer) {
 
 await runBrowser(
   { name: "tracks-export", diagnostics: "document.body.innerText" },
-  async ({ base, send, evaluate, waitFor, activateMenuButton, assert }) => {
+  async ({ base, send, evaluate, waitFor, activate, activateMenuButton, assert }) => {
     await send("Page.navigate", { url: new URL("/kdm/hunt/#/tracks", base).href });
     await waitFor("document.querySelector('.settings:enabled')");
     await evaluate("document.querySelector('.settings').click()");
@@ -55,15 +55,29 @@ await runBrowser(
     };
 
     const core = await exportPdf();
+    assert(!core.pageOne(405, 157), "The default settlement name is blank on the sheet");
     assert(core.pageOne(63, 1754), "Core event 18 is checked with no optional packs");
     assert(!core.pageOne(473, 1754), "Event 18A is unchecked with no optional packs");
     assert(!core.pageTwo(1153, 193), "Event 06A is unchecked with no optional packs");
 
+    await activate("Back to menu");
+    await activate("Close menu");
+    await waitFor("!document.querySelector('dialog[open]')");
+    await activate("Edit settlement name, Unnamed Settlement 1");
+    await waitFor("document.activeElement.matches('.settlement-form input')");
+    await send("Input.insertText", { text: "Unnamed Settlement 10" });
+    await evaluate("document.querySelector('.settlement-form').requestSubmit()");
+    await waitFor(
+      "document.querySelector('h1')?.textContent.includes('Unnamed Settlement 10') && document.querySelector('.settings:enabled')",
+    );
+    await evaluate("document.querySelector('.settings').click()");
+    await waitFor("document.querySelector('input[id$=\"-pack4\"]')");
     await evaluate(`for(const pack of [1,2,3,4,5])document.querySelector('input[id$="-pack'+pack+'"]').click()`);
     await activateMenuButton("Apply");
     await waitFor("document.body.innerText.includes('Deck settings saved.')");
 
     const { pdf, pageOne, pageTwo } = await exportPdf();
+    assert(pageOne(405, 157), "A name beginning with the default text still prints");
     assert(!pageOne(63, 1754), "Core event 18 is unchecked when replaced");
     assert(pageOne(473, 1754), "Event 18A is checked with all packs enabled");
     assert(pageTwo(1153, 193), "Event 06A is checked with all packs enabled");

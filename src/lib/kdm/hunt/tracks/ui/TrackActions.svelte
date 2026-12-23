@@ -6,9 +6,9 @@
   import Select from "#lib/components/ui/Select.svelte";
   import CardIndex, { type IndexSection } from "./CardIndex.svelte";
   import CardSummary from "./CardSummary.svelte";
-  import { destiny, records, outcomes } from "../outcomes.ts";
+  import { destiny, outcomes } from "../outcomes.ts";
   import { active, canRestore, cardStatus } from "../decks.ts";
-  import { byId, names, tracks, type Card, type Track } from "../cards.ts";
+  import { byId, decks as deckInfo, tracks, type Card, type Track } from "../cards.ts";
   import type { TracksGame } from "../game.svelte.ts";
   let { game }: { game: TracksGame } = $props();
   let modal: Modal;
@@ -34,6 +34,8 @@
   const live = $derived(decks ? active(decks) : []);
   const actions = $derived(decks && card ? outcomes(decks, card) : undefined);
   const prompt = $derived(game.prompt);
+  const promptCard = $derived(byId.get(prompt ?? ""));
+  const record = $derived(promptCard?.record);
   const canRefill = $derived(game.selected && game.discarded[game.selected] > 0);
   const destinyKnown = $derived(live.includes(destiny.id) || decks?.archived.includes(destiny.id));
   function close() {
@@ -119,7 +121,7 @@
         <p>Shuffle its used cards back into the deck?</p>
       {:else}<p>No used cards are available. Choose another deck.</p>{/if}
     {:else if panel === "Resolve" && prompt}
-      <h3>{byId.get(prompt)?.title}</h3>
+      <h3>{promptCard?.title}</h3>
       {#if prompt === "69A"}
         <p class="question">Did the group use an Hours Ring to choose the result?</p>
         {#if destinyKnown}
@@ -127,7 +129,7 @@
             {destiny.title} is already {decks?.archived.includes(destiny.id) ? "archived" : "in play"}. No extra copy will be added.
           </p>
         {:else}
-          <p>Using the ring adds {destiny.label} to {names[destiny.track!]}.</p>
+          <p>Using the ring adds {destiny.label} to {deckInfo[destiny.track!].name}.</p>
         {/if}
       {:else}
         {#if prompt === "86A"}
@@ -154,9 +156,9 @@
           </p>
         {:else if prompt === "20A"}
           <p>Mark the pickaxe as archived?</p>
-        {:else}
+        {:else if record}
           {#if prompt === "19A"}<p>Recording the lantern also replaces 19A with 19B.</p>{/if}
-          <label>{records[prompt].label}<input bind:value maxlength="80" /></label>
+          <label>{record.label}<input bind:value maxlength="80" /></label>
         {/if}
       {/if}
     {:else if panel === "Current event" && decks && card}
@@ -165,7 +167,7 @@
         {#if !restoreTrack}
           <label>
             Deck<Select bind:value={destination}>
-              {#each tracks as t (t)}<option value={t}>{names[t]}</option>{/each}
+              {#each tracks as t (t)}<option value={t}>{deckInfo[t].name}</option>{/each}
             </Select>
           </label>
         {/if}
@@ -211,11 +213,11 @@
             <Button variant="primary" disabled={game.busy} onclick={() => run(() => game.resolveTimeLapse(true))}>
               {destinyKnown ? "Used the Hours Ring" : "Add " + destiny.title}
             </Button>
-          {:else}
-            {#if !records[prompt].required}
+          {:else if record}
+            {#if !record.required}
               <Button disabled={game.busy} onclick={() => run(() => game.cancelRequirement())}>Correct outcome</Button>
             {/if}
-            <Button variant="primary" disabled={game.busy || (records[prompt].text && !value.trim())} onclick={save}>Save record</Button>
+            <Button variant="primary" disabled={game.busy || (record.text && !value.trim())} onclick={save}>Save record</Button>
           {/if}
         {:else if panel === "Current event" && decks && card}
           {#if editingIndex}
