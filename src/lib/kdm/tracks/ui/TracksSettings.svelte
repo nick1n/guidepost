@@ -6,13 +6,13 @@
   import KdCheckbox from "#lib/components/ui/KdCheckbox.svelte";
   import SettingsSection from "#lib/components/ui/SettingsSection.svelte";
   import type { Snippet } from "svelte";
-  import { getHuntPreferences } from "../../preferences.svelte.ts";
+  import { getHuntPreferences } from "#lib/kdm/hunt-cards/preferences.svelte.ts";
   import { byId, cardDetails, cards, huntOptions, included, type Card } from "../cards.ts";
   import { sameConfig } from "../decks.ts";
   import { getTracksGame } from "../game.svelte.ts";
 
   import type { TrackPacks, ContentOption as OptionData } from "#lib/types/gen/kdm-track-packs.js";
-  import packData from "../packs.json";
+  import packData from "../data/packs.json";
 
   const settings = packData as TrackPacks;
   const game = getTracksGame();

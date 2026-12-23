@@ -1,10 +1,10 @@
 <script module lang="ts">
   import { asset } from "$app/paths";
   import type { AssetPath } from "$app/types";
-  import { deal, discard } from "../card-slide.ts";
+  import { deal, discard } from "#lib/kdm/hunt-cards/card-slide.ts";
   import { prefersReducedMotion } from "svelte/motion";
-  import { huntDefaults } from "#lib/kdm/hunt/preference-store.ts";
-  import { huntImages } from "../images.ts";
+  import { huntDefaults } from "#lib/kdm/hunt-cards/preference-store.ts";
+  import { huntImages, type HuntFace } from "#lib/kdm/hunt-cards/images.ts";
 
   const selectionDelay = 250;
   const defaultImages = huntImages(1, huntDefaults);
@@ -16,19 +16,19 @@
 </script>
 
 <script lang="ts">
-  import HuntSelection from "../HuntSelection.svelte";
-  import "../card-flip.css";
+  import HuntSelection from "#lib/kdm/hunt-cards/HuntSelection.svelte";
+  import "#lib/kdm/hunt-cards/card-flip.css";
   import Button from "#lib/components/ui/Button.svelte";
   import { onDestroy, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
-  import { getHuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
+  import { getHuntPreferences } from "#lib/kdm/hunt-cards/preferences.svelte.ts";
   import HuntPicker from "./HuntPicker.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
   import MenuButton from "#lib/app/menu/MenuButton.svelte";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
-  import { huntHash, type HuntFace } from "#lib/kdm/hunt/url.ts";
-  import { getDigit } from "./picker.ts";
+  import { huntHash } from "../url.ts";
+  import { getDigit } from "../picker.ts";
 
   const preferences = getHuntPreferences();
   const route = createHashRoute(huntHash);

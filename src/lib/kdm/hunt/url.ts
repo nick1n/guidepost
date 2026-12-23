@@ -1,7 +1,7 @@
-import { defaultHuntArtwork, isHuntOption, type HuntOption } from "./artwork.ts";
+import { defaultHuntArtwork, isHuntOption, type HuntOption } from "#lib/kdm/hunt-cards/artwork.ts";
+import type { HuntFace } from "#lib/kdm/hunt-cards/images.ts";
 import { formatHash, readHash } from "#lib/app/navigation/hash.ts";
 
-export type HuntFace = "front" | "back" | "reverse";
 export type HuntView = { event: number; art: HuntOption | undefined; show: HuntFace };
 
 export function readHuntHash(hash: string): HuntView {

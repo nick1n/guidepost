@@ -6,8 +6,8 @@ import { getHashNavigation } from "#lib/app/navigation/hash-route.svelte.ts";
 import { readHash, formatHash } from "#lib/app/navigation/hash.ts";
 import { getActions } from "#lib/app/actions.ts";
 import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
-import { getHuntPreferences } from "../preferences.svelte.ts";
-import type { HuntFace } from "../url.ts";
+import { getHuntPreferences } from "#lib/kdm/hunt-cards/preferences.svelte.ts";
+import type { HuntFace } from "#lib/kdm/hunt-cards/images.ts";
 import {
   withHuntPromos,
   deckPromos,

@@ -3,7 +3,7 @@ import { afterEach, vi } from "vitest";
 import { it, expect } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Queue } from "effect";
 import { DexiePreferenceStore } from "#lib/app/preferences/dexie-store.ts";
-import { HuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
+import { HuntPreferences } from "#lib/kdm/hunt-cards/preferences.svelte.ts";
 
 import {
   huntDefaults,
@@ -11,7 +11,7 @@ import {
   HuntStorageError,
   type HuntPreferenceStore,
   type HuntValues,
-} from "#lib/kdm/hunt/preference-store.ts";
+} from "#lib/kdm/hunt-cards/preference-store.ts";
 import { Collection } from "#lib/kdm/collection/state/collection.svelte.ts";
 import { collectionKey, type CollectionSnapshot } from "#lib/types/collection.ts";
 import { makeStore } from "../collection/test-store.ts";

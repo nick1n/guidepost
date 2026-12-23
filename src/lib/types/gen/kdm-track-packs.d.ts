@@ -1,4 +1,4 @@
-/* Generated from src/lib/kdm/hunt/tracks/packs.schema.json. Do not edit. Run pnpm generate:types to regenerate. */
+/* Generated from src/lib/kdm/tracks/data/packs.schema.json. Do not edit. Run pnpm generate:types to regenerate. */
 
 export type PackId = 1 | 2 | 3 | 4 | 5;
 

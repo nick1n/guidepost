@@ -1,52 +1,12 @@
-import { closeSync, existsSync, openSync, readSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-import type { HuntOption } from "#lib/kdm/hunt/artwork.ts";
-import { huntImages } from "#lib/kdm/hunt/images.ts";
-import { getDigit, selectDigit } from "#lib/kdm/hunt/standard/picker.ts";
-import { huntExpansionIds, huntExpansions } from "#lib/kdm/hunt/expansions.ts";
-import { huntDefaults } from "#lib/kdm/hunt/preference-store.ts";
-import { cards, tracksBack } from "#lib/kdm/hunt/tracks/cards.ts";
+import type { HuntOption } from "#lib/kdm/hunt-cards/artwork.ts";
+import { huntImages } from "#lib/kdm/hunt-cards/images.ts";
+import { huntExpansionIds, huntExpansions } from "#lib/kdm/hunt-cards/expansions.ts";
+import { huntDefaults } from "#lib/kdm/hunt-cards/preference-store.ts";
 
 const sets: readonly HuntOption[] = ["fen", "kekasi", "ccg"];
-
-it("keeps Tracks of Death PNGs at their original pixel dimensions", () => {
-  function checkImage(path: string, width: number, height: number) {
-    // Read only the PNG signature and the start of IHDR, even for full-resolution artwork.
-    const header = Buffer.alloc(24);
-    const file = openSync(resolve("static", path), "r");
-    try {
-      readSync(file, header);
-    } finally {
-      closeSync(file);
-    }
-    expect(header.toString("hex", 0, 8), path).toBe("89504e470d0a1a0a");
-    expect([header.readUInt32BE(16), header.readUInt32BE(20)], path).toEqual([width, height]);
-  }
-
-  checkImage(tracksBack, 1122, 1797);
-  for (const card of cards) {
-    checkImage(card.image, 1122, 1797);
-    if (card.reverse) checkImage(card.reverse, 1122, 1797);
-  }
-});
-
-it("maps every tens and ones roll to its card, including 00 as card 0", () => {
-  for (let tens = 0; tens <= 9; tens++) {
-    for (let ones = 0; ones <= 9; ones++) {
-      const afterTens = selectDigit(47, 10, tens);
-      const afterOnes = selectDigit(47, 1, ones);
-      const expected = tens * 10 + ones;
-      expect(getDigit(expected, 10)).toBe(tens);
-      expect(getDigit(expected, 1)).toBe(ones);
-      expect(selectDigit(afterTens, 1, ones)).toBe(expected);
-      expect(selectDigit(afterOnes, 10, tens)).toBe(expected);
-    }
-  }
-
-  expect(selectDigit(0, 10, 0)).toBe(0);
-  expect(selectDigit(0, 1, 0)).toBe(0);
-});
 
 it("provides an existing shared back and a positive aspect ratio for each deck", () => {
   for (const option of sets) {

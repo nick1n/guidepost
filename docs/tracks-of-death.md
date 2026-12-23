@@ -4,7 +4,7 @@
 
 ## Navigation
 
-The [menu drawer](../src/lib/app/menu/SiteMenu.svelte) offers a settings shortcut for the current page. [Standard settings](../src/lib/kdm/hunt/HuntSettings.svelte) update the URL only on the Hunt Events page.
+The [menu drawer](../src/lib/app/menu/SiteMenu.svelte) offers a settings shortcut for the current page. [Standard settings](../src/lib/kdm/hunt/ui/HuntSettings.svelte) update the URL only on the Hunt Events page.
 
 | URL                               | Destination                                                                       |
 | --------------------------------- | --------------------------------------------------------------------------------- |
@@ -56,7 +56,7 @@ Apply pack and deck-only promo changes together. Cancel discards the draft. The 
 Each expansion has one checkbox shared by Packs 2 and 5. **Mark owned items** adds owned expansions, pillars and promos without clearing manual choices or changing event packs. Gambler's Chest covers Arc Survivors and Scout. Combined options require every listed item.
 
 - **Artwork** always uses the bannered alternate when available, otherwise the regular face. No Tracks art setting.
-- **Gregalope CE**, **Devil Satan** and **Great Game Hunter Bravado** share [Hunt preferences](../src/lib/kdm/hunt/expansions.ts), including collection defaults and overrides. Standard retains its CCG restriction. Tracks uses its own 38 face regardless of Standard's artist. Preserve the card's position.
+- **Gregalope CE**, **Devil Satan** and **Great Game Hunter Bravado** share [Hunt preferences](../src/lib/kdm/hunt-cards/expansions.ts), including collection defaults and overrides. Standard retains its CCG restriction. Tracks uses its own 38 face regardless of Standard's artist. Preserve the card's position.
 - **Promo alternates** use the settlement’s Promo/CE Events settings. Devil Satan enables 85A Test of Courage with Pack 4. Great Game Hunter Bravado replaces 78 or Pack 3’s 78A in The Unknown Way. Only 78A can add 137. The tracker uses the 78 box and lists enabled replacements with the other promos.
 - **Optional events** include Baby and the Sword and Dead Warrior under their pillars and Sword in the Stone under Promo/CE Events. Object of Desire has its own checkbox beside the Lonely Tree expansion option. Each enabled event joins its fixed deck. Dead Warrior goes in The Beaten Path, Baby and the Sword and Object of Desire in The Monster's Trail, and Sword in the Stone in The Unknown Way. Remind players to omit enabled copies from board setup.
 - **Manage decks** offers Export tracker sheets and Reset decks. Confirm reset and offer export first. Clear gameplay and history while retaining the settlement name and settings.
@@ -85,7 +85,7 @@ Use a versioned settlement save in the [shared database](../src/lib/app/database
 
 Generate a printable two-page PDF locally from one saved snapshot using the two standalone Hunt Event Tracker sheets. No import.
 
-The blank sheets and PDF checkmarks use the same [print layout](../src/lib/kdm/hunt/tracks/export/sheet-layout.ts). After changing the pack inventory, printed labels or layout, regenerate both PNGs from the original sheets in `local-data/Tracks of Death` and verify the export against them. Run from the project root with Chrome installed.
+The blank sheets and PDF checkmarks use the same [print layout](../src/lib/kdm/tracks/export/sheet-layout.ts). After changing the pack inventory, printed labels or layout, regenerate both PNGs from the original sheets in `local-data/Tracks of Death` and verify the export against them. Run from the project root with Chrome installed.
 
 ```sh
 node scripts/generate-tracks-sheets.mts
@@ -175,7 +175,7 @@ The December 2026 review covered 273 entries using the local Tracks of Death car
 | Pack 5          |      30 |                   1 |
 | Total           |     273 |                 118 |
 
-Resolve covers changes to Hunt decks, linked events and Hunt tracker records. A conditional result allows **No change**. For example, 24A changes only on 10+, while 24B returns to 24A. The [card data](../src/lib/kdm/hunt/tracks/cards.json) marks required choices. The Hours Ring question on 69A and resource return on 86B have dedicated prompts. Skip additions already in play or permanently archived.
+Resolve covers changes to Hunt decks, linked events and Hunt tracker records. A conditional result allows **No change**. For example, 24A changes only on 10+, while 24B returns to 24A. The [card data](../src/lib/kdm/tracks/data/cards.json) marks required choices. The Hours Ring question on 69A and resource return on 86B have dedicated prompts. Skip additions already in play or permanently archived.
 
 - **Combined results.** 32B, 40B, 41B and 90C return to A even when adding a secret. 80A can add 139, replace itself with 80B or do both. Baby and the Sword can resolve 10 with or without archiving the promo.
 - **Placement.** Roll for 000 and put the same copy in the indicated deck. The 18 family randomly selects another enabled variation. Pack 2's variants enter through Pack 3's 18A. For 35B, use 35C until permanently removed, then 35A. Both branches of 35C restore 35A.

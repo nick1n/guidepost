@@ -18,10 +18,10 @@ import {
   restoreArchived,
   sameConfig,
   type Save,
-} from "#lib/kdm/hunt/tracks/decks.ts";
-import { byId, cards, included, tracks } from "#lib/kdm/hunt/tracks/cards.ts";
-import settings from "#lib/kdm/hunt/tracks/packs.json";
-import { packBoxes, sheetLayout } from "#lib/kdm/hunt/tracks/export/sheet-layout.ts";
+} from "#lib/kdm/tracks/decks.ts";
+import { byId, cards, included, tracks } from "#lib/kdm/tracks/cards.ts";
+import settings from "#lib/kdm/tracks/data/packs.json";
+import { packBoxes, sheetLayout } from "#lib/kdm/tracks/export/sheet-layout.ts";
 import {
   draw,
   reveal,
@@ -33,9 +33,9 @@ import {
   saveRecord,
   finishOutcome,
   resolveTimeLapse,
-} from "#lib/kdm/hunt/tracks/outcomes.ts";
-import { settlement } from "#lib/kdm/hunt/tracks/store.ts";
-import { databaseFixture } from "./fixtures/database.ts";
+} from "#lib/kdm/tracks/outcomes.ts";
+import { settlement } from "#lib/kdm/tracks/store.ts";
+import { databaseFixture } from "../fixtures/database.ts";
 
 const database = databaseFixture();
 

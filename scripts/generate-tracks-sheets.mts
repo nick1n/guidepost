@@ -1,7 +1,7 @@
 // Run from the repository root, then run images:optimize on both output files.
 import { readFile, writeFile } from "node:fs/promises";
 import { openBrowser } from "../test/browser/support/connection.mts";
-import { row18, packHeadings, packBoxes, deckColumns } from "../src/lib/kdm/hunt/tracks/export/sheet-layout.ts";
+import { row18, packHeadings, packBoxes, deckColumns } from "../src/lib/kdm/tracks/export/sheet-layout.ts";
 
 const layout = { row18, packHeadings, packBoxes, deckColumns };
 async function render(page: number, source: string, font: string, form: typeof layout) {

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import StandardHunt from "#lib/kdm/hunt/standard/StandardHunt.svelte";
+  import Hunt from "#lib/kdm/hunt/ui/Hunt.svelte";
 </script>
 
 <svelte:head><title>Hunt Events | Guidepost</title></svelte:head>
-<StandardHunt />
+<Hunt />

@@ -13,7 +13,7 @@ import {
   type AppValues,
 } from "#lib/app/preferences/preference-store.ts";
 
-import { huntDefaults, huntPreferenceRecord } from "#lib/kdm/hunt/preference-store.ts";
+import { huntDefaults, huntPreferenceRecord } from "#lib/kdm/hunt-cards/preference-store.ts";
 import { databaseFixture } from "../fixtures/database.ts";
 
 const database = databaseFixture();

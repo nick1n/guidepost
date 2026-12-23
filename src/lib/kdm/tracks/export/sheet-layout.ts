@@ -1,8 +1,8 @@
 ﻿import type { TrackSheetLayout } from "#lib/types/gen/kdm-track-sheet-layout.js";
-import deckData from "../decks.json" with { type: "json" };
-import data from "../cards.json" with { type: "json" };
-import packData from "../packs.json" with { type: "json" };
-import layout from "./sheet-layout.json" with { type: "json" };
+import deckData from "../data/decks.json" with { type: "json" };
+import data from "../data/cards.json" with { type: "json" };
+import packData from "../data/packs.json" with { type: "json" };
+import layout from "../data/sheet-layout.json" with { type: "json" };
 
 // Native 2550 x 3300 sheet coordinates shared by template generation and PDF export.
 export const sheetLayout = layout as TrackSheetLayout;

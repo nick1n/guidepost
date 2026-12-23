@@ -1,12 +1,12 @@
 import { names } from "#lib/gen/hunt-names.json";
-import { huntExpansionIds, huntExpansions } from "../expansions.ts";
+import { huntExpansionIds, huntExpansions } from "#lib/kdm/hunt-cards/expansions.ts";
 import type { Config } from "./decks.ts";
 import type { Card as CardData, Track, TrackCards } from "#lib/types/gen/kdm-track-cards.js";
-import { huntImages } from "../images.ts";
-import { huntDefaults } from "../preference-store.ts";
-import data from "./cards.json";
+import { huntImages } from "#lib/kdm/hunt-cards/images.ts";
+import { huntDefaults } from "#lib/kdm/hunt-cards/preference-store.ts";
+import data from "./data/cards.json";
 import type { Deck } from "#lib/types/gen/kdm-track-decks.js";
-import deckData from "./decks.json";
+import deckData from "./data/decks.json";
 
 export const tracksBack = huntImages(0, huntDefaults).back;
 

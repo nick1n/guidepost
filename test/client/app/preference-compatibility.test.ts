@@ -6,7 +6,7 @@ import { Cause, Deferred, Effect, Exit, Fiber, Result } from "effect";
 import { Database } from "#lib/app/database.ts";
 import { DexiePreferenceStore } from "#lib/app/preferences/dexie-store.ts";
 import { appDefaults, appPreferenceRecord, type AppStorageError } from "#lib/app/preferences/preference-store.ts";
-import { huntDefaults, huntPreferenceRecord, type HuntStorageError } from "#lib/kdm/hunt/preference-store.ts";
+import { huntDefaults, huntPreferenceRecord, type HuntStorageError } from "#lib/kdm/hunt-cards/preference-store.ts";
 import { showdownDefaults, showdownPreferenceRecord, type ShowdownStorageError } from "#lib/kdm/showdown/preference-store.ts";
 import { databaseFixture } from "../fixtures/database.ts";
 

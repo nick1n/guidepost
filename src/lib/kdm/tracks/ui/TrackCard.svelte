@@ -1,15 +1,16 @@
 <script lang="ts">
   import { asset } from "$app/paths";
   import type { AssetPath } from "$app/types";
-  import { deal } from "../../card-slide.ts";
+  import type { HuntFace } from "#lib/kdm/hunt-cards/images.ts";
+  import { deal } from "#lib/kdm/hunt-cards/card-slide.ts";
   import Button from "#lib/components/ui/Button.svelte";
   import { tracksBack, type Card } from "../cards.ts";
   import type { TrackControls } from "./controls.svelte.ts";
-  import "../../card-flip.css";
+  import "#lib/kdm/hunt-cards/card-flip.css";
 
   interface Props {
     card: Card;
-    face: "front" | "back" | "reverse";
+    face: HuntFace;
     faceDown: boolean;
     controls: TrackControls;
   }

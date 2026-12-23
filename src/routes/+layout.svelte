@@ -17,8 +17,8 @@
   import { createPreferenceLifecycle } from "#lib/app/preferences/preference-lifecycle.ts";
   import { NotificationLog, setNotificationLog } from "#lib/app/notifications/notification-log.svelte.ts";
   import { ShowdownDisplay, setShowdownDisplay } from "#lib/kdm/showdown/display.svelte.ts";
-  import { HuntPreferences, setHuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
-  import { TracksGame, setTracksGame } from "#lib/kdm/hunt/tracks/game.svelte.ts";
+  import { HuntPreferences, setHuntPreferences } from "#lib/kdm/hunt-cards/preferences.svelte.ts";
+  import { TracksGame, setTracksGame } from "#lib/kdm/tracks/game.svelte.ts";
   import { CopyNumberEdits, setCopyNumberEdits } from "#lib/kdm/collection/state/copy-number-edits.svelte.ts";
   import SiteMenuPanel from "#lib/app/menu/SiteMenu.svelte";
 

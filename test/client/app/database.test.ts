@@ -5,7 +5,7 @@ import { Effect, Fiber, Queue, Stream } from "effect";
 import { DexiePreferenceStore } from "#lib/app/preferences/dexie-store.ts";
 import { DexieStore } from "#lib/kdm/collection/state/dexie-store.ts";
 import { appPreferenceRecord } from "#lib/app/preferences/preference-store.ts";
-import { huntPreferenceRecord } from "#lib/kdm/hunt/preference-store.ts";
+import { huntPreferenceRecord } from "#lib/kdm/hunt-cards/preference-store.ts";
 
 import { collectionKey } from "#lib/types/index.ts";
 import { databaseFixture } from "../fixtures/database.ts";

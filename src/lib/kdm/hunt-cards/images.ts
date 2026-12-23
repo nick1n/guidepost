@@ -2,6 +2,8 @@ import type { HuntValues } from "./preference-store.ts";
 import { huntArtwork } from "./artwork.ts";
 import { huntExpansionIds, huntExpansions } from "./expansions.ts";
 
+export type HuntFace = "front" | "back" | "reverse";
+
 export function huntImages(card: number, options: HuntValues) {
   const { option } = options;
   const deck = huntArtwork[option];

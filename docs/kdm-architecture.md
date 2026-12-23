@@ -98,7 +98,7 @@ The root layout provides app-scoped Svelte contexts and owns browser startup, pe
 checks for pending writes across sessions, and waits for their cleanup when the layout stops it for teardown or reset.
 App modules live under `src/lib/app/preferences/`, `menu/`, and `notifications/`; feature settings stay with their feature.
 
-[AppPreferences](../src/lib/app/preferences/preferences.svelte.ts), [HuntPreferences](../src/lib/kdm/hunt/preferences.svelte.ts),
+[AppPreferences](../src/lib/app/preferences/preferences.svelte.ts), [HuntPreferences](../src/lib/kdm/hunt-cards/preferences.svelte.ts),
 and [ShowdownDisplay](../src/lib/kdm/showdown/display.svelte.ts) expose getter-only values and explicit commands.
 They use [PreferenceSession](../src/lib/app/preferences/preference-session.svelte.ts)
 for immediate in-memory edits, startup buffering, sequential writes, and storage cleanup. Each session starts once.
@@ -111,13 +111,6 @@ A storage-module startup failure requires a reload.
 The adapters use [Database](../src/lib/app/database.ts), with `app`, `hunt`, and `showdown` records in the shared `guidepost` database's
 `preferences` table. Loads are read-only; transactional patches preserve other tabs'
 unrelated fields. There are no live cross-tab subscriptions or localStorage migrations.
-
-Add Hunt expansion options in [expansions.ts](../src/lib/kdm/hunt/expansions.ts). Each entry defines the saved preference key,
-checkbox, catalog item, owned editions, and card artwork. Hunt and Tracks settings use [generated names](../src/lib/gen/hunt-names.json) from the catalog. In [Tracks packs](../src/lib/kdm/hunt/tracks/packs.json), list all required catalog IDs in `items`. Use `label` for a gameplay option with a different name from its parent product. A missing or null preference follows recorded ownership.
-Checking or unchecking an option saves a boolean override. A confirmed collection edit that newly records ownership saves a
-true preference if the option is still null.
-The preference transaction preserves existing booleans, including edits from other tabs. Loading or restoring collection
-data only supplies the ownership default.
 
 Each feature defines its preference record with a key, schema, defaults, and error mapping.
 The shared [record definition](../src/lib/app/preferences/record.ts) derives a decoder that accepts plain records, defaults absent known
@@ -148,6 +141,21 @@ The exchange-rate adapter validates network and cached responses and stores the 
 `guidepost-exchange-rates-v1` Cache Storage. Freshness lasts 24 hours regardless of the rates' published date. Cache failures leave
 rates usable in memory. The service worker preserves this cache across app updates, and the adapter works before worker activation.
 No scheduled background refresh is used.
+
+## Hunt Events and Tracks of Death
+
+[Hunt Events](../src/lib/kdm/hunt/) owns the dice picker, event links, and reader.
+[Tracks of Death](../src/lib/kdm/tracks/) owns deck rules, settlement state, and sheet export.
+Each feature keeps its components in `ui/`. Both use [hunt-cards](../src/lib/kdm/hunt-cards/) for artwork,
+expansion preferences, and card interactions. Hunt settings use the [Tracks card index](../src/lib/kdm/tracks/cards.ts)
+for promo titles and replacement details.
+
+Add Hunt expansion options in [expansions.ts](../src/lib/kdm/hunt-cards/expansions.ts). Each entry defines the saved preference key,
+checkbox, catalog item, owned editions, and card artwork. Hunt and Tracks settings use [generated names](../src/lib/gen/hunt-names.json) from the catalog. In [Tracks packs](../src/lib/kdm/tracks/data/packs.json), list all required catalog IDs in `items`. Use `label` for a gameplay option with a different name from its parent product. A missing or null preference follows recorded ownership.
+Checking or unchecking an option saves a boolean override. A confirmed collection edit that newly records ownership saves a
+true preference if the option is still null.
+The preference transaction preserves existing booleans, including edits from other tabs. Loading or restoring collection
+data only supplies the ownership default.
 
 ## Reference card editor
 

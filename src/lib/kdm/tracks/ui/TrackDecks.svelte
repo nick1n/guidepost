@@ -19,7 +19,7 @@
   let { controls, onselect, restoreSelection }: Props = $props();
   const game = $derived(controls.game);
   const buttons = $state<Partial<Record<Track, HTMLButtonElement>>>({});
-  const ripples: Partial<Record<Track, RippleLayer>> = {};
+  const ripples = $state<Partial<Record<Track, RippleLayer>>>({});
   let press: { event: PointerEvent; ripple: RippleLayer } | undefined;
   let dragging = $state<Track>();
   let holdTimer: Timeout;

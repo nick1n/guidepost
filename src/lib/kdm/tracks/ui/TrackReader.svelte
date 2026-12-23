@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { discard } from "../../card-slide.ts";
+  import { discard } from "#lib/kdm/hunt-cards/card-slide.ts";
   import { decks } from "../cards.ts";
   import type { TrackControls } from "./controls.svelte.ts";
   import KdIcon from "#lib/components/KdIcon.svelte";

@@ -50,7 +50,11 @@ export async function runBrowser(
       name,
       onEvent: ({ method, params }) => {
         if (method === "Runtime.exceptionThrown") errors.push(params?.exceptionDetails);
-        if (method === "Runtime.consoleAPICalled" && params?.type === "error") errors.push(params);
+        if (method !== "Runtime.consoleAPICalled") return;
+        if (params?.type === "error") errors.push(params);
+        if (params?.type === "warning" && JSON.stringify(params.args).includes("flush_sync_ignored")) {
+          errors.push("Svelte ignored flushSync during an update");
+        }
       },
     });
     const { send } = browser;

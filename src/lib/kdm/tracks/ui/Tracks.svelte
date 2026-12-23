@@ -6,7 +6,7 @@
   import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
   import KdIcon from "#lib/components/KdIcon.svelte";
   import Button from "#lib/components/ui/Button.svelte";
-  import HuntSelection from "../../HuntSelection.svelte";
+  import HuntSelection from "#lib/kdm/hunt-cards/HuntSelection.svelte";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
   import { defaultSettlementName, type Track, type TracksGame } from "../game.svelte.ts";
   import { decks } from "../cards.ts";

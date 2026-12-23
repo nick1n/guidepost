@@ -11,7 +11,7 @@ import { format, resolveConfig } from "prettier";
 import { Schema } from "effect";
 import { WorkbookMapSchema } from "#lib/types/workbook.ts";
 import { editionGameplay } from "#lib/kdm-data.ts";
-import { huntExpansions } from "#lib/kdm/hunt/expansions.ts";
+import { huntExpansions } from "#lib/kdm/hunt-cards/expansions.ts";
 import type { TrackPacks } from "#lib/types/gen/kdm-track-packs.js";
 import type { TrackCards } from "#lib/types/gen/kdm-track-cards.js";
 import type { Catalog } from "#lib/types/index.ts";
@@ -20,14 +20,13 @@ export const schemaPath = fileURLToPath(import.meta.resolve("#static/kdm/catalog
 export const catalogPath = fileURLToPath(import.meta.resolve("#static/kdm/catalog/data.json"));
 export const gameplaySchemaPath = fileURLToPath(import.meta.resolve("#static/kdm/data/schema.json"));
 const gameplayTypesPath = fileURLToPath(new URL("../src/lib/types/gen/kdm-gameplay.d.ts", import.meta.url));
-export const trackSources = ["cards", "decks", "packs", "export/sheet-layout"].map((path) => {
-  const name = path.split("/").at(-1)!;
-  const source = `src/lib/kdm/hunt/tracks/${path}.schema.json`;
+export const trackSources = ["cards", "decks", "packs", "sheet-layout"].map((name) => {
+  const source = `src/lib/kdm/tracks/data/${name}.schema.json`;
   return {
     name,
     source,
     schema: fileURLToPath(new URL("../" + source, import.meta.url)),
-    data: fileURLToPath(new URL(`../src/lib/kdm/hunt/tracks/${path}.json`, import.meta.url)),
+    data: fileURLToPath(new URL(`../src/lib/kdm/tracks/data/${name}.json`, import.meta.url)),
     types: fileURLToPath(new URL(`../src/lib/types/gen/kdm-track-${name}.d.ts`, import.meta.url)),
   };
 });

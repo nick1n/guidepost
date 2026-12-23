@@ -3,8 +3,8 @@ import { vi } from "vitest";
 import { Cause, Deferred, Effect, Exit, Fiber, Queue } from "effect";
 import { AppPreferences } from "#lib/app/preferences/preferences.svelte.ts";
 import { appDefaults, AppStorageError, type AppPreferenceStore, type AppValues } from "#lib/app/preferences/preference-store.ts";
-import { HuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
-import { huntDefaults, HuntStorageError, type HuntPreferenceStore, type HuntValues } from "#lib/kdm/hunt/preference-store.ts";
+import { HuntPreferences } from "#lib/kdm/hunt-cards/preferences.svelte.ts";
+import { huntDefaults, HuntStorageError, type HuntPreferenceStore, type HuntValues } from "#lib/kdm/hunt-cards/preference-store.ts";
 
 type MutablePatch = { -readonly [Key in keyof AppValues]?: AppValues[Key] };
 

@@ -2,12 +2,12 @@
   import Field from "#lib/components/ui/Field.svelte";
   import KdCheckbox from "#lib/components/ui/KdCheckbox.svelte";
   import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
-  import { huntHash } from "./url.ts";
-  import { getHuntPreferences } from "#lib/kdm/hunt/preferences.svelte.ts";
+  import { huntHash } from "../url.ts";
+  import { getHuntPreferences } from "#lib/kdm/hunt-cards/preferences.svelte.ts";
   import Select from "#lib/components/ui/Select.svelte";
   import SettingsSection from "#lib/components/ui/SettingsSection.svelte";
-  import { huntArtwork, huntArtworkIds } from "./artwork.ts";
-  import { cardDetails, huntOptions } from "./tracks/cards.ts";
+  import { huntArtwork, huntArtworkIds } from "#lib/kdm/hunt-cards/artwork.ts";
+  import { cardDetails, huntOptions } from "#lib/kdm/tracks/cards.ts";
 
   const preferences = getHuntPreferences();
   const route = createHashRoute(huntHash);

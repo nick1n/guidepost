@@ -6,7 +6,7 @@
   import Button from "#lib/components/ui/Button.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
-  import { getDigit, selectDigit } from "./picker.ts";
+  import { getDigit, selectDigit } from "../picker.ts";
 
   let { card, onselect }: { card: number; onselect: (card: number) => void } = $props();
   const id = $props.id();

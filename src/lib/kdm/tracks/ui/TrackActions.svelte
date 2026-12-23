@@ -1,6 +1,6 @@
 <script lang="ts">
   import { asset } from "$app/paths";
-  import { untrack } from "svelte";
+  import { getAbortSignal } from "svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import ModalAction from "#lib/components/ui/ModalAction.svelte";
@@ -104,20 +104,25 @@
   // Synchronize menu commands and incoming ambiguous links with the native dialog.
   $effect(() => {
     const next = panel;
-    if (next)
-      untrack(() => {
-        value = "";
-        first = "Bone";
-        second = "";
-        destination = game.selected ?? "path";
-        if (dialog && !dialog.open && !showPanel()) {
-          // A quick reopen can arrive before the shared sheet's closing transition ends.
-          void Promise.allSettled(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished)).then(() => {
-            if (panel === next && dialog?.isConnected && !dialog.open) showPanel();
-          });
-        }
-      });
-    else untrack(() => modal.close());
+    const signal = getAbortSignal();
+    // Modal flushes pending DOM changes for focus and transitions once this update has finished.
+    queueMicrotask(() => {
+      if (signal.aborted || panel !== next) return;
+      if (!next) {
+        modal.close();
+        return;
+      }
+      value = "";
+      first = "Bone";
+      second = "";
+      destination = game.selected ?? "path";
+      if (dialog && !dialog.open && !showPanel()) {
+        // A quick reopen can arrive before the shared sheet's closing transition ends.
+        void Promise.allSettled(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished)).then(() => {
+          if (!signal.aborted && panel === next && dialog?.isConnected && !dialog.open) showPanel();
+        });
+      }
+    });
   });
 </script>
 

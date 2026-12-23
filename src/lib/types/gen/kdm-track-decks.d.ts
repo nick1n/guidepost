@@ -1,4 +1,4 @@
-/* Generated from src/lib/kdm/hunt/tracks/decks.schema.json. Do not edit. Run pnpm generate:types to regenerate. */
+/* Generated from src/lib/kdm/tracks/data/decks.schema.json. Do not edit. Run pnpm generate:types to regenerate. */
 
 export interface TrackDecks {
   decks: {
