@@ -28,6 +28,11 @@ await runBrowser(
       await settle(".stage");
       if (code !== "69A") {
         await waitFor(`${primary}?.textContent.includes('Resolve')`);
+        if (code === "78A") {
+          await key("ArrowLeft");
+          await waitFor(`${primary}?.textContent.includes('Draw')`);
+          continue;
+        }
         await evaluate(primary + ".click()");
         if (code === "76A") {
           await action("Add 000 Dream Spectre to The Unknown Way");

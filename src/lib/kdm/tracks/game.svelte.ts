@@ -243,7 +243,9 @@ export class TracksGame {
     }
     this.commit((s) => {
       const f = current(s);
-      if (f) f.face = face;
+      if (!f) return false;
+      f.face = face;
+      if (face === "back" && s.pending === f.id) s.pending = "";
     }, false);
   }
   draw() {

@@ -307,6 +307,23 @@ it("requires a decision on each draw of a changing event but lets ordinary event
   expect(needsOutcome(state)).toBe(true);
 });
 
+it.each(["24A", "24B", "69A", "86B"])("allows skipping %s only after turning it face down", (id) => {
+  const state = scenario(id);
+  state.piles.path.push("01");
+  const event = current(state)!;
+  expect(draw(state)).toBe(false);
+  event.face = "back";
+  expect(pendingEvent(state)).toBe("");
+  expect(needsOutcome(state)).toBe(false);
+  event.face = "front";
+  expect(draw(state)).toBe(false);
+  event.face = "back";
+  expect(drawAndReveal(state)).toBe(true);
+  expect(current(state)?.id).toBe("01");
+  expect(state.used).toEqual([id, "01"]);
+  expect(event.resolved).toBeUndefined();
+});
+
 it("resolves each Time Lapse draw once without duplicating Destiny", () => {
   const state = fresh({ ...emptyConfig(), pack3: true });
   state.selected = "unknown";

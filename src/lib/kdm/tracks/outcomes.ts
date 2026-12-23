@@ -3,7 +3,9 @@ import { active, archive, current, addEvent, drawCard, evolve, remove, reshuffle
 export function pendingEvent(s: Decks) {
   if (s.pending) return s.pending;
   const event = current(s);
-  return event?.id === "69A" && event.hoursRing === undefined ? event.id : "";
+  if (!event || event.face === "back" || event.resolved) return "";
+  if (event.id === "69A" && event.hoursRing === undefined) return event.id;
+  return byId.get(event.id)?.record?.required ? event.id : "";
 }
 function recordTarget(card: Card) {
   return card.record?.replace ? card.targets?.[0] : undefined;
@@ -14,10 +16,7 @@ export function draw(s: Decks) {
 }
 
 export function reveal(s: Decks) {
-  if (pendingEvent(s) || needsOutcome(s) || !revealCard(s)) return false;
-  const id = s.recent[0].id;
-  if (byId.get(id)?.record?.required) s.pending = id;
-  return true;
+  return !pendingEvent(s) && !needsOutcome(s) && revealCard(s);
 }
 export function reshuffle(s: Decks, track: Track) {
   if (s.selected === track && (pendingEvent(s) || needsOutcome(s))) return false;
@@ -151,7 +150,7 @@ export function outcomes(s: Decks, card: Card) {
 }
 export function needsOutcome(s: Decks) {
   const event = current(s);
-  if (!event || event.resolved || event.id === "69A") return false;
+  if (!event || event.face === "back" || event.resolved || event.id === "69A") return false;
   const card = byId.get(event.id);
   if (!card) return false;
   const { choices, record } = outcomes(s, card);
@@ -170,7 +169,7 @@ export function removeRecord(s: Decks, id: string) {
   return true;
 }
 export function saveRecord(s: Decks, value: string, resources: string[] = []) {
-  const id = s.pending;
+  const id = pendingEvent(s);
   const card = byId.get(id);
   if (!card?.record) return false;
   if (card.record.text && !value.trim()) return false;
