@@ -9,8 +9,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         n = 0,
         r = 0,
         i;
-      for (; r < t;)
-        (n++, (i = e.charCodeAt(r++)), i >= 55296 && i <= 56319 && r < t && ((i = e.charCodeAt(r)), (i & 64512) == 56320 && r++));
+      for (; r < t;) (n++, (i = e.charCodeAt(r++)) >= 55296 && i <= 56319 && r < t && ((i = e.charCodeAt(r)) & 64512) == 56320 && r++);
       return n;
     }
     ((e.default = t), (t.code = 'require("ajv/dist/runtime/ucs2length").default'));
@@ -22,14 +21,14 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
         if (t.constructor !== n.constructor) return !1;
         var r, i, a;
         if (Array.isArray(t)) {
-          if (((r = t.length), r != n.length)) return !1;
+          if ((r = t.length) != n.length) return !1;
           for (i = r; i-- !== 0;) if (!e(t[i], n[i])) return !1;
           return !0;
         }
         if (t.constructor === RegExp) return t.source === n.source && t.flags === n.flags;
         if (t.valueOf !== Object.prototype.valueOf) return t.valueOf() === n.valueOf();
         if (t.toString !== Object.prototype.toString) return t.toString() === n.toString();
-        if (((a = Object.keys(t)), (r = a.length), r !== Object.keys(n).length)) return !1;
+        if (((a = Object.keys(t)), (r = a.length) !== Object.keys(n).length)) return !1;
         for (i = r; i-- !== 0;) if (!Object.prototype.hasOwnProperty.call(n, a[i])) return !1;
         for (i = r; i-- !== 0;) {
           var o = a[i];
