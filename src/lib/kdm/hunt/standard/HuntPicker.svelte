@@ -95,7 +95,7 @@
   </p>
   <div class="dice">
     {#each [10, 1] as place (place)}
-      {@const selected = getDigit(card, place)}
+      {const selected = $derived(getDigit(card, place))}
       <fieldset class={place === 1 ? "ones" : undefined} data-place={place}>
         <legend>{place === 10 ? "tens" : "ones"}</legend>
         <div class="stack">

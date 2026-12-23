@@ -46,19 +46,20 @@
         <path d={`M16 ${top}h4`} />
       {/each}
     {:else if variant === "slots" || variant === "wide-slots"}
-      {@const geometry =
+      {const geometry = $derived(
         variant === "wide-slots"
           ? { base: "M2 2v20h20", start: 6, active: 16, inactive: 5 }
-          : { base: "M7 2v20h10", start: 10, active: 7, inactive: 2 }}
+          : { base: "M7 2v20h10", start: 10, active: 7, inactive: 2 },
+      )}
       <path class="guide" d={geometry.base} />
       {#each slots as top (top)}
-        {@const active = levels.includes(top)}
+        {const active = $derived(levels.includes(top))}
         <path class={active ? undefined : "guide"} d={`M${geometry.start} ${top}h${active ? geometry.active : geometry.inactive}`} />
       {/each}
     {:else}
       {#each slots as top (top)}
-        {@const active = levels.includes(top)}
-        {@const y = 5 + ((top - 2) * 7) / 8}
+        {const active = $derived(levels.includes(top))}
+        {const y = $derived(5 + ((top - 2) * 7) / 8)}
         {#if variant === "square-bands" && active}
           <rect x="3" y={y - 1.5} width="18" height="3" fill="currentColor" stroke="none" />
         {:else if variant === "square-dots" && active}

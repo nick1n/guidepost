@@ -169,9 +169,9 @@
 {#if game.landing}
   <div class="decks" {@attach restoreSelection} {@attach preserveScroll}>
     {#each tracks as track, index (track)}
-      {@const display = decks[track]}
-      {@const remaining = game.ready ? game.counts[track] : "–"}
-      {@const discarded = game.discarded[track]}
+      {const display = $derived(decks[track])}
+      {const remaining = $derived(game.ready ? game.counts[track] : "–")}
+      {const discarded = $derived(game.discarded[track])}
       <button
         type="button"
         class={["deck", dragging === track && "dragging", shuffling === track && "shuffling"]}

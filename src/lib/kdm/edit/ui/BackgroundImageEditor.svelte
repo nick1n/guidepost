@@ -41,7 +41,7 @@
   </FilePicker>
 </div>
 {#if editor.image}
-  {@const image = editor.image}
+  {const image = $derived(editor.image)}
   <div class="pair">
     {#each editor.controls as { field, label, min, max } (field)}
       <Slider {label} {min} {max} value={image[field]} unit="%" onvaluechange={(value) => editor.setImageControl(field, value)} />

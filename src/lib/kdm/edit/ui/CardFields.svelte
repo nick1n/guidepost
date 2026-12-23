@@ -347,8 +347,8 @@
           </Select>
         </label>
         {#each typographyFields as field (field)}
-          {@const { label, ...limits } = bodyTypography[field]}
-          {@const isPresetField = isPresetTypographyField(field)}
+          {const { label, ...limits } = $derived(bodyTypography[field])}
+          {const isPresetField = $derived(isPresetTypographyField(field))}
           <label class={[isPresetField && "preset-field", field === "lineHeight" && "last-field"]}>
             <span class="label-text">{label} (px)</span>
             <input

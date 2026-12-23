@@ -95,7 +95,7 @@
   {#snippet footer()}
     <div class="listing-footer">
       {#if content.status === "ready"}
-        {@const date = selectedListing?.capturedOn ?? content.snapshot.capturedOn}
+        {const date = $derived(selectedListing?.capturedOn ?? content.snapshot.capturedOn)}
         {#if versions.length > 1 || (selectedListing && selectedListing.label !== "Latest")}
           <label class="description-version">
             <span class="visually-hidden">Description version</span>

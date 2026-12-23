@@ -41,7 +41,7 @@
 
 <div class={["token-grid", monsterTokens && "monster-tokens"]}>
   {#each names as name, index (name)}
-    {@const position = tokenPosition(index)}
+    {const position = $derived(tokenPosition(index))}
     <div class={["token", `field-${name.toLowerCase()}`]} style:grid-column={position?.column} style:grid-row={position?.row}>
       <span class="label">{labels[index]}</span>
       <Counter

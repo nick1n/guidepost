@@ -63,8 +63,8 @@
 </script>
 
 {#snippet iconCopyField(icon: KdIconName, label = "")}
-  {@const name = label ? `${icon} ${label}` : icon}
-  {@const shortcode = label ? `${icon}-${label.toLowerCase()}` : icon}
+  {const name = $derived(label ? `${icon} ${label}` : icon)}
+  {const shortcode = $derived(label ? `${icon}-${label.toLowerCase()}` : icon)}
   <span class="glyph-watermark" aria-hidden="true">{KD_ICONS[icon]}</span>
   <CopyField
     text={`:${shortcode}:`}

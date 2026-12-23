@@ -10,12 +10,12 @@
 </script>
 
 {#if props.href !== undefined}
-  {@const { children, class: className, variant, ...attributes } = props}
+  {const { children, class: className, variant, ...attributes } = $derived(props)}
   <a {...attributes} class={[variant !== "secondary" && variant, className]}>
     {@render children?.()}
   </a>
 {:else}
-  {@const { children, class: className, variant, type = "button", href: _href, ...attributes } = props}
+  {const { children, class: className, variant, type = "button", href: _href, ...attributes } = $derived(props)}
   <button {...attributes} {type} class={[variant !== "secondary" && variant, className]}>
     {@render children?.()}
   </button>

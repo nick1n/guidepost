@@ -29,8 +29,8 @@
 <svg width={size} height={size} viewBox="0 -0.5 20 20" stroke="var(--grey-6)" stroke-width="2" stroke-linecap="round" aria-hidden="true">
   <path d="M1 2v15" />
   {#each modelScales as scale, index (scale)}
-    {@const active = scales.includes(scale)}
-    {@const y = flipped ? 2 + index * 3 : 17 - index * 3}
+    {const active = $derived(scales.includes(scale))}
+    {const y = $derived(flipped ? 2 + index * 3 : 17 - index * 3)}
     <line x1="4" x2={steppedTickEnd(index, 1)} y1={y} y2={y} stroke={active ? "var(--color-model-scale)" : undefined} />
   {/each}
 </svg>

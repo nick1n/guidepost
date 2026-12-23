@@ -327,7 +327,7 @@
 {#snippet conditions()}
   <div class="conditions">
     {#each statusOrder as status (status)}
-      {@const active = sheet.statuses.includes(status)}
+      {const active = $derived(sheet.statuses.includes(status))}
       <button class={["condition", active && "active"]} aria-pressed={active} onclick={() => toggleStatus(sheet, status)}>
         <StatusIcon icon={status} {active} />
         {statuses[status].label}

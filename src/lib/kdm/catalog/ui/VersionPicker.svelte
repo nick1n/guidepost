@@ -16,7 +16,7 @@
 <div role="group" aria-label={groupLabel}>
   <span>Version</span>
   {#each versions as version (version.id)}
-    {@const active = value.includes(version.id)}
+    {const active = $derived(value.includes(version.id))}
     <button
       type="button"
       aria-pressed={active}

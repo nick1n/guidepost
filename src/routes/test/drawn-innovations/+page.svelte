@@ -69,7 +69,7 @@
 
   <div class="cards">
     {#each data.cards as card (card.id)}
-      {@const source = card.source ? sources[card.source] : undefined}
+      {const source = $derived(card.source ? sources[card.source] : undefined)}
       <div class="card-slot" {@attach tiltOnHover}>
         <article aria-labelledby={card.id}>
           <header>

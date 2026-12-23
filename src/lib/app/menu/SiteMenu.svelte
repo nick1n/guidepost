@@ -367,7 +367,7 @@
               </div>
             {/if}
             {#if view === "main" && (page.route.id === "/kdm/hunt" || tracksGame.tracks)}
-              {@const settings = tracksGame.tracks ? "tracks" : "hunt"}
+              {const settings = $derived(tracksGame.tracks ? "tracks" : "hunt")}
               <div class="menu-group">
                 <MenuRow
                   label={titles[settings]}
@@ -386,7 +386,7 @@
                 onclose={closeImport}
               />
             {:else if view === "main" && menu.cardFiles}
-              {@const files = menu.cardFiles}
+              {const files = $derived(menu.cardFiles)}
               <div class="menu-group" role="group" aria-label="Card files">
                 <MenuRow
                   label="Import card"

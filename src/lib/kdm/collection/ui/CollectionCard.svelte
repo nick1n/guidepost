@@ -295,10 +295,10 @@
       {#if selected}
         <div class="edition-details">
           {#each editions as summaryEdition (summaryEdition.id)}
-            {@const active = selected.id === summaryEdition.id}
-            {@const label = reviewEditionDisplayLabel(item, summaryEdition)}
-            {@const price = reviewPrice(item, summaryEdition)}
-            {@const bundle = catalog.bundlePricing(item.id, summaryEdition.id, collection.state)}
+            {const active = $derived(selected.id === summaryEdition.id)}
+            {const label = $derived(reviewEditionDisplayLabel(item, summaryEdition))}
+            {const price = $derived(reviewPrice(item, summaryEdition))}
+            {const bundle = $derived(catalog.bundlePricing(item.id, summaryEdition.id, collection.state))}
             <div class={["edition-summary", !active && "inactive"]} inert={!active}>
               {#if !summaryEdition.includedOnly}
                 <div class="edition-value">
@@ -335,7 +335,7 @@
         {#if numberedEditions.length}
           <div class="copies">
             {#each numberedEditions as numberedEdition (numberedEdition.id)}
-              {@const value = selection(numberedEdition)}
+              {const value = $derived(selection(numberedEdition))}
               <label class="copy">
                 <span>{reviewEditionDisplayLabel(item, numberedEdition) ?? "Copy"} #</span>
                 <input
@@ -357,7 +357,7 @@
         {/if}
         <div class="edition-details">
           {#each editions as detailEdition (detailEdition.id)}
-            {@const active = selected.id === detailEdition.id}
+            {const active = $derived(selected.id === detailEdition.id)}
             <div class={["edition-detail", !active && "inactive"]} inert={!active}>
               {@render editionDetail(detailEdition)}
             </div>
@@ -401,8 +401,8 @@
 {/snippet}
 
 {#snippet editionDetail(edition: Edition)}
-  {@const { children, exactCount } = includedCoverage(edition)}
-  {@const editionLabel = reviewEditionDisplayLabel(item, edition)}
+  {const { children, exactCount } = $derived(includedCoverage(edition))}
+  {const editionLabel = $derived(reviewEditionDisplayLabel(item, edition))}
   {#if children.length}
     <Accordion
       class="contents"
@@ -413,12 +413,12 @@
       {#if contentsOpen && selected?.id === edition.id}
         <ul>
           {#each children as child (collectionKey(child.item.id, child.edition.id))}
-            {@const price = reviewPrice(child.item, child.edition)}
-            {@const name = child.name === child.item.name ? child.name : `${child.name}, ${child.item.name}`}
-            {@const label = reviewIncludedEditionLabel(item, child.item, child.edition)}
-            {@const description = label ? `${name}, ${label}` : name}
-            {@const wishLabel = reviewEditionDisplayLabel(child.item, child.edition)}
-            {@const value = collection.getEdition(child.item.id, child.edition.id)}
+            {const price = $derived(reviewPrice(child.item, child.edition))}
+            {const name = $derived(child.name === child.item.name ? child.name : `${child.name}, ${child.item.name}`)}
+            {const label = $derived(reviewIncludedEditionLabel(item, child.item, child.edition))}
+            {const description = $derived(label ? `${name}, ${label}` : name)}
+            {const wishLabel = $derived(reviewEditionDisplayLabel(child.item, child.edition))}
+            {const value = $derived(collection.getEdition(child.item.id, child.edition.id))}
             <li class="included-row">
               <label class="own">
                 <KdCheckbox
@@ -485,10 +485,10 @@
 {/snippet}
 
 {#snippet shopLink(edition: Edition)}
-  {@const shop = reviewShopLink(item, edition)}
-  {@const label = reviewEditionDisplayLabel(item, edition)}
-  {@const handle = edition.handle ?? item.handle}
-  {@const descriptionIds = edition.includedOnly ? undefined : (edition.shopDescriptionIds ?? item.shopDescriptionIds)}
+  {const shop = $derived(reviewShopLink(item, edition))}
+  {const label = $derived(reviewEditionDisplayLabel(item, edition))}
+  {const handle = $derived(edition.handle ?? item.handle)}
+  {const descriptionIds = $derived(edition.includedOnly ? undefined : (edition.shopDescriptionIds ?? item.shopDescriptionIds))}
   {#if shop || descriptionIds?.length}
     <div class="shop-actions">
       {#if shop}
@@ -518,24 +518,26 @@
 {/snippet}
 
 {#snippet editionRow(edition: Edition, active: boolean)}
-  {@const value = selection(edition)}
-  {@const checked = editionChecked(edition)}
-  {@const supplied = checked && !value.owned}
-  {@const contents = includedCoverage(edition)}
-  {@const hasContents = contents.children.length > 0}
-  {@const gameplay = editionGameplay(item, edition)}
-  {@const gameplayDescription = edition.beta ? ", includes beta gameplay" : ", includes gameplay"}
-  {@const price = reviewPrice(item, edition)}
-  {@const includedOnlyDetails = edition.includedOnly ? catalog.includedOnlyDetails(item.id, edition.id) : undefined}
-  {@const includedOnlyDetailsId = includedOnlyDetails ? `included-only-${item.id}-${edition.id}` : undefined}
-  {@const label = reviewEditionDisplayLabel(item, edition)}
-  {@const description = label ? `${item.name}, ${label}` : item.name}
-  {@const scales = editionModelScales(item, edition)}
-  {@const scaleDescription = scales.length ? scaleTitle(scales) : ""}
-  {@const editionButtonId = `edition-${item.id}-${edition.id}`}
-  {@const detail = [...new Set([edition.name, ...(edition.format === "digital" ? ["Digital"] : editionMaterials(edition))])]
-    .filter((part) => part && !label?.toLowerCase().includes(part.toLowerCase()))
-    .join(", ")}
+  {const value = $derived(selection(edition))}
+  {const checked = $derived(editionChecked(edition))}
+  {const supplied = $derived(checked && !value.owned)}
+  {const contents = $derived(includedCoverage(edition))}
+  {const hasContents = $derived(contents.children.length > 0)}
+  {const gameplay = $derived(editionGameplay(item, edition))}
+  {const gameplayDescription = $derived(edition.beta ? ", includes beta gameplay" : ", includes gameplay")}
+  {const price = $derived(reviewPrice(item, edition))}
+  {const includedOnlyDetails = $derived(edition.includedOnly ? catalog.includedOnlyDetails(item.id, edition.id) : undefined)}
+  {const includedOnlyDetailsId = $derived(includedOnlyDetails ? `included-only-${item.id}-${edition.id}` : undefined)}
+  {const label = $derived(reviewEditionDisplayLabel(item, edition))}
+  {const description = $derived(label ? `${item.name}, ${label}` : item.name)}
+  {const scales = $derived(editionModelScales(item, edition))}
+  {const scaleDescription = $derived(scales.length ? scaleTitle(scales) : "")}
+  {const editionButtonId = $derived(`edition-${item.id}-${edition.id}`)}
+  {const detail = $derived(
+    [...new Set([edition.name, ...(edition.format === "digital" ? ["Digital"] : editionMaterials(edition))])]
+      .filter((part) => part && !label?.toLowerCase().includes(part.toLowerCase()))
+      .join(", "),
+  )}
   <div
     class={["edition", active && "inspected", hasContents && "contents-progress", animatingEditions.has(edition.id) && "is-animating"]}
     style:--ownership-progress={hasContents ? `${(contents.exactCount / contents.children.length) * 100}%` : undefined}

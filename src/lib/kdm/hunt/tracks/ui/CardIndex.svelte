@@ -187,7 +187,7 @@
           <h3>Recent draws</h3>
         {/if}
         {#if value !== "guide"}
-          {@const rows = value === "cards" ? matches : recent}
+          {const rows = $derived(value === "cards" ? matches : recent)}
           {#if rows.length}
             <ul class="cards" aria-label={value === "cards" ? "Matching cards" : "Recent draws"}>
               {#each rows as { card, track, status, key } (key)}

@@ -363,7 +363,7 @@
   <div class="catalog-viewport">
     <div class={["catalog-content", dragDistance !== 0 && "is-dragging"]} style:--drag-distance={`${dragDistance}px`}>
       {#each browsing.panels as option (option.id)}
-        {@const items = option.items}
+        {const items = $derived(option.items)}
         <!-- Keep visited cards mounted so category changes preserve their controls and deferred bodies. -->
         <div data-category={option.id} hidden={option.id !== browsing.category}>
           {#if !items.length}
@@ -375,7 +375,7 @@
           {:else}
             <div class="cards">
               {#each items as item, index (item.id)}
-                {@const presentation = cards.state(item.id, index)}
+                {const presentation = $derived(cards.state(item.id, index))}
                 <CollectionCard
                   {item}
                   ready={presentation.ready}
@@ -445,7 +445,7 @@
 {/snippet}
 
 {#snippet tagButton(tag: string, weight = 0)}
-  {@const selected = browsing.selectedTags.includes(tag)}
+  {const selected = $derived(browsing.selectedTags.includes(tag))}
   <button
     class="cloud-tag"
     type="button"

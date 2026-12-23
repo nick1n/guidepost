@@ -267,7 +267,7 @@
             {#if status === "In deck"}
               <ModalAction label="Discard" disabled={game.busy} onclick={() => game.discard(card.id)} />
             {:else if status === "Discarded" && restoreTrack}
-              {@const target = restoreTrack}
+              {const target = $derived(restoreTrack)}
               <ModalAction label="Shuffle into deck" disabled={game.busy} onclick={() => game.shuffleIntoDeck(card.id, target)} />
             {/if}
             {#if !card.archive && !decks.archived.includes(card.id)}

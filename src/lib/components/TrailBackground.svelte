@@ -256,7 +256,7 @@
       style:--steps-trail={drawSteps}
     >
       {#each trails as trail (trail.id)}
-        {@const trailMask = `${maskId}-${trail.id}`}
+        {const trailMask = $derived(`${maskId}-${trail.id}`)}
         <g
           {@attach (node: SVGGElement) => {
             if (!prefersReducedMotion.current) measureMarker(node, trail.marker);
