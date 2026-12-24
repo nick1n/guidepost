@@ -4,7 +4,7 @@ import { afterEach, vi } from "vitest";
 import { expect, it } from "@effect/vitest";
 import { Cause, Deferred, Effect, Exit, Fiber } from "effect";
 import { DATABASE_NAME } from "#lib/constants.ts";
-import { deleteSavedDatabase, resetSavedData } from "#lib/app/delete-data.ts";
+import { deleteSavedDatabase, resetSavedData } from "#lib/app/database/reset.ts";
 
 afterEach(async () => {
   vi.restoreAllMocks();

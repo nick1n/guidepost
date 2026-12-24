@@ -34,10 +34,10 @@ npx @sveltejs/mcp get-documentation '$state,$derived,$effect'
 ### Svelte autofixer
 
 ```bash
-npx @sveltejs/mcp svelte-autofixer '<code_or_path>' [options]
+npx @sveltejs/mcp@0.1.31 svelte-autofixer '<code_or_path>' [options]
 ```
 
-Analyzes Svelte code and suggests fixes for common issues.
+Use the pinned CLI version for consistent handling of TypeScript constructor parameter properties in `.svelte.ts` modules. The `--svelte-version` option selects the Svelte compiler version separately.
 
 **Options:**
 
@@ -48,13 +48,13 @@ Analyzes Svelte code and suggests fixes for common issues.
 
 ```bash
 # Analyze inline code with literal shell quoting
-npx @sveltejs/mcp svelte-autofixer '<script>let count = $state(0);</script>'
+npx @sveltejs/mcp@0.1.31 svelte-autofixer '<script>let count = $state(0);</script>'
 
 # Analyze a file
-npx @sveltejs/mcp svelte-autofixer ./src/lib/Component.svelte
+npx @sveltejs/mcp@0.1.31 svelte-autofixer ./src/lib/Component.svelte
 
 # Target the installed version (example)
-npx @sveltejs/mcp svelte-autofixer ./Component.svelte --svelte-version 5.63.0
+npx @sveltejs/mcp@0.1.31 svelte-autofixer ./Component.svelte --svelte-version 5.63.0
 ```
 
 **Shell quoting:** Prefer passing a file path. For inline code, use shell-appropriate literal quoting. PowerShell single-quoted strings preserve `$state`; do not insert a backslash into the Svelte source.

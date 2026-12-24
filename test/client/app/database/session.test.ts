@@ -2,9 +2,9 @@ import "fake-indexeddb/auto";
 import { Effect, Fiber } from "effect";
 import { expect, it, vi } from "vitest";
 import Dexie from "dexie";
-import { DatabaseService, DatabaseSession } from "#lib/app/database-session.ts";
-import { Database } from "#lib/app/database.ts";
-import { databaseFixture } from "../fixtures/database.ts";
+import { DatabaseService, DatabaseSession } from "#lib/app/database/session.ts";
+import { Database } from "#lib/app/database/schema.ts";
+import { databaseFixture } from "../../fixtures/database.ts";
 
 const database = databaseFixture();
 

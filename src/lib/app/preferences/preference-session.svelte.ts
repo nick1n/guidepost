@@ -1,6 +1,7 @@
 import { Cause, Clock, Effect, Queue, Result } from "effect";
+import { SvelteSet } from "svelte/reactivity";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
-import type { DatabaseSession } from "../database-session.ts";
+import type { DatabaseSession } from "../database/session.ts";
 import { fieldsWithNullValues, type PreferenceRecord, type PreferenceStore } from "./record.ts";
 
 type StorageError = { readonly message: string };
@@ -24,7 +25,7 @@ export abstract class PreferenceSession<T extends object, E extends StorageError
   #waiting = $state(0);
   #loadError = $state<string>();
   #saveError = $state<string>();
-  #failedFields = new Set<string>();
+  #failedFields = new SvelteSet<string>();
   #pending: Update<T>[] = [];
   #updates?: Queue.Queue<Update<T>>;
   #started = false;

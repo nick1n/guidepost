@@ -2,8 +2,8 @@ import "fake-indexeddb/auto";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { vi } from "vitest";
-import { Database } from "#lib/app/database.ts";
-import { createDraftStore } from "#lib/kdm/edit/state/dexie-draft.ts";
+import { Database } from "#lib/app/database/schema.ts";
+import { createDraftStore } from "#lib/kdm/edit/state/dexie-store.ts";
 import { cardFromTemplate } from "#lib/kdm/edit/model/templates.ts";
 import { databaseFixture } from "./fixtures/database.ts";
 

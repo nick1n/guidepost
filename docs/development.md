@@ -66,6 +66,7 @@ Suites stop at the first failure. Most use `http://127.0.0.1:5173` by default or
 | `src/routes/`                       | Pages and route loaders                                         |
 | `src/lib/kdm/`                      | KDM features and shared UI                                      |
 | `src/lib/app/`                      | Menu, date preferences, and notifications                       |
+| `src/lib/app/database/`             | Shared database schema, session, recovery, and reset            |
 | `src/lib/components/`               | Reusable controls, dialogs, and gestures                        |
 | `src/lib/types/`                    | Catalog, collection, and workbook contracts shared with tooling |
 | `scripts/catalog/commands/`         | Catalog command entrypoints                                     |

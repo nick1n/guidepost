@@ -1,5 +1,5 @@
 import { Effect, Result, Struct } from "effect";
-import type { DatabaseSession } from "../database-session.ts";
+import type { DatabaseSession } from "../database/session.ts";
 import { fieldsWithNullValues, type PreferenceRecord, type PreferenceStore } from "./record.ts";
 
 /** Named preference records with transactional field patches and feature-owned errors. */

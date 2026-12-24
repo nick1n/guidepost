@@ -38,7 +38,7 @@
   import Button from "#lib/components/ui/Button.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { Effect, Fiber } from "effect";
-  import type { ResetError } from "#lib/app/delete-data.ts";
+  import type { ResetError } from "#lib/app/database/reset.ts";
   import type { createUpdateSession, UpdateError } from "#lib/app/update-session.ts";
   import { getActions } from "#lib/app/actions.ts";
   import { goto } from "$app/navigation";

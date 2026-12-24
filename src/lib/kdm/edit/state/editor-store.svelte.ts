@@ -1,11 +1,11 @@
 import { Deferred, Effect, Fiber } from "effect";
 import { untrack } from "svelte";
 import type { Actions } from "#lib/app/actions.ts";
-import type { DatabaseSession } from "#lib/app/database-session.ts";
+import type { DatabaseSession } from "#lib/app/database/session.ts";
 import { decodeBackgroundImage } from "../render/assets";
 import type { Card } from "../model/card";
 import { captureCardSnapshot, restoreCardSnapshot, restoreSnapshotImage, type CardSnapshot } from "../model/snapshot";
-import type { createDraftStore } from "./dexie-draft";
+import type { createDraftStore } from "./dexie-store";
 import { DraftError, type Draft } from "./draft-record";
 import { cardFromTemplate, editedCardFields, initialCard, mergeTemplateEdits, type TemplateId } from "../model/templates";
 
@@ -23,7 +23,7 @@ function sameDraft(left: DraftIdentity, right: DraftIdentity) {
 
 const createAdapter = (session: DatabaseSession) =>
   Effect.tryPromise({
-    try: () => import("./dexie-draft"),
+    try: () => import("./dexie-store"),
     catch: (cause) => new DraftError({ message: "Could not start card draft storage.", cause }),
   }).pipe(Effect.map((module) => module.createDraftStore(session)));
 

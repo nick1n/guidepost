@@ -6,11 +6,11 @@
   import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { Effect, Fiber } from "effect";
-  import { resetSavedData } from "#lib/app/delete-data.ts";
+  import { resetSavedData } from "#lib/app/database/reset.ts";
   import { Collection, setCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
   import { createActions, reportAction, setActions } from "#lib/app/actions.ts";
-  import { DatabaseService, DatabaseSession } from "#lib/app/database-session.ts";
-  import { setDatabaseSession } from "#lib/app/database-context.ts";
+  import { DatabaseService, DatabaseSession } from "#lib/app/database/session.ts";
+  import { setDatabaseSession } from "#lib/app/database/context.ts";
   import { createPendingWrites, setPendingWrites } from "#lib/app/pending-writes.ts";
   import { CollectionSession, collectionStore } from "#lib/kdm/collection/state/collection-session.ts";
   import { Notifications } from "#lib/app/notifications/notifications.ts";

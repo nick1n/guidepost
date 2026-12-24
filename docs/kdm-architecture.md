@@ -17,14 +17,14 @@ The optimistic store keeps confirmed state plus pending field patches. Failed pa
 
 Warm loads are read-only; the `ownerId` index serves reads and entry primary keys serve writes.
 
-[Database](../src/lib/app/database.ts) defines the `guidepost` database. Its version 1 schema includes `entries`, `metadata`, `preferences`, `referenceCardDrafts`, and `huntDecks`.
-During development, [startup recovery](../src/lib/app/database-recovery.ts) resets known development versions 2 and 3 and incompatible version 1 schemas. Unknown versions and inspection failures stop startup without deleting data. Remove this temporary check before shipping another schema version. Adapters validate individual records.
+[Database](../src/lib/app/database/schema.ts) defines the `guidepost` database. Its version 1 schema includes `entries`, `metadata`, `preferences`, `referenceCardDrafts`, and `huntDecks`.
+During development, [startup recovery](../src/lib/app/database/recovery.ts) resets known development versions 2 and 3 and incompatible version 1 schemas. Unknown versions and inspection failures stop startup without deleting data. Remove this temporary check before shipping another schema version. Adapters validate individual records.
 Manual reset targets only the `guidepost` database. If another tab blocks Dexie deletion, keep waiting on the same request and prompt the user to close that tab. Reload only after deletion succeeds.
-The root layout owns one lazy [DatabaseSession](../src/lib/app/database-session.ts) per app instance. Collection, preferences, Tracks, and draft adapters borrow the same connection. Concurrent opens share one attempt. A failed open allows a later retry.
-The layout provides one scoped `DatabaseService` layer around the collection and preference workers. [Svelte context](../src/lib/app/database-context.ts) shares the same session with route components. Never build the layer per operation.
+The root layout owns one lazy [DatabaseSession](../src/lib/app/database/session.ts) per app instance. Collection, preferences, Tracks, and draft adapters borrow the same connection. Concurrent opens share one attempt. A failed open allows a later retry.
+The layout provides one scoped `DatabaseService` layer around the collection and preference workers. [Svelte context](../src/lib/app/database/context.ts) shares the same session with route components. Never build the layer per operation.
 On first open, a transaction reads or creates a shared UUID at the reserved `guidepost:database-id` key in `preferences`. This identifies the database independently of owner revisions. After a disconnect, the session reconnects only if the version and UUID still match. A cross-tab deletion, replacement or upgrade requires reload. Reconnection never initializes an identity or runs startup recovery.
 The layout runs collection and preference workers together. Reset and teardown interrupt this task. Each editor registers a child scope that flushes its queue on route exit or app shutdown. The shared Effect finalizer closes writer scopes, waits for tracked work, then closes the connection. Reset waits for cleanup before deleting saved data.
-Feature adapters use `session.run` for reads and writes. They own transactions and map failures to their own errors. Interruption while waiting for the connection skips the operation. Once an operation starts, the session waits for its promise to settle before closing. The collection monitor uses `session.open` directly because its subscription has its own scope. Separate tabs have separate sessions. Collection, existing draft and Tracks updates call [assertRevision](../src/lib/app/revision.ts) inside the transaction that replaces the record. Collection requires existing metadata. Tracks uses a single read for loads and treats a missing record as revision zero on save. Preferences merge field patches instead.
+Feature adapters use `session.run` for reads and writes. They own transactions and map failures to their own errors. Interruption while waiting for the connection skips the operation. Once an operation starts, the session waits for its promise to settle before closing. The collection monitor uses `session.open` directly because its subscription has its own scope. Separate tabs have separate sessions. Collection, existing draft and Tracks updates call [assertRevision](../src/lib/app/database/revision.ts) inside the transaction that replaces the record. Collection requires existing metadata. Tracks uses a single read for loads and treats a missing record as revision zero on save. Preferences merge field patches instead.
 
 Dexie loads after the browser mounts the app. A metadata `liveQuery` subscription reports stale snapshots through the store interface.
 `Collection` blocks edits and offers an explicit refresh without replacing its current state. Observations never authorize writing
@@ -113,7 +113,7 @@ notification log. Failed writes retain choices in memory without automatic retry
 is explicitly saved successfully; unrelated writes cannot clear it. `hasPendingChanges` counts queued or active writes.
 A storage-module startup failure requires a reload.
 
-The adapters use [Database](../src/lib/app/database.ts), with `app`, `hunt`, and `showdown` records in the shared `guidepost` database's
+The adapters use [Database](../src/lib/app/database/schema.ts), with `app`, `hunt`, and `showdown` records in the shared `guidepost` database's
 `preferences` table. Loads are read-only; transactional patches preserve other tabs'
 unrelated fields. There are no live cross-tab subscriptions or localStorage migrations.
 
@@ -200,7 +200,7 @@ The [editor store](../src/lib/kdm/edit/state/editor-store.svelte.ts) owns the cu
 On a local visit it loads its Dexie adapter on browser mount and restores the draft before enabling edits.
 Opening a shared link leaves the local draft intact. The first edit replaces the draft with the edited card,
 and that history entry then reloads from local storage. The
-[draft adapter](../src/lib/kdm/edit/state/dexie-draft.ts) reads and writes the single `current` key without secondary indexes.
+[draft adapter](../src/lib/kdm/edit/state/dexie-store.ts) reads and writes the single `current` key without secondary indexes.
 The versioned record stores a [card snapshot](../src/lib/kdm/edit/model/snapshot.ts) with editable fields, template metadata,
 and the source image and placement. The editor restores fields immediately and decodes the live canvas bitmap separately. A decode
 failure leaves the source in the snapshot for retry and keeps the other fields editable and autosaving.

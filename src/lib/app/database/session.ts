@@ -1,5 +1,5 @@
 import { Context, Effect, Exit, Fiber, Layer, Scope } from "effect";
-import type { Database } from "./database.ts";
+import type { Database } from "./schema.ts";
 
 type Disconnected = { status: "disconnected"; version: number; identity: string };
 
@@ -81,11 +81,11 @@ export class DatabaseSession {
   readonly open = Effect.tryPromise({ try: () => this.getConnection(), catch: (cause) => cause });
 
   private async connect(previous?: Disconnected) {
-    const { Database } = await import("./database.ts");
+    const { Database } = await import("./schema.ts");
     const db = new Database(this.name);
     try {
       if (!previous) {
-        const { clearIncompatibleTestData } = await import("./database-recovery.ts");
+        const { clearIncompatibleTestData } = await import("./recovery.ts");
         await clearIncompatibleTestData(db);
       } else {
         // A retry must never run development cleanup or recreate deleted data.

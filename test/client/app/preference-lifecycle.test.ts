@@ -1,6 +1,6 @@
 ﻿import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber } from "effect";
-import { DatabaseService, DatabaseSession } from "#lib/app/database-session.ts";
+import { DatabaseService, DatabaseSession } from "#lib/app/database/session.ts";
 import { Notifications } from "#lib/app/notifications/notifications.ts";
 import { createPreferenceLifecycle } from "#lib/app/preferences/preference-lifecycle.ts";
 

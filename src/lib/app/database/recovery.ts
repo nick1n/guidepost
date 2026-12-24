@@ -1,5 +1,5 @@
 import Dexie from "dexie";
-import type { Database } from "./database.ts";
+import type { Database } from "./schema.ts";
 
 /** Temporary development reset. Inspect the installed schema before Dexie can patch it on open. */
 export async function clearIncompatibleTestData(expected: Database) {

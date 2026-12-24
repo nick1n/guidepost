@@ -1,6 +1,6 @@
 import { Schema } from "effect";
-import type { DatabaseSession } from "#lib/app/database-session.ts";
-import { assertRevision } from "#lib/app/revision.ts";
+import type { DatabaseSession } from "#lib/app/database/session.ts";
+import { assertRevision } from "#lib/app/database/revision.ts";
 import { saveSchema, type Save } from "./decks.ts";
 
 export class TracksError extends Schema.TaggedError<TracksError>()("TracksError", { message: Schema.String, cause: Schema.Defect() }) {}

@@ -1,6 +1,6 @@
 import { Effect, Scope } from "effect";
 import { reportAction, type ActionError } from "#lib/app/actions.ts";
-import { DatabaseService, type DatabaseSession } from "../database-session.ts";
+import { DatabaseService, type DatabaseSession } from "../database/session.ts";
 
 type StoredPreferences = {
   readonly hasPendingChanges: boolean;

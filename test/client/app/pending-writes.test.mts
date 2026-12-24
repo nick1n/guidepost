@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Latch } from "effect";
-import { DatabaseSession } from "#lib/app/database-session.ts";
+import { DatabaseSession } from "#lib/app/database/session.ts";
 import { createPendingWrites } from "#lib/app/pending-writes.ts";
 
 it("flushes debounced edits before checking whether a reload is safe", () => {

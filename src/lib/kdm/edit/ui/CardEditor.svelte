@@ -3,7 +3,7 @@
   import { beforeNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { getActions } from "#lib/app/actions.ts";
-  import { getDatabaseSession } from "#lib/app/database-context.ts";
+  import { getDatabaseSession } from "#lib/app/database/context.ts";
   import { getPendingWrites } from "#lib/app/pending-writes.ts";
   import BackToTop from "#lib/components/BackToTop.svelte";
   import CopyField from "#lib/components/ui/CopyField.svelte";

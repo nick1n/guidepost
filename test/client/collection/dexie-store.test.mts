@@ -4,7 +4,7 @@ import { IDBObjectStore } from "fake-indexeddb";
 import { afterEach, vi } from "vitest";
 import { it, expect } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Queue, Stream } from "effect";
-import type { EntryRow } from "#lib/app/database.ts";
+import type { EntryRow } from "#lib/app/database/schema.ts";
 import { DexieStore } from "#lib/kdm/collection/state/dexie-store.ts";
 import { OptimisticStore } from "#lib/kdm/collection/state/optimistic-store.ts";
 import { StoreError } from "#lib/kdm/collection/state/collection-store.ts";

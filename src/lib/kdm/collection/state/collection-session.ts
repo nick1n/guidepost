@@ -1,5 +1,5 @@
 import { Effect, Fiber, Queue, type Scope } from "effect";
-import { DatabaseService } from "#lib/app/database-session.ts";
+import { DatabaseService } from "#lib/app/database/session.ts";
 import type { Collection } from "./collection.svelte.ts";
 import { CollectionError } from "./collection-errors.ts";
 import { reportAction } from "#lib/app/actions.ts";

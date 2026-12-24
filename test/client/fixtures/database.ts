@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { Effect } from "effect";
 import { afterEach } from "vitest";
-import { DatabaseSession } from "#lib/app/database-session.ts";
+import { DatabaseSession } from "#lib/app/database/session.ts";
 
 /** Each session models one tab. Close them all before deleting the test databases. */
 export function databaseFixture() {

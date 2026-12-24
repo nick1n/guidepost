@@ -71,7 +71,7 @@ Give each card a stable identity separate from its printed code and artwork. Tra
 4. **Evolve.** Follow the card's actual targets. 02A can skip to C, 50B returns to A and 18 chooses a random variation. Set replaced variants aside for possible returns. Keep permanent archives separate. Apply all three Labyrinth insertions from 70A in one undoable action.
 5. **Follow up.** Show 73 part two as another face. For an instructed event, preserve the parent and source position. Return to the parent afterward unless the card directs a change. Following a link does not add the event to a deck. Prevent duplicate copies.
 
-Use a versioned settlement save in the [shared database](../src/lib/app/database.ts). Persist settings, ordered piles, active versions, records, discard destinations, selected deck, current draw and source, face, linked events, pending requirements and reversible history. Save related changes atomically. Reject stale writes and duplicate submissions. Keep the last confirmed state on failure.
+Use a versioned settlement save in the [shared database](../src/lib/app/database/schema.ts). Persist settings, ordered piles, active versions, records, discard destinations, selected deck, current draw and source, face, linked events, pending requirements and reversible history. Save related changes atomically. Reject stale writes and duplicate submissions. Keep the last confirmed state on failure.
 
 ### Required tracker fields
 

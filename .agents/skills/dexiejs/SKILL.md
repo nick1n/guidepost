@@ -27,10 +27,10 @@ Implement Dexie as a production data layer, not as scattered table calls inside 
 
 3. Preserve schema and connection ownership
 
-- Keep the version 1 database schema in `src/lib/app/database.ts`. The root layout owns one lazy `DatabaseSession` per app instance or tab; all adapters borrow its shared Dexie `Database` and never close it.
+- Keep the version 1 database schema in `src/lib/app/database/schema.ts`. The root layout owns one lazy `DatabaseSession` per app instance or tab; all adapters borrow its shared Dexie `Database` and never close it.
 - Coalesce concurrent opens and allow failed opens to be retried. Stop consumers before the app closes the database for reset or teardown.
 - Keep tables private to the persistence layer. Expose operations through the existing store interfaces, not table handles to components.
-- Keep transaction boundaries in the data layer.
+- Keep transaction boundaries in the data layer. Use direct imports from `src/lib/app/database/` and keep each feature adapter in its own `dexie-store.ts`.
 
 4. Add reactive reads
 

@@ -1,8 +1,8 @@
 import Dexie from "dexie";
 import { Effect, Equal, Schema } from "effect";
-import type { DatabaseSession } from "#lib/app/database-session.ts";
-import type { Database } from "#lib/app/database.ts";
-import { assertRevision } from "#lib/app/revision.ts";
+import type { DatabaseSession } from "#lib/app/database/session.ts";
+import type { Database } from "#lib/app/database/schema.ts";
+import { assertRevision } from "#lib/app/database/revision.ts";
 import { DraftError, DraftRecord, type Draft } from "./draft-record";
 
 const draftKey = "current";

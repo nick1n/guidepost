@@ -1,8 +1,8 @@
 import { liveQuery } from "dexie";
 import { Cause, Effect, Queue, Result, Schema, Stream } from "effect";
-import { DatabaseInvalidated, type DatabaseSession } from "#lib/app/database-session.ts";
-import { type Database, EntryRow, Metadata } from "#lib/app/database.ts";
-import { assertRevision } from "#lib/app/revision.ts";
+import { DatabaseInvalidated, type DatabaseSession } from "#lib/app/database/session.ts";
+import { type Database, EntryRow, Metadata } from "#lib/app/database/schema.ts";
+import { assertRevision } from "#lib/app/database/revision.ts";
 import {
   collectionKey,
   entryId,

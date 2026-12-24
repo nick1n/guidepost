@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { Effect } from "effect";
 import { expect, it, vi } from "vitest";
-import { databaseFixture } from "../fixtures/database.ts";
+import { databaseFixture } from "../../fixtures/database.ts";
 
 const database = databaseFixture();
 const currentStores = {

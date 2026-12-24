@@ -34,7 +34,7 @@ import {
   finishOutcome,
   resolveTimeLapse,
 } from "#lib/kdm/tracks/outcomes.ts";
-import { settlement } from "#lib/kdm/tracks/store.ts";
+import { settlement } from "#lib/kdm/tracks/dexie-store.ts";
 import { databaseFixture } from "../fixtures/database.ts";
 
 const database = databaseFixture();
