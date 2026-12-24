@@ -1,5 +1,6 @@
 ﻿import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber } from "effect";
+import { DatabaseSession } from "#lib/app/database-session.ts";
 import { Notifications } from "#lib/app/notifications/notifications.ts";
 import { createPreferenceLifecycle } from "#lib/app/preferences/preference-lifecycle.ts";
 
@@ -9,6 +10,7 @@ it.effect("starts independent sessions and waits for their finalizers on interru
     const finalizerStarted = [yield* Deferred.make<void>(), yield* Deferred.make<void>()];
     const releaseFinalizers = yield* Deferred.make<void>();
     const interrupted = yield* Deferred.make<void>();
+    const database = new DatabaseSession();
     const finalized: number[] = [];
     let pending = false;
     let calls = 0;
@@ -16,7 +18,8 @@ it.effect("starts independent sessions and waits for their finalizers on interru
       get hasPendingChanges() {
         return index === 0 && pending;
       },
-      run: () => {
+      run: (shared: DatabaseSession) => {
+        expect(shared).toBe(database);
         calls++;
         return Deferred.succeed(started[index], undefined).pipe(
           Effect.andThen(Effect.never),
@@ -31,7 +34,7 @@ it.effect("starts independent sessions and waits for their finalizers on interru
       },
     });
     const lifecycle = createPreferenceLifecycle(session(0), session(1));
-    const run = lifecycle.run();
+    const run = lifecycle.run(database);
     expect(calls).toBe(0);
     expect(lifecycle.hasPendingChanges).toBe(false);
     pending = true;

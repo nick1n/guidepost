@@ -1,6 +1,7 @@
 import Dexie from "dexie";
 import { Effect, Equal, Schema } from "effect";
-import { Database } from "#lib/app/database.ts";
+import type { DatabaseSession } from "#lib/app/database-session.ts";
+import type { Database } from "#lib/app/database.ts";
 import { DraftError, DraftRecord, type Draft } from "./draft-record";
 
 const draftKey = "current";
@@ -52,11 +53,10 @@ function compareStoredDrafts(saved: unknown, current: unknown) {
   return matches(saved, current) ? images : undefined;
 }
 
-export function createDraftStore(name?: string) {
-  const db = new Database(name);
+export function createDraftStore(session: DatabaseSession) {
   let unreadableDraft: unknown;
 
-  function write(draft: Draft, expected?: { revision: string | undefined }) {
+  function write(db: Database, draft: Draft, expected?: { revision: string | undefined }) {
     return db.transaction("rw", db.referenceCardDrafts, async () => {
       if (expected) {
         const current = await db.referenceCardDrafts.get(draftKey);
@@ -77,16 +77,32 @@ export function createDraftStore(name?: string) {
     });
   }
 
+  async function discardUnreadable(db: Database, rejected: unknown) {
+    await db.transaction("rw", db.referenceCardDrafts, async () => {
+      const current = await db.referenceCardDrafts.get(draftKey);
+      const images = compareStoredDrafts(rejected, current);
+      const imagesChanged =
+        images?.length &&
+        (
+          await Dexie.waitFor(
+            Promise.all(images.map(async ([left, right]) => Equal.equals(await left.arrayBuffer(), await right.arrayBuffer()))),
+          )
+        ).includes(false);
+      if (!images || imagesChanged) {
+        throw new DraftError({
+          message: "The saved draft changed or could not be verified.",
+          conflict: true,
+        });
+      }
+      await db.referenceCardDrafts.delete(draftKey);
+    });
+    if (unreadableDraft === rejected) unreadableDraft = undefined;
+  }
+
   return {
     load: Effect.fn("ReferenceCards.loadDraft")(function* () {
       unreadableDraft = undefined;
-      const saved = yield* Effect.tryPromise({
-        try: async () => {
-          await db.open();
-          return db.referenceCardDrafts.get(draftKey);
-        },
-        catch: loadError,
-      });
+      const saved = yield* session.run((db) => db.referenceCardDrafts.get(draftKey), loadError);
       if (saved === undefined) return;
       return yield* decode(saved).pipe(
         Effect.mapError((cause) => {
@@ -95,51 +111,19 @@ export function createDraftStore(name?: string) {
         }),
       );
     }),
-    resetUnreadable: Effect.fn("ReferenceCards.resetUnreadableDraft")(() =>
-      Effect.tryPromise({
-        try: async () => {
-          const rejected = unreadableDraft;
-          if (rejected === undefined) throw new DraftError({ message: "There is no unreadable card draft to discard." });
+    resetUnreadable: Effect.fn("ReferenceCards.resetUnreadableDraft")(function* () {
+      const rejected = unreadableDraft;
+      if (rejected === undefined) return yield* new DraftError({ message: "There is no unreadable card draft to discard." });
 
-          await db.transaction("rw", db.referenceCardDrafts, async () => {
-            const current = await db.referenceCardDrafts.get(draftKey);
-            const images = compareStoredDrafts(rejected, current);
-            const imagesChanged =
-              images?.length &&
-              (
-                await Dexie.waitFor(
-                  Promise.all(images.map(async ([left, right]) => Equal.equals(await left.arrayBuffer(), await right.arrayBuffer()))),
-                )
-              ).includes(false);
-            if (!images || imagesChanged) {
-              throw new DraftError({
-                message: "The saved draft changed or could not be verified.",
-                conflict: true,
-              });
-            }
-            await db.referenceCardDrafts.delete(draftKey);
-          });
-          if (unreadableDraft === rejected) unreadableDraft = undefined;
-        },
-        catch: (cause) =>
+      yield* session.run(
+        (db) => discardUnreadable(db, rejected),
+        (cause) =>
           cause instanceof DraftError ? cause : new DraftError({ message: "Could not discard the unreadable card draft.", cause }),
-      }),
-    ),
+      );
+    }),
     save: Effect.fn("ReferenceCards.saveDraft")((draft: Draft, expectedRevision: string | undefined) =>
-      Effect.tryPromise({
-        try: () => write(draft, { revision: expectedRevision }),
-        catch: saveError,
-      }),
+      session.run((db) => write(db, draft, { revision: expectedRevision }), saveError),
     ),
-    replace: Effect.fn("ReferenceCards.replaceDraft")((draft: Draft) =>
-      Effect.tryPromise({
-        try: async () => {
-          await db.open();
-          return write(draft);
-        },
-        catch: saveError,
-      }),
-    ),
-    close: () => db.close(),
+    replace: Effect.fn("ReferenceCards.replaceDraft")((draft: Draft) => session.run((db) => write(db, draft), saveError)),
   };
 }

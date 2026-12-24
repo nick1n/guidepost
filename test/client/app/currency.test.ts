@@ -32,7 +32,7 @@ function fixture(saved: unknown = snapshot) {
 }
 
 const startPreferences = Effect.fn("CurrencyTest.startPreferences")(function* (load: Effect.Effect<AppValues>) {
-  const app = new AppPreferences(undefined, Effect.succeed({ load: () => load, save: () => Effect.void, close: () => {} }));
+  const app = new AppPreferences(undefined, Effect.succeed({ load: () => load, save: () => Effect.void }));
   const session = yield* Effect.forkChild(app.run(), { startImmediately: true });
   return { app, money: new CurrencyPreferences(app), session };
 });

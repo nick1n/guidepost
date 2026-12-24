@@ -17,14 +17,8 @@ afterEach(() => vi.restoreAllMocks());
 
 function fixture() {
   const f = database();
-  const make = (ownerId = "guest") =>
-    DexieStore.make(ownerId, { databaseName: f.name }).pipe(Effect.tap((store) => Effect.sync(() => f.track(store))));
-  const inspect = () =>
-    Effect.promise(async () => {
-      await f.db.open();
-      return f.db;
-    });
-  return { make, inspect };
+  const make = (ownerId = "guest", session = f.session()) => new DexieStore(session, ownerId);
+  return { ...f, make };
 }
 
 const coreEdition = data.content.core.editions?.find((edition) => edition.label === "1.6");
@@ -35,7 +29,7 @@ const resin = collectionKey("core", "test-resin-edition-id");
 it.effect("rejects a display key as a separate acquisition", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const store = yield* f.make();
+    const store = f.make();
     yield* store.load();
     const key = collectionKey("kingdom-death-simulator", "dwelling-key");
     expect((yield* Effect.flip(store.save({ [key]: { owned: true } }))).reason).toBe("invalid-data");
@@ -46,7 +40,7 @@ it.effect("rejects a display key as a separate acquisition", () =>
 it.effect("writes only changed entries and removes only entries absent from the next snapshot", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const store = yield* f.make();
+    const store = f.make();
     yield* store.load();
     yield* store.save({ [core]: { owned: true }, [resin]: { wished: true } });
     const puts: unknown[] = [];
@@ -74,7 +68,7 @@ it.effect("writes only changed entries and removes only entries absent from the 
     expect(puts).toEqual([]);
     expect(deletes).toEqual([entryId("guest", "core", "test-resin-edition-id")]);
     expect(yield* store.load()).toEqual({ [core]: { owned: true } });
-    const db = yield* f.inspect();
+    const db = yield* f.inspect;
     expect(db.table("entries").schema.indexes.map((index) => index.name)).toEqual(["ownerId"]);
   }),
 );
@@ -83,9 +77,9 @@ it.effect("writes only changed entries and removes only entries absent from the 
 it.live("observes remote revisions while accepting local saves and isolating other owners", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const local = yield* f.make();
-    const remote = yield* f.make();
-    const account = yield* f.make("account");
+    const local = f.make();
+    const remote = f.make();
+    const account = f.make("account");
     yield* local.load();
     yield* remote.load();
     yield* account.load();
@@ -111,13 +105,14 @@ it.live("observes remote revisions while accepting local saves and isolating oth
 it.effect("persists edition ownership, wishlist, and copy numbers across connections", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const first = yield* f.make();
+    const session = f.session();
+    const first = f.make("guest", session);
     expect(yield* first.load()).toEqual({});
     const state = { [core]: { owned: true, wished: false, copyNumber: 0 }, [resin]: { wished: true, copyNumber: 9999 } };
     const { save } = first;
     yield* save(state);
-    first.close();
-    const reopened = yield* f.make();
+    yield* session.finalize;
+    const reopened = f.make();
     expect(yield* reopened.load()).toEqual(state);
     yield* reopened.save({ [resin]: { owned: true } });
     expect(yield* reopened.load()).toEqual({ [resin]: { owned: true } });
@@ -129,12 +124,13 @@ it.effect("persists edition ownership, wishlist, and copy numbers across connect
 it.effect("persists a missing-only edition override across connections", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const first = yield* f.make();
+    const session = f.session();
+    const first = f.make("guest", session);
     yield* first.load();
     yield* first.save({ [core]: { missing: true } });
-    first.close();
+    yield* session.finalize;
 
-    const reopened = yield* f.make();
+    const reopened = f.make();
     expect(yield* reopened.load()).toEqual({ [core]: { missing: true } });
     yield* reopened.save({ [core]: { missing: false } });
     expect(yield* reopened.load()).toEqual({ [core]: { missing: false } });
@@ -144,15 +140,15 @@ it.effect("persists a missing-only edition override across connections", () =>
 it.effect("sparse optimistic edits remove rows through the snapshot deletion path", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const store = yield* f.make();
+    const store = f.make();
     yield* store.load();
     yield* store.save({ [core]: { owned: true }, [resin]: { missing: true } });
     const writer = new OptimisticStore(store, yield* store.load(), () => {});
     yield* writer.saveMany({ [core]: { owned: false }, [resin]: { missing: false } });
     expect(yield* store.load()).toEqual({});
-    const db = yield* f.inspect();
+    const db = yield* f.inspect;
     expect(yield* Effect.promise(() => db.table("entries").count())).toBe(0);
-    const reopened = yield* f.make();
+    const reopened = f.make();
     expect(yield* reopened.load()).toEqual({});
   }),
 );
@@ -160,13 +156,13 @@ it.effect("sparse optimistic edits remove rows through the snapshot deletion pat
 it.effect("isolates owners and retains stable entry identities when selections change", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const guest = yield* f.make();
-    const account = yield* f.make("account");
+    const guest = f.make();
+    const account = f.make("account");
     yield* guest.load();
     yield* account.load();
     yield* guest.save({ [core]: { owned: true } });
     yield* account.save({ [core]: { wished: true } });
-    const db = yield* f.inspect();
+    const db = yield* f.inspect;
     const firstIds = yield* Effect.promise(() => db.table("entries").toCollection().primaryKeys());
     expect(firstIds.sort()).toEqual([entryId("guest", "core", coreEdition.id), entryId("account", "core", coreEdition.id)].sort());
     expect(yield* Effect.promise(() => db.table("entries").get(entryId("guest", "core", coreEdition.id)))).toMatchObject({
@@ -183,8 +179,8 @@ it.effect("isolates owners and retains stable entry identities when selections c
 it.effect("rejects stale saves and clears from another connection until a fresh load", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const first = yield* f.make();
-    const second = yield* f.make();
+    const first = f.make();
+    const second = f.make();
     yield* first.load();
     yield* second.load();
     yield* first.save({ [core]: { owned: true } });
@@ -202,10 +198,10 @@ it.effect("rejects stale saves and clears from another connection until a fresh 
 it.effect("initializes one metadata row when concurrent connections first load", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const first = yield* f.make();
-    const second = yield* f.make();
+    const first = f.make();
+    const second = f.make();
     expect(yield* Effect.all([first.load(), second.load()], { concurrency: "unbounded" })).toEqual([{}, {}]);
-    const db = yield* f.inspect();
+    const db = yield* f.inspect;
     expect(yield* Effect.promise(() => db.table("metadata").toArray())).toEqual([
       expect.objectContaining({ ownerId: "guest", schemaVersion: 1, revision: expect.any(String) }),
     ]);
@@ -215,12 +211,12 @@ it.effect("initializes one metadata row when concurrent connections first load",
 it.effect("preserves entries if metadata is missing when the store loads", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const first = yield* f.make();
+    const first = f.make();
     yield* first.load();
     yield* first.save({ [core]: { owned: false, copyNumber: 15 } });
-    const db = yield* f.inspect();
+    const db = yield* f.inspect;
     yield* Effect.promise(() => db.table("metadata").delete("guest"));
-    const reopened = yield* f.make();
+    const reopened = f.make();
     expect(yield* reopened.load()).toEqual({ [core]: { owned: false, copyNumber: 15 } });
     expect(yield* Effect.promise(() => db.table("metadata").get("guest"))).toMatchObject({ ownerId: "guest", schemaVersion: 1 });
   }),
@@ -229,11 +225,11 @@ it.effect("preserves entries if metadata is missing when the store loads", () =>
 it.effect("aborts entry replacement and revision changes together when metadata writes fail", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const store = yield* f.make();
+    const store = f.make();
     yield* store.load();
     const state = { [core]: { owned: true } };
     yield* store.save(state);
-    const db = yield* f.inspect();
+    const db = yield* f.inspect;
     const before = yield* Effect.promise(() => db.table("metadata").get("guest"));
     const originalPut = IDBObjectStore.prototype.put;
     const failure = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (this: IDBObjectStore, value, key) {
@@ -244,7 +240,7 @@ it.effect("aborts entry replacement and revision changes together when metadata 
     failure.mockRestore();
     expect(error.reason).toBe("unavailable");
     expect(yield* Effect.promise(() => db.table("metadata").get("guest"))).toEqual(before);
-    const reopened = yield* f.make();
+    const reopened = f.make();
     expect(yield* reopened.load()).toEqual(state);
     yield* store.save({ [core]: { owned: false } });
   }),
@@ -253,7 +249,7 @@ it.effect("aborts entry replacement and revision changes together when metadata 
 it.effect("fails invalid snapshots before replacing persisted entries", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const store = yield* f.make();
+    const store = f.make();
     yield* store.load();
     yield* store.save({ [core]: { owned: true } });
     const error = yield* Effect.flip(store.save({ "old-item-key": { owned: false } }));
@@ -265,10 +261,10 @@ it.effect("fails invalid snapshots before replacing persisted entries", () =>
 it.effect("rejects invalid copy numbers before changing rows or revision", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const store = yield* f.make();
+    const store = f.make();
     yield* store.load();
     yield* store.save({ [core]: { owned: true, copyNumber: 42 } });
-    const db = yield* f.inspect();
+    const db = yield* f.inspect;
     const before = yield* Effect.promise(() => db.table("metadata").get("guest"));
     for (const invalid of ["42", -1, 1.5, 10000, Number.NaN]) {
       const entry = { owned: false, copyNumber: 42 };
@@ -286,10 +282,10 @@ it.effect("rejects invalid copy numbers before changing rows or revision", () =>
 it.effect("rejects inconsistent persisted row identities", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const store = yield* f.make();
+    const store = f.make();
     yield* store.load();
     yield* store.save({ [core]: { owned: true } });
-    const db = yield* f.inspect();
+    const db = yield* f.inspect;
     yield* Effect.promise(() => db.table("entries").update(entryId("guest", "core", coreEdition.id), { editionId: "wrong-edition" }));
     expect((yield* Effect.flip(store.save({ [core]: { owned: false } }))).reason).toBe("invalid-data");
     expect((yield* Effect.flip(store.load())).reason).toBe("invalid-data");
@@ -300,9 +296,9 @@ it.effect("rejects inconsistent persisted row identities", () =>
 it.effect("rejects unsupported metadata versions on read and write", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const store = yield* f.make();
+    const store = f.make();
     yield* store.load();
-    const db = yield* f.inspect();
+    const db = yield* f.inspect;
     yield* Effect.promise(() => db.table("metadata").update("guest", { schemaVersion: 2 }));
     expect((yield* Effect.flip(store.save({}))).reason).toBe("invalid-data");
     expect((yield* Effect.flip(store.load())).reason).toBe("invalid-data");
@@ -313,7 +309,7 @@ it.effect("rejects unsupported metadata versions on read and write", () =>
 it.effect("settles an interrupted write and publishes its revision before a later save", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const store = yield* f.make();
+    const store = f.make();
     yield* store.load();
     const started = yield* Deferred.make<void>();
     const originalPut = IDBObjectStore.prototype.put;
@@ -326,7 +322,7 @@ it.effect("settles an interrupted write and publishes its revision before a late
     yield* Deferred.await(started);
     yield* Fiber.interrupt(write);
     observe.mockRestore();
-    const reopened = yield* f.make();
+    const reopened = f.make();
     expect(yield* reopened.load()).toEqual({ [core]: { owned: true } });
     yield* store.save({ [core]: { owned: true, copyNumber: 15 } });
     expect(yield* reopened.load()).toEqual({ [core]: { owned: true, copyNumber: 15 } });

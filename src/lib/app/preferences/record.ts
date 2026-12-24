@@ -12,7 +12,6 @@ export type PreferenceStore<T extends object, E> = {
   load(): Effect.Effect<T, E>;
   save(patch: Partial<T>): Effect.Effect<void, E>;
   saveIfNull?(patch: Partial<T>): Effect.Effect<Partial<T>, E>;
-  close(): void;
 };
 
 export function fieldsWithNullValues<T extends object>(current: T, patch: Partial<T>): Partial<T> {

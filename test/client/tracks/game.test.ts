@@ -513,23 +513,25 @@ it("restores an archived event to the chosen track only once", () => {
 
 it.effect("round trips draw order and undo history, and rejects another tab's stale revision", () =>
   Effect.gen(function* () {
-    const { name } = database();
-    expect(yield* settlement(undefined, name)).toBeUndefined();
+    const f = database();
+    const session = f.session();
+    const otherTab = f.session();
+    expect(yield* settlement(session)).toBeUndefined();
 
     const state = fresh({ ...emptyConfig(), pack4: true, pack5: true, extras: ["arc", "scout"] });
     state.selected = "path";
     const previous = structuredClone(state);
     expect(drawAndReveal(state)).toBe(true);
     const save: Save = { version: 1, revision: 0, name: "Ashfall", current: state, undo: [previous] };
-    const first = yield* settlement(save, name);
+    const first = yield* settlement(session, save);
     expect(first).toEqual({ ...save, revision: 1 });
-    expect(yield* settlement(undefined, name)).toEqual(first);
+    expect(yield* settlement(otherTab)).toEqual(first);
 
     const next = { ...save, revision: 1, name: "Returning hunters" };
-    expect(yield* settlement(next, name)).toEqual({ ...next, revision: 2 });
-    const stale = yield* Effect.flip(settlement({ ...next, name: "Stale tab" }, name));
+    expect(yield* settlement(session, next)).toEqual({ ...next, revision: 2 });
+    const stale = yield* Effect.flip(settlement(otherTab, { ...next, name: "Stale tab" }));
     expect(stale.message).toContain("another tab");
-    expect(yield* settlement(undefined, name)).toEqual({ ...next, revision: 2 });
+    expect(yield* settlement(otherTab)).toEqual({ ...next, revision: 2 });
   }),
 );
 

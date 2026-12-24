@@ -1,5 +1,6 @@
 import { createContext } from "svelte";
 import { Effect } from "effect";
+import type { DatabaseSession } from "#lib/app/database-session.ts";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
 import { PreferenceSession } from "#lib/app/preferences/preference-session.svelte.ts";
 import type { Collection } from "#lib/kdm/collection/state/collection.svelte.ts";
@@ -47,8 +48,8 @@ export class HuntPreferences {
     return this.#session.saveError;
   }
 
-  run = Effect.fn("HuntPreferences.run")({ self: this }, function () {
-    return this.#session.run();
+  run = Effect.fn("HuntPreferences.run")({ self: this }, function (database?: DatabaseSession) {
+    return this.#session.run(database);
   });
 
   setOption(value: string) {

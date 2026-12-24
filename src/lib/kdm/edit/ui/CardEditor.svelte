@@ -3,6 +3,7 @@
   import { beforeNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { getActions } from "#lib/app/actions.ts";
+  import { getDatabaseSession } from "#lib/app/database-session.ts";
   import BackToTop from "#lib/components/BackToTop.svelte";
   import CopyField from "#lib/components/ui/CopyField.svelte";
   import CopyIcon from "#lib/components/ui/CopyIcon.svelte";
@@ -26,7 +27,7 @@
 
   let { sharedCard, invalidShare, onsharechange }: Props = $props();
   const actions = getActions();
-  const draft = createEditorStore(actions, (): void => {
+  const draft = createEditorStore(actions, getDatabaseSession(), (): void => {
     backgroundEditor.remove();
   });
   const card = $derived(draft.card);
@@ -119,10 +120,10 @@
   });
 
   onMount(() => {
-    draft.start(sharedCard);
+    const stopDraft = draft.mount(sharedCard);
     const stopPreview = preview.start();
     return () => {
-      draft.dispose();
+      stopDraft();
       backgroundEditor.remove();
       stopPreview();
     };

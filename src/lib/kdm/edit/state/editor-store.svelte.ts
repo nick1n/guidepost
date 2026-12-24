@@ -1,6 +1,7 @@
 import { Deferred, Effect, Fiber } from "effect";
 import { untrack } from "svelte";
 import type { Actions } from "#lib/app/actions.ts";
+import type { DatabaseSession } from "#lib/app/database-session.ts";
 import { decodeBackgroundImage } from "../render/assets";
 import type { Card } from "../model/card";
 import { captureCardSnapshot, restoreCardSnapshot, restoreSnapshotImage, type CardSnapshot } from "../model/snapshot";
@@ -20,12 +21,13 @@ function sameDraft(left: DraftIdentity, right: DraftIdentity) {
   return left.key === right.key && left.source === right.source;
 }
 
-const createAdapter = Effect.tryPromise({
-  try: () => import("./dexie-draft"),
-  catch: (cause) => new DraftError({ message: "Could not start card draft storage.", cause }),
-}).pipe(Effect.map((module) => module.createDraftStore()));
+const createAdapter = (session: DatabaseSession) =>
+  Effect.tryPromise({
+    try: () => import("./dexie-draft"),
+    catch: (cause) => new DraftError({ message: "Could not start card draft storage.", cause }),
+  }).pipe(Effect.map((module) => module.createDraftStore(session)));
 
-export function createEditorStore(actions: Actions, releaseBackground: () => void) {
+export function createEditorStore(actions: Actions, session: DatabaseSession, releaseBackground: () => void) {
   let card = $state<Card>({ ...initialCard });
   let baseline = $state.raw<Card>(initialCard);
   let template = $state<TemplateId | "">("");
@@ -47,7 +49,7 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
   let flushDelay: Deferred.Deferred<void> | undefined;
   let pending: Draft | undefined;
   let writable = false;
-  let disposed = false;
+  let disposed = $state(false);
   const initialSnapshot = captureCardSnapshot(initialCard, initialCard, "");
   const initialIdentity = draftIdentity(initialSnapshot);
   let confirmed = $state.raw(initialIdentity);
@@ -120,7 +122,7 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
     if (!writable || saving || !pending) return;
     saving = true;
     canRetry = false;
-    actions.run(
+    const save = actions.run(
       Effect.gen(function* () {
         if (debounce && !disposed && !sharedPreview) {
           const flush = yield* Deferred.make<void>();
@@ -128,7 +130,7 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
           yield* Effect.raceFirst(Effect.sleep("250 millis"), Deferred.await(flush));
           flushDelay = undefined;
         }
-        const adapter = (store ??= yield* createAdapter);
+        const adapter = (store ??= yield* createAdapter(session));
         // Each transaction completes before the newest waiting snapshot is written.
         while (pending) {
           const next = pending;
@@ -141,19 +143,19 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
       }).pipe(
         Effect.tapError((failure) =>
           Effect.sync(() => {
-            writable = !failure.conflict;
+            writable = !disposed && !failure.conflict;
             error = failure.message;
-            canRetry = writable && !disposed;
+            canRetry = writable;
           }),
         ),
         Effect.ensuring(
           Effect.sync(() => {
             saving = false;
-            if (disposed) store?.close();
           }),
         ),
       ),
     );
+    session.waitFor(save);
   }
 
   function enqueue(draft: Draft, identity: DraftIdentity) {
@@ -186,10 +188,6 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
         Effect.tapError((failure) =>
           Effect.sync(() => {
             loadRecovery = failure.unreadable ? "reset" : "retry";
-            if (!failure.unreadable) {
-              store?.close();
-              store = undefined;
-            }
             error = failure.message;
           }),
         ),
@@ -203,6 +201,7 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
   }
 
   function start(sharedCard?: Card) {
+    if (disposed) return;
     if (sharedCard) {
       replaceCard(captureCardSnapshot(sharedCard, sharedCard, ""));
       enableAutosave(currentIdentity);
@@ -212,8 +211,7 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
     }
     recoverDraft(
       Effect.gen(function* () {
-        const adapter = yield* createAdapter;
-        store = adapter;
+        const adapter = (store ??= yield* createAdapter(session));
         const saved = yield* adapter.load();
         if (saved) replaceCard(saved.draft);
         revision = saved?.revision;
@@ -223,7 +221,7 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
   }
 
   function resetUnreadable() {
-    if (loadRecovery !== "reset" || !store) return;
+    if (disposed || loadRecovery !== "reset" || !store) return;
     recoverDraft(
       store.resetUnreadable().pipe(
         Effect.tap(() =>
@@ -238,12 +236,13 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
   }
 
   function dispose() {
+    if (disposed) return;
     disposed = true;
     if (loadFiber) Effect.runFork(Fiber.interrupt(loadFiber));
     if (ready) enqueue(currentDraft, currentIdentity);
+    writable = false;
     clearRetainedImage();
     if (flushDelay) Effect.runFork(Deferred.succeed(flushDelay, undefined));
-    if (!saving) store?.close();
   }
 
   function applyTemplate(id: TemplateId, keepEdits: boolean) {
@@ -272,7 +271,7 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
       return sharedPreview;
     },
     get shouldWarnBeforeUnload() {
-      return saving || hasUnsavedChanges;
+      return !disposed && (saving || hasUnsavedChanges);
     },
     get hasBlockedEdits() {
       return hasUnsavedChanges && (!writable || (!saving && !!error));
@@ -294,7 +293,11 @@ export function createEditorStore(actions: Actions, releaseBackground: () => voi
     },
     start,
     resetUnreadable,
-    dispose,
+    mount(sharedCard?: Card) {
+      const stop = session.registerWriter(dispose);
+      start(sharedCard);
+      return stop;
+    },
     hasEdits: () => !!retainedImage || editedCardFields(card, baseline).length > 0,
     hasUnsavedStartupEdits: () => !sameDraft(currentIdentity, initialIdentity),
     clearTemplateSelection: () => (template = ""),

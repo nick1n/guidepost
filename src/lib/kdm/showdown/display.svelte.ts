@@ -1,5 +1,6 @@
 import { createContext, type Snippet } from "svelte";
 import { Effect } from "effect";
+import type { DatabaseSession } from "#lib/app/database-session.ts";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
 import { PreferenceSession } from "#lib/app/preferences/preference-session.svelte.ts";
 import {
@@ -28,8 +29,8 @@ export class ShowdownDisplay {
     return this.#session.hasPendingChanges;
   }
 
-  run = Effect.fn("ShowdownDisplay.run")({ self: this }, function () {
-    return this.#session.run();
+  run = Effect.fn("ShowdownDisplay.run")({ self: this }, function (database?: DatabaseSession) {
+    return this.#session.run(database);
   });
 
   save(patch: Partial<ShowdownValues>) {

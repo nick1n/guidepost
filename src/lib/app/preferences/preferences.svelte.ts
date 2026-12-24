@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { createContext } from "svelte";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
+import type { DatabaseSession } from "../database-session.ts";
 import { PreferenceSession } from "./preference-session.svelte.ts";
 import { appPreferenceRecord, type AppPreferenceStore, type AppStorageError, type AppValues } from "./preference-store.ts";
 
@@ -43,8 +44,8 @@ export class AppPreferences {
     return this.#session.saveError;
   }
 
-  run = Effect.fn("AppPreferences.run")({ self: this }, function () {
-    return this.#session.run();
+  run = Effect.fn("AppPreferences.run")({ self: this }, function (database?: DatabaseSession) {
+    return this.#session.run(database);
   });
 
   save(patch: Partial<AppValues>) {

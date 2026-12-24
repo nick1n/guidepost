@@ -1,13 +1,13 @@
 ---
 name: dexiejs
-description: Maintain Guidepost's Dexie adapters, IndexedDB schema, transactions, live queries, and migrations. Use for persistence implementation or debugging; preserve the CollectionStore and Effect lifecycle boundaries.
+description: Maintain Guidepost's Dexie adapters, IndexedDB schema, transactions, and live queries. Use for persistence implementation or debugging; preserve the CollectionStore and Effect lifecycle boundaries.
 ---
 
 # Dexie.js
 
 ## Project conventions
 
-Before editing, read [implemented architecture](../../../docs/kdm-architecture.md) and [Effect conventions](../../../docs/effect-conventions.md). Preserve adapter-owned connections and Effect-scoped subscriptions. Do not expose tables or subscribe directly from UI components.
+Before editing, read [implemented architecture](../../../docs/kdm-architecture.md) and [Effect conventions](../../../docs/effect-conventions.md). Preserve the app-owned database session and Effect-scoped subscriptions. Do not expose tables or subscribe directly from UI components.
 Implement Dexie as a production data layer, not as scattered table calls inside UI components.
 
 ## Workflow
@@ -27,7 +27,8 @@ Implement Dexie as a production data layer, not as scattered table calls inside 
 
 3. Preserve schema and connection ownership
 
-- Share the database schema in `src/lib/app/database.ts`, while collection and preference adapters own independent connections.
+- Keep the version 1 database schema in `src/lib/app/database.ts`. The root layout owns one lazy `DatabaseSession` per app instance or tab; all adapters borrow its shared Dexie `Database` and never close it.
+- Coalesce concurrent opens and allow failed opens to be retried. Stop consumers before the app closes the database for reset or teardown.
 - Keep tables private to the persistence layer. Expose operations through the existing store interfaces, not table handles to components.
 - Keep transaction boundaries in the data layer.
 
@@ -36,7 +37,7 @@ Implement Dexie as a production data layer, not as scattered table calls inside 
 - Keep collection metadata `liveQuery()` subscriptions inside the adapter, with Effect finalizers.
 - Report stale snapshots through `CollectionStore.changes`; let `CollectionSession` own monitoring and teardown.
 - Block edits and offer refresh without replacing optimistic state or advancing the expected write revision.
-- Interrupt subscriptions before closing their connection. Do not add direct component subscriptions or preference observers by analogy.
+- Interrupt subscriptions before the app closes the shared database. Do not add direct component subscriptions or preference observers by analogy.
 
 5. Add writes with invariants
 
@@ -46,7 +47,7 @@ Implement Dexie as a production data layer, not as scattered table calls inside 
 6. Validate behavior
 
 - Test cold start, reload persistence, and multi-tab updates.
-- Follow the [current-format policy](../../../AGENTS.md#working-rules). Only when explicitly asked to support older data, plan and test upgrades from the requested versions using representative fixtures.
+- Follow the [current-format policy](../../../AGENTS.md#working-rules). Do not add migrations or compatibility readers unless explicitly requested.
 - Verify SSR/client boundaries are enforced in hybrid frameworks.
 
 ## Output Contract

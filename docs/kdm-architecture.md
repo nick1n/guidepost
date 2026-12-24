@@ -17,13 +17,15 @@ The optimistic store keeps confirmed state plus pending field patches. Failed pa
 
 Warm loads are read-only; the `ownerId` index serves reads and entry primary keys serve writes.
 
-[Database](../src/lib/app/database.ts) defines the `guidepost` database. Its version 3 schema includes `entries`, `metadata`, `preferences`, `referenceCardDrafts`, and `huntDecks`.
-Each adapter owns its connection so closing one session leaves the others open.
+[Database](../src/lib/app/database.ts) defines the `guidepost` database. Its version 1 schema includes `entries`, `metadata`, `preferences`, `referenceCardDrafts`, and `huntDecks`.
+During development, `clearIncompatibleTestData` deletes the local `guidepost` database before startup if its version, stores, keys, or indexes differ from the current schema. Remove this temporary check before shipping another schema version. Individual record validation stays with the adapters.
+The root layout owns one lazy [DatabaseSession](../src/lib/app/database-session.ts) per app instance. Collection, preferences, Tracks, and draft adapters borrow the same connection. Concurrent opens share one attempt. A failed open allows a later retry.
+The layout runs collection and preference workers together. Reset and teardown interrupt this task. Its Effect finalizer asks active editors to flush, waits for tracked work, then closes the connection. Reset waits for cleanup before deleting saved data.
+Feature adapters use `session.run` for reads and writes. They own transactions and map failures to their own errors. Interruption while waiting for the connection skips the operation. Once an operation starts, the session waits for its promise to settle before closing. The collection monitor uses `session.open` directly because its subscription has its own scope. Separate tabs have separate sessions, so revision checks remain necessary.
 
 Dexie loads after the browser mounts the app. A metadata `liveQuery` subscription reports stale snapshots through the store interface.
 `Collection` blocks edits and offers an explicit refresh without replacing its current state. Observations never authorize writing
-against a newer revision, and local saves must not report themselves as stale. `CollectionSession` owns startup and monitoring in one Effect scope, stopping subscriptions before
-closing the database connection on teardown. Transactional revision checks also reject competing writes before a notification arrives.
+against a newer revision, and local saves must not report themselves as stale. `CollectionSession` owns startup and monitoring in one Effect scope, stopping subscriptions on teardown. Transactional revision checks also reject competing writes before a notification arrives.
 
 Observer failures block editing without discarding the current snapshot. The layout forwards collection readiness to the session,
 which restarts monitoring after retry and keeps the subscription active during normal refreshes. Superseded command results and failures are interrupted before they reach notifications
@@ -101,7 +103,7 @@ App modules live under `src/lib/app/preferences/`, `menu/`, and `notifications/`
 [AppPreferences](../src/lib/app/preferences/preferences.svelte.ts), [HuntPreferences](../src/lib/kdm/hunt-cards/preferences.svelte.ts),
 and [ShowdownDisplay](../src/lib/kdm/showdown/display.svelte.ts) expose getter-only values and explicit commands.
 They use [PreferenceSession](../src/lib/app/preferences/preference-session.svelte.ts)
-for immediate in-memory edits, startup buffering, sequential writes, and storage cleanup. Each session starts once.
+for immediate in-memory edits, startup buffering, sequential writes, and storage cleanup. Each session starts once. The root layout passes the shared database to the preference lifecycle at startup, so constructing a preference model requires no Svelte context.
 
 `ready` means initialization finished, even after a load failure. `loadError` and `saveError` expose failures, also recorded in the
 notification log. Failed writes retain choices in memory without automatic retry. `saveError` clears only after every failed field
@@ -115,8 +117,7 @@ unrelated fields. There are no live cross-tab subscriptions or localStorage migr
 Each feature defines its preference record with a key, schema, defaults, and error mapping.
 The shared [record definition](../src/lib/app/preferences/record.ts) derives a decoder that accepts plain records, defaults absent known
 fields, and rejects malformed present values, including `undefined`.
-The session loads the shared [preference adapter](../src/lib/app/preferences/dexie-store.ts) in the browser. Each session has its own
-connection, and the adapter owns loading, transactional patches, and closing.
+The session loads the shared [preference adapter](../src/lib/app/preferences/dexie-store.ts) in the browser. The adapter borrows the app's database and owns loading and transactional patches.
 Saves preserve unknown fields.
 
 [DatePreferences](../src/lib/app/preferences/date-preferences.svelte.ts) defaults to ISO formatting and caches formatters.
@@ -205,7 +206,7 @@ bytes. Import validates the file before the user confirms replacing the open car
 
 Autosave coalesces edits and serializes writes. The first shared-card edit replaces the current draft in one transaction.
 Later writes and ordinary autosaves check the expected revision in the same transaction that replaces the snapshot.
-Closing the route releases the save delay and drains queued writes before closing the connection. A load failure leaves the saved
+Closing the route releases the save delay and drains queued writes. A load failure leaves the saved
 record untouched and pauses autosave. The editor offers a retry for storage failures. For a rejected record, a confirmed reset checks
 that the rejected data still matches the saved record and deletes it in the same transaction. The editor then restores the starter
 card and resumes autosave. A failed save preserves the editor state, and a competing revision blocks further autosaves in that tab.

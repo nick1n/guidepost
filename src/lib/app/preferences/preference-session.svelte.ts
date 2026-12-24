@@ -1,15 +1,20 @@
 import { Cause, Clock, Effect, Queue, Result } from "effect";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
+import type { DatabaseSession } from "../database-session.ts";
 import { fieldsWithNullValues, type PreferenceRecord, type PreferenceStore } from "./record.ts";
 
 type StorageError = { readonly message: string };
 type Update<T> = { patch: Partial<T>; onlyIfNull?: true };
-const openStore = Effect.fn("Preferences.openStore")(function* <T extends object, E>(definition: PreferenceRecord<T, E>) {
+const openStore = Effect.fn("Preferences.openStore")(function* <T extends object, E>(
+  definition: PreferenceRecord<T, E>,
+  database?: DatabaseSession,
+) {
+  if (!database) return yield* Effect.fail(definition.error("load", "No database session was supplied"));
   const { DexiePreferenceStore } = yield* Effect.tryPromise({
     try: () => import("./dexie-store.ts"),
     catch: (cause) => definition.error("load", cause),
   });
-  return new DexiePreferenceStore(definition);
+  return new DexiePreferenceStore(definition, database);
 });
 
 /** Device settings stay usable after failures and serialize writes. */
@@ -28,7 +33,7 @@ export class PreferenceSession<T extends object, E extends StorageError> {
   constructor(
     private readonly definition: PreferenceRecord<T, E>,
     private readonly record: (notice: Notice) => void,
-    private readonly open: Effect.Effect<PreferenceStore<T, E>, E> = openStore(definition),
+    private readonly open?: Effect.Effect<PreferenceStore<T, E>, E>,
   ) {
     this.#values = $state.raw({ ...definition.defaults });
   }
@@ -54,15 +59,12 @@ export class PreferenceSession<T extends object, E extends StorageError> {
   }
 
   /** One owner starts this session and interrupts it on unmount. */
-  run = Effect.fn("PreferenceSession.run")({ self: this }, function* () {
+  run = Effect.fn("PreferenceSession.run")({ self: this }, function* (database?: DatabaseSession) {
     if (this.#started) return yield* Effect.die(new Error("Preference session has already started"));
     this.#started = true;
     yield* Effect.scoped(
       Effect.gen({ self: this }, function* () {
-        const opened = yield* this.attempt(
-          Effect.acquireRelease(this.open, (store) => Effect.sync(() => store.close())),
-          "load",
-        );
+        const opened = yield* this.attempt(this.open ?? openStore(this.definition, database), "load");
         if (!opened.success) {
           this.#ready = true;
           return;

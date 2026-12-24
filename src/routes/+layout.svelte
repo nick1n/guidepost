@@ -8,8 +8,9 @@
   import { Effect, Fiber } from "effect";
   import { resetSavedData } from "#lib/app/delete-data.ts";
   import { Collection, setCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
-  import { createActions, setActions } from "#lib/app/actions.ts";
-  import { CollectionSession } from "#lib/kdm/collection/state/collection-session.ts";
+  import { createActions, reportAction, setActions } from "#lib/app/actions.ts";
+  import { DatabaseSession, setDatabaseSession } from "#lib/app/database-session.ts";
+  import { CollectionSession, collectionStore } from "#lib/kdm/collection/state/collection-session.ts";
   import { Notifications } from "#lib/app/notifications/notifications.ts";
   import { createUpdateSession } from "#lib/app/update-session.ts";
   import { SiteMenu, setSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
@@ -24,7 +25,8 @@
 
   let { children } = $props();
   const collection = setCollection(new Collection(undefined, (keys) => hunts.enableOwnedExpansions(keys)));
-  const session = new CollectionSession(collection);
+  const database = setDatabaseSession(new DatabaseSession());
+  const session = new CollectionSession(collection, collectionStore(database));
   let deleting = false;
   let stopStorage: Effect.Effect<void> = Effect.void;
   const resetData = Effect.fn("App.resetData")(() =>
@@ -45,7 +47,7 @@
   const preferences = createPreferenceLifecycle(appPreferences, hunts, display);
   const actions = setActions(createActions(Notifications.layerWith(log.record)));
   setHashNavigation(createHashNavigation(actions.run));
-  const tracks = setTracksGame(new TracksGame());
+  const tracks = setTracksGame(new TracksGame(database));
   setCopyNumberEdits(new CopyNumberEdits(collection, actions));
   const hasPendingWrites = () => collection.hasPendingChanges || preferences.hasPendingChanges || tracks.busy;
   const updates = createUpdateSession({
@@ -95,10 +97,14 @@
   });
 
   onMount(() => {
-    const preferenceSession = actions.run(preferences.run());
-    const active = actions.run(session.run("guest"), { success: false });
+    const storage = actions.run(
+      Effect.all([reportAction(preferences.run(database)), reportAction(session.run("guest"))], {
+        concurrency: "unbounded",
+        discard: true,
+      }).pipe(Effect.ensuring(database.finalize)),
+    );
     const updateSession = actions.run(updates.run());
-    stopStorage = Effect.all([Fiber.interrupt(preferenceSession), Fiber.interrupt(active)], { concurrency: "unbounded", discard: true });
+    stopStorage = Fiber.interrupt(storage);
     return () => {
       Effect.runFork(stopStorage);
       Effect.runFork(Fiber.interrupt(updateSession));

@@ -22,18 +22,19 @@ afterEach(() => vi.restoreAllMocks());
 
 function fixture() {
   const f = database();
-  const make = () => f.track(new DexiePreferenceStore(huntPreferenceRecord, f.name));
+  const make = (session = f.session()) => new DexiePreferenceStore(huntPreferenceRecord, session);
   return { ...f, make };
 }
 
 it.effect("returns defaults on a fresh database and saves all settings across connections", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const first = f.make();
+    const session = f.session();
+    const first = f.make(session);
     expect(yield* first.load()).toEqual(huntDefaults);
     const values: HuntValues = { ...huntDefaults, bravadoBeta: true, devilSatan: true, gregalopeCE: true };
     yield* first.save(values);
-    first.close();
+    yield* session.finalize;
     expect(yield* f.make().load()).toEqual(values);
   }),
 );
@@ -124,15 +125,13 @@ const memoryFixture = Effect.fn("huntFixture")(function* (
 ) {
   const saved = yield* Queue.make<Partial<HuntValues>>();
   const record = vi.fn();
-  const close = vi.fn();
   const store: HuntPreferenceStore = {
     load: () => loading,
     save: (patch) => Queue.offer(saved, patch).pipe(Effect.asVoid),
     saveIfNull: (patch) => Queue.offer(saved, patch).pipe(Effect.as(patch)),
-    close,
   };
   const preferences = new HuntPreferences(record, Effect.succeed(store));
-  return { preferences, saved, record, close, store, start: () => Effect.forkChild(preferences.run(), { startImmediately: true }) };
+  return { preferences, saved, record, store, start: () => Effect.forkChild(preferences.run(), { startImmediately: true }) };
 });
 
 it.effect("defers automatic changes during startup and respects saved and newly edited overrides", () =>
@@ -176,7 +175,6 @@ it.effect("loads saved choices, ignores invalid setters, and persists edits in o
     yield* Effect.yieldNow;
     expect(f.preferences.hasPendingChanges).toBe(false);
     yield* Fiber.interrupt(active);
-    expect(f.close).toHaveBeenCalledOnce();
     expect(f.record).not.toHaveBeenCalled();
   }),
 );

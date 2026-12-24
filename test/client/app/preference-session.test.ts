@@ -31,7 +31,6 @@ it.effect("keeps load and save errors distinct and only clears failed app fields
     const store: AppPreferenceStore = {
       load: () => Effect.fail(loadError),
       save: (patch) => Queue.offer(attempts, patch).pipe(Effect.andThen(Queue.take(outcomes)), Effect.flatten),
-      close: vi.fn(),
     };
     const preferences = new AppPreferences(record, Effect.succeed(store));
     const worker = yield* Effect.forkChild(preferences.run(), { startImmediately: true });
@@ -65,7 +64,6 @@ it.effect("keeps load and save errors distinct and only clears failed app fields
     expect(preferences.loadError).toBe(loadError.message);
     expect(preferences.hasPendingChanges).toBe(false);
     yield* Fiber.interrupt(worker);
-    expect(store.close).toHaveBeenCalledOnce();
   }),
 );
 
@@ -77,7 +75,6 @@ it.effect("retains hunt save errors until every failed field is explicitly saved
     const store: HuntPreferenceStore = {
       load: () => Effect.succeed(huntDefaults),
       save: (patch) => Queue.offer(attempts, patch).pipe(Effect.andThen(Queue.take(outcomes)), Effect.flatten),
-      close: vi.fn(),
     };
     const preferences = new HuntPreferences(vi.fn(), Effect.succeed(store));
     const worker = yield* Effect.forkChild(preferences.run(), { startImmediately: true });
@@ -112,7 +109,6 @@ it.effect("retains hunt save errors until every failed field is explicitly saved
     expect(preferences.loadError).toBeUndefined();
     expect(preferences.hasPendingChanges).toBe(false);
     yield* Fiber.interrupt(worker);
-    expect(store.close).toHaveBeenCalledOnce();
   }),
 );
 
@@ -124,7 +120,6 @@ it.effect("snapshots caller-owned app patches before startup and while queued", 
     const store: AppPreferenceStore = {
       load: () => Deferred.await(loaded),
       save: (patch) => Queue.offer(attempts, patch).pipe(Effect.andThen(Deferred.await(release))),
-      close: vi.fn(),
     };
     const preferences = new AppPreferences(vi.fn(), Effect.succeed(store));
     const first: MutablePatch = { dateFormat: "written" };
@@ -145,16 +140,14 @@ it.effect("snapshots caller-owned app patches before startup and while queued", 
   }),
 );
 
-it.effect("rejects a duplicate run without closing or disabling the original app worker", () =>
+it.effect("rejects a duplicate run without disabling the original app worker", () =>
   Effect.gen(function* () {
     const loaded = yield* Deferred.make<AppValues>();
     const attempts = yield* Queue.make<Partial<AppValues>>();
-    const close = vi.fn();
     const open = vi.fn(() =>
       Effect.succeed<AppPreferenceStore>({
         load: () => Deferred.await(loaded),
         save: (patch) => Queue.offer(attempts, patch).pipe(Effect.asVoid),
-        close,
       }),
     );
     const record = vi.fn();
@@ -163,17 +156,14 @@ it.effect("rejects a duplicate run without closing or disabling the original app
     const duplicate = yield* Effect.exit(preferences.run());
     expect(Exit.isFailure(duplicate) && Cause.hasDies(duplicate.cause)).toBe(true);
     expect(open).toHaveBeenCalledOnce();
-    expect(close).not.toHaveBeenCalled();
     expect(record).not.toHaveBeenCalled();
     preferences.save({ glass: false });
     yield* Deferred.succeed(loaded, { ...appDefaults, dateFormat: "written" } satisfies AppValues);
     expect(yield* Queue.take(attempts)).toEqual({ glass: false });
     expect(preferences).toMatchObject({ dateFormat: "written", glass: false, ready: true });
     yield* Fiber.interrupt(worker);
-    expect(close).toHaveBeenCalledOnce();
     expect(Exit.isFailure(yield* Effect.exit(preferences.run()))).toBe(true);
     expect(open).toHaveBeenCalledOnce();
-    expect(close).toHaveBeenCalledOnce();
   }),
 );
 
@@ -204,17 +194,27 @@ it.effect("exposes startup load failure, clears pending writes, and reports late
   }),
 );
 
-it.effect("preserves mixed write interruptions without notifications or late state changes and closes once", () =>
+it.effect("finishes startup and reports a load error when storage was never supplied", () =>
+  Effect.gen(function* () {
+    const record = vi.fn();
+    const preferences = new AppPreferences(record);
+    preferences.save({ dateFormat: "written" });
+    yield* preferences.run();
+    const message = new AppStorageError({ operation: "load", cause: "Missing storage" }).message;
+    expect(preferences).toMatchObject({ dateFormat: "written", ready: true, hasPendingChanges: false, loadError: message });
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ kind: "error", message }));
+  }),
+);
+
+it.effect("preserves mixed write interruptions without notifications or late state changes", () =>
   Effect.gen(function* () {
     const started = yield* Deferred.make<void>();
     const result = yield* Deferred.make<void, HuntStorageError>();
     const error = new HuntStorageError({ operation: "save", cause: "Denied" });
     const record = vi.fn();
-    const close = vi.fn();
     const store: HuntPreferenceStore = {
       load: () => Effect.succeed(huntDefaults),
       save: () => Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(result))),
-      close,
     };
     const preferences = new HuntPreferences(record, Effect.succeed(store));
     const worker = yield* Effect.forkChild(preferences.run(), { startImmediately: true });
@@ -231,6 +231,5 @@ it.effect("preserves mixed write interruptions without notifications or late sta
     yield* Deferred.succeed(result, undefined);
     yield* Fiber.interrupt(worker);
     expect(preferences).toMatchObject({ option: "ccg", expansions: { devilSatan: true }, hasPendingChanges: false });
-    expect(close).toHaveBeenCalledOnce();
   }),
 );

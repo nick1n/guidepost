@@ -1,28 +1,28 @@
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
+import { Effect } from "effect";
 import { afterEach } from "vitest";
-import { Database } from "#lib/app/database.ts";
+import { DatabaseSession } from "#lib/app/database-session.ts";
 
-/** Register once per suite; connections close before any of its databases are deleted. */
+/** Each session models one tab. Close them all before deleting the test databases. */
 export function databaseFixture() {
-  const connections = new Set<{ close(): void }>();
+  const sessions: DatabaseSession[] = [];
   const databases = new Set<string>();
 
   afterEach(async () => {
-    for (const connection of connections) connection.close();
-    connections.clear();
+    await Effect.runPromise(Effect.forEach(sessions, (session) => session.finalize, { discard: true }));
+    sessions.length = 0;
     for (const name of databases) await Dexie.delete(name);
     databases.clear();
   });
 
-  function track<T extends { close(): void }>(connection: T) {
-    connections.add(connection);
-    return connection;
-  }
-
   return (name = `guidepost-test-${crypto.randomUUID()}`) => {
     databases.add(name);
-    const db = track(new Database(name));
-    return { name, db, track };
+    function session() {
+      const tab = new DatabaseSession(name);
+      sessions.push(tab);
+      return tab;
+    }
+    return { name, session, inspect: session().open };
   };
 }

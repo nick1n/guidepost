@@ -21,19 +21,19 @@ afterEach(() => vi.restoreAllMocks());
 
 function fixture() {
   const f = database();
-  const first = f.track(new DexiePreferenceStore(appPreferenceRecord, f.name));
-  const second = f.track(new DexiePreferenceStore(appPreferenceRecord, f.name));
+  const first = new DexiePreferenceStore(appPreferenceRecord, f.session());
+  const second = new DexiePreferenceStore(appPreferenceRecord, f.session());
   return { ...f, first, second };
 }
 
 it.effect("loads defaults without writing and persists both preferences independently of the hunt record", () =>
   Effect.gen(function* () {
     const f = fixture();
-    const hunts = f.track(new DexiePreferenceStore(huntPreferenceRecord, f.name));
+    const hunts = new DexiePreferenceStore(huntPreferenceRecord, f.session());
     yield* hunts.save({ option: "ccg" });
     expect(yield* f.first.load()).toEqual(appDefaults);
-    yield* Effect.promise(() => f.db.open());
-    expect(yield* Effect.promise(() => f.db.preferences.get("app"))).toBeUndefined();
+    const db = yield* f.inspect;
+    expect(yield* Effect.promise(() => db.preferences.get("app"))).toBeUndefined();
     yield* f.first.save({ dateFormat: "written", glass: false });
     expect(yield* f.second.load()).toEqual({ ...appDefaults, dateFormat: "written", glass: false });
     expect(yield* hunts.load()).toEqual({ ...huntDefaults, option: "ccg" });
@@ -55,13 +55,12 @@ it.effect("merges currency and other preference writes across connections and pe
 
 function memoryFixture(load: Effect.Effect<AppValues, AppStorageError>) {
   const record = vi.fn();
-  const close = vi.fn();
-  const store: AppPreferenceStore = { load: () => load, save: () => Effect.void, close };
+  const store: AppPreferenceStore = { load: () => load, save: () => Effect.void };
   const preferences = new AppPreferences(record, Effect.succeed(store));
-  return { preferences, record, close, store, start: () => Effect.forkChild(preferences.run(), { startImmediately: true }) };
+  return { preferences, record, store, start: () => Effect.forkChild(preferences.run(), { startImmediately: true }) };
 }
 
-it.effect("preserves startup edits, serializes writes, and closes the session on interruption", () =>
+it.effect("preserves startup edits and serializes writes", () =>
   Effect.gen(function* () {
     const load = yield* Deferred.make<AppValues>();
     const release = yield* Deferred.make<void>();
@@ -86,7 +85,6 @@ it.effect("preserves startup edits, serializes writes, and closes the session on
     yield* Effect.yieldNow;
     expect(f.preferences.hasPendingChanges).toBe(false);
     yield* Fiber.interrupt(active);
-    expect(f.close).toHaveBeenCalledOnce();
     expect(f.record).not.toHaveBeenCalled();
   }),
 );
@@ -101,13 +99,11 @@ it.effect("does not apply a superseded load or notify on mixed interruption caus
     yield* Deferred.succeed(load, { ...appDefaults, dateFormat: "written", glass: true });
     expect(f.preferences).toMatchObject({ dateFormat: "iso", glass: false });
     expect(f.record).not.toHaveBeenCalled();
-    expect(f.close).toHaveBeenCalledOnce();
     const mixed = memoryFixture(
       Effect.failCause(Cause.combine(Cause.fail(new AppStorageError({ operation: "load", cause: "Denied" })), Cause.interrupt(1))),
     );
     const result = yield* Fiber.await(yield* mixed.start());
     expect(Exit.isFailure(result) && Cause.hasInterrupts(result.cause)).toBe(true);
     expect(mixed.record).not.toHaveBeenCalled();
-    expect(mixed.close).toHaveBeenCalledOnce();
   }),
 );

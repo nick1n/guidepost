@@ -39,6 +39,7 @@ import {
   resolveTimeLapse,
   type Outcome,
 } from "./outcomes.ts";
+import type { DatabaseSession } from "#lib/app/database-session.ts";
 import { settlement, TracksError } from "./store.ts";
 export type { Track } from "./cards.ts";
 export const defaultSettlementName = "Unnamed Settlement 1";
@@ -118,7 +119,7 @@ export class TracksGame {
       owned: this.owns(id),
     })),
   );
-  constructor() {
+  constructor(private readonly database: DatabaseSession) {
     // The Tracks route and collection can become ready in either order.
     $effect(() => {
       if (this.tracks && this.collection.loadStatus !== "pending") untrack(() => this.load());
@@ -128,7 +129,7 @@ export class TracksGame {
     if (this.saved || this.busy || this.error) return;
     this.busy = true;
     this.run(
-      settlement().pipe(
+      settlement(this.database).pipe(
         Effect.tap((value) =>
           Effect.sync(() => {
             const config = emptyConfig();
@@ -191,7 +192,7 @@ export class TracksGame {
     this.busy = true;
     const hash = this.navigation.hash;
     this.run(
-      settlement(next).pipe(
+      settlement(this.database, next).pipe(
         Effect.tap(() =>
           Effect.sync(() => {
             next.revision++;

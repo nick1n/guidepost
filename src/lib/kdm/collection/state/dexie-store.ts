@@ -1,6 +1,7 @@
 import { liveQuery } from "dexie";
 import { Cause, Effect, Queue, Result, Schema, Stream } from "effect";
-import { Database, EntryRow, Metadata } from "#lib/app/database.ts";
+import type { DatabaseSession } from "#lib/app/database-session.ts";
+import { EntryRow, Metadata } from "#lib/app/database.ts";
 import { collectionKey, entryId, parseCollectionKey, type CollectionSnapshot, type EntryState } from "#lib/types/index.ts";
 import { acquisitionKey, SavedCollectionSchema } from "./collection-identity.ts";
 import { StoreError, type CollectionStore } from "./collection-store";
@@ -12,32 +13,17 @@ const storeError =
 
 /** Local collection snapshots with transactional revision checks against competing tabs. */
 export class DexieStore implements CollectionStore {
-  private database: Database | undefined;
   private revision: string | undefined;
   private pendingRevision: string | undefined;
 
-  private constructor(
-    private readonly ownerId: string,
-    private readonly databaseName: string | undefined,
+  constructor(
+    private readonly session: DatabaseSession,
+    private readonly ownerId = "guest",
   ) {}
 
-  static make(ownerId = "guest", options: { databaseName?: string } = {}) {
-    return Effect.sync(() => new DexieStore(ownerId, options.databaseName));
-  }
-
-  private open = Effect.fn("DexieStore.open")({ self: this }, function (operation: StoreError["operation"]) {
-    return Effect.tryPromise({
-      try: async () => {
-        this.database ??= new Database(this.databaseName);
-        if (!this.database.isOpen()) await this.database.open();
-        return this.database;
-      },
-      catch: storeError(operation),
-    });
-  });
-
   readonly changes = Stream.unwrap(
-    this.open("load").pipe(
+    Effect.suspend(() => this.session.open).pipe(
+      Effect.mapError(storeError("load")),
       Effect.map((db) =>
         Stream.callback<boolean, StoreError>((queue) =>
           Effect.acquireRelease(
@@ -73,9 +59,8 @@ export class DexieStore implements CollectionStore {
   load = Effect.fn("DexieStore.load")(
     { self: this },
     function* () {
-      const db = yield* this.open("load");
-      const snapshot = yield* Effect.tryPromise({
-        try: async () => {
+      const snapshot = yield* this.session
+        .run(async (db) => {
           const snapshot = await db.transaction("r", db.entries, db.metadata, async () => ({
             metadata: await db.metadata.get(this.ownerId),
             rows: await db.entries.where("ownerId").equals(this.ownerId).toArray(),
@@ -89,9 +74,8 @@ export class DexieStore implements CollectionStore {
             }
             return { metadata, rows: await db.entries.where("ownerId").equals(this.ownerId).toArray() };
           });
-        },
-        catch: storeError("load"),
-      }).pipe(Effect.uninterruptible);
+        }, storeError("load"))
+        .pipe(Effect.uninterruptible);
       const metadata = yield* Schema.decodeUnknownEffect(Metadata)(snapshot.metadata).pipe(
         Effect.mapError(storeError("load", "invalid-data")),
       );
@@ -147,11 +131,10 @@ export class DexieStore implements CollectionStore {
     if (expectedRevision === undefined) {
       return yield* Effect.fail(new StoreError({ operation, reason: "stale", cause: "Load the collection before writing" }));
     }
-    const db = yield* this.open(operation);
     const nextRevision = crypto.randomUUID();
     // Settle the transaction before releasing the optimistic queue on cancellation.
-    yield* Effect.tryPromise({
-      try: () => {
+    yield* this.session
+      .run((db) => {
         this.pendingRevision = nextRevision;
         return db.transaction("rw", db.entries, db.metadata, async () => {
           const metadata = await db.metadata.get(this.ownerId);
@@ -180,21 +163,20 @@ export class DexieStore implements CollectionStore {
           if (changed.length) await db.entries.bulkPut(changed);
           await db.metadata.put({ ...decoded.success, revision: nextRevision });
         });
-      },
-      catch: storeError(operation),
-    }).pipe(
-      Effect.tap(() =>
-        Effect.sync(() => {
-          this.revision = nextRevision;
-        }),
-      ),
-      Effect.ensuring(
-        Effect.sync(() => {
-          this.pendingRevision = undefined;
-        }),
-      ),
-      Effect.uninterruptible,
-    );
+      }, storeError(operation))
+      .pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            this.revision = nextRevision;
+          }),
+        ),
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.pendingRevision = undefined;
+          }),
+        ),
+        Effect.uninterruptible,
+      );
   });
 
   save = Effect.fn("DexieStore.save")({ self: this }, function (state: CollectionSnapshot) {
@@ -204,11 +186,4 @@ export class DexieStore implements CollectionStore {
   clear = Effect.fn("DexieStore.clear")({ self: this }, function () {
     return this.write({}, "clear");
   });
-
-  close() {
-    this.database?.close();
-    this.database = undefined;
-    this.revision = undefined;
-    this.pendingRevision = undefined;
-  }
 }
