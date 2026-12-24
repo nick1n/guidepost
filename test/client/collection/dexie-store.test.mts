@@ -320,10 +320,13 @@ it.effect("fails invalid snapshots before replacing persisted entries", () =>
     const f = fixture();
     const store = f.make();
     yield* store.load();
-    yield* store.save({ [core]: { owned: true } });
+    const snapshot = { [collectionKey('item:"id', "First Run:2")]: { copyNumber: 0 } };
+    yield* store.save(snapshot);
     const error = yield* Effect.flip(store.save({ "old-item-key": { owned: false } }));
     expect(error.reason).toBe("invalid-data");
-    expect(yield* store.load()).toEqual({ [core]: { owned: true } });
+    const noncanonical = yield* Effect.flip(store.save({ '[ "core", "sim" ]': { owned: true } }));
+    expect(noncanonical.reason).toBe("invalid-data");
+    expect(yield* store.load()).toEqual(snapshot);
   }),
 );
 

@@ -12,6 +12,7 @@
   import { DatabaseService, DatabaseSession } from "#lib/app/database/session.ts";
   import { setDatabaseSession } from "#lib/app/database/context.ts";
   import { createPendingWrites, setPendingWrites } from "#lib/app/pending-writes.ts";
+  import { draftSession } from "#lib/kdm/edit/state/draft-session.ts";
   import { CollectionSession, collectionStore } from "#lib/kdm/collection/state/collection-session.ts";
   import { Notifications } from "#lib/app/notifications/notifications.ts";
   import { createUpdateSession } from "#lib/app/update-session.ts";
@@ -56,6 +57,7 @@
     createPendingWrites(
       collection,
       preferences,
+      draftSession(database),
       {
         get hasPendingChanges() {
           return tracks.busy;

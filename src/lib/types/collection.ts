@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect";
+import { Result, Schema, SchemaIssue } from "effect";
 
 export const copyNumberMaximum = 9999;
 export const CopyNumberSchema = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: copyNumberMaximum }));
@@ -15,20 +15,9 @@ export interface EntryState extends Schema.Schema.Type<typeof EntryStateSchema> 
 const KeyPartsSchema = Schema.fromJsonString(Schema.Tuple([Schema.NonEmptyString, Schema.NonEmptyString]));
 const decodeKey = Schema.decodeUnknownResult(KeyPartsSchema);
 
-const CollectionKeySchema = Schema.String.check(
-  Schema.makeFilter(
-    (key) => {
-      const decoded = decodeKey(key);
-      return Result.isSuccess(decoded) && JSON.stringify(decoded.success) === key;
-    },
-    { message: "Expected a canonical JSON tuple containing a content ID and edition ID." },
-  ),
-);
-
-const decodeCollectionKey = Schema.decodeUnknownResult(CollectionKeySchema);
-
-export const CollectionSnapshotSchema = Schema.Record(Schema.String, EntryStateSchema).check(
-  Schema.makeFilter((state) => Object.keys(state).every((key) => Result.isSuccess(decodeCollectionKey(key))), {
+export const CollectionEntryStatesSchema = Schema.Record(Schema.String, EntryStateSchema);
+export const CollectionSnapshotSchema = CollectionEntryStatesSchema.check(
+  Schema.makeFilter((state) => Object.keys(state).every((key) => Result.isSuccess(parseCollectionKey(key))), {
     message: "Collection entries must use canonical content and edition ID keys.",
   }),
 );
@@ -58,7 +47,13 @@ export function collectionKey(contentId: string, editionId: string) {
 }
 
 export function parseCollectionKey(key: string) {
-  return Result.flatMap(decodeCollectionKey(key), decodeKey);
+  const decoded = decodeKey(key);
+  if (Result.isFailure(decoded) || collectionKey(...decoded.success) === key) return decoded;
+  return Result.fail(
+    new Schema.SchemaError(
+      new SchemaIssue.InvalidValue({ message: "Expected a canonical JSON tuple containing a content ID and edition ID." }, key),
+    ),
+  );
 }
 
 export function entryId(ownerId: string, contentId: string, editionId: string) {

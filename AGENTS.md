@@ -13,7 +13,7 @@ Read all matching guides and skills before editing. Project contracts take prece
 - For catalog work, read the [catalog guide](docs/kdm-catalog.md) and [workflows](docs/catalog-workflows.md). Use [catalog update](.agents/skills/kdm-catalog-update/SKILL.md) for store reviews.
 - For campaign and sync design, read the [campaign proposal](docs/kdm-campaign-design.md).
 - For builds, browser tests, and the service worker, read [development](docs/development.md). Use [PWA development](.agents/skills/pwa-development/SKILL.md) for worker and offline work.
-- For test work, use [Vitest](.agents/skills/vitest/SKILL.md).
+- For test work, use [Vitest](.agents/skills/vitest/SKILL.md). For headless Chrome suites, use [Browser testing](.agents/skills/browser-testing/SKILL.md).
 
 ## Working rules
 

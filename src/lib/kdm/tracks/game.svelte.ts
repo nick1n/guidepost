@@ -135,10 +135,14 @@ export class TracksGame {
       settlement(this.database).pipe(
         Effect.tap((value) =>
           Effect.sync(() => {
+            if (value) {
+              this.saved = structuredClone(value) as Save;
+              return;
+            }
             const config = emptyConfig();
             config.expansions = this.expansions.filter((e) => e.owned).map((e) => e.id);
             config.pack2 = config.expansions.length > 0;
-            this.saved = value ? (structuredClone(value) as Save) : { version: 1, revision: 0, name: "", current: fresh(config), undo: [] };
+            this.saved = { version: 1, revision: 0, name: "", current: fresh(config), undo: [] };
           }),
         ),
         Effect.tapError((e) =>
@@ -190,9 +194,9 @@ export class TracksGame {
   private commit(change: (s: Decks, save: Save) => boolean | void, history = true, navigate = false) {
     if (!this.saved || this.busy || this.error) return;
     const previous = this.saved;
-    const next = { ...previous, current: structuredClone(this.state!), undo: previous.undo.slice() };
+    const next = { ...previous, current: structuredClone(this.state!), undo: previous.undo.slice(history ? -29 : 0) };
     if (change(next.current, next) === false) return;
-    if (history) next.undo = [...previous.undo.slice(-29), previous.current];
+    if (history) next.undo.push(previous.current);
     this.busy = true;
     const hash = this.navigation.hash;
     this.run(

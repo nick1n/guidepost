@@ -86,21 +86,19 @@ for (const fails of [false, true]) {
 
 it.effect("snapshot saves preserve untouched entries and fields", () =>
   Effect.gen(function* () {
-    const f = yield* fixture({ core: { owned: true, copyNumber: 16 }, dice: { wished: true } });
+    const snapshot = { core: { owned: true, wished: false, copyNumber: 0 }, dice: { wished: true }, empty: {} };
+    const f = yield* fixture(snapshot);
     const edit = yield* start(f.writer.saveMany({ core: { wished: false } }));
     yield* TestClock.adjust(0);
     assert.deepEqual(yield* finish(edit), Exit.succeed(false));
     assert.equal(f.calls, 0);
-    assert.deepEqual(f.disk, {
-      core: { owned: true, copyNumber: 16 },
-      dice: { wished: true },
-    });
+    assert.deepEqual(f.disk, snapshot);
   }),
 );
 
 it.effect("clearing a copy number removes its key from optimistic and saved snapshots", () =>
   Effect.gen(function* () {
-    const f = yield* fixture({ core: { owned: true, copyNumber: 42 } });
+    const f = yield* fixture({ core: { owned: true, copyNumber: 0 } });
     const edit = yield* start(f.writer.saveMany({ core: { copyNumber: undefined } }));
     assert.deepEqual(f.visible, { core: { owned: true } });
     yield* f.started(0);

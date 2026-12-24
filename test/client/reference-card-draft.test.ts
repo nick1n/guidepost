@@ -1,13 +1,15 @@
-import "fake-indexeddb/auto";
+﻿import "fake-indexeddb/auto";
 import { expect, it } from "@effect/vitest";
 import Dexie from "dexie";
-import { Effect, Fiber } from "effect";
+import { Deferred, Effect, Fiber } from "effect";
 import { vi } from "vitest";
 import { createActions, type Actions } from "#lib/app/actions.ts";
 import { DatabaseInvalidated } from "#lib/app/database/errors.ts";
 import { Database } from "#lib/app/database/schema.ts";
 import { Notifications } from "#lib/app/notifications/notifications.ts";
 import { createDraftStore } from "#lib/kdm/edit/state/dexie-store.ts";
+import { draftSession } from "#lib/kdm/edit/state/draft-session.ts";
+import { createPendingWrites } from "#lib/app/pending-writes.ts";
 import { createEditorStore } from "#lib/kdm/edit/state/editor-store.svelte.ts";
 import { cardFromTemplate } from "#lib/kdm/edit/model/templates.ts";
 import { databaseFixture } from "./fixtures/database.ts";
@@ -35,18 +37,85 @@ it.effect("requires reload for all draft storage operations after another tab de
   }),
 );
 
+function editorActions() {
+  const fibers: Fiber.Fiber<unknown, unknown>[] = [];
+  const appActions = createActions(Notifications.layer);
+  const actions: Actions = {
+    run(effect, options) {
+      const fiber = appActions.run(effect, options);
+      fibers.push(fiber);
+      return fiber;
+    },
+  };
+  return { actions, settle: () => Effect.forEach(fibers.splice(0), Fiber.await), fibers };
+}
+
+it.effect("waits for the departing editor's final save before reading the draft", () =>
+  Effect.gen(function* () {
+    const session = database().session();
+    const { actions, settle } = editorActions();
+    const gate = Deferred.makeUnsafe<void>();
+    const first = createEditorStore(
+      {
+        run: (effect, options) => actions.run(Deferred.await(gate).pipe(Effect.andThen(effect)), options),
+      },
+      session,
+      () => {},
+    );
+    const stop = first.mount(cardFromTemplate("a"));
+    first.card.title = "Leaving";
+    stop();
+    const next = createEditorStore(actions, session, () => {});
+    const close = next.mount();
+    yield* Effect.addFinalizer(() => Effect.sync(close));
+    yield* Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+    const premature = next.ready;
+    yield* Deferred.succeed(gate, undefined);
+    yield* settle();
+    expect(premature).toBe(false);
+    expect(next.card.title).toBe("Leaving");
+    next.card.title = "Returned";
+    next.flushPendingEdits();
+    yield* settle();
+    expect(yield* createDraftStore(session).load()).toMatchObject({ draft: { card: { title: "Returned" } } });
+  }),
+);
+
+it.effect("recovers a failed final save for retry on return to the editor", () =>
+  Effect.gen(function* () {
+    const session = database().session();
+    const { actions, settle } = editorActions();
+    const first = createEditorStore(actions, session, () => {});
+    const stop = first.mount();
+    yield* settle();
+    const add = vi.spyOn(IDBObjectStore.prototype, "add").mockImplementationOnce(() => {
+      throw new Error("Storage full");
+    });
+    yield* Effect.addFinalizer(() => Effect.sync(() => add.mockRestore()));
+    first.card.title = "Recover me";
+    stop();
+    yield* settle();
+    const pending = createPendingWrites(draftSession(session));
+    expect(pending.canReload()).toBe(false);
+    const next = createEditorStore(actions, session, () => {});
+    pending.register(next);
+    const close = next.mount();
+    yield* Effect.addFinalizer(() => Effect.sync(close));
+    yield* settle();
+    expect(next).toMatchObject({ canRetry: true, hasBlockedEdits: true, card: { title: "Recover me" } });
+    expect(pending.canReload()).toBe(false);
+    next.retry();
+    yield* settle();
+    expect(next.hasPendingChanges).toBe(false);
+    expect(pending.canReload()).toBe(true);
+    expect(yield* createDraftStore(session).load()).toMatchObject({ draft: { card: { title: "Recover me" } } });
+  }),
+);
+
 it.effect("keeps the edited snapshot and navigation guards after autosave requires a reload", () =>
   Effect.gen(function* () {
     const f = database();
-    const fibers: Fiber.Fiber<unknown, unknown>[] = [];
-    const appActions = createActions(Notifications.layer);
-    const actions: Actions = {
-      run(effect, options) {
-        const fiber = appActions.run(effect, options);
-        fibers.push(fiber);
-        return fiber;
-      },
-    };
+    const { actions, fibers } = editorActions();
     const editor = createEditorStore(actions, f.session(), () => {});
     const stop = editor.mount();
     yield* Effect.addFinalizer(() => Effect.sync(stop));

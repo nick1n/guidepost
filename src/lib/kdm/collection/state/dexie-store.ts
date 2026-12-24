@@ -5,6 +5,7 @@ import type { DatabaseSession } from "#lib/app/database/session.ts";
 import { type Database, EntryRow, Metadata } from "#lib/app/database/schema.ts";
 import { assertRevision } from "#lib/app/database/revision.ts";
 import {
+  CollectionEntryStatesSchema,
   collectionKey,
   entryId,
   EntryStateSchema,
@@ -12,11 +13,13 @@ import {
   type CollectionSnapshot,
   type EntryState,
 } from "#lib/types/index.ts";
-import { acquisitionKey, SavedCollectionSchema } from "./collection-identity.ts";
+import { acquisitionKey } from "./collection-identity.ts";
 import { StoreError, type CollectionStore } from "./collection-store";
 
 const sameEntryState = Schema.toEquivalence(EntryStateSchema);
 const decodeEntryRows = Schema.decodeUnknownResult(Schema.Array(EntryRow));
+const decodeMetadata = Schema.decodeUnknownResult(Metadata);
+const decodeEntryStates = Schema.decodeUnknownEffect(CollectionEntryStatesSchema);
 
 class MonitorDisconnected extends Schema.TaggedError<MonitorDisconnected>()("MonitorDisconnected", {
   cause: Schema.Defect(),
@@ -33,6 +36,8 @@ const storeError =
     cause instanceof StoreError
       ? cause
       : new StoreError({ operation, reason: cause instanceof DatabaseInvalidated ? "reload-required" : reason, cause });
+
+const loadError = storeError("load");
 
 /** Local collection snapshots with transactional revision checks against competing tabs. */
 export class DexieStore implements CollectionStore {
@@ -52,7 +57,7 @@ export class DexieStore implements CollectionStore {
         if (retry.input instanceof MonitorDisconnected && !(cause instanceof DatabaseInvalidated)) {
           return new MonitorDisconnected({ cause });
         }
-        return storeError("load")(cause);
+        return loadError(cause);
       }),
     );
   });
@@ -67,7 +72,7 @@ export class DexieStore implements CollectionStore {
               const closed = () =>
                 fail(
                   this.session.invalidated
-                    ? storeError("load")(new DatabaseInvalidated())
+                    ? loadError(new DatabaseInvalidated())
                     : new MonitorDisconnected({ cause: new Error("Database connection closed") }),
                 );
               db.on("close", closed);
@@ -82,7 +87,7 @@ export class DexieStore implements CollectionStore {
                     Queue.offerUnsafe(queue, this.revision !== undefined);
                     return;
                   }
-                  const decoded = Schema.decodeUnknownResult(Metadata)(metadata);
+                  const decoded = decodeMetadata(metadata);
                   if (Result.isFailure(decoded) || decoded.success.ownerId !== this.ownerId) {
                     fail(new StoreError({ operation: "load", reason: "invalid-data", cause: metadata }));
                     return;
@@ -93,7 +98,7 @@ export class DexieStore implements CollectionStore {
                     this.revision !== undefined && metadata.revision !== this.revision && metadata.revision !== this.pendingRevision,
                   );
                 },
-                error: (cause) => fail(storeError("load")(cause)),
+                error: (cause) => fail(loadError(cause)),
               });
               return () => {
                 db.on("close").unsubscribe(closed);
@@ -107,7 +112,7 @@ export class DexieStore implements CollectionStore {
     ),
   ).pipe(
     Stream.retry(reconnect),
-    Stream.mapError((error) => (error instanceof MonitorDisconnected ? storeError("load")(error.cause) : error)),
+    Stream.mapError((error) => (error instanceof MonitorDisconnected ? loadError(error.cause) : error)),
   );
 
   load = Effect.fn("DexieStore.load")(
@@ -129,14 +134,14 @@ export class DexieStore implements CollectionStore {
             }
             return { metadata, rows: await this.ownerEntries(db) };
           });
-        }, storeError("load"))
+        }, loadError)
         .pipe(Effect.uninterruptible);
       const metadata = yield* Schema.decodeUnknownEffect(Metadata)(snapshot.metadata).pipe(
         Effect.mapError(storeError("load", "invalid-data")),
       );
       const rows = yield* Effect.try({ try: () => this.decodeRows(snapshot.rows, "load"), catch: storeError("load", "invalid-data") });
       if (metadata.ownerId !== this.ownerId) {
-        return yield* Effect.fail(new StoreError({ operation: "load", reason: "invalid-data", cause: "Collection owner is inconsistent" }));
+        return yield* new StoreError({ operation: "load", reason: "invalid-data", cause: "Collection owner is inconsistent" });
       }
       const state: Record<string, EntryState> = {};
       for (const row of rows) {
@@ -146,14 +151,11 @@ export class DexieStore implements CollectionStore {
       this.revision = metadata.revision;
       return state;
     },
-    (effect) =>
-      effect.pipe(
-        Effect.tapError(() =>
-          Effect.sync(() => {
-            this.revision = undefined;
-          }),
-        ),
-      ),
+    Effect.tapError(() =>
+      Effect.sync(() => {
+        this.revision = undefined;
+      }),
+    ),
   );
 
   private ownerEntries(db: Database) {
@@ -172,23 +174,20 @@ export class DexieStore implements CollectionStore {
     return decoded.success;
   }
 
-  private rows(state: CollectionSnapshot): EntryRow[] {
-    return Object.entries(state).map(([key, selection]) => {
-      const decoded = parseCollectionKey(key);
-      if (Result.isFailure(decoded)) throw new StoreError({ operation: "save", reason: "invalid-data", cause: decoded.failure });
-      const [contentId, editionId] = decoded.success;
-      return { id: entryId(this.ownerId, contentId, editionId), ownerId: this.ownerId, contentId, editionId, state: selection };
-    });
-  }
-
   private write = Effect.fn("DexieStore.write")({ self: this }, function* (state: CollectionSnapshot, operation: "save" | "clear") {
-    const validated = yield* Schema.decodeUnknownEffect(SavedCollectionSchema)(state).pipe(
-      Effect.mapError(storeError(operation, "invalid-data")),
-    );
-    const rows = yield* Effect.try({ try: () => this.rows(validated), catch: storeError(operation, "invalid-data") });
+    const invalidData = storeError(operation, "invalid-data");
+    const entries = yield* decodeEntryStates(state).pipe(Effect.mapError(invalidData));
+    const rows: EntryRow[] = [];
+    for (const [key, selection] of Object.entries(entries)) {
+      const decoded = parseCollectionKey(key);
+      if (Result.isFailure(decoded)) return yield* invalidData(decoded.failure);
+      if (acquisitionKey(key) !== key) return yield* invalidData("Saved entries must use acquisition keys.");
+      const [contentId, editionId] = decoded.success;
+      rows.push({ id: entryId(this.ownerId, contentId, editionId), ownerId: this.ownerId, contentId, editionId, state: selection });
+    }
     const expectedRevision = this.revision;
     if (expectedRevision === undefined) {
-      return yield* Effect.fail(new StoreError({ operation, reason: "stale", cause: "Load the collection before writing" }));
+      return yield* new StoreError({ operation, reason: "stale", cause: "Load the collection before writing" });
     }
     const nextRevision = crypto.randomUUID();
     // Settle the transaction before releasing the optimistic queue on cancellation.
@@ -202,7 +201,7 @@ export class DexieStore implements CollectionStore {
             { expected: expectedRevision },
             () => new StoreError({ operation, reason: "stale", cause: "Another connection changed the collection" }),
           );
-          const decoded = Schema.decodeUnknownResult(Metadata)(metadata);
+          const decoded = decodeMetadata(metadata);
           if (Result.isFailure(decoded)) {
             throw new StoreError({ operation, reason: "invalid-data", cause: decoded.failure });
           }

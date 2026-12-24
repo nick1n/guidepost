@@ -273,13 +273,15 @@ export class Collection {
     if (this.store && !this.writer) return yield* this.setStore(this.store);
     const generation = ++this.generation;
     const changeVersion = this.changeVersion;
+    const observationFailed = this.observationFailed;
     this.pendingEdits.clear();
     this.loadError = undefined;
     return yield* Effect.gen({ self: this }, function* () {
       if (!this.store || !this.writer) return yield* unavailableStoreError("load");
       this.loadStatus = "pending";
       yield* this.writer.load().pipe(Effect.mapError(persistenceError()));
-      if (this.isCurrent(generation)) {
+      // A failure reported during this read still needs a retry.
+      if (this.isCurrent(generation) && this.observationFailed === observationFailed) {
         this.observationFailed = false;
         this.loadStatus = "ready";
         this.saveError = undefined;

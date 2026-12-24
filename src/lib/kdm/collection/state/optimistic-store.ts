@@ -84,7 +84,11 @@ export class OptimisticStore {
       const persist = Effect.suspend(() => {
         const next = applyChange(this.committed, change);
         // Compare confirmed snapshots after earlier writes settle, so failed edits can still be retried.
-        if (Equal.equals(normalizeSnapshot(this.committed), normalizeSnapshot(next))) return Effect.succeed(false);
+        const unchanged =
+          replacement === undefined && patch !== null
+            ? Object.keys(patch).every((key) => Equal.equals(normalizeEntry(this.committed[key] ?? {}), next[key] ?? {}))
+            : Equal.equals(normalizeSnapshot(this.committed), next);
+        if (unchanged) return Effect.succeed(false);
         const write = change.patch === null ? this.store.clear() : this.store.save(next);
         return write.pipe(
           Effect.tap(() =>

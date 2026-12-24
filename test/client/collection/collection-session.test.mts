@@ -209,6 +209,33 @@ it.effect("observer failure preserves the snapshot and resubscribes only after a
   }),
 );
 
+it.effect("a refresh already in progress keeps editing blocked when its observer fails", () =>
+  Effect.gen(function* () {
+    const loading = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    let pauseLoad = false;
+    const f = yield* fixture(
+      Effect.void,
+      Effect.suspend(() => (pauseLoad ? Deferred.succeed(loading, undefined).pipe(Effect.andThen(Deferred.await(release))) : Effect.void)),
+    );
+    const active = yield* f.start();
+    f.session.monitor(f.collection.canObserve);
+    const changes = yield* Queue.take(f.started);
+    pauseLoad = true;
+    const refresh = yield* Effect.forkChild(f.collection.refresh());
+    yield* Deferred.await(loading);
+    yield* Queue.fail(changes, new StoreError({ operation: "load", reason: "reload-required", cause: "Database replaced" }));
+    yield* Queue.take(f.reported);
+    yield* Deferred.succeed(release, undefined);
+    yield* Fiber.await(refresh);
+    expect(f.collection.loadStatus).toBe("error");
+    expect(f.collection.requiresReload).toBe(true);
+    expect(f.collection.canWrite).toBe(false);
+    expect(f.collection.canObserve).toBe(false);
+    yield* Fiber.interrupt(active);
+  }),
+);
+
 it.effect("disposing during startup interrupts opening without attaching storage or reporting a failure", () =>
   Effect.gen(function* () {
     const collection = new Collection();

@@ -1,7 +1,7 @@
-export class DatabaseInvalidated extends Error {
-  readonly _tag = "DatabaseInvalidated";
+import { Schema } from "effect";
 
-  constructor() {
-    super("Database changed. Reload this page.");
+export class DatabaseInvalidated extends Schema.TaggedError<DatabaseInvalidated>()("DatabaseInvalidated", {}) {
+  get message() {
+    return "Database changed. Reload this page.";
   }
 }
