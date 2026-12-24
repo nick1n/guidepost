@@ -140,7 +140,7 @@ it.effect("snapshots caller-owned app patches before startup and while queued", 
   }),
 );
 
-it.effect("rejects a duplicate run without disabling the original app worker", () =>
+it.effect("binds the app worker to its instance and rejects a duplicate run", () =>
   Effect.gen(function* () {
     const loaded = yield* Deferred.make<AppValues>();
     const attempts = yield* Queue.make<Partial<AppValues>>();
@@ -152,7 +152,8 @@ it.effect("rejects a duplicate run without disabling the original app worker", (
     );
     const record = vi.fn();
     const preferences = new AppPreferences(record, Effect.suspend(open));
-    const worker = yield* Effect.forkChild(preferences.run(), { startImmediately: true });
+    const { run } = preferences;
+    const worker = yield* Effect.forkChild(run(), { startImmediately: true });
     const duplicate = yield* Effect.exit(preferences.run());
     expect(Exit.isFailure(duplicate) && Cause.hasDies(duplicate.cause)).toBe(true);
     expect(open).toHaveBeenCalledOnce();

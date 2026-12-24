@@ -1,6 +1,5 @@
 import { createContext, type Snippet } from "svelte";
-import { Effect } from "effect";
-import type { DatabaseSession } from "#lib/app/database-session.ts";
+import type { Effect } from "effect";
 import type { Notice } from "#lib/app/notifications/notifications.ts";
 import { PreferenceSession } from "#lib/app/preferences/preference-session.svelte.ts";
 import {
@@ -12,29 +11,20 @@ import {
 
 export type Snap = ShowdownValues["snap"];
 
-export class ShowdownDisplay {
-  #session: PreferenceSession<ShowdownValues, ShowdownStorageError>;
+export class ShowdownDisplay extends PreferenceSession<ShowdownValues, ShowdownStorageError> {
   summary = $state.raw<Snippet>();
   #align: Noop = () => {};
 
   constructor(record: (notice: Notice) => void = () => {}, open?: Effect.Effect<ShowdownPreferenceStore, ShowdownStorageError>) {
-    this.#session = new PreferenceSession(showdownPreferenceRecord, record, open);
+    super(showdownPreferenceRecord, record, open);
   }
 
   get settings() {
-    return this.#session.values;
+    return this.values;
   }
 
-  get hasPendingChanges() {
-    return this.#session.hasPendingChanges;
-  }
-
-  run = Effect.fn("ShowdownDisplay.run")({ self: this }, function (database?: DatabaseSession) {
-    return this.#session.run(database);
-  });
-
-  save(patch: Partial<ShowdownValues>) {
-    this.#session.save(patch);
+  override save(patch: Partial<ShowdownValues>) {
+    super.save(patch);
   }
 
   register(summary: Snippet, align: Noop) {

@@ -61,11 +61,11 @@ export async function clearIncompatibleTestData(expected: Database) {
 
 /** One schema per app database. Feature adapters own transaction boundaries. */
 export class Database extends Dexie {
-  readonly entries: Table<EntryRow, string>;
-  readonly metadata: Table<Metadata, string>;
-  readonly preferences: Table<unknown, string>;
-  readonly referenceCardDrafts: Table<unknown, string>;
-  readonly huntDecks: Table<unknown, string>;
+  declare readonly entries: Table<EntryRow, string>;
+  declare readonly metadata: Table<Metadata, string>;
+  declare readonly preferences: Table<unknown, string>;
+  declare readonly referenceCardDrafts: Table<unknown, string>;
+  declare readonly huntDecks: Table<unknown, string>;
 
   constructor(name = "guidepost") {
     super(name, { autoOpen: false });
@@ -76,10 +76,5 @@ export class Database extends Dexie {
       referenceCardDrafts: "",
       huntDecks: "",
     });
-    this.huntDecks = this.table("huntDecks");
-    this.entries = this.table("entries");
-    this.metadata = this.table("metadata");
-    this.preferences = this.table("preferences");
-    this.referenceCardDrafts = this.table("referenceCardDrafts");
   }
 }

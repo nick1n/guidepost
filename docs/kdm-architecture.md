@@ -20,7 +20,7 @@ Warm loads are read-only; the `ownerId` index serves reads and entry primary key
 [Database](../src/lib/app/database.ts) defines the `guidepost` database. Its version 1 schema includes `entries`, `metadata`, `preferences`, `referenceCardDrafts`, and `huntDecks`.
 During development, `clearIncompatibleTestData` deletes the local `guidepost` database before startup if its version, stores, keys, or indexes differ from the current schema. Remove this temporary check before shipping another schema version. Individual record validation stays with the adapters.
 The root layout owns one lazy [DatabaseSession](../src/lib/app/database-session.ts) per app instance. Collection, preferences, Tracks, and draft adapters borrow the same connection. Concurrent opens share one attempt. A failed open allows a later retry.
-The layout runs collection and preference workers together. Reset and teardown interrupt this task. Its Effect finalizer asks active editors to flush, waits for tracked work, then closes the connection. Reset waits for cleanup before deleting saved data.
+The layout runs collection and preference workers together. Reset and teardown interrupt this task. Each editor registers a child scope that flushes its queue on route exit or app shutdown. The shared Effect finalizer closes writer scopes, waits for tracked work, then closes the connection. Reset waits for cleanup before deleting saved data.
 Feature adapters use `session.run` for reads and writes. They own transactions and map failures to their own errors. Interruption while waiting for the connection skips the operation. Once an operation starts, the session waits for its promise to settle before closing. The collection monitor uses `session.open` directly because its subscription has its own scope. Separate tabs have separate sessions, so revision checks remain necessary.
 
 Dexie loads after the browser mounts the app. A metadata `liveQuery` subscription reports stale snapshots through the store interface.
@@ -102,7 +102,7 @@ App modules live under `src/lib/app/preferences/`, `menu/`, and `notifications/`
 
 [AppPreferences](../src/lib/app/preferences/preferences.svelte.ts), [HuntPreferences](../src/lib/kdm/hunt-cards/preferences.svelte.ts),
 and [ShowdownDisplay](../src/lib/kdm/showdown/display.svelte.ts) expose getter-only values and explicit commands.
-They use [PreferenceSession](../src/lib/app/preferences/preference-session.svelte.ts)
+They extend [PreferenceSession](../src/lib/app/preferences/preference-session.svelte.ts)
 for immediate in-memory edits, startup buffering, sequential writes, and storage cleanup. Each session starts once. The root layout passes the shared database to the preference lifecycle at startup, so constructing a preference model requires no Svelte context.
 
 `ready` means initialization finished, even after a load failure. `loadError` and `saveError` expose failures, also recorded in the

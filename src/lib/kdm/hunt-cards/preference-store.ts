@@ -1,18 +1,18 @@
 import { Schema } from "effect";
-import { definePreferenceRecord, type PreferenceStore } from "#lib/app/preferences/record.ts";
+import {
+  definePreferenceRecord,
+  preferenceStorageErrorFields,
+  preferenceStorageMessage,
+  type PreferenceStoreFor,
+} from "#lib/app/preferences/record.ts";
 import { defaultHuntArtwork, HuntOptionSchema } from "./artwork.ts";
 import { mapHuntExpansions } from "./expansions.ts";
 
 const expansionPreference = Schema.NullOr(Schema.Boolean);
 
-export class HuntStorageError extends Schema.TaggedError<HuntStorageError>()("HuntStorageError", {
-  operation: Schema.Literals(["load", "save"]),
-  cause: Schema.Defect(),
-}) {
+export class HuntStorageError extends Schema.TaggedError<HuntStorageError>()("HuntStorageError", preferenceStorageErrorFields) {
   get message() {
-    return this.operation === "load"
-      ? "Hunt preferences could not be loaded on this device."
-      : "Hunt preference changed, but could not be saved on this device.";
+    return preferenceStorageMessage("Hunt", this.operation);
   }
 }
 
@@ -30,4 +30,4 @@ export const huntPreferenceRecord = definePreferenceRecord({
 
 export const huntDefaults = huntPreferenceRecord.defaults;
 export type HuntValues = typeof huntDefaults;
-export type HuntPreferenceStore = PreferenceStore<HuntValues, HuntStorageError>;
+export type HuntPreferenceStore = PreferenceStoreFor<typeof huntPreferenceRecord>;

@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { Effect, Fiber } from "effect";
 import { expect, it, vi } from "vitest";
+import { DatabaseSession } from "#lib/app/database-session.ts";
 import { Database } from "#lib/app/database.ts";
 import { databaseFixture } from "../fixtures/database.ts";
 
@@ -35,6 +36,22 @@ it("allows an explicit retry after a shared startup failure", async () => {
   }
 });
 
+it("releases every writer and closes the connection even if one writer fails", async () => {
+  const session = new DatabaseSession(database().name);
+  const db = await Effect.runPromise(session.open);
+  const release = vi.fn();
+  const unmount = session.registerWriter(release);
+  session.registerWriter(() => {
+    throw new Error("writer failure");
+  });
+
+  await expect(Effect.runPromise(session.finalize)).rejects.toThrow("writer failure");
+  expect(db.isOpen()).toBe(false);
+  expect(release).toHaveBeenCalledOnce();
+  unmount();
+  expect(release).toHaveBeenCalledOnce();
+});
+
 it("flushes registered writers and waits for work queued during shutdown", async () => {
   const fixture = database();
   const session = fixture.session();
@@ -59,8 +76,11 @@ it("flushes registered writers and waits for work queued during shutdown", async
     );
   });
   const closed = Effect.runPromise(session.finalize);
+  const repeated = Effect.runFork(session.finalize);
+  expect(repeated.pollUnsafe()).toBeUndefined();
   gate.resolve();
   await closed;
+  await Effect.runPromise(Fiber.join(repeated));
   expect(removed).toHaveBeenCalledOnce();
   // Reopen from a separate app to verify the last write reached IndexedDB.
   const other = await Effect.runPromise(sibling.open);

@@ -1,5 +1,10 @@
 import { Schema } from "effect";
-import { definePreferenceRecord, type PreferenceStore } from "#lib/app/preferences/record.ts";
+import {
+  definePreferenceRecord,
+  preferenceStorageErrorFields,
+  preferenceStorageMessage,
+  type PreferenceStoreFor,
+} from "#lib/app/preferences/record.ts";
 import { DisplayCurrency } from "#lib/app/currency/model.ts";
 
 export const dateFormats = ["iso", "day-first", "month-first", "written"] as const;
@@ -8,14 +13,9 @@ export type DateFormat = typeof DateFormat.Type;
 export const InterfaceDensity = Schema.Literals(["compact", "default", "comfortable"]);
 export type InterfaceDensity = typeof InterfaceDensity.Type;
 
-export class AppStorageError extends Schema.TaggedError<AppStorageError>()("AppStorageError", {
-  operation: Schema.Literals(["load", "save"]),
-  cause: Schema.Defect(),
-}) {
+export class AppStorageError extends Schema.TaggedError<AppStorageError>()("AppStorageError", preferenceStorageErrorFields) {
   get message() {
-    return this.operation === "load"
-      ? "App preferences could not be loaded on this device."
-      : "App preference changed, but could not be saved on this device.";
+    return preferenceStorageMessage("App", this.operation);
   }
 }
 
@@ -34,4 +34,4 @@ export const appPreferenceRecord = definePreferenceRecord({
 
 export const appDefaults = appPreferenceRecord.defaults;
 export type AppValues = typeof appDefaults;
-export type AppPreferenceStore = PreferenceStore<AppValues, AppStorageError>;
+export type AppPreferenceStore = PreferenceStoreFor<typeof appPreferenceRecord>;

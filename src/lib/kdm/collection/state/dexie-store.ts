@@ -1,7 +1,7 @@
 import { liveQuery } from "dexie";
 import { Cause, Effect, Queue, Result, Schema, Stream } from "effect";
 import type { DatabaseSession } from "#lib/app/database-session.ts";
-import { EntryRow, Metadata } from "#lib/app/database.ts";
+import { type Database, EntryRow, Metadata } from "#lib/app/database.ts";
 import { collectionKey, entryId, parseCollectionKey, type CollectionSnapshot, type EntryState } from "#lib/types/index.ts";
 import { acquisitionKey, SavedCollectionSchema } from "./collection-identity.ts";
 import { StoreError, type CollectionStore } from "./collection-store";
@@ -63,7 +63,7 @@ export class DexieStore implements CollectionStore {
         .run(async (db) => {
           const snapshot = await db.transaction("r", db.entries, db.metadata, async () => ({
             metadata: await db.metadata.get(this.ownerId),
-            rows: await db.entries.where("ownerId").equals(this.ownerId).toArray(),
+            rows: await this.ownerEntries(db),
           }));
           if (snapshot.metadata) return snapshot;
           return db.transaction("rw", db.entries, db.metadata, async () => {
@@ -72,7 +72,7 @@ export class DexieStore implements CollectionStore {
               metadata = { ownerId: this.ownerId, schemaVersion: 1, revision: crypto.randomUUID() };
               await db.metadata.add(metadata);
             }
-            return { metadata, rows: await db.entries.where("ownerId").equals(this.ownerId).toArray() };
+            return { metadata, rows: await this.ownerEntries(db) };
           });
         }, storeError("load"))
         .pipe(Effect.uninterruptible);
@@ -100,6 +100,10 @@ export class DexieStore implements CollectionStore {
         ),
       ),
   );
+
+  private ownerEntries(db: Database) {
+    return db.entries.where("ownerId").equals(this.ownerId).toArray();
+  }
 
   private decodeRows(rows: unknown, operation: StoreError["operation"]) {
     const decoded = Schema.decodeUnknownResult(Schema.Array(EntryRow))(rows);
@@ -145,7 +149,7 @@ export class DexieStore implements CollectionStore {
           if (Result.isFailure(decoded)) {
             throw new StoreError({ operation, reason: "invalid-data", cause: decoded.failure });
           }
-          const existing = this.decodeRows(await db.entries.where("ownerId").equals(this.ownerId).toArray(), operation);
+          const existing = this.decodeRows(await this.ownerEntries(db), operation);
           const byId = new Map(existing.map((row) => [row.id, row]));
           const nextIds = new Set(rows.map((row) => row.id));
           const removed = existing.filter((row) => !nextIds.has(row.id)).map((row) => row.id);

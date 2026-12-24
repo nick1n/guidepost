@@ -1,4 +1,4 @@
-import { Effect, Fiber } from "effect";
+import { Effect, Exit, Fiber, Scope } from "effect";
 import { createContext } from "svelte";
 import type { Database } from "./database.ts";
 
@@ -7,7 +7,7 @@ export class DatabaseSession {
   private connection?: Promise<Database>;
   private closed = false;
   private readonly pending = new Set<Promise<unknown>>();
-  private stops: Set<() => void> | undefined = new Set();
+  private readonly writers = Scope.makeUnsafe();
 
   constructor(private readonly name?: string) {}
 
@@ -52,13 +52,9 @@ export class DatabaseSession {
 
   /** Dispose once, on route exit or app shutdown, whichever comes first. */
   registerWriter(dispose: () => void) {
-    const stops = this.stops;
-    const stop = () => {
-      if (stops?.delete(stop)) dispose();
-    };
-    if (stops) stops.add(stop);
-    else dispose();
-    return stop;
+    const writer = Scope.forkUnsafe(this.writers);
+    Effect.runSync(Scope.addFinalizer(writer, Effect.sync(dispose)));
+    return () => Effect.runSync(Scope.close(writer, Exit.void));
   }
 
   /** Include debounce and lazy adapter loading before a writer starts its first transaction. */
@@ -82,12 +78,10 @@ export class DatabaseSession {
     db?.close();
   });
 
-  /** Reset and unmount share one uninterruptible finalizer, including any last queued save. */
-  readonly finalize = Effect.gen({ self: this }, function* () {
-    const stops = this.stops;
-    this.stops = undefined;
-    if (stops) yield* Effect.forEach(stops, (stop) => Effect.sync(stop), { discard: true });
-  }).pipe(Effect.ensuring(this.drain), Effect.cached, Effect.runSync, Effect.uninterruptible);
+  private readonly shutdown = Scope.close(this.writers, Exit.void).pipe(Effect.ensuring(this.drain));
+
+  /** Concurrent reset and unmount must both wait for the same drain to finish. */
+  readonly finalize = Effect.uninterruptible(Effect.runSync(Effect.cached(this.shutdown)));
 }
 
 export const [getDatabaseSession, setDatabaseSession] = createContext<DatabaseSession>();

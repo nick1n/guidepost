@@ -1,16 +1,16 @@
 import { Schema } from "effect";
-import { definePreferenceRecord, type PreferenceStore } from "#lib/app/preferences/record.ts";
+import {
+  definePreferenceRecord,
+  preferenceStorageErrorFields,
+  preferenceStorageMessage,
+  type PreferenceStoreFor,
+} from "#lib/app/preferences/record.ts";
 
 const Lightness = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
 
-export class ShowdownStorageError extends Schema.TaggedError<ShowdownStorageError>()("ShowdownStorageError", {
-  operation: Schema.Literals(["load", "save"]),
-  cause: Schema.Defect(),
-}) {
+export class ShowdownStorageError extends Schema.TaggedError<ShowdownStorageError>()("ShowdownStorageError", preferenceStorageErrorFields) {
   get message() {
-    return this.operation === "load"
-      ? "Showdown display preferences could not be loaded on this device."
-      : "Showdown display preference changed, but could not be saved on this device.";
+    return preferenceStorageMessage("Showdown display", this.operation);
   }
 }
 
@@ -36,4 +36,4 @@ export const showdownPreferenceRecord = definePreferenceRecord({
 
 export const showdownDefaults = showdownPreferenceRecord.defaults;
 export type ShowdownValues = typeof showdownDefaults;
-export type ShowdownPreferenceStore = PreferenceStore<ShowdownValues, ShowdownStorageError>;
+export type ShowdownPreferenceStore = PreferenceStoreFor<typeof showdownPreferenceRecord>;

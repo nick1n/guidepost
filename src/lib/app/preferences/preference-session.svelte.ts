@@ -18,7 +18,7 @@ const openStore = Effect.fn("Preferences.openStore")(function* <T extends object
 });
 
 /** Device settings stay usable after failures and serialize writes. */
-export class PreferenceSession<T extends object, E extends StorageError> {
+export abstract class PreferenceSession<T extends object, E extends StorageError> {
   #values: T;
   #ready = $state(false);
   #waiting = $state(0);
@@ -30,7 +30,7 @@ export class PreferenceSession<T extends object, E extends StorageError> {
   #started = false;
   #closed = false;
 
-  constructor(
+  protected constructor(
     private readonly definition: PreferenceRecord<T, E>,
     private readonly record: (notice: Notice) => void,
     private readonly open?: Effect.Effect<PreferenceStore<T, E>, E>,
@@ -38,7 +38,7 @@ export class PreferenceSession<T extends object, E extends StorageError> {
     this.#values = $state.raw({ ...definition.defaults });
   }
 
-  get values(): Readonly<T> {
+  protected get values(): Readonly<T> {
     return this.#values;
   }
 
@@ -127,11 +127,11 @@ export class PreferenceSession<T extends object, E extends StorageError> {
     );
   });
 
-  save(values: Partial<T>) {
+  protected save(values: Partial<T>) {
     this.enqueue({ patch: { ...values } });
   }
 
-  saveIfNull(values: Partial<T>) {
+  protected saveIfNull(values: Partial<T>) {
     this.enqueue({ patch: { ...values }, onlyIfNull: true });
   }
 
