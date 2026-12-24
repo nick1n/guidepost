@@ -1,3 +1,4 @@
+export const DATABASE_NAME = "guidepost";
 export const ARMOR_BANNER_ARTWORK_PATH = "kdm/edit/armor-banners.png";
 export const RECIPE_ARTWORK_PATH = "kdm/edit/recipe-crests.png";
 export const BASE64URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";

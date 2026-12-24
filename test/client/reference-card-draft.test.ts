@@ -89,16 +89,32 @@ it.effect("preserves an unreadable draft until an explicit reset and accepts a n
     const rejected = { version: 1, draft: { image: { source: new Blob(["art"], { type: "image/png" }) } } };
     yield* Effect.promise(() => db.referenceCardDrafts.put(rejected, "current"));
     const drafts = createDraftStore(f.session());
+    const baseline = cardFromTemplate("a");
+    const draft = { card: baseline, baseline, template: "a" as const };
 
     expect((yield* Effect.flip(drafts.load())).unreadable).toBe(true);
+    expect((yield* Effect.flip(drafts.save(draft, undefined))).conflict).toBe(true);
     expect(yield* Effect.promise(() => db.referenceCardDrafts.get("current"))).toEqual(rejected);
     yield* drafts.resetUnreadable();
     expect(yield* drafts.load()).toBeUndefined();
 
-    const baseline = cardFromTemplate("a");
-    const draft = { card: baseline, baseline, template: "a" as const };
     const revision = yield* drafts.save(draft, undefined);
     expect(yield* drafts.load()).toMatchObject({ revision, draft });
+  }),
+);
+
+it.effect("rejects creating a draft when the saved revision is explicitly undefined", () =>
+  Effect.gen(function* () {
+    const f = database();
+    const db = yield* f.inspect;
+    const baseline = cardFromTemplate("a");
+    const draft = { card: baseline, baseline, template: "a" as const };
+    const rejected = { version: 1, revision: undefined, draft };
+    yield* Effect.promise(() => db.referenceCardDrafts.put(rejected, "current"));
+
+    const drafts = createDraftStore(f.session());
+    expect((yield* Effect.flip(drafts.save(draft, undefined))).conflict).toBe(true);
+    expect(yield* Effect.promise(() => db.referenceCardDrafts.get("current"))).toStrictEqual(rejected);
   }),
 );
 

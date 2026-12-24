@@ -1,15 +1,27 @@
 import { liveQuery } from "dexie";
 import { Cause, Effect, Queue, Result, Schema, Stream } from "effect";
-import type { DatabaseSession } from "#lib/app/database-session.ts";
+import { DatabaseInvalidated, type DatabaseSession } from "#lib/app/database-session.ts";
 import { type Database, EntryRow, Metadata } from "#lib/app/database.ts";
-import { collectionKey, entryId, parseCollectionKey, type CollectionSnapshot, type EntryState } from "#lib/types/index.ts";
+import { assertRevision } from "#lib/app/revision.ts";
+import {
+  collectionKey,
+  entryId,
+  EntryStateSchema,
+  parseCollectionKey,
+  type CollectionSnapshot,
+  type EntryState,
+} from "#lib/types/index.ts";
 import { acquisitionKey, SavedCollectionSchema } from "./collection-identity.ts";
 import { StoreError, type CollectionStore } from "./collection-store";
+
+const sameEntryState = Schema.toEquivalence(EntryStateSchema);
 
 const storeError =
   (operation: StoreError["operation"], reason: StoreError["reason"] = "unavailable") =>
   (cause: unknown) =>
-    cause instanceof StoreError ? cause : new StoreError({ operation, reason, cause });
+    cause instanceof StoreError
+      ? cause
+      : new StoreError({ operation, reason: cause instanceof DatabaseInvalidated ? "reload-required" : reason, cause });
 
 /** Local collection snapshots with transactional revision checks against competing tabs. */
 export class DexieStore implements CollectionStore {
@@ -29,7 +41,7 @@ export class DexieStore implements CollectionStore {
           Effect.acquireRelease(
             Effect.sync(() => {
               const fail = (cause: unknown) => Queue.failCauseUnsafe(queue, Cause.fail(storeError("load")(cause)));
-              return liveQuery(() => db.metadata.get(this.ownerId)).subscribe({
+              const subscription = liveQuery(() => db.metadata.get(this.ownerId)).subscribe({
                 next: (metadata) => {
                   if (!metadata) {
                     Queue.offerUnsafe(queue, this.revision !== undefined);
@@ -48,8 +60,14 @@ export class DexieStore implements CollectionStore {
                 },
                 error: fail,
               });
+              const closed = () => fail(this.session.invalidated ? new DatabaseInvalidated() : new Error("Database connection closed"));
+              db.on("close", closed);
+              return () => {
+                db.on("close").unsubscribe(closed);
+                subscription.unsubscribe();
+              };
             }),
-            (subscription) => Effect.sync(() => subscription.unsubscribe()),
+            (unsubscribe) => Effect.sync(unsubscribe),
           ),
         ),
       ),
@@ -61,11 +79,12 @@ export class DexieStore implements CollectionStore {
     function* () {
       const snapshot = yield* this.session
         .run(async (db) => {
-          const snapshot = await db.transaction("r", db.entries, db.metadata, async () => ({
-            metadata: await db.metadata.get(this.ownerId),
-            rows: await this.ownerEntries(db),
-          }));
-          if (snapshot.metadata) return snapshot;
+          const snapshot = await db.transaction("r", db.entries, db.metadata, async () => {
+            const metadata = await db.metadata.get(this.ownerId);
+            if (metadata === undefined) return;
+            return { metadata, rows: await this.ownerEntries(db) };
+          });
+          if (snapshot !== undefined) return snapshot;
           return db.transaction("rw", db.entries, db.metadata, async () => {
             let metadata = await db.metadata.get(this.ownerId);
             if (!metadata) {
@@ -142,9 +161,11 @@ export class DexieStore implements CollectionStore {
         this.pendingRevision = nextRevision;
         return db.transaction("rw", db.entries, db.metadata, async () => {
           const metadata = await db.metadata.get(this.ownerId);
-          if (!metadata || metadata.revision !== expectedRevision) {
-            throw new StoreError({ operation, reason: "stale", cause: "Another connection changed the collection" });
-          }
+          assertRevision(
+            metadata,
+            { expected: expectedRevision },
+            () => new StoreError({ operation, reason: "stale", cause: "Another connection changed the collection" }),
+          );
           const decoded = Schema.decodeUnknownResult(Metadata)(metadata);
           if (Result.isFailure(decoded)) {
             throw new StoreError({ operation, reason: "invalid-data", cause: decoded.failure });
@@ -155,13 +176,7 @@ export class DexieStore implements CollectionStore {
           const removed = existing.filter((row) => !nextIds.has(row.id)).map((row) => row.id);
           const changed = rows.filter((row) => {
             const previous = byId.get(row.id)?.state;
-            return (
-              !previous ||
-              previous.owned !== row.state.owned ||
-              previous.wished !== row.state.wished ||
-              previous.copyNumber !== row.state.copyNumber ||
-              previous.missing !== row.state.missing
-            );
+            return previous === undefined || !sameEntryState(previous, row.state);
           });
           if (removed.length) await db.entries.bulkDelete(removed);
           if (changed.length) await db.entries.bulkPut(changed);

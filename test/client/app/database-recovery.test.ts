@@ -26,6 +26,7 @@ async function seed(name: string, version: number, stores: Record<string, string
 }
 
 it.each([
+  { description: "version 2 with the current stores", version: 2, stores: currentStores },
   { description: "version 3 with the current stores", version: 3, stores: currentStores },
   { description: "version 1 missing the owner index", version: 1, stores: { ...currentStores, entries: "id" } },
   { description: "version 1 with a unique owner index", version: 1, stores: { ...currentStores, entries: "id, &ownerId" } },
@@ -94,4 +95,21 @@ it("does not delete data when storage inspection fails", async () => {
   }
   const db = await Effect.runPromise(session.open);
   expect(await db.preferences.get("app")).toEqual(savedPreference);
+});
+
+it("leaves a newer database version and its records intact", async () => {
+  const fixture = database();
+  await seed(fixture.name, 4, { ...currentStores, huntDecks: null, future: "id" });
+
+  await expect(Effect.runPromise(fixture.session().open)).rejects.toThrow("Unsupported Guidepost database version 4");
+
+  const newer = new Dexie(fixture.name);
+  try {
+    await newer.open();
+    expect(newer.verno).toBe(4);
+    expect(newer.tables.map(({ name }) => name)).toContain("future");
+    expect(await newer.table("preferences").get("app")).toEqual(savedPreference);
+  } finally {
+    newer.close();
+  }
 });

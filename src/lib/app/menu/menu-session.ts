@@ -32,11 +32,10 @@ export class MenuSession {
     const window = dialog.ownerDocument.defaultView!;
     const onclick = (event: MouseEvent) => {
       if (!this.#open || event.defaultPrevented || dialog.ownerDocument.querySelector("dialog:modal")) return;
-      // Icon changes can detach the original target before this window listener runs.
-      // The dispatch path still identifies the button or drawer that received the click.
+      // The click can replace the icon or close a modal before reaching this listener.
       const path = event.composedPath();
       const trigger = this.#trigger();
-      if (!path.includes(dialog) && (!trigger || !path.includes(trigger))) this.close();
+      if (!path.some((node) => node instanceof window.HTMLDialogElement) && (!trigger || !path.includes(trigger))) this.close();
     };
     const onkeydown = (event: KeyboardEvent) => {
       if (

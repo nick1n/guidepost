@@ -122,14 +122,11 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
     if (!writable || saving || !pending) return;
     saving = true;
     canRetry = false;
+    const delay = debounce && !disposed && !sharedPreview ? Deferred.makeUnsafe<void>() : undefined;
+    flushDelay = delay;
     const save = actions.run(
       Effect.gen(function* () {
-        if (debounce && !disposed && !sharedPreview) {
-          const flush = yield* Deferred.make<void>();
-          flushDelay = flush;
-          yield* Effect.raceFirst(Effect.sleep("250 millis"), Deferred.await(flush));
-          flushDelay = undefined;
-        }
+        if (delay) yield* Effect.raceFirst(Effect.sleep("250 millis"), Deferred.await(delay));
         const adapter = (store ??= yield* createAdapter(session));
         // Each transaction completes before the newest waiting snapshot is written.
         while (pending) {
@@ -150,6 +147,7 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
         ),
         Effect.ensuring(
           Effect.sync(() => {
+            flushDelay = undefined;
             saving = false;
           }),
         ),
@@ -162,7 +160,12 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
     if (!writable || sameDraft(identity, queued)) return;
     queued = identity;
     pending = draft;
-    savePending(!disposed);
+    savePending();
+  }
+
+  function flushPendingEdits() {
+    if (ready) enqueue(currentDraft, currentIdentity);
+    if (flushDelay) Deferred.doneUnsafe(flushDelay, Effect.void);
   }
 
   // Synchronize the editable card with IndexedDB when a persisted field changes.
@@ -239,10 +242,9 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
     if (disposed) return;
     disposed = true;
     if (loadFiber) Effect.runFork(Fiber.interrupt(loadFiber));
-    if (ready) enqueue(currentDraft, currentIdentity);
+    flushPendingEdits();
     writable = false;
     clearRetainedImage();
-    if (flushDelay) Effect.runFork(Deferred.succeed(flushDelay, undefined));
   }
 
   function applyTemplate(id: TemplateId, keepEdits: boolean) {
@@ -270,7 +272,7 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
     get sharedPreview() {
       return sharedPreview;
     },
-    get shouldWarnBeforeUnload() {
+    get hasPendingChanges() {
       return !disposed && (saving || hasUnsavedChanges);
     },
     get hasBlockedEdits() {
@@ -293,6 +295,7 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
     },
     start,
     resetUnreadable,
+    flushPendingEdits,
     mount(sharedCard?: Card) {
       const stop = session.registerWriter(dispose);
       start(sharedCard);

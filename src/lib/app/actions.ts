@@ -16,8 +16,8 @@ export function createActions(notifications: Layer.Layer<Notifications>) {
 export type Actions = ReturnType<typeof createActions>;
 export const [getActions, setActions] = createContext<Actions>();
 
-export const reportAction = Effect.fn("Actions.report")(function* <A, E extends ActionError = ActionError>(
-  effect: Effect.Effect<A, E, Notifications>,
+export const reportAction = Effect.fn("Actions.report")(function* <A, E extends ActionError = ActionError, R = Notifications>(
+  effect: Effect.Effect<A, E, R>,
   options: ActionOptions = {},
 ) {
   const notifications = yield* Notifications;

@@ -13,6 +13,7 @@ export class DexiePreferenceStore<T extends object, E> implements PreferenceStor
     const saved = yield* this.session.run(
       (db) => db.preferences.get(this.options.key),
       (cause) => this.options.error("load", cause),
+      { readOnly: true },
     );
     return saved === undefined
       ? { ...this.options.defaults }

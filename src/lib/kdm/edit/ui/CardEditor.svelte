@@ -3,13 +3,13 @@
   import { beforeNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { getActions } from "#lib/app/actions.ts";
-  import { getDatabaseSession } from "#lib/app/database-session.ts";
+  import { getDatabaseSession } from "#lib/app/database-context.ts";
+  import { getPendingWrites } from "#lib/app/pending-writes.ts";
   import BackToTop from "#lib/components/BackToTop.svelte";
   import CopyField from "#lib/components/ui/CopyField.svelte";
   import CopyIcon from "#lib/components/ui/CopyIcon.svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
   import { onMount, untrack } from "svelte";
-  import { on } from "svelte/events";
   import type { Card } from "../model/card";
   import { encodeCardShare, encodeCardSharePrefix } from "../share/link";
   import { createBackgroundEditor } from "./background-editor.svelte.ts";
@@ -27,6 +27,7 @@
 
   let { sharedCard, invalidShare, onsharechange }: Props = $props();
   const actions = getActions();
+  const pendingWrites = getPendingWrites();
   const draft = createEditorStore(actions, getDatabaseSession(), (): void => {
     backgroundEditor.remove();
   });
@@ -121,9 +122,11 @@
 
   onMount(() => {
     const stopDraft = draft.mount(sharedCard);
+    const unregister = pendingWrites.register(draft);
     const stopPreview = preview.start();
     return () => {
       stopDraft();
+      unregister();
       backgroundEditor.remove();
       stopPreview();
     };
@@ -142,16 +145,6 @@
     if (sharedCard && draft.ready && !draft.sharedPreview) {
       untrack(() => onsharechange(window.location.hash, true));
     }
-  });
-
-  function onbeforeunload(event: BeforeUnloadEvent) {
-    event.preventDefault();
-    event.returnValue = "";
-  }
-
-  // Register the unload prompt while a write is active or the current card has unsaved edits.
-  $effect(() => {
-    if (draft.shouldWarnBeforeUnload) return on(window, "beforeunload", onbeforeunload);
   });
 
   beforeNavigate(({ from, to, shallow, willUnload, cancel }) => {

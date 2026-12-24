@@ -9,6 +9,7 @@ function fixture({ attach = true, gutter = "auto" } = {}) {
   };
   const previous = { isConnected: true, focus: vi.fn() };
   const window = Object.assign(new EventTarget(), {
+    HTMLDialogElement: class extends EventTarget {},
     innerWidth: 1000,
     innerHeight: 800,
     getComputedStyle: () => ({ scrollbarGutter: gutter }),
@@ -32,7 +33,7 @@ function fixture({ attach = true, gutter = "auto" } = {}) {
       bottom: window.innerHeight - gutterInset.bottom - (Number.parseFloat(placement.style.bottom) || 0),
     })),
   };
-  const dialog = Object.assign(new EventTarget(), {
+  const dialog = Object.assign(new window.HTMLDialogElement(), {
     ownerDocument: document,
     open: false,
     show: vi.fn(() => {
@@ -90,7 +91,7 @@ function click(overrides: Partial<MouseEvent> = {}) {
 }
 
 describe("menu session", () => {
-  it("ignores clicks inside the drawer or its persistent button and closes on outside clicks", () => {
+  it("ignores clicks inside the drawer, its button, or a just-closed modal", () => {
     const view = fixture();
     view.synchronize(true);
     const event = (path: unknown[] = []) => {
@@ -101,6 +102,8 @@ describe("menu session", () => {
     view.window.dispatchEvent(event([view.dialog]));
     expect(view.history.back).not.toHaveBeenCalled();
     view.window.dispatchEvent(event([view.trigger]));
+    expect(view.history.back).not.toHaveBeenCalled();
+    view.window.dispatchEvent(event([new view.window.HTMLDialogElement()]));
     expect(view.history.back).not.toHaveBeenCalled();
     view.window.dispatchEvent(event());
     expect(view.history.back).toHaveBeenCalledOnce();

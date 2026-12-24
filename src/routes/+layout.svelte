@@ -9,7 +9,9 @@
   import { resetSavedData } from "#lib/app/delete-data.ts";
   import { Collection, setCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
   import { createActions, reportAction, setActions } from "#lib/app/actions.ts";
-  import { DatabaseSession, setDatabaseSession } from "#lib/app/database-session.ts";
+  import { DatabaseService, DatabaseSession } from "#lib/app/database-session.ts";
+  import { setDatabaseSession } from "#lib/app/database-context.ts";
+  import { createPendingWrites, setPendingWrites } from "#lib/app/pending-writes.ts";
   import { CollectionSession, collectionStore } from "#lib/kdm/collection/state/collection-session.ts";
   import { Notifications } from "#lib/app/notifications/notifications.ts";
   import { createUpdateSession } from "#lib/app/update-session.ts";
@@ -26,10 +28,10 @@
   let { children } = $props();
   const collection = setCollection(new Collection(undefined, (keys) => hunts.enableOwnedExpansions(keys)));
   const database = setDatabaseSession(new DatabaseSession());
-  const session = new CollectionSession(collection, collectionStore(database));
+  const session = new CollectionSession(collection, collectionStore);
   let deleting = false;
   let stopStorage: Effect.Effect<void> = Effect.void;
-  const resetData = Effect.fn("App.resetData")(() =>
+  const resetData = Effect.fn("App.resetData")((onBlocked: () => void) =>
     resetSavedData({
       prepare: Effect.sync(() => {
         deleting = true;
@@ -37,6 +39,7 @@
       }),
       stop: stopStorage,
       reload: Effect.sync(() => location.reload()),
+      onBlocked,
     }),
   );
   const menu = setSiteMenu(new SiteMenu());
@@ -49,7 +52,22 @@
   setHashNavigation(createHashNavigation(actions.run));
   const tracks = setTracksGame(new TracksGame(database));
   setCopyNumberEdits(new CopyNumberEdits(collection, actions));
-  const hasPendingWrites = () => collection.hasPendingChanges || preferences.hasPendingChanges || tracks.busy;
+  const pendingWrites = setPendingWrites(
+    createPendingWrites(
+      collection,
+      preferences,
+      {
+        get hasPendingChanges() {
+          return tracks.busy;
+        },
+      },
+      {
+        get hasPendingChanges() {
+          return database.hasPendingWrites;
+        },
+      },
+    ),
+  );
   const updates = createUpdateSession({
     checking(checking) {
       menu.checkingForUpdates = checking;
@@ -60,18 +78,12 @@
         log.record({ kind: "info", message: "A new version of Guidepost is ready.", timestamp: Date.now() }, { markUnread: false });
       }
     },
-    canReload() {
-      if (deleting) return false;
-      collection.flushPendingEdits();
-      return !hasPendingWrites();
-    },
+    canReload: () => !deleting && pendingWrites.canReload(),
     reload: () => location.reload(),
   });
 
   function onbeforeunload(event: BeforeUnloadEvent) {
-    if (deleting) return;
-    if (!hasPendingWrites()) return;
-    collection.flushPendingEdits();
+    if (deleting || pendingWrites.canReload()) return;
     // IndexedDB work is asynchronous; allow the user to stay until all queued writes finish.
     event.preventDefault();
     event.returnValue = "";
@@ -79,12 +91,12 @@
 
   function onvisibilitychange() {
     if (deleting) return;
-    if (document.visibilityState === "hidden") collection.flushPendingEdits();
+    if (document.visibilityState === "hidden") pendingWrites.flush();
   }
 
   function onpagehide() {
     if (deleting) return;
-    collection.flushPendingEdits();
+    pendingWrites.flush();
   }
 
   afterNavigate(({ to }) => {
@@ -98,10 +110,10 @@
 
   onMount(() => {
     const storage = actions.run(
-      Effect.all([reportAction(preferences.run(database)), reportAction(session.run("guest"))], {
+      Effect.all([reportAction(preferences.run()), reportAction(session.run("guest"))], {
         concurrency: "unbounded",
         discard: true,
-      }).pipe(Effect.ensuring(database.finalize)),
+      }).pipe(Effect.provide(DatabaseService.layer(database))),
     );
     const updateSession = actions.run(updates.run());
     stopStorage = Fiber.interrupt(storage);

@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto";
 import { Effect, Fiber } from "effect";
 import { expect, it, vi } from "vitest";
-import { DatabaseSession } from "#lib/app/database-session.ts";
+import Dexie from "dexie";
+import { DatabaseService, DatabaseSession } from "#lib/app/database-session.ts";
 import { Database } from "#lib/app/database.ts";
 import { databaseFixture } from "../fixtures/database.ts";
 
@@ -133,4 +134,111 @@ it("finishes a write submitted before shutdown even if opening is still pending"
   await write;
   const db = await Effect.runPromise(f.inspect);
   expect(await db.preferences.get("app")).toEqual({ glass: false });
+});
+
+it("reconnects once after a dropped connection without losing saved data", async () => {
+  const session = database().session();
+  const db = await Effect.runPromise(session.open);
+  await db.preferences.put({ glass: true }, "app");
+  db.close();
+  const [first, second] = await Promise.all([Effect.runPromise(session.open), Effect.runPromise(session.open)]);
+  expect(first).not.toBe(db);
+  expect(second).toBe(first);
+  expect(await first.preferences.get("app")).toEqual({ glass: true });
+});
+
+it("rejects stale work after a disconnected tab misses a same-version reset", async () => {
+  const f = database();
+  const stale = f.session();
+  const original = await Effect.runPromise(stale.open);
+  original.close();
+  await Dexie.delete(f.name);
+  const replacement = await Effect.runPromise(f.session().open);
+  const write = vi.fn((db: Database) => db.preferences.put({ glass: true }, "app"));
+  await expect(Effect.runPromise(stale.run(write, (cause) => cause))).rejects.toThrow("Reload");
+  expect(write).not.toHaveBeenCalled();
+  expect(await replacement.preferences.get("app")).toBeUndefined();
+  await expect(Effect.runPromise(stale.open)).rejects.toThrow("Reload");
+});
+
+it("does not create a missing identity when reconnecting", async () => {
+  const f = database();
+  const tab = f.session();
+  const db = await Effect.runPromise(tab.open);
+  const other = await Effect.runPromise(f.session().open);
+  db.close();
+  await other.preferences.clear();
+  await expect(Effect.runPromise(tab.open)).rejects.toThrow("Reload");
+  expect(await other.preferences.count()).toBe(0);
+});
+
+it("shares one identity across simultaneous first opens and independent reconnects", async () => {
+  const f = database();
+  const tabs = [f.session(), f.session()];
+  const connections = await Promise.all(tabs.map((tab) => Effect.runPromise(tab.open)));
+  for (const db of connections) db.close();
+  const [first, second] = await Promise.all(tabs.map((tab) => Effect.runPromise(tab.open)));
+  await first.preferences.put({ glass: true }, "app");
+  expect(await second.preferences.get("app")).toEqual({ glass: true });
+});
+
+it.each(["delete", "upgrade", "delete while disconnected"])("requires reload after another tab performs %s", async (action) => {
+  const f = database();
+  const session = f.session();
+  const db = await Effect.runPromise(session.open);
+  if (action === "delete while disconnected") db.close();
+  if (action === "upgrade") {
+    const upgraded = new Dexie(f.name);
+    upgraded.version(4).stores({ future: "id" });
+    await upgraded.open();
+    upgraded.close();
+  } else await Dexie.delete(f.name);
+  const write = vi.fn(async () => 1);
+  await expect(Effect.runPromise(session.run(write, (cause) => cause))).rejects.toThrow("Reload");
+  await expect(Effect.runPromise(session.open)).rejects.toThrow("Reload");
+  expect(write).not.toHaveBeenCalled();
+  expect((await indexedDB.databases()).find((entry) => entry.name === f.name)?.version).toBe(action === "upgrade" ? 40 : undefined);
+});
+
+it("shares the scoped service across workers and closes it on layer release", async () => {
+  const session = database().session();
+  const borrow = Effect.gen(function* () {
+    const shared = yield* DatabaseService;
+    expect(shared).toBe(session);
+    return yield* shared.open;
+  });
+  const [first, second] = await Effect.runPromise(
+    Effect.all([borrow, borrow], { concurrency: "unbounded" }).pipe(Effect.provide(DatabaseService.layer(session))),
+  );
+  expect(first).toBe(second);
+  expect(first.isOpen()).toBe(false);
+});
+
+it("counts interrupted writes until they settle and excludes reads from reload guards", async () => {
+  const session = database().session();
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const read = Effect.runPromise(
+    session.run(
+      () => finish.promise,
+      (cause) => cause,
+      { readOnly: true },
+    ),
+  );
+  expect(session.hasPendingWrites).toBe(false);
+  const writer = Effect.runFork(
+    session.run(
+      () => {
+        started.resolve();
+        return finish.promise;
+      },
+      (cause) => cause,
+    ),
+  );
+  await started.promise;
+  await Effect.runPromise(Fiber.interrupt(writer));
+  expect(session.hasPendingWrites).toBe(true);
+  finish.resolve();
+  await read;
+  expect(session.hasPendingWrites).toBe(false);
 });

@@ -1,6 +1,6 @@
 ﻿import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber } from "effect";
-import { DatabaseSession } from "#lib/app/database-session.ts";
+import { DatabaseService, DatabaseSession } from "#lib/app/database-session.ts";
 import { Notifications } from "#lib/app/notifications/notifications.ts";
 import { createPreferenceLifecycle } from "#lib/app/preferences/preference-lifecycle.ts";
 
@@ -34,7 +34,7 @@ it.effect("starts independent sessions and waits for their finalizers on interru
       },
     });
     const lifecycle = createPreferenceLifecycle(session(0), session(1));
-    const run = lifecycle.run(database);
+    const run = lifecycle.run().pipe(Effect.provide(DatabaseService.layer(database)));
     expect(calls).toBe(0);
     expect(lifecycle.hasPendingChanges).toBe(false);
     pending = true;

@@ -128,6 +128,25 @@ await runBrowser(
     const retrySave = `document.querySelector('button[aria-label="Retry draft save"]')`;
     await waitFor(`Boolean(${retrySave})`);
     assert(!(await evaluate(canUnload)), "A failed save keeps the unload warning active after the write finishes");
+    await evaluate(`
+      window.updateActivationRequested = false;
+      const registration = {
+        active: navigator.serviceWorker.controller,
+        waiting: { state: "installed", postMessage() { window.updateActivationRequested = true; } },
+      };
+      navigator.serviceWorker.getRegistration = async () => registration;
+    `);
+    await activate("Open menu");
+    const updateButton = "document.querySelector('dialog[open] .brand')";
+    await waitFor(`${updateButton}?.innerText.includes('Check for updates')`);
+    await evaluate(`${updateButton}.click()`);
+    await waitFor(`${updateButton}?.innerText.includes('New version available')`);
+    await evaluate(`${updateButton}.click()`);
+    await waitFor(`${updateButton}?.innerText.includes('Saving changes')`);
+    assert(!(await evaluate("window.updateActivationRequested")), "A failed draft save prevents activation of a waiting update");
+    await evaluate("delete navigator.serviceWorker.getRegistration");
+    await activate("Close menu");
+    await settle("dialog[data-swipe-ignore]");
     await evaluate(`${retrySave}.click()`);
     await waitFor(`!${retrySave} && ${canUnload}`);
     assert(

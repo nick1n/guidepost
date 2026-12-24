@@ -1,8 +1,10 @@
 import "fake-indexeddb/auto";
+import Dexie from "dexie";
 import { IDBObjectStore } from "fake-indexeddb";
 import { afterEach, vi } from "vitest";
 import { it, expect } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Queue, Stream } from "effect";
+import type { EntryRow } from "#lib/app/database.ts";
 import { DexieStore } from "#lib/kdm/collection/state/dexie-store.ts";
 import { OptimisticStore } from "#lib/kdm/collection/state/optimistic-store.ts";
 import { StoreError } from "#lib/kdm/collection/state/collection-store.ts";
@@ -208,7 +210,7 @@ it.effect("initializes one metadata row when concurrent connections first load",
   }),
 );
 
-it.effect("preserves entries if metadata is missing when the store loads", () =>
+it.effect("rejects writes after metadata disappears and reads retained entries once on reload", () =>
   Effect.gen(function* () {
     const f = fixture();
     const first = f.make();
@@ -216,8 +218,14 @@ it.effect("preserves entries if metadata is missing when the store loads", () =>
     yield* first.save({ [core]: { owned: false, copyNumber: 15 } });
     const db = yield* f.inspect;
     yield* Effect.promise(() => db.table("metadata").delete("guest"));
-    const reopened = f.make();
+    expect((yield* Effect.flip(first.clear())).reason).toBe("stale");
+    const session = f.session();
+    const reopened = f.make("guest", session);
+    const reopenedDb = yield* session.open;
+    const read = vi.fn((entry: EntryRow) => entry);
+    reopenedDb.entries.hook("reading", read);
     expect(yield* reopened.load()).toEqual({ [core]: { owned: false, copyNumber: 15 } });
+    expect(read).toHaveBeenCalledTimes(1);
     expect(yield* Effect.promise(() => db.table("metadata").get("guest"))).toMatchObject({ ownerId: "guest", schemaVersion: 1 });
   }),
 );
@@ -326,5 +334,25 @@ it.effect("settles an interrupted write and publishes its revision before a late
     expect(yield* reopened.load()).toEqual({ [core]: { owned: true } });
     yield* store.save({ [core]: { owned: true, copyNumber: 15 } });
     expect(yield* reopened.load()).toEqual({ [core]: { owned: true, copyNumber: 15 } });
+  }),
+);
+
+it.live("ends monitoring and rejects retries after another tab deletes the database", () =>
+  Effect.gen(function* () {
+    const f = fixture();
+    const store = f.make();
+    yield* store.load();
+    const ready = yield* Deferred.make<void>();
+    const observer = yield* Effect.forkChild(
+      store.changes.pipe(
+        Stream.runForEach(() => Deferred.succeed(ready, undefined)),
+        Effect.flip,
+      ),
+    );
+    yield* Deferred.await(ready);
+    yield* Effect.promise(() => Dexie.delete(f.name));
+    expect((yield* Fiber.join(observer)).reason).toBe("reload-required");
+    expect((yield* Effect.flip(store.load())).reason).toBe("reload-required");
+    expect(yield* Effect.promise(() => Dexie.exists(f.name))).toBe(false);
   }),
 );

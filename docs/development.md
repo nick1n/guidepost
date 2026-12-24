@@ -105,4 +105,4 @@ Precache assets individually so one missing asset cannot reject installation. Th
 
 The editor loads the recipe background and armor banner atlases only when the current card uses them. The worker caches both atlases on demand.
 
-The app checks for updates every five minutes while online and visible. A replacement worker precaches the shell and waits for the menu's **New version available** action or for all controlled tabs to close. The menu checks for pending writes before activation and again before reloading its tab.
+The app checks for updates every five minutes while online and visible. A replacement worker precaches the shell and waits for the menu's **New version available** action or for all controlled tabs to close. The menu checks the [pending write coordinator](../src/lib/app/pending-writes.ts) before activation and again before reloading its tab. The unload guard uses the same check. Register queued edits with a flush callback and expose pending or blocked changes. Session tracking covers writes that outlive their route, including draft autosaves.

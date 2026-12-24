@@ -1,6 +1,6 @@
 import { Effect, Scope } from "effect";
 import { reportAction, type ActionError } from "#lib/app/actions.ts";
-import type { DatabaseSession } from "../database-session.ts";
+import { DatabaseService, type DatabaseSession } from "../database-session.ts";
 
 type StoredPreferences = {
   readonly hasPendingChanges: boolean;
@@ -13,7 +13,8 @@ export function createPreferenceLifecycle(...sessions: StoredPreferences[]) {
       return sessions.some((session) => session.hasPendingChanges);
     },
     run: Effect.fn("Preferences.run")(
-      function* (database: DatabaseSession) {
+      function* () {
+        const database = yield* DatabaseService;
         yield* Effect.forEach(sessions, (session) => reportAction(session.run(database)).pipe(Effect.forkScoped), { discard: true });
         return yield* Effect.never;
       },

@@ -18,10 +18,13 @@ The optimistic store keeps confirmed state plus pending field patches. Failed pa
 Warm loads are read-only; the `ownerId` index serves reads and entry primary keys serve writes.
 
 [Database](../src/lib/app/database.ts) defines the `guidepost` database. Its version 1 schema includes `entries`, `metadata`, `preferences`, `referenceCardDrafts`, and `huntDecks`.
-During development, `clearIncompatibleTestData` deletes the local `guidepost` database before startup if its version, stores, keys, or indexes differ from the current schema. Remove this temporary check before shipping another schema version. Individual record validation stays with the adapters.
+During development, [startup recovery](../src/lib/app/database-recovery.ts) resets known development versions 2 and 3 and incompatible version 1 schemas. Unknown versions and inspection failures stop startup without deleting data. Remove this temporary check before shipping another schema version. Adapters validate individual records.
+Manual reset targets only the `guidepost` database. If another tab blocks Dexie deletion, keep waiting on the same request and prompt the user to close that tab. Reload only after deletion succeeds.
 The root layout owns one lazy [DatabaseSession](../src/lib/app/database-session.ts) per app instance. Collection, preferences, Tracks, and draft adapters borrow the same connection. Concurrent opens share one attempt. A failed open allows a later retry.
+The layout provides one scoped `DatabaseService` layer around the collection and preference workers. [Svelte context](../src/lib/app/database-context.ts) shares the same session with route components. Never build the layer per operation.
+On first open, a transaction reads or creates a shared UUID at the reserved `guidepost:database-id` key in `preferences`. This identifies the database independently of owner revisions. After a disconnect, the session reconnects only if the version and UUID still match. A cross-tab deletion, replacement or upgrade requires reload. Reconnection never initializes an identity or runs startup recovery.
 The layout runs collection and preference workers together. Reset and teardown interrupt this task. Each editor registers a child scope that flushes its queue on route exit or app shutdown. The shared Effect finalizer closes writer scopes, waits for tracked work, then closes the connection. Reset waits for cleanup before deleting saved data.
-Feature adapters use `session.run` for reads and writes. They own transactions and map failures to their own errors. Interruption while waiting for the connection skips the operation. Once an operation starts, the session waits for its promise to settle before closing. The collection monitor uses `session.open` directly because its subscription has its own scope. Separate tabs have separate sessions, so revision checks remain necessary.
+Feature adapters use `session.run` for reads and writes. They own transactions and map failures to their own errors. Interruption while waiting for the connection skips the operation. Once an operation starts, the session waits for its promise to settle before closing. The collection monitor uses `session.open` directly because its subscription has its own scope. Separate tabs have separate sessions. Collection, existing draft and Tracks updates call [assertRevision](../src/lib/app/revision.ts) inside the transaction that replaces the record. Collection requires existing metadata. Tracks uses a single read for loads and treats a missing record as revision zero on save. Preferences merge field patches instead.
 
 Dexie loads after the browser mounts the app. A metadata `liveQuery` subscription reports stale snapshots through the store interface.
 `Collection` blocks edits and offers an explicit refresh without replacing its current state. Observations never authorize writing
@@ -103,7 +106,7 @@ App modules live under `src/lib/app/preferences/`, `menu/`, and `notifications/`
 [AppPreferences](../src/lib/app/preferences/preferences.svelte.ts), [HuntPreferences](../src/lib/kdm/hunt-cards/preferences.svelte.ts),
 and [ShowdownDisplay](../src/lib/kdm/showdown/display.svelte.ts) expose getter-only values and explicit commands.
 They extend [PreferenceSession](../src/lib/app/preferences/preference-session.svelte.ts)
-for immediate in-memory edits, startup buffering, sequential writes, and storage cleanup. Each session starts once. The root layout passes the shared database to the preference lifecycle at startup, so constructing a preference model requires no Svelte context.
+for immediate in-memory edits, startup buffering, sequential writes, and storage cleanup. Each session starts once. The preference lifecycle gets the shared session from `DatabaseService` at startup. Constructing a preference model requires no Svelte context.
 
 `ready` means initialization finished, even after a load failure. `loadError` and `saveError` expose failures, also recorded in the
 notification log. Failed writes retain choices in memory without automatic retry. `saveError` clears only after every failed field
@@ -204,8 +207,8 @@ failure leaves the source in the snapshot for retry and keeps the other fields e
 The [editable card file](../src/lib/kdm/edit/files/editable-card.ts) uses the same snapshot in versioned JSON with base64 image
 bytes. Import validates the file before the user confirms replacing the open card.
 
-Autosave coalesces edits and serializes writes. The first shared-card edit replaces the current draft in one transaction.
-Later writes and ordinary autosaves check the expected revision in the same transaction that replaces the snapshot.
+Autosave coalesces edits and serializes writes. A new local draft uses `add()` so even an unreadable existing record causes a conflict. The first shared-card edit explicitly replaces the current draft with `put()`.
+Subsequent saves check the expected revision in the same transaction that replaces the snapshot.
 Closing the route releases the save delay and drains queued writes. A load failure leaves the saved
 record untouched and pauses autosave. The editor offers a retry for storage failures. For a rejected record, a confirmed reset checks
 that the rejected data still matches the saved record and deletes it in the same transaction. The editor then restores the starter

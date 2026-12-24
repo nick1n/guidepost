@@ -6,9 +6,11 @@ Read the [implemented architecture](../../../../docs/kdm-architecture.md) before
 
 The root layout owns browser startup and teardown and one lazy `DatabaseSession` per app instance or tab. Load Dexie inside browser initialization.
 `src/lib/app/database.ts` defines the version 1 schema. All feature adapters borrow the session's shared Dexie `Database` and never close it.
-Concurrent opens are coalesced, and failed opens can be retried. Stop consumers before the app closes the database for reset or teardown.
+Provide `DatabaseService.layer` once for the app storage workers. Route components use the same session via `database-context.ts`.
+Concurrent opens share one attempt. Reconnect only when both the version and the database UUID match. Reserve `preferences["guidepost:database-id"]` for the session. Never initialize an identity or run temporary startup recovery during reconnection. Require reload after deletion, replacement or upgrade.
 Use [DatabaseSession](../../../../src/lib/app/database-session.ts) `run` for a single operation with feature-owned error mapping.
-Keep Dexie transaction callbacks inside adapters. Track queued writes that outlive route disposal so the app's Effect finalizer can wait for them.
+Use `add()` for create-only writes and `put()` for explicit replacements. Keep Dexie transaction callbacks inside adapters. Use `assertRevision` inside revision-checked writes. Keep field-level preference merges.
+Register debounced edits with the pending write coordinator. Use `readOnly: true` only for operations that cannot write.
 Support only current site formats; do not add migrations or compatibility readers unless explicitly requested.
 
 ## Collection monitoring

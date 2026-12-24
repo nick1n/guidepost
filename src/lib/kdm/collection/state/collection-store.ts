@@ -3,10 +3,12 @@ import type { CollectionSnapshot } from "#lib/types/index.ts";
 
 export class StoreError extends Schema.TaggedError<StoreError>()("StoreError", {
   operation: Schema.Literals(["load", "save", "clear"]),
-  reason: Schema.Literals(["unavailable", "invalid-data", "stale"]),
+  reason: Schema.Literals(["unavailable", "invalid-data", "stale", "reload-required"]),
   cause: Schema.Defect(),
 }) {
   get message() {
+    if (this.reason === "reload-required")
+      return "Saved data was deleted or upgraded in another tab. Reload this page before making more changes.";
     if (this.reason === "stale") return "Your collection changed in another tab. Refresh your collection before editing again.";
     if (this.reason === "invalid-data") return `Cannot ${this.operation} collection: stored data is invalid.`;
     return `Cannot ${this.operation} collection: browser storage is unavailable.`;

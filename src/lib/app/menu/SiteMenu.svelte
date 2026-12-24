@@ -75,12 +75,13 @@
   const actions = getActions();
   const tracksGame = getTracksGame();
   interface Props {
-    onreset: () => Effect.Effect<void, ResetError>;
+    onreset: (onBlocked: () => void) => Effect.Effect<void, ResetError>;
     onupdate: ReturnType<typeof createUpdateSession>["update"];
   }
 
   let { onreset, onupdate }: Props = $props();
   let resetting = $state(false);
+  let resetBlocked = $state(false);
   let resetError = $state("");
   let resetDialog: Modal;
   const id = $props.id();
@@ -255,12 +256,21 @@
     resetting = true;
     resetError = "";
     actions.run(
-      Effect.suspend(onreset).pipe(
+      Effect.suspend(() => onreset(() => (resetBlocked = true))).pipe(
         Effect.tapError((error) => Effect.sync(() => (resetError = error.message))),
-        Effect.ensuring(Effect.sync(() => (resetting = false))),
+        Effect.ensuring(
+          Effect.sync(() => {
+            resetting = false;
+            resetBlocked = false;
+          }),
+        ),
       ),
       { success: false },
     );
+  }
+
+  function reloadGuidepost() {
+    location.reload();
   }
 </script>
 
@@ -518,7 +528,13 @@
                   {/snippet}
                   {#snippet help()}Permanently delete all saved collections and settings from this browser.{/snippet}
                 </Field>
-                {#if resetError}<p class="error" role="alert">{resetError}</p>{/if}
+                <p class={["reset-status", !resetBlocked && "visually-hidden"]} role="status">
+                  {resetBlocked ? "Close other Guidepost tabs to finish deleting saved data." : ""}
+                </p>
+                {#if resetError}
+                  <p class="error" role="alert">{resetError}</p>
+                  <Button onclick={reloadGuidepost}>Reload Guidepost</Button>
+                {/if}
               </div>
             {/if}
           </div>
@@ -537,7 +553,7 @@
 <Modal
   bind:this={resetDialog}
   title="Reset saved data?"
-  description="This permanently deletes all data from every app database in this browser, including all collections, ownership, wishlists, missing-content marks, copy numbers, and saved settings. The app will reload with default settings. This cannot be undone. Export a backup from your collection first if you want to keep it."
+  description="This permanently deletes your saved collections, settings, reference card draft, and Tracks of Death decks from this browser. Guidepost will reload with defaults. Export a backup from your collection first if you want to keep it."
   confirmLabel="Reset saved data"
   variant="destructive"
   confirmDisabled={resetting}
@@ -720,6 +736,11 @@
       text-align: center;
       text-wrap-style: balance;
     }
+  }
+  .reset-status {
+    color: var(--muted-foreground);
+    font-size: var(--text-sm);
+    text-align: center;
   }
   .rate-note {
     display: block;

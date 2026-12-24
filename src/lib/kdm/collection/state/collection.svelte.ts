@@ -16,8 +16,8 @@ type LoadStatus = "pending" | "ready" | "error";
 function persistenceError(itemIds: readonly string[] = []) {
   return (error: StoreError) => {
     let message = "We couldn't save that change. Please try again.";
-    if (error.reason === "stale") {
-      message = "Your collection changed in another tab. Refresh your collection before editing again.";
+    if (error.reason === "stale" || error.reason === "reload-required") {
+      message = error.message;
     } else if (error.operation === "load") {
       message =
         error.reason === "invalid-data"

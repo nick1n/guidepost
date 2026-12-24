@@ -2,6 +2,7 @@ import Dexie from "dexie";
 import { Effect, Equal, Schema } from "effect";
 import type { DatabaseSession } from "#lib/app/database-session.ts";
 import type { Database } from "#lib/app/database.ts";
+import { assertRevision } from "#lib/app/revision.ts";
 import { DraftError, DraftRecord, type Draft } from "./draft-record";
 
 const draftKey = "current";
@@ -9,6 +10,9 @@ const decode = Schema.decodeUnknownEffect(DraftRecord);
 const loadError = (cause: unknown) => new DraftError({ message: "Could not open the saved card draft.", cause });
 const saveError = (cause: unknown) =>
   cause instanceof DraftError ? cause : new DraftError({ message: "Could not save the card draft.", cause });
+const revisionConflict = () =>
+  new DraftError({ message: "Another tab saved a newer draft. Export your edits from the menu before reloading.", conflict: true });
+const createRecord = (draft: Draft): typeof DraftRecord.Type => ({ version: 1, revision: crypto.randomUUID(), draft });
 
 function compareStoredDrafts(saved: unknown, current: unknown) {
   // Compare the raw record because a rejected draft might have no revision.
@@ -56,25 +60,21 @@ function compareStoredDrafts(saved: unknown, current: unknown) {
 export function createDraftStore(session: DatabaseSession) {
   let unreadableDraft: unknown;
 
-  function write(db: Database, draft: Draft, expected?: { revision: string | undefined }) {
-    return db.transaction("rw", db.referenceCardDrafts, async () => {
-      if (expected) {
-        const current = await db.referenceCardDrafts.get(draftKey);
-        const matches =
-          current === undefined
-            ? expected.revision === undefined
-            : typeof current === "object" && current !== null && "revision" in current && current.revision === expected.revision;
-        if (!matches) {
-          throw new DraftError({
-            message: "Another tab saved a newer draft. Export your edits from the menu before reloading.",
-            conflict: true,
-          });
-        }
-      }
-      const revision = crypto.randomUUID();
-      await db.referenceCardDrafts.put({ version: 1, revision, draft }, draftKey);
-      return revision;
-    });
+  async function saveDraft(db: Database, draft: Draft, expectedRevision: string | undefined) {
+    const record = createRecord(draft);
+    const table = db.referenceCardDrafts;
+    if (expectedRevision === undefined) {
+      await table.add(record, draftKey).catch(Dexie.errnames.Constraint, () => {
+        throw revisionConflict();
+      });
+    } else {
+      await db.transaction("rw", table, async () => {
+        const current = await table.get(draftKey);
+        assertRevision(current, { expected: expectedRevision }, revisionConflict);
+        await table.put(record, draftKey);
+      });
+    }
+    return record.revision;
   }
 
   async function discardUnreadable(db: Database, rejected: unknown) {
@@ -102,7 +102,7 @@ export function createDraftStore(session: DatabaseSession) {
   return {
     load: Effect.fn("ReferenceCards.loadDraft")(function* () {
       unreadableDraft = undefined;
-      const saved = yield* session.run((db) => db.referenceCardDrafts.get(draftKey), loadError);
+      const saved = yield* session.run((db) => db.referenceCardDrafts.get(draftKey), loadError, { readOnly: true });
       if (saved === undefined) return;
       return yield* decode(saved).pipe(
         Effect.mapError((cause) => {
@@ -122,8 +122,14 @@ export function createDraftStore(session: DatabaseSession) {
       );
     }),
     save: Effect.fn("ReferenceCards.saveDraft")((draft: Draft, expectedRevision: string | undefined) =>
-      session.run((db) => write(db, draft, { revision: expectedRevision }), saveError),
+      session.run((db) => saveDraft(db, draft, expectedRevision), saveError),
     ),
-    replace: Effect.fn("ReferenceCards.replaceDraft")((draft: Draft) => session.run((db) => write(db, draft), saveError)),
+    replace: Effect.fn("ReferenceCards.replaceDraft")((draft: Draft) =>
+      session.run(async (db) => {
+        const record = createRecord(draft);
+        await db.referenceCardDrafts.put(record, draftKey);
+        return record.revision;
+      }, saveError),
+    ),
   };
 }

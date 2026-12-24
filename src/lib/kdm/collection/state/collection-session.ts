@@ -1,35 +1,34 @@
 import { Effect, Fiber, Queue, type Scope } from "effect";
-import type { DatabaseSession } from "#lib/app/database-session.ts";
+import { DatabaseService } from "#lib/app/database-session.ts";
 import type { Collection } from "./collection.svelte.ts";
 import { CollectionError } from "./collection-errors.ts";
 import { reportAction } from "#lib/app/actions.ts";
 import type { CollectionStore } from "./collection-store.ts";
 
-type OpenStore = (ownerId: string) => Effect.Effect<CollectionStore, CollectionError, Scope.Scope>;
+type OpenStore<R> = (ownerId: string) => Effect.Effect<CollectionStore, CollectionError, Scope.Scope | R>;
 
-export const collectionStore = (database: DatabaseSession): OpenStore =>
-  Effect.fn("CollectionSession.openStore")(function* (ownerId: string) {
-    const { DexieStore } = yield* Effect.tryPromise({
-      try: () => import("./dexie-store.ts"),
-      catch: (cause) =>
-        new CollectionError({
-          operation: "load",
-          itemIds: [],
-          message: "Collection storage could not be started. Reload the page and try again.",
-          cause,
-        }),
-    });
-    return new DexieStore(database, ownerId);
+export const collectionStore: OpenStore<DatabaseService> = Effect.fn("CollectionSession.openStore")(function* (ownerId: string) {
+  const { DexieStore } = yield* Effect.tryPromise({
+    try: () => import("./dexie-store.ts"),
+    catch: (cause) =>
+      new CollectionError({
+        operation: "load",
+        itemIds: [],
+        message: "Collection storage could not be started. Reload the page and try again.",
+        cause,
+      }),
   });
+  return new DexieStore(yield* DatabaseService, ownerId);
+});
 
 /** One mounted app's storage and monitoring lifetime. Readiness comes from Svelte; resources belong to the scope. */
-export class CollectionSession {
+export class CollectionSession<R = never> {
   private enabled = false;
   private updates?: Queue.Queue<boolean>;
 
   constructor(
     private readonly collection: Collection,
-    private readonly open: OpenStore,
+    private readonly open: OpenStore<R>,
   ) {}
 
   monitor(enabled: boolean) {

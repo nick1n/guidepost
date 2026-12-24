@@ -523,6 +523,9 @@ it.effect("round trips draw order and undo history, and rejects another tab's st
     const previous = structuredClone(state);
     expect(drawAndReveal(state)).toBe(true);
     const save: Save = { version: 1, revision: 0, name: "Ashfall", current: state, undo: [previous] };
+    const missing = yield* Effect.flip(settlement(otherTab, { ...save, revision: 3 }));
+    expect(missing.message).toContain("another tab");
+    expect(yield* settlement(session)).toBeUndefined();
     const first = yield* settlement(session, save);
     expect(first).toEqual({ ...save, revision: 1 });
     expect(yield* settlement(otherTab)).toEqual(first);
