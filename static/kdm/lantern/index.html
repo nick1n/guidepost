@@ -1,0 +1,2375 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#121210" />
+    <title>Showdown | White Lion</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #11110f;
+      }
+      #table {
+        --text: #f7efe1;
+        --muted: #bdb6aa;
+        --line: #393733;
+        --gold: #edc98b;
+        --serif: Georgia, "Times New Roman", serif;
+        --bone: #1f1a16;
+        --red: #ff8a78;
+        --green: #b0cf99;
+        --button: #292723;
+        --gutter: clamp(12px, 4vw, 20px);
+        display: flex;
+        flex-direction: column;
+        min-height: 100svh;
+        background: radial-gradient(ellipse at 50% 5%, #2c2720, transparent 80%), #121210;
+        isolation: isolate;
+        color: var(--text);
+        color-scheme: dark;
+        font:
+          14px/1.35 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Arial,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ol,
+      dl,
+      dd {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        font: normal 24px/1.1 var(--serif);
+        letter-spacing: -0.035em;
+      }
+      button {
+        display: inline-flex;
+        appearance: none;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0;
+        gap: 7px;
+        border: 0;
+        border-radius: 5px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition:
+          background-color 0.14s,
+          border-color 0.14s,
+          color 0.14s;
+      }
+      button:disabled {
+        color: #a09b93;
+        cursor: default;
+      }
+      button:focus-visible {
+        outline: 3px solid #f1bc6a;
+        outline-offset: 2px;
+      }
+      button svg {
+        flex: none;
+      }
+      .icon {
+        display: inline-block;
+        width: 19px;
+        height: 19px;
+        vertical-align: middle;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        white-space: nowrap;
+        clip-path: inset(50%);
+      }
+      .wide {
+        display: none;
+      }
+      .flex {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .gold {
+        color: var(--gold);
+      }
+      .square {
+        flex: none;
+        width: 44px;
+      }
+      .plain {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 14px;
+      }
+      .raised {
+        border: 1px solid #4a463e;
+        background: var(--button);
+        font-weight: 600;
+      }
+      .primary {
+        border: 1px solid #efc687;
+        background: linear-gradient(#f8d99d, #e4b875);
+        box-shadow: inset 0 1px #fff3c9;
+        color: #241b0e;
+        font-weight: 650;
+      }
+      .primary:disabled {
+        border-color: var(--line);
+        background: #383631;
+        box-shadow: none;
+      }
+      .bar {
+        border-bottom: 1px solid #393328;
+        background: #11110ff2;
+      }
+      .top,
+      .encounter,
+      .workspace {
+        width: 100%;
+        max-width: 1320px;
+        margin-inline: auto;
+        padding-inline: var(--gutter);
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        height: 54px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--text);
+      }
+      .brand-title {
+        font: normal 22px/1.1 var(--serif);
+        letter-spacing: -0.035em;
+      }
+
+      .phase {
+        margin-left: 8px;
+        gap: 9px;
+        color: var(--gold);
+        font-weight: 600;
+        font-size: clamp(12px, 3.65vw, 15px);
+      }
+      .phase .icon {
+        width: 15px;
+        margin-left: -5px;
+      }
+      .round {
+        color: var(--text);
+        font-weight: 500;
+      }
+      .diamond {
+        display: inline-block;
+        flex: none;
+        width: 5px;
+        height: 5px;
+        transform: rotate(45deg);
+        background: currentColor;
+      }
+      .tools {
+        display: flex;
+        align-items: center;
+        margin-inline: -4px -9px;
+        margin-left: auto;
+      }
+      .tools button {
+        width: 44px;
+        color: #eee6d8;
+      }
+      .tools button:disabled {
+        color: #a39d91;
+      }
+      @font-face {
+        font-style: normal;
+        font-weight: 400;
+        src: url("../fonts/kd-icons-v1.woff2") format("woff2");
+        font-family: "KD Icons";
+        font-display: block;
+      }
+      .kd {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        font: normal 1em/1 "KD Icons";
+        text-rendering: geometricPrecision;
+        -webkit-font-smoothing: antialiased;
+        letter-spacing: normal;
+      }
+      .brand .kd {
+        width: 26px;
+        height: 38px;
+        color: var(--gold);
+        font-size: 35px;
+        filter: drop-shadow(0 0 9px #f9c87d52);
+      }
+      .hero {
+        border-bottom: 1px solid #514538;
+        background: radial-gradient(ellipse at 22% 100%, #432f25 0, transparent 64%), #1c1916;
+      }
+      .encounter {
+        display: grid;
+        padding-block: 8px 4px;
+        gap: 4px;
+      }
+      .quarry {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        justify-items: start;
+        width: 100%;
+        gap: 0 12px;
+        text-align: left;
+      }
+      .crest {
+        grid-row: 1 / 3;
+        width: 68px;
+        height: 70px;
+        mix-blend-mode: screen;
+        mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+      }
+      .crest img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        filter: brightness(3.3) sepia(0.65) saturate(1.35);
+      }
+
+      .quarry-name {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+      }
+      .lion-title {
+        font: normal clamp(24px, 6.75vw, 38px)/1.1 var(--serif);
+        letter-spacing: -0.045em;
+      }
+      .level {
+        padding: 2px 5px;
+        border: 1px solid #a0896599;
+        border-radius: 3px;
+        color: var(--gold);
+        font-weight: 600;
+        font-size: 11px;
+      }
+      .life {
+        display: flex;
+        align-items: center;
+        justify-self: end;
+        gap: 6px;
+        font-size: 14px;
+      }
+      .life strong {
+        font:
+          bold 22px/1 "Times New Roman",
+          serif;
+      }
+      .life i {
+        color: #cfc4b3;
+        font-style: normal;
+      }
+      .life svg {
+        width: 16px;
+        color: #f17963;
+      }
+      .meter {
+        display: flex;
+        grid-column: 2 / -1;
+        align-self: start;
+        width: 100%;
+        margin-top: 3px;
+        gap: 4px;
+        transform: skew(-12deg);
+      }
+      .meter span {
+        flex: 1;
+        height: 8px;
+        background: #655048;
+      }
+      .meter .on {
+        background: linear-gradient(#fc8970, #e7573b);
+      }
+      .monster-stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        width: 100%;
+        padding-block: 6px;
+        gap: 0;
+        border-top: 1px solid #f7dbb329;
+        border-radius: 0;
+      }
+      .monster-stats > span {
+        display: grid;
+        align-items: center;
+        justify-content: center;
+        justify-items: center;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .monster-stats > span + span {
+        border-left: 1px solid #ffffff1c;
+      }
+      .monster-stats small {
+        font: inherit;
+      }
+      .monster-stats b {
+        color: var(--text);
+        font-weight: 600;
+        font-size: 19px;
+      }
+      .monster-stats .icon {
+        color: var(--gold);
+        font-size: 19px;
+      }
+
+      .workspace {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        max-width: 620px;
+        gap: 0;
+      }
+      .roster {
+        z-index: 2;
+        position: sticky;
+        bottom: 0;
+        order: 3;
+        margin: auto calc(-1 * var(--gutter)) 0;
+        padding: 10px var(--gutter) max(10px, env(safe-area-inset-bottom));
+        border-top: 1px solid #39352e;
+        background: #141412;
+      }
+      .roster-list {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .person {
+        display: flex;
+        position: relative;
+        flex-direction: column;
+        justify-content: center;
+        padding: 0 0 7px;
+        gap: 5px;
+        border: 1px solid color-mix(in srgb, var(--id) 36%, #191817);
+        border-radius: 9px 3px;
+        background: color-mix(in srgb, var(--id) 10%, #151514);
+      }
+      .person[aria-current] {
+        border-color: var(--id);
+        background: color-mix(in srgb, var(--id) 17%, #181715);
+        box-shadow: 0 0 0 1px var(--id);
+      }
+      .person[aria-current]::before {
+        position: absolute;
+        top: -6px;
+        width: 11px;
+        height: 11px;
+        transform: rotate(45deg);
+        background: var(--id);
+        content: "";
+      }
+      .person b {
+        width: 100%;
+        padding: 4px 0;
+        border-radius: 8px 2px 0 0;
+        background: var(--id);
+        color: #1f1712;
+        font: bold clamp(15px, 4vw, 18px)/1.2 var(--serif);
+        letter-spacing: -0.03em;
+      }
+      .state,
+      .tokens,
+      .vitality {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 13px;
+      }
+      .state {
+        color: var(--green);
+        font-weight: 500;
+      }
+      .state .icon {
+        width: 15px;
+        height: 15px;
+        font-size: 15px;
+      }
+      .ready-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        box-shadow: 0 0 6px #b9ed9555;
+      }
+      .capacity {
+        display: flex;
+        gap: 4px;
+      }
+      .tokens {
+        gap: 6px;
+        color: var(--id);
+      }
+      .tokens .icon {
+        width: 17px;
+        height: 17px;
+        font-size: 17px;
+      }
+      .vitality {
+        gap: 3px;
+        color: var(--text);
+      }
+      .vitality .icon {
+        width: 12px;
+        height: 12px;
+        color: var(--gold);
+      }
+      .tokens .off {
+        color: #948e86;
+        opacity: 0.64;
+      }
+      .person.spent {
+        background: repeating-linear-gradient(-45deg, #ffffff06 0 5px, transparent 5px 10px), #191817;
+      }
+      .spent b {
+        background: color-mix(in srgb, var(--id) 40%, #9f988c);
+      }
+      .spent .state {
+        color: #d2cdc6;
+      }
+      .down .state {
+        color: var(--red);
+      }
+      .resource .kd {
+        color: var(--gold);
+        font-size: 20px;
+      }
+      .resource.used .kd {
+        color: var(--muted);
+      }
+      .roll {
+        height: 1em;
+        font-size: clamp(46px, 13.5vw, 60px);
+      }
+      .roll-value {
+        display: grid;
+        position: relative;
+        place-items: center;
+      }
+
+      .target:last-child .roll {
+        color: #942e21;
+      }
+      .alt-weapon .kd {
+        font-size: 29px;
+      }
+      .zones .hit-die {
+        width: 30px;
+        height: 30px;
+        font-size: 30px;
+      }
+      .zones .location {
+        width: 24px;
+        height: 24px;
+        color: #e7ddc9;
+        font-size: 24px;
+      }
+      .armor-strip .kd {
+        color: #ddcdb0;
+        font-size: 21px;
+      }
+      .armor-value {
+        display: grid;
+        position: relative;
+        place-items: center;
+        color: #efdbb8;
+        font-size: 28px;
+      }
+      .zones b .armor-value {
+        font-size: 30px;
+      }
+      .armor-value .sr {
+        color: var(--text);
+      }
+
+      .roster-title,
+      .roster-footer {
+        display: none;
+      }
+      .action {
+        order: 1;
+        padding: 6px 0 0;
+      }
+      .active-title {
+        min-height: 50px;
+        gap: 4px;
+      }
+      .active-title h2 {
+        color: var(--id);
+        font-size: clamp(26px, 7vw, 32px);
+      }
+      .name {
+        gap: 9px;
+      }
+      .name .icon {
+        width: 15px;
+        color: var(--muted);
+      }
+      .resource {
+        gap: 6px;
+        color: #e6dfd3;
+        font-weight: 500;
+        font-size: 13px;
+      }
+      .resource svg {
+        width: 17px;
+        color: var(--gold);
+      }
+      .costs {
+        gap: clamp(8px, 3vw, 20px);
+      }
+      .costs::before {
+        order: 1;
+        width: 1px;
+        height: 14px;
+        background: #50483e;
+        content: "";
+      }
+      .costs > :last-child {
+        order: 2;
+      }
+      .costs .used,
+      .used svg {
+        color: #afa89d;
+      }
+      .paper {
+        position: relative;
+        margin: 5px 0 0;
+        padding: 0 15px;
+        border-radius: 9px 4px;
+        background: radial-gradient(ellipse at 50% 38%, #fff8e8 0%, #f3e8ce 60%, #e1ca98 100%);
+        box-shadow:
+          0 4px 14px #0002,
+          inset 0 0 0 1px #cabb98;
+        isolation: isolate;
+        color: var(--bone);
+      }
+      .paper::before {
+        z-index: -1;
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 165 165' xmlns='http://www.w3.org/2000/svg' width='165' height='165'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' opacity='.28' d='M0 0h165v165H0z'/%3E%3C/svg%3E");
+        content: "";
+        mix-blend-mode: multiply;
+      }
+      .engraving {
+        position: absolute;
+        inset: 5px;
+        border: 1px solid #68481477;
+        border-radius: 6px 2px;
+        color: #775325;
+        pointer-events: none;
+      }
+      .engraving svg {
+        position: absolute;
+        top: -3px;
+        left: -3px;
+        width: 42px;
+      }
+      .engraving svg:last-child {
+        inset: auto -3px -3px auto;
+        transform: rotate(180deg);
+      }
+      .paper button:focus-visible {
+        outline-color: #75391b;
+        outline-offset: 0;
+      }
+      .weapon {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 66px;
+        gap: 2px;
+      }
+      .equip {
+        gap: 8px;
+        font: bold clamp(17px, 5vw, 22px) var(--serif);
+        letter-spacing: -0.035em;
+        text-align: left;
+      }
+      .equip .icon {
+        width: 15px;
+      }
+
+      .alt-weapon {
+        display: grid;
+        place-items: center;
+        width: 39px;
+      }
+      .alt-weapon .icon {
+        width: 32px;
+        height: 32px;
+      }
+      .blind {
+        flex: none;
+        gap: 7px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .switch {
+        display: inline-flex;
+        align-items: center;
+        width: 31px;
+        padding: 3px;
+        border-radius: 14px;
+        background: #918671;
+      }
+      .switch::after {
+        display: block;
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        background: #fff8e7;
+        box-shadow: 0 1px 3px #0004;
+        content: "";
+      }
+      [aria-pressed="true"] .switch {
+        justify-content: flex-end;
+        background: #755029;
+      }
+      .targets {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        width: 100%;
+        padding: 12px 0;
+        gap: 0;
+        border-radius: 0;
+        border-block: 1px solid #ac9e83;
+      }
+      .target {
+        display: flex;
+        position: relative;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+      }
+      .target + .target {
+        border-inline-start: 1px solid #c3b69c;
+      }
+      .number {
+        font:
+          bold 35px/1 "Times New Roman",
+          serif;
+        letter-spacing: -0.05em;
+      }
+      .number i {
+        margin-left: 1px;
+        font-style: normal;
+        font-size: 0.68em;
+        vertical-align: 12%;
+      }
+      .target small {
+        color: #554b3d;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .target:last-child .number {
+        color: #962e21;
+      }
+      .odds {
+        width: 100%;
+        gap: 8px;
+        color: #4f4435;
+        font-size: 13px;
+      }
+      .odds .icon {
+        width: 16px;
+        height: 16px;
+      }
+      .odds b {
+        color: #362a1a;
+      }
+      .end {
+        display: flex;
+        align-items: center;
+        margin: 18px 0 12px;
+        gap: 12px;
+        color: #d5c7b1;
+        font: normal 16px var(--serif);
+      }
+      .end::before,
+      .end::after {
+        flex: 1;
+        height: 1px;
+        background: #504638;
+        content: "";
+      }
+      .outcomes {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .outcomes button {
+        min-height: 54px;
+        font-size: clamp(14px, 3.9vw, 17px);
+        line-height: 1.1;
+      }
+      .outcomes .icon {
+        width: 16px;
+      }
+      .shortcuts {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-block: 5px;
+      }
+      .shortcuts button {
+        gap: 7px;
+        color: #e0d8ca;
+        font-size: 14px;
+      }
+      .shortcuts svg {
+        width: 17px;
+        height: 17px;
+        color: var(--gold);
+      }
+      .shortcuts button:disabled,
+      .shortcuts button:disabled svg {
+        color: #a39d92;
+      }
+      .summary {
+        order: 2;
+      }
+      .timeline,
+      .health {
+        display: none;
+      }
+      .armor-strip {
+        display: none;
+      }
+      .armor-strip span {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        color: var(--text);
+        font-size: 15px;
+      }
+      .armor-strip svg {
+        color: #d6c5a7;
+      }
+      .armor-strip .injured {
+        color: var(--red);
+      }
+      .latest {
+        justify-content: flex-start;
+        width: 100%;
+        min-height: 48px;
+        padding: 6px 0;
+        border-top: 1px solid var(--line);
+        border-radius: 0;
+        color: #d0c8ba;
+        font-size: 13px;
+        line-height: 1.35;
+        text-align: left;
+      }
+      .latest .icon:last-child {
+        width: 15px;
+        margin-left: auto;
+      }
+      .latest .icon:first-child {
+        margin-right: 3px;
+        color: var(--gold);
+      }
+      .status-panel {
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        min-height: 250px;
+        padding: 18px;
+        gap: 15px;
+        border: 1px solid #484035;
+        border-radius: 6px;
+        background: #211f1b;
+        text-align: center;
+      }
+      .status-panel p {
+        max-width: 36ch;
+        color: var(--muted);
+      }
+      .status-panel .icon {
+        width: 30px;
+        height: 30px;
+        color: var(--gold);
+      }
+      .status-panel button {
+        padding: 0 18px;
+      }
+      .incoming .targets {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .incoming h3 {
+        font-size: 21px;
+      }
+      .incoming .weapon button {
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .incoming p {
+        padding-block: 13px;
+        font-size: 13px;
+        text-align: center;
+      }
+      .zones {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .zones button {
+        flex-direction: column;
+        padding: 8px 0;
+        gap: 4px;
+        font-weight: 500;
+        font-size: 12px;
+      }
+      .zones .icon {
+        width: 22px;
+        height: 22px;
+        color: var(--gold);
+      }
+      .zones b {
+        font-size: 16px;
+      }
+      .shortcuts .advance {
+        padding-inline: 14px;
+        gap: 12px;
+        color: #241b0e;
+      }
+      .shortcuts .advance svg {
+        color: inherit;
+      }
+      .shortcuts.monster .secondary {
+        display: none;
+      }
+      .shortcuts.monster {
+        margin-block: 14px;
+      }
+      .sheet-rows {
+        display: grid;
+      }
+      dialog {
+        width: min(460px, 100%);
+        max-width: 100%;
+        max-height: 88dvh;
+        margin: auto auto 0;
+        padding: 16px 20px max(24px, env(safe-area-inset-bottom));
+        border: 1px solid #514a3c;
+        border-radius: 14px 14px 0 0;
+        background: #211f1b;
+        color: var(--text);
+      }
+      dialog::backdrop {
+        backdrop-filter: blur(3px);
+        background: #070706b8;
+      }
+      dialog h2 {
+        font-size: 26px;
+      }
+      dialog p {
+        margin: 12px 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+      dialog header {
+        padding-bottom: 6px;
+      }
+      dialog .raised,
+      dialog .primary {
+        width: 100%;
+        margin-top: 10px;
+        padding: 10px 16px;
+      }
+      .dialog-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 54px;
+        padding: 5px 0;
+        gap: 12px;
+        border-top: 1px solid #443f36;
+        border-radius: 0;
+        text-align: left;
+      }
+      .dialog-row strong {
+        font-size: 16px;
+      }
+      .dialog-row small {
+        display: block;
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .adjust {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 2px;
+      }
+      .adjust b {
+        min-width: 32px;
+        font-size: 18px;
+        text-align: center;
+      }
+      .adjust button {
+        color: var(--gold);
+        font-size: 23px;
+      }
+      .adjust button:disabled {
+        color: #9d9588;
+      }
+      .journal {
+        padding: 0;
+        list-style: none;
+      }
+      .journal li {
+        display: flex;
+        align-items: flex-start;
+        padding: 10px 0;
+        gap: 12px;
+        color: #ded7ca;
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      .journal .icon {
+        flex: none;
+        width: 17px;
+        height: 17px;
+        margin-top: 2px;
+        color: var(--gold);
+      }
+      .journal small {
+        display: block;
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .journal li + li {
+        border-top: 1px solid var(--line);
+      }
+      @media (min-width: 620px) {
+        .roster-list {
+          gap: 10px;
+        }
+
+        .phase {
+          margin-left: 18px;
+          gap: 14px;
+        }
+        .bar .wide {
+          display: inline-flex;
+        }
+        .tools button {
+          width: auto;
+          padding-inline: 8px;
+        }
+        dialog {
+          margin: auto;
+          border-radius: 12px;
+        }
+      }
+      @media (min-width: 700px) {
+        .workspace {
+          max-width: 720px;
+        }
+        .top,
+        .encounter {
+          max-width: 900px;
+        }
+        .top {
+          justify-content: space-between;
+          height: 62px;
+        }
+        .phase {
+          margin: 0;
+        }
+        .tools {
+          margin-inline: 0;
+          gap: 6px;
+        }
+
+        .crest {
+          width: 85px;
+          height: 86px;
+        }
+        .quarry {
+          gap: 0 20px;
+        }
+        .monster-stats > span {
+          font-size: 14px;
+        }
+        .active-title {
+          min-height: 60px;
+        }
+
+        .weapon {
+          min-height: 80px;
+        }
+        .number {
+          font-size: 40px;
+        }
+        .targets {
+          padding-block: 16px;
+        }
+      }
+      @media (min-width: 960px) {
+        #table {
+          --gutter: clamp(22px, 3.4vw, 48px);
+        }
+        .wide {
+          display: inline-flex;
+        }
+        .narrow,
+        .latest {
+          display: none;
+        }
+        .top,
+        .encounter,
+        .workspace {
+          max-width: 1320px;
+        }
+        .top {
+          display: grid;
+          grid-template-columns: 1fr auto 1fr;
+          height: 68px;
+        }
+        .brand-title {
+          font-size: 28px;
+        }
+
+        .phase {
+          padding-inline: 14px;
+          gap: 18px;
+          font-size: 16px;
+        }
+        .tools {
+          justify-self: end;
+          gap: 14px;
+        }
+        .tools button {
+          padding-inline: 12px;
+          font-size: 15px;
+        }
+        .encounter {
+          grid-template-columns: 1fr 1.18fr;
+          align-items: center;
+          padding-block: 24px;
+          gap: clamp(30px, 6vw, 96px);
+        }
+        .quarry {
+          gap: 0 20px;
+        }
+        .crest {
+          width: 112px;
+          height: 116px;
+        }
+
+        .quarry-name {
+          gap: 14px;
+        }
+        .lion-title {
+          font-size: clamp(33px, 3vw, 44px);
+        }
+        .level {
+          padding: 3px 7px;
+          font-size: 14px;
+        }
+        .life {
+          font-size: 16px;
+        }
+        .life strong {
+          font-size: 28px;
+        }
+        .life svg {
+          width: 20px;
+          height: 20px;
+        }
+        .meter {
+          gap: 5px;
+        }
+        .meter span {
+          height: 11px;
+        }
+        .monster-stats {
+          border-top: 0;
+        }
+        .monster-stats > span {
+          gap: 8px 12px;
+          font-size: 15px;
+        }
+        .monster-stats .icon {
+          width: 29px;
+          height: 29px;
+          font-size: 29px;
+        }
+        .monster-stats b {
+          font:
+            normal 35px/1 "Times New Roman",
+            serif;
+        }
+        .monster-stats > span + span {
+          border-color: #d8b27847;
+        }
+        .roll {
+          font-size: 68px;
+        }
+        .alt-weapon .kd {
+          font-size: 34px;
+        }
+        .brand .kd {
+          width: 32px;
+          font-size: 44px;
+        }
+        .engraving svg {
+          width: 58px;
+        }
+        .health .zones .location {
+          font-size: 26px;
+        }
+        .health .zones .armor-value {
+          font-size: 32px;
+        }
+
+        .workspace {
+          display: grid;
+          grid-template-columns: minmax(218px, 1fr) minmax(386px, 1.65fr) minmax(228px, 1.03fr);
+          align-items: start;
+          padding-block: 22px 24px;
+          gap: clamp(18px, 2.3vw, 36px);
+        }
+        .roster {
+          position: static;
+          order: 0;
+          margin: 0;
+          padding: 0;
+          border: 0;
+          background: none;
+        }
+        .roster-title,
+        .condition-title,
+        .active-title {
+          display: flex;
+          min-height: 52px;
+          margin-bottom: 10px;
+        }
+        .roster-list {
+          display: grid;
+          grid-template-columns: 1fr;
+          gap: 10px;
+        }
+        .roster-title small {
+          color: var(--muted);
+          font-size: 14px;
+        }
+        .person {
+          display: grid;
+          grid-template-rows: auto auto;
+          grid-template-columns: 1fr auto;
+          align-content: center;
+          justify-items: start;
+          height: clamp(86px, 7vw, 100px);
+          padding: 14px 18px;
+          gap: 5px 10px;
+          border-left: 5px solid var(--id);
+          border-radius: 14px 4px;
+          background: linear-gradient(105deg, color-mix(in srgb, var(--id) 15%, #121210), color-mix(in srgb, var(--id) 6%, #161513));
+        }
+        .person[aria-current] {
+          background: linear-gradient(105deg, color-mix(in srgb, var(--id) 26%, #121210), color-mix(in srgb, var(--id) 12%, #161513));
+        }
+        .person[aria-current]::before {
+          top: calc(50% - 6px);
+          right: -6px;
+        }
+        .person b {
+          width: auto;
+          padding: 0;
+          background: none;
+          color: var(--id);
+          font-weight: 500;
+          font-size: 24px;
+        }
+        .person .state {
+          grid-area: 2/1;
+          font-size: 14px;
+        }
+        .person .tokens {
+          display: contents;
+        }
+        .person .capacity {
+          display: flex;
+          grid-area: 2/2;
+          gap: 6px;
+        }
+        .person .capacity .icon {
+          width: 21px;
+          height: 21px;
+          font-size: 21px;
+        }
+        .person .vitality {
+          grid-area: 1/2;
+          justify-self: end;
+          gap: 6px;
+          font-size: 15px;
+        }
+        .person .vitality .icon {
+          width: 16px;
+          height: 16px;
+        }
+
+        .roster-footer {
+          display: flex;
+          width: 100%;
+          min-height: 48px;
+          margin-top: 16px;
+          gap: 14px;
+          border: 1px solid #51493d;
+          color: var(--gold);
+        }
+        .action {
+          padding: 0;
+        }
+        .active-title h2 {
+          font-size: 34px;
+        }
+        .resource {
+          font-size: 14px;
+        }
+        .paper {
+          padding-inline: clamp(16px, 1.8vw, 28px);
+        }
+        .equip {
+          gap: 12px;
+          font-size: clamp(21px, 1.8vw, 26px);
+        }
+        .weapon {
+          min-height: clamp(84px, 7vw, 104px);
+        }
+        .blind,
+        .odds,
+        .target small {
+          font-size: 14px;
+        }
+        .odds {
+          min-height: 52px;
+        }
+        .targets {
+          padding-block: 20px;
+        }
+        .number {
+          font-size: clamp(39px, 3.4vw, 48px);
+        }
+        .end {
+          margin: 26px 0 16px;
+          gap: 16px;
+          font-size: 18px;
+        }
+        .outcomes {
+          gap: 12px;
+        }
+        .outcomes button {
+          min-height: 62px;
+        }
+        .shortcuts {
+          margin: 12px 0 0;
+        }
+        .shortcuts button {
+          padding-inline: 6px;
+          font-size: 15px;
+        }
+        .shortcuts.monster .secondary {
+          display: inline-flex;
+        }
+        .health,
+        .timeline {
+          display: block;
+        }
+        .condition-title button {
+          margin-right: -10px;
+        }
+        .vitals {
+          display: flex;
+          justify-content: space-between;
+          width: 100%;
+          padding: 13px 0 18px;
+          gap: 8px;
+          border-radius: 0;
+          border-block: 1px solid var(--line);
+        }
+        .vitals span {
+          display: flex;
+          column-gap: 6px;
+          flex-wrap: wrap;
+          align-items: center;
+          color: var(--muted);
+          font-size: 13px;
+        }
+        .vitals small {
+          flex-basis: 100%;
+          padding-bottom: 6px;
+          font-size: 13px;
+          text-align: left;
+        }
+        .vitals b {
+          color: var(--text);
+          font: normal 22px var(--serif);
+        }
+        .vitals svg {
+          width: 17px;
+          height: 17px;
+          color: var(--gold);
+        }
+        .vitals span:last-child svg {
+          color: var(--red);
+        }
+        .armor {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin: 8px 0 4px;
+          font-weight: 600;
+          font-size: 15px;
+        }
+        .armor button {
+          color: var(--gold);
+          font-size: 13px;
+        }
+        .health .zones button {
+          padding: 0;
+          gap: 5px;
+          color: var(--muted);
+          font-size: 12px;
+        }
+        .health .zones b {
+          color: var(--text);
+          font-weight: 500;
+          font-size: 19px;
+        }
+        .health .zones svg {
+          width: 23px;
+          height: 23px;
+          color: #e7ddc9;
+        }
+        .timeline {
+          margin-top: 24px;
+          padding-top: 12px;
+          border-top: 1px solid var(--line);
+        }
+        .timeline h2 {
+          font-size: 22px;
+        }
+        .timeline .plain {
+          color: var(--gold);
+          font-size: 13px;
+        }
+        .timeline li {
+          padding-block: 8px;
+          gap: 9px;
+          font-size: 13px;
+        }
+        .timeline li + li {
+          border: none;
+        }
+        .status-panel {
+          min-height: 350px;
+        }
+      }
+
+      @media (min-width: 960px) and (max-width: 1139px) {
+        .encounter {
+          grid-template-columns: 1fr 1fr;
+          gap: 26px;
+        }
+        .crest {
+          width: 90px;
+          height: 92px;
+        }
+        .quarry {
+          gap: 0 12px;
+        }
+        .quarry-name {
+          gap: 8px;
+        }
+        .level {
+          font-size: 12px;
+        }
+        .monster-stats > span {
+          font-size: 14px;
+        }
+      }
+      @media (max-width: 365px) {
+        .phase {
+          margin-left: 6px;
+          gap: 7px;
+        }
+        .paper {
+          padding-inline: 10px;
+        }
+
+        .equip,
+        .blind {
+          gap: 4px;
+        }
+        .blind {
+          font-size: 12px;
+        }
+        .costs {
+          gap: 7px;
+        }
+        .resource {
+          gap: 4px;
+          font-size: 12px;
+        }
+        .shortcuts button {
+          gap: 4px;
+          font-size: 13px;
+        }
+
+        .person .state {
+          font-size: 11px;
+        }
+        .person b {
+          font-size: 15px;
+        }
+        .outcomes {
+          gap: 5px;
+        }
+        .outcomes button {
+          font-size: 13px;
+        }
+        .quarry-name {
+          gap: 4px;
+        }
+        .quarry {
+          gap: 0 7px;
+        }
+        .crest {
+          width: 50px;
+          height: 56px;
+        }
+        .life {
+          gap: 3px;
+          font-size: 12px;
+        }
+        .lion-title {
+          font-size: 22px;
+        }
+        .life strong {
+          font-size: 18px;
+        }
+        .life svg {
+          width: 12px;
+        }
+        .tokens {
+          gap: 5px;
+        }
+        .tokens .icon {
+          width: 14px;
+          height: 14px;
+          font-size: 14px;
+        }
+        .person b {
+          font-size: 14px;
+        }
+        .roll {
+          font-size: 42px;
+        }
+        .alt-weapon {
+          width: 28px;
+        }
+        .alt-weapon .kd {
+          font-size: 24px;
+        }
+      }
+      @media (min-height: 820px) and (max-width: 959px) {
+        .armor-strip {
+          display: flex;
+          justify-content: space-between;
+          width: 100%;
+          min-height: 54px;
+          border-top: 1px solid var(--line);
+          border-radius: 0;
+          color: var(--muted);
+          font-size: 13px;
+        }
+      }
+      @media (min-height: 880px) and (max-width: 699px) {
+        .encounter {
+          padding-block: 13px 8px;
+        }
+        .person {
+          padding-bottom: 10px;
+          gap: 8px;
+        }
+        .action {
+          padding-top: 12px;
+        }
+
+        .targets {
+          padding-block: 17px;
+        }
+        .shortcuts {
+          margin-block: 9px;
+        }
+      }
+      @media (max-height: 825px) and (min-width: 960px) {
+        .top {
+          height: 60px;
+        }
+        .workspace {
+          padding-block: 14px;
+        }
+        .encounter {
+          padding-block: 15px;
+        }
+
+        .weapon {
+          min-height: 78px;
+        }
+        .targets {
+          padding-block: 15px;
+        }
+        .end {
+          margin: 18px 0 14px;
+        }
+        .timeline {
+          margin-top: 16px;
+        }
+      }
+      @media (max-height: 804px) and (max-width: 699px) {
+        .encounter {
+          padding-block: 3px;
+          gap: 0;
+        }
+        .monster-stats {
+          padding-block: 3px;
+        }
+        .roll {
+          font-size: 44px;
+        }
+        .end {
+          margin: 12px 0 8px;
+        }
+
+        .latest {
+          min-height: 44px;
+        }
+      }
+      @media (max-height: 720px) and (max-width: 699px) {
+        .top {
+          height: 46px;
+        }
+        .crest {
+          width: 48px;
+          height: 50px;
+        }
+        .monster-stats > span {
+          gap: 0 4px;
+        }
+        .monster-stats .icon {
+          display: none;
+        }
+        .monster-stats b {
+          grid-column: 1/-1;
+          font-size: 16px;
+        }
+        .encounter {
+          padding-block: 0;
+        }
+        .roll {
+          font-size: 37px;
+        }
+        .action {
+          padding-top: 0;
+        }
+        .active-title {
+          min-height: 44px;
+        }
+        .paper {
+          margin: 0;
+        }
+        .targets {
+          padding-block: 8px;
+        }
+        .weapon {
+          min-height: 52px;
+        }
+        .outcomes button {
+          min-height: 46px;
+        }
+        .shortcuts {
+          margin: 0;
+        }
+        .roster {
+          padding-block: 7px;
+        }
+      }
+      @media (max-height: 635px) and (max-width: 699px) {
+        .latest {
+          display: none;
+        }
+      }
+      @media (max-height: 620px) and (max-width: 699px) {
+        .person .tokens {
+          display: none;
+        }
+      }
+      @media (min-height: 805px) and (max-height: 842px) and (max-width: 699px) {
+        .targets {
+          padding-block: 9px;
+        }
+        .armor-strip {
+          min-height: 46px;
+        }
+      }
+      @media (max-width: 959px) and (max-height: 817px) {
+        .action:has(.incoming) + .summary .latest {
+          display: none;
+        }
+        .shortcuts.monster {
+          margin-block: 6px;
+        }
+      }
+      @media (max-width: 699px) and (max-height: 750px) {
+        .incoming p {
+          padding-block: 7px;
+        }
+        .action:has(.incoming) .zones button {
+          padding-block: 5px;
+          gap: 2px;
+        }
+      }
+      @media (max-height: 575px) {
+        .roster {
+          position: static;
+        }
+      }
+      @media (hover: hover) {
+        button:enabled:hover {
+          background-color: #ffffff0b;
+        }
+        .primary:enabled:hover {
+          background: linear-gradient(#ffe7b8, #efc486);
+        }
+        .person:hover,
+        .raised:enabled:hover,
+        .roster-footer:hover {
+          border-color: #c4a573;
+        }
+        .raised:enabled:hover {
+          background-color: #39352d;
+        }
+        .paper button:enabled:hover {
+          background: #5442260d;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="table">
+      <h1 class="sr">Showdown</h1>
+      <div id="display" style="display: contents"></div>
+      <dialog id="panel" aria-labelledby="panel-title"></dialog>
+      <div class="sr" role="status" id="announce"></div>
+    </main>
+    <script>
+      const display = document.getElementById("display");
+      const panel = document.getElementById("panel");
+      const announce = document.getElementById("announce");
+      const paths = {
+        arrow: "M4 12h16m-7-7 7 7-7 7",
+        down: "m6 9 6 6 6-6",
+        right: "m9 5 7 7-7 7",
+        undo: "M9 5 3 11l6 6M3 11h11a6 6 0 0 1 0 12h-2",
+        log: "M4 6V1M4 6h5M4 6a10 10 0 1 1-1.7 8M12 7v6l3 2",
+        heart: "M12 21C8 17 2 13 2 8a5.5 5.5 0 0 1 10-3A5.5 5.5 0 0 1 22 8c0 5-6 9-10 13Z",
+        blood: "M12 2C9 8 5 11 5 15a7 7 0 0 0 14 0c0-4-4-7-7-13Zm-3 13c0 1.6 1 2.7 2.5 3",
+
+        shield: "M12 2 3 5v5q0 8 9 12 9-4 9-12V5Zm0 4v11",
+
+        check: "m4 12 5 5L20 6",
+        fall: "M2 19h20M5 15l4-5 6 4 3-2m-9-2-2-5m8 9-1-6m8 6a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 0 1 3.2 0Z",
+        dodge: "M4 16h4M1 12h7m-4-4h6m1 12 3-6 5-1m-5 1-2-4 5-4 2 4h3m-4-7a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
+        dice: "M12 2 22 10 17 19 12 22 7 19 2 10ZM2 10l10 4 10-4M12 2l-5 10m5-10 5 10M12 14v8",
+
+        settings: "M4 7h4m4 0h8M4 17h8m4 0h4M8 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm4 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z",
+        close: "M5 5l14 14M19 5 5 19",
+
+        mind: "M12 5C11 0 5 2 6 6 3 6 2 10 4 12c-3 2-2 6 1 6 0 5 6 5 7 1 1 4 7 4 7-1 3 0 4-4 1-6 2-2 1-6-2-6 1-4-5-6-6-1Zm0 0v14M6 6q0 3 2 3m8 6q2-3 4-3M5 18q2 0 3-3",
+        stone: "m3 8 6-5 8 1 5 9-4 7-11 1-5-7Zm0 0 8 2 6-6m-6 6 3 6 8-3M7 21l7-5",
+        fist: "M5 12V6a2 2 0 0 1 4 0v4-6a2 2 0 0 1 4 0v6-5a2 2 0 0 1 4 0v6-4a2 2 0 0 1 4 0v7l-4 5v3H8v-3l-5-6q-2-5 2-3l4 3 3 1-1 3",
+      };
+      // Glyphs shared with the /kdm/icons gallery (KD_ICONS in src/lib/constants.ts).
+      const glyphs = {
+        lantern: "e",
+        eye: "z",
+        sword: "n",
+        bolt: "q",
+        foot: "m",
+        star: "l",
+        head: "+",
+        arms: "-",
+        body: ",",
+        waist: ".",
+        legs: "/",
+        "hit-head": "¡",
+        "hit-arms": "{",
+        "hit-body": "|",
+        "hit-waist": "~",
+        "hit-legs": "}",
+      };
+      function glyph(code, classes = "") {
+        return `<span class="kd ${classes}" aria-hidden="true">&#${code.codePointAt(0)};</span>`;
+      }
+      function icon(name) {
+        if (Object.hasOwn(glyphs, name)) return glyph(glyphs[name], "icon");
+        const fill = name === "heart" ? "currentColor" : "none";
+        return `<svg aria-hidden="true" class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="${fill}"><path d="${paths[name]}"/></svg>`;
+      }
+      const flourish = `<svg viewBox="0 0 60 34" fill="currentColor"><path d="M2 33C7 22-3 4 16 3C29 2 40 7 60 2C42 11 25 1 15 6C4 10 8 25 2 33ZM5 5C11 1 22 0 27 1C14 2 8 6 1 15ZM10 19C9 8 18 5 27 9C15 8 15 17 10 19Z"/><path d="M17 12Q23 8 32 10M9 27L11 23" fill="none" stroke="currentColor"/></svg>`;
+      const engraving = `<span class="engraving" aria-hidden="true">${flourish}${flourish}</span>`;
+      const weapons = [
+        { name: "Bone blade", speed: 2, hit: 6, str: 2, luck: 0, icon: "sword" },
+        { name: "Founding stone", speed: 2, hit: 7, str: 1, luck: 0, icon: "stone" },
+        { name: "Fist & tooth", speed: 2, hit: 8, str: 0, luck: 1, icon: "fist" },
+      ];
+      const locations = ["Head", "Arms", "Body", "Waist", "Legs"];
+      const monsterStats = [
+        ["tough", "Toughness", "shield"],
+        ["move", "Movement", "foot"],
+        ["evasion", "Evasion", "eye"],
+        ["luck", "Luck", "star"],
+      ];
+      const roster = [
+        ["Erza", "#ff9979", 0, 3, 2, 2, 0, 1, [1, 2, 2, 1, 1]],
+        ["Zachary", "#f3c36b", 1, 2, 1, 1, 1, 0, [1, 0, 1, 1, 1]],
+        ["Allister", "#b6cda5", 0, 1, 3, 1, 0, 0, [1, 1, 1, 0, 2]],
+        ["Lucy", "#a9cdf3", 1, 3, 2, 0, 1, 1, [0, 2, 1, 1, 1]],
+      ];
+      const opening = {
+        round: 3,
+        monster: true,
+        selected: 0,
+        lion: { life: 7, max: 10, tough: 8, move: 6, evasion: 0, luck: 0, damage: 1, speed: 2, accuracy: 2 },
+        party: roster.map(([name, color, weapon, survival, insanity, str, accuracy, evasion, armor]) => ({
+          name,
+          color,
+          weapon,
+          survival,
+          insanity,
+          str,
+          accuracy,
+          evasion,
+          armor,
+          speed: 0,
+          luck: 0,
+          move: 5,
+          bleed: 0,
+          acted: false,
+          down: false,
+          moved: false,
+          dodged: false,
+          blind: false,
+        })),
+        log: [],
+      };
+      let state;
+      let historyStack = [];
+      const active = () => state.party[state.selected];
+      const ready = (p) => !p.acted && !p.down;
+      const countReady = () => state.party.filter(ready).length;
+      function nextReady() {
+        for (let step = 1; step <= state.party.length; step++) {
+          const index = (state.selected + step) % state.party.length;
+          if (ready(state.party[index])) {
+            state.selected = index;
+            return;
+          }
+        }
+      }
+      function record(kind, message) {
+        // One undo step covers all the consequences of one tabletop result.
+        historyStack.push(structuredClone({ ...state, log: undefined }));
+        state.log.unshift({ kind, message, round: state.round });
+      }
+      function demo(startWithMonster = false) {
+        state = structuredClone(opening);
+        historyStack = [];
+        record("shield", "Allister lost 1 waist armor.");
+        state.party[2].armor[3] = 0;
+        record("fall", "Allister was knocked down.");
+        state.party[2].down = true;
+        if (startWithMonster) return;
+        record("bolt", "Survivors’ turn began.");
+        state.monster = false;
+        state.selected = 1;
+        record("sword", "Zachary dealt 1 wound.");
+        state.lion.life = 6;
+        state.party[1].acted = true;
+        state.selected = 0;
+      }
+      function combat(p) {
+        const w = weapons[p.weapon],
+          m = state.lion;
+        const limit = (n) => Math.max(2, Math.min(10, n));
+        const hit = limit(w.hit + m.evasion - p.accuracy - Number(p.blind));
+        const wound = limit(m.tough - w.str - p.str);
+        const crit = 10 + m.luck - w.luck - p.luck;
+        const dice = Math.max(1, w.speed + p.speed);
+        const probability = 1 - (1 - ((11 - hit) * (11 - wound)) / 100) ** dice;
+        return { w, hit, wound, crit: crit <= 10 ? limit(crit) : null, dice, percent: Math.round(probability * 100) };
+      }
+      function target(n) {
+        if (n === null) return "None";
+        return n === 10 ? "10" : n + "+";
+      }
+      function stat(label, value) {
+        // The font has dedicated diamonds for 1 to 10 and target numbers ending in +.
+        const n = parseInt(value, 10);
+        let number = '<span class="number">' + value + "</span>";
+        if (n >= 1 && n <= 10) {
+          const code = String.fromCharCode((String(value).endsWith("+") ? 65 : 48) + n);
+          number = '<span class="roll-value">' + glyph(code, "roll") + '<span class="sr">' + value + "</span></span>";
+        }
+        return `<span class="target">${number}<small>${label}</small></span>`;
+      }
+      function armorBadge(n) {
+        if (n < 0) return n === -1 ? "Light" : "Heavy";
+        if (n > 9) return String(n);
+        const code = n === 0 ? "*" : String.fromCharCode(n + 32);
+        return `<span class="armor-value">${glyph(code)}<span class="sr">${n}</span></span>`;
+      }
+      function topBar() {
+        return `<header class="bar"><div class="top">
+ <div class="brand">${icon("lantern")}<span class="brand-title wide" aria-hidden="true">Showdown</span></div>
+ <button class="phase" data-do="phase"><span class="round">Round ${state.round}</span><i class="diamond"></i>${state.monster ? "Monster’s" : "Survivors’"} turn ${icon("down")}</button>
+ <div class="tools">
+ <button data-do="undo" aria-label="Undo" ${historyStack.length ? "" : "disabled"}>${icon("undo")}<span class="wide">Undo</span></button>
+ <button data-do="log" aria-label="Showdown log">${icon("log")}<span class="wide">Log</span></button>
+ </div></div></header>`;
+      }
+      function encounter() {
+        const m = state.lion;
+        return `<section class="hero" aria-label="Monster">
+ <div class="encounter">
+ <button class="quarry" data-do="lion" aria-label="White Lion, level 1, ${m.life} of ${m.max} life. View or edit monster stats">
+ <span class="crest"><img alt="" src="../lantern/white-lion.webp"></span>
+ <span class="quarry-name"><span class="lion-title">White Lion</span><span class="level">Lv. 1</span></span>
+ <span class="life">${icon("heart")}<span class="sr">Life</span><strong>${m.life}</strong><i>/ ${m.max}</i></span>
+ <span class="meter">${Array.from({ length: m.max }, (_, i) => `<span class="${i < m.life ? "on" : ""}"></span>`).join("")}</span>
+ </button>
+ <button class="monster-stats" data-do="stats">${monsterStats.map(([key, label, symbol]) => `<span><small>${label}</small><span class="flex">${icon(symbol)}<b>${m[key]}</b></span></span>`).join("")}</button>
+ </div></section>`;
+      }
+      function survivors() {
+        return `<nav class="roster" aria-label="Survivors">
+ <div class="roster-title between"><h2>Survivors</h2><small>${state.monster ? "Pick a target" : countReady() + " ready"}</small></div>
+ <div class="roster-list">${state.party
+   .map((p, i) => {
+     const spent = !state.monster && p.acted;
+     let [status, symbol] = ["Ready", null];
+     if (state.monster) [status, symbol] = ["Standing", "shield"];
+     if (spent) [status, symbol] = ["Acted", "check"];
+     if (p.down) [status, symbol] = ["Down", "fall"];
+     const canActivate = !p.down && !spent;
+     const canMove = canActivate && (state.monster || !p.moved);
+     const remaining = canActivate && !state.monster ? (canMove ? ", movement and activation available" : ", activation available") : "";
+     return `<button data-do="select" data-n="${i}" class="person ${spent ? "spent" : ""} ${p.down ? "down" : ""}" style="--id:${p.color}" ${i === state.selected ? 'aria-current="true"' : ""} aria-label="${p.name}, ${status}, ${p.survival} survival${remaining}">
+ <b>${p.name}</b><span class="state">${symbol ? icon(symbol) : '<i class="ready-dot"></i>'}${status}</span>
+ <span class="tokens"><span class="capacity"><span class="${canMove ? "" : "off"}">${icon("foot")}</span><span class="${canActivate ? "" : "off"}">${icon("bolt")}</span></span>
+ <span class="vitality">${icon("heart")}${p.survival}</span></span>
+ </button>`;
+   })
+   .join("")}</div>
+ <button class="roster-footer" data-do="phase">${state.monster ? "End monster’s turn" : "End survivors’ turn"}${icon("arrow")}</button>
+ </nav>`;
+      }
+      function journal(limit) {
+        return `<ol class="journal">${state.log
+          .slice(0, limit)
+          .map((line) => `<li>${icon(line.kind)}<span>${line.message}${limit ? "" : `<small>Round ${line.round}</small>`}</span></li>`)
+          .join("")}</ol>`;
+      }
+      function zones(p, apply = false) {
+        return `<div class="zones">${locations
+          .map((label, i) => {
+            const value = p.armor[i];
+
+            return `<button class="${apply ? "raised" : ""}" data-do="${apply ? "damage" : "location"}" data-n="${i}" aria-label="${apply ? "Hit" : "Edit"} ${label}, ${armorText(value)}">${glyph(glyphs[(apply ? "hit-" : "") + label.toLowerCase()], apply ? "icon hit-die" : "icon location")}${label}<b class="${value < 0 ? "gold" : ""}">${armorBadge(value)}</b></button>`;
+          })
+          .join("")}</div>`;
+      }
+      function armorText(value) {
+        if (value >= 0) return value + " armor";
+        return value === -1 ? "light injury" : "heavy injury";
+      }
+      function condition(p) {
+        const last = state.log[0];
+        return `<aside class="summary">
+ <section class="health">
+ <div class="condition-title between"><h2>Condition</h2><button data-do="sheet" aria-label="Edit ${p.name}’s condition" class="plain square">${icon("settings")}</button></div>
+ <button class="vitals" data-do="vitals">
+ <span><small>Survival</small>${icon("heart")}<b>${p.survival}</b>/ 4</span>
+ <span><small>Insanity</small>${icon("mind")}<b>${p.insanity}</b></span>
+ <span><small>Bleeding</small>${icon("blood")}<b>${p.bleed}</b></span>
+ </button>
+ <div class="armor">Armor<button data-do="hurt">Take damage ${icon("right")}</button></div>
+ ${zones(p)}
+ </section>
+ <section class="timeline">
+ <div class="between"><h2>Recent events</h2><button class="plain" data-do="log">Full log ${icon("right")}</button></div>
+ ${journal(4)}
+ </section>
+ ${
+   state.monster
+     ? ""
+     : `<button class="armor-strip" data-do="vitals">Armor ${locations
+         .map((label, i) => {
+           const value = p.armor[i];
+           return `<span class="${value < 0 ? "injured" : ""}">${icon(label.toLowerCase())}<span class="sr">${label} ${armorText(value)}</span><b aria-hidden="true">${value < 0 ? "!" : value}</b></span>`;
+         })
+         .join("")}</button>`
+ }
+ <button class="latest" data-do="log">${icon(last?.kind || "log")}${last?.message || "Showdown log"}${icon("right")}</button>
+ </aside>`;
+      }
+      function attack(p) {
+        const { w, hit, wound, crit, dice, percent } = combat(p);
+        const outcomes = ["No wound", "1 wound", dice > 2 ? "2+ wounds" : "2 wounds"];
+        return `<div class="paper">${engraving}
+ <div class="weapon">
+ <button class="equip" data-do="weapon"><span class="alt-weapon">${icon(w.icon)}</span>${w.name} ${icon("down")}</button>
+ <button class="blind" data-do="blind" aria-pressed="${p.blind}">Blind spot <span class="switch"></span></button>
+ </div>
+ <button class="targets" data-do="math">${stat("Dice", dice)}${stat("To hit", target(hit))}${stat("To wound", target(wound))}${stat("Critical", target(crit))}</button>
+ <button class="odds" data-do="math">${icon("dice")}<span><b>${percent}%</b> chance of at least one wound</span>${icon("right")}</button>
+ </div>
+ <h3 class="end">End activation</h3>
+ <div class="outcomes">
+ ${outcomes.map((label, n) => `<button class="${n === 0 ? "raised" : "primary"}" data-do="${n === 2 && dice > 2 ? "more" : "resolve"}" data-n="${n}" ${n > dice ? "disabled" : ""}>${label}</button>`).join("")}
+ </div>`;
+      }
+      function incoming(p) {
+        const m = state.lion;
+        return `<div class="paper incoming">${engraving}<div class="weapon"><h3>Lion’s attack</h3><button data-do="card">Edit attack ${icon("settings")}</button></div>
+ <div class="targets">${stat("Dice", m.speed)}${stat("To hit", target(Math.max(2, Math.min(10, m.accuracy + p.evasion))))}${stat("Damage", m.damage)}</div>
+ <p>Includes ${p.name}’s ${p.evasion} evasion</p></div>
+ <h3 class="end">Tap each hit location</h3>${zones(p, true)}`;
+      }
+      function rest(p) {
+        let title = "Activation spent",
+          explanation = p.name + " has acted this round.",
+          button = "Next ready survivor",
+          action = "next";
+        if (p.down) {
+          title = "Knocked down";
+          explanation = p.name + " can act again after standing up if their activation is available.";
+          button = "Stand " + p.name + " up";
+          action = "stand";
+        } else if (!countReady()) {
+          title = "No survivors ready";
+          explanation = "Resolve any remaining effects on the board.";
+          button = "Begin round " + (state.round + 1);
+          action = "advance";
+        }
+        return `<div class="status-panel">${icon(p.down ? "fall" : "check")}<h3>${title}</h3><p>${explanation}</p><button class="primary" data-do="${action}">${button}</button></div>`;
+      }
+      function activation(p) {
+        const canDodge = p.survival > 0 && !p.dodged;
+        const moveUsed = p.moved || p.acted;
+        let body = ready(p) ? attack(p) : rest(p);
+        if (state.monster) body = incoming(p);
+        const actions = `<div class="costs flex">
+ <button class="resource ${moveUsed ? "used" : ""}" data-do="move" ${ready(p) ? "" : "disabled"}>${icon(moveUsed ? "check" : "foot")}${moveUsed ? "Moved" : "Move " + p.move}</button>
+ <button class="resource" data-do="actions">${icon("bolt")}${p.acted ? "Acted" : "1 activation"}</button>
+ </div>`;
+        return `<section class="action" style="--id:${p.color}">
+ <div class="between active-title"><h2><button data-do="sheet" class="name">${p.name}${icon("down")}</button></h2>
+ ${state.monster ? `<button class="resource" data-do="vitals">${icon("shield")}Target</button>` : actions}</div>
+ ${body}
+ <div class="shortcuts ${state.monster ? "monster" : ""}">
+ <button data-do="dodge" aria-label="${p.dodged ? "Dodged" : "Dodge for 1 survival"}, ${p.survival} survival remaining" ${canDodge ? "" : "disabled"}>${icon("dodge")}${p.dodged ? "Dodged" : "Dodge"} ${canDodge ? "−1" : p.survival}${icon("heart")}</button>
+ <button class="secondary" data-do="hurt">${icon("shield")}Damage</button>
+ <button class="secondary" data-do="actions">${icon("settings")}Actions</button>
+ ${state.monster ? `<button class="advance primary narrow" data-do="advance">Start survivors’ turn ${icon("arrow")}</button>` : ""}
+ </div>
+ </section>`;
+      }
+      function render(message = "") {
+        const focus = document.activeElement?.dataset;
+        display.innerHTML =
+          topBar() + encounter() + '<div class="workspace">' + survivors() + activation(active()) + condition(active()) + "</div>";
+        if (focus?.do && !panel.open) {
+          const matching = Array.from(display.querySelectorAll("button")).find(
+            (b) => b.dataset.do === focus.do && b.dataset.n === focus.n && b.offsetWidth && !b.disabled,
+          );
+          (matching || display.querySelector(".name")).focus({ preventScroll: true });
+        }
+        announce.textContent = message;
+      }
+      let currentPage = "",
+        origin,
+        locationIndex = 0;
+      function adjust(key, label, value, min = 0, max = 10) {
+        return `<div class="dialog-row"><span>${label}</span><div class="adjust">
+ ${[-1, 1].map((n) => `<button class="square" data-do="adjust" data-key="${key}" data-n="${n}" aria-label="${n < 0 ? "Decrease" : "Increase"} ${label}" ${(n < 0 && value <= min) || (n > 0 && value >= max) ? "disabled" : ""}>${n < 0 ? "−" : "+"}</button>${n < 0 ? `<b>${value}</b>` : ""}`).join("")}</div></div>`;
+      }
+      function choice(action, label, sub = "", n = "") {
+        return `<button class="dialog-row" data-do="${action}" data-n="${n}"><span><strong>${label}</strong>${sub ? `<small>${sub}</small>` : ""}</span>${icon("right")}</button>`;
+      }
+      function line(label, detail) {
+        return `<div class="dialog-row"><span>${label}</span><strong>${detail}</strong></div>`;
+      }
+      function show(page) {
+        const p = active(),
+          m = state.lion;
+        const { w, dice, hit, wound, crit } = combat(p);
+        let title = "",
+          body = "";
+        const focus = document.activeElement?.dataset;
+        if (!panel.open) origin = document.activeElement;
+        currentPage = page;
+        switch (page) {
+          case "lion":
+          case "stats":
+            title = "White Lion";
+            body =
+              adjust("life", "Life", m.life, 0, m.max) +
+              monsterStats.map(([key, label]) => adjust(key, label, m[key], ["evasion", "luck"].includes(key) ? -3 : 0, 20)).join("") +
+              choice("card", "Monster attack", "Dice, accuracy and damage");
+            break;
+          case "card":
+            title = "Monster attack";
+            body =
+              "<p>Use the values on the physical card. Evasion is applied for the selected survivor.</p>" +
+              adjust("speed", "Dice", m.speed, 1) +
+              adjust("accuracy", "To hit", m.accuracy, 2) +
+              adjust("damage", "Damage per hit", m.damage, 1);
+            break;
+          case "sheet":
+          case "vitals":
+            title = p.name + "’s condition";
+            body =
+              adjust("survival", "Survival", p.survival, 0, 4) +
+              adjust("insanity", "Insanity", p.insanity, 0, 99) +
+              adjust("bleed", "Bleeding", p.bleed, 0, 5) +
+              choice("attributes", "Attributes", "Movement, attack bonuses and evasion") +
+              choice("stance", p.down ? "Stand up" : "Knock down") +
+              `<p>Armor and injuries</p>${zones(p)}`;
+            break;
+          case "location":
+            title = p.name + "’s " + locations[locationIndex].toLowerCase();
+            body =
+              adjust("armor", "Armor", Math.max(0, p.armor[locationIndex]), 0, 99) +
+              choice("injury", "No injury", "", 0) +
+              (locationIndex ? choice("injury", "Light injury", "Armor is depleted", 1) : "") +
+              choice("injury", "Heavy injury", "Knocks " + p.name + " down", 2);
+            break;
+          case "attributes":
+            title = p.name + "’s attributes";
+            body = [
+              ["move", "Movement"],
+              ["speed", "Speed"],
+              ["accuracy", "Accuracy"],
+              ["str", "Strength"],
+              ["luck", "Luck"],
+              ["evasion", "Evasion"],
+            ]
+              .map(([key, label]) => adjust(key, label, p[key], key === "move" ? 1 : -5, 8))
+              .join("");
+            break;
+          case "actions":
+            title = p.name + "’s actions";
+            if (!state.monster && ready(p)) body += choice("pass", "End without attacking", "Pass, move only or use other gear");
+            if (!state.monster && p.acted) body += choice("refresh", "Restore activation");
+            body +=
+              choice("stance", p.down ? "Stand up" : "Knock down") +
+              choice("sheet", "Condition and armor") +
+              choice("attributes", "Attributes") +
+              choice("weapon", "Change weapon", w.name) +
+              choice("lion", "White Lion", "Life and modifiers");
+            break;
+          case "weapon":
+            title = "Choose a weapon";
+            body = weapons
+              .map((item, i) => {
+                const profile = combat({ ...p, weapon: i });
+                return choice(
+                  "equip",
+                  item.name + (i === p.weapon ? " ✓" : ""),
+                  `${profile.dice} dice, hit ${target(profile.hit)}, wound ${target(profile.wound)}, critical ${target(profile.crit)}`,
+                  i,
+                );
+              })
+              .join("");
+            break;
+          case "math":
+            title = "Attack calculation";
+            body =
+              `<p>${p.name} with ${w.name.toLowerCase()} against the White Lion</p>` +
+              line(`Dice <small>${w.speed} speed + ${p.speed} bonus</small>`, dice) +
+              line(
+                `To hit <small>${w.hit} accuracy + ${m.evasion} evasion − ${p.accuracy} bonus${p.blind ? " − 1 blind spot" : ""}</small>`,
+                target(hit),
+              ) +
+              line(`To wound <small>${m.tough} toughness − ${w.str} weapon − ${p.str} strength</small>`, target(wound)) +
+              line(`Critical <small>10 + ${m.luck} monster luck − ${p.luck + w.luck} total luck</small>`, target(crit)) +
+              `<p>Each die has a ${(11 - hit) * 10}% chance to hit. Each hit has a ${(11 - wound) * 10}% chance to wound. The estimate assumes independent rolls before hit location effects, reactions or traps.</p>` +
+              choice("attributes", "Survivor modifiers") +
+              choice("lion", "Monster modifiers");
+            break;
+          case "phase":
+            title = "Round " + state.round;
+            if (state.monster) {
+              body = `<p>Finish the monster’s attack, then refresh movement, activations and Dodge for the survivors. Check any knockdowns on the board.</p><button class="primary" data-do="advance">Start survivors’ turn</button>`;
+            } else {
+              body = `<p>${countReady() ? countReady() + " still ready. " : ""}End the survivors’ turn and draw the next monster card at the table.</p><button class="primary" data-do="advance">Start round ${state.round + 1} with the White Lion</button>`;
+            }
+            body += `<button class="raised" data-do="close">Keep playing</button>`;
+            break;
+          case "more":
+            title = "Wounds dealt";
+            body = Array.from({ length: dice - 1 }, (_, i) => choice("resolve", i + 2 + " wounds", "", i + 2)).join("");
+            break;
+          case "hurt":
+            title = "Damage to " + p.name;
+            body =
+              adjust("damage", "Damage per hit", m.damage, 1) +
+              `<p>Tap the location rolled on the board. Armor absorbs damage first.</p>${zones(p, true)}`;
+            break;
+          case "severe":
+            title = "Severe injury";
+            body =
+              `<p>Resolve the ${locations[locationIndex].toLowerCase()} severe injury on the physical table for ${p.name}. Record any additional effects on their sheet.</p>` +
+              choice("sheet", "Open condition");
+            break;
+          case "log":
+            title = "Showdown log";
+            body =
+              `<p>This sample fight stays in this tab until you reload.</p>` +
+              journal() +
+              `<button class="raised" data-do="reset">Restore sample fight</button>`;
+            break;
+          case "reset":
+            title = "Restore sample fight?";
+            body = `<p>This clears the current log and returns to round 3.</p><button class="primary" data-do="restart">Restore round 3</button><button class="raised" data-do="close">Cancel</button>`;
+            break;
+        }
+        panel.innerHTML = `<header class="between"><h2 id="panel-title">${title}</h2><button class="square" aria-label="Close" data-do="close">${icon("close")}</button></header><div class="sheet-rows">${body}</div>`;
+        if (!panel.open) panel.showModal();
+        const same = Array.from(panel.querySelectorAll("button")).find(
+          (b) => b.dataset.key && b.dataset.key === focus?.key && b.dataset.n === focus?.n && !b.disabled,
+        );
+        (same || panel.querySelector("button")).focus({ preventScroll: true });
+        if (!same) panel.scrollTop = 0;
+      }
+      function dismiss() {
+        if (panel.open) {
+          panel.close();
+          origin?.focus({ preventScroll: true });
+        }
+      }
+      function advance() {
+        const toMonster = !state.monster;
+        record(toMonster ? "sword" : "bolt", toMonster ? `Round ${state.round + 1} began with the White Lion.` : "Survivors’ turn began.");
+        state.monster = toMonster;
+        if (toMonster) state.round++;
+        for (const p of state.party) {
+          p.blind = false;
+          if (!toMonster) {
+            p.acted = false;
+            p.moved = false;
+            p.dodged = false;
+          }
+        }
+        if (!toMonster && !ready(active())) nextReady();
+      }
+      function applyDamage(p, i) {
+        const label = locations[i].toLowerCase();
+        const before = p.armor[i];
+        let value = before - state.lion.damage;
+        if (i === 0 && value < 0) value--;
+        const severe = value < -2;
+        let effect = "lost " + Math.min(before, state.lion.damage) + " " + label + " armor";
+        if (value < 0) effect = "took a " + armorText(value) + " to the " + label;
+        if (severe) effect = "suffered a severe " + label + " injury";
+        record("shield", p.name + " " + effect + ".");
+        p.armor[i] = Math.max(-2, value);
+        if (value <= -2) p.down = true;
+        return severe;
+      }
+      function adjustStat(key, delta, label) {
+        const p = active();
+        let owner = p;
+        if (["lion", "stats", "hurt", "card"].includes(currentPage)) owner = state.lion;
+        const name = owner === p ? p.name : "White Lion";
+        record("settings", name + "’s " + label.toLowerCase() + " changed by " + (delta > 0 ? "+1" : "−1") + ".");
+        if (key === "armor") p.armor[locationIndex] = Math.max(0, p.armor[locationIndex]) + delta;
+        else owner[key] += delta;
+      }
+      let lastAttack = -Infinity;
+      function handle(button) {
+        const { do: action, n, key } = button.dataset;
+        const index = Number(n),
+          p = active();
+        let feedback = "",
+          severe = false;
+        switch (action) {
+          case "select":
+            state.selected = index;
+            feedback = active().name + " selected.";
+            break;
+          case "close":
+            dismiss();
+            return;
+          case "next":
+            nextReady();
+            feedback = active().name + " selected.";
+            break;
+          case "undo":
+            if (!historyStack.length) return;
+            feedback = "Undid " + state.log[0].message;
+            state = { ...historyStack.pop(), log: state.log.slice(1) };
+            lastAttack = -Infinity;
+            break;
+          case "restart":
+            demo();
+            feedback = "Sample fight restored.";
+            break;
+          case "adjust":
+            adjustStat(key, index, button.closest(".dialog-row").firstElementChild.textContent);
+            render(state.log[0].message);
+            show(currentPage);
+            return;
+          case "location":
+            locationIndex = index;
+            show("location");
+            return;
+          case "injury":
+            record("shield", p.name + "’s " + locations[locationIndex].toLowerCase() + " injury updated.");
+            if (index) p.armor[locationIndex] = -index;
+            else p.armor[locationIndex] = Math.max(0, p.armor[locationIndex]);
+            if (index === 2) p.down = true;
+            break;
+          case "damage":
+            locationIndex = index;
+            severe = applyDamage(p, index);
+            break;
+          case "equip":
+            record("sword", p.name + " equipped " + weapons[index].name.toLowerCase() + ".");
+            p.weapon = index;
+            break;
+          case "stance":
+          case "stand":
+            record("fall", p.name + (p.down ? " stood up." : " was knocked down."));
+            p.down = !p.down;
+            break;
+          case "advance":
+            advance();
+            break;
+          case "refresh":
+            record("bolt", p.name + " regained an activation.");
+            p.acted = false;
+            p.moved = false;
+            break;
+          case "move":
+            record("foot", p.name + (p.moved ? " regained movement." : " moved."));
+            p.moved = !p.moved;
+            break;
+          case "blind":
+            p.blind = !p.blind;
+            feedback = "Blind spot " + (p.blind ? "on" : "off") + ". Hit on " + target(combat(p).hit) + ".";
+            break;
+          case "dodge":
+            if (!p.survival || p.dodged) return;
+            record("dodge", p.name + " spent 1 survival to dodge.");
+            p.survival--;
+            p.dodged = true;
+            break;
+          case "resolve":
+          case "pass": {
+            if (!ready(p) || state.monster || (action === "resolve" && performance.now() - lastAttack < 450)) return;
+            lastAttack = performance.now();
+            const wounds = action === "pass" ? 0 : index;
+            let outcome = "dealt " + wounds + " wounds.";
+            if (wounds === 1) outcome = "dealt 1 wound.";
+            if (!wounds) outcome = "attacked without wounding.";
+            if (action === "pass") outcome = "ended the activation without attacking.";
+            record("sword", p.name + " " + outcome);
+            state.lion.life = Math.max(0, state.lion.life - wounds);
+            p.acted = true;
+            p.moved = true;
+            p.blind = false;
+            nextReady();
+            feedback = state.log[0].message + (countReady() ? " " + active().name + " selected." : " No survivors ready.");
+            break;
+          }
+          default:
+            show(action);
+            return;
+        }
+        dismiss();
+        render(feedback || state.log[0]?.message);
+        if (severe) show("severe");
+      }
+      document.getElementById("table").addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-do]");
+        if (button && !button.disabled) handle(button);
+      });
+      panel.addEventListener("click", (event) => {
+        if (event.target !== panel) return;
+        const box = panel.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dismiss();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (panel.open || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (/^[1-4]$/.test(event.key)) document.querySelectorAll(".person")[Number(event.key) - 1].click();
+      });
+      demo(location.hash === "#monster");
+      render();
+    </script>
+  </body>
+</html>

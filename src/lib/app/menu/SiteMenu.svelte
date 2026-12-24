@@ -545,6 +545,10 @@
 />
 
 <style>
+  /* Keep the live region from adding a pixel of scroll below a full-height page. */
+  .visually-hidden[role="status"] {
+    inset-block-start: 0;
+  }
   .clearance {
     block-size: calc(var(--size-floating-control) + var(--inset-floating-control) * 2 + env(safe-area-inset-bottom));
   }

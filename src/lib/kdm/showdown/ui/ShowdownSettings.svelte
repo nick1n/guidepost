@@ -78,6 +78,7 @@
           {theme.label}
         </a>
       {/each}
+      <a href={resolve("/kdm/showdown5")} data-sveltekit-reload>Lantern</a>
     </nav>
   </fieldset>
   <Accordion title="Quick view key">
@@ -137,6 +138,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     gap: 0.25rem;
+  }
+  .themes a:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .lightness-fields {
     display: grid;

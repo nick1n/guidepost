@@ -15,6 +15,7 @@
     <a href={resolve("/kdm/showdown2")}>Showdown draft 2</a>
     <a href={resolve("/kdm/showdown3")}>Showdown draft 3</a>
     <a href={resolve("/kdm/showdown4")}>Showdown draft 4</a>
+    <a href={resolve("/kdm/showdown5")} data-sveltekit-reload>Showdown draft 5 (interactive)</a>
   </nav>
 </main>
 
