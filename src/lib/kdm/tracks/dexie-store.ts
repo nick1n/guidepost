@@ -1,16 +1,26 @@
-import { Schema } from "effect";
+import { type Effect, Schema } from "effect";
 import type { DatabaseSession } from "#lib/app/database/session.ts";
+import { DatabaseInvalidated } from "#lib/app/database/errors.ts";
 import { assertRevision } from "#lib/app/database/revision.ts";
 import { saveSchema, type Save } from "./decks.ts";
 
 export class TracksError extends Schema.TaggedError<TracksError>()("TracksError", { message: Schema.String, cause: Schema.Defect() }) {}
+type SettlementError = DatabaseInvalidated | TracksError;
 const settlementKey = "settlement-v2";
 const decode = Schema.decodeUnknownSync(Schema.UndefinedOr(saveSchema));
+
+function settlementError(message: string) {
+  return (cause: unknown) =>
+    cause instanceof DatabaseInvalidated || cause instanceof TracksError ? cause : new TracksError({ message, cause });
+}
+
+export function settlement(session: DatabaseSession, next?: undefined): Effect.Effect<ReturnType<typeof decode>, SettlementError>;
+export function settlement(session: DatabaseSession, next: Save): Effect.Effect<Save, SettlementError>;
 export function settlement(session: DatabaseSession, next?: Save) {
   if (next === undefined) {
     return session.run(
       (db) => db.huntDecks.get(settlementKey).then(decode),
-      (cause) => new TracksError({ message: "Could not load the settlement on this device.", cause }),
+      settlementError("Could not load the settlement on this device."),
       { readOnly: true },
     );
   }
@@ -27,7 +37,6 @@ export function settlement(session: DatabaseSession, next?: Save) {
         await db.huntDecks.put(update, settlementKey);
         return update;
       }),
-    (cause) =>
-      cause instanceof TracksError ? cause : new TracksError({ message: "Could not save the decks. Reload and try again.", cause }),
+    settlementError("Could not save the decks. Reload and try again."),
   );
 }

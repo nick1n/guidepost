@@ -40,6 +40,7 @@ import {
   type Outcome,
 } from "./outcomes.ts";
 import type { DatabaseSession } from "#lib/app/database/session.ts";
+import { DatabaseInvalidated } from "#lib/app/database/errors.ts";
 import { settlement, TracksError } from "./dexie-store.ts";
 export type { Track } from "./cards.ts";
 export const defaultSettlementName = "Unnamed Settlement 1";
@@ -54,7 +55,9 @@ export class TracksGame {
   fromIndex = $state(false);
   private previewFace = $state<HuntFace>("front");
   busy = $state(false);
-  error = $state("");
+  private failure = $state.raw<DatabaseInvalidated | TracksError>();
+  readonly error = $derived(this.failure?.message ?? "");
+  readonly requiresReload = $derived(this.failure instanceof DatabaseInvalidated);
   openSettings = () => {};
   panel = $state<Panel>();
   editing = $state<string>();
@@ -140,7 +143,7 @@ export class TracksGame {
         ),
         Effect.tapError((e) =>
           Effect.sync(() => {
-            this.error = e.message;
+            this.failure = e;
           }),
         ),
         Effect.ensuring(
@@ -152,8 +155,9 @@ export class TracksGame {
     );
   }
   retry() {
+    if (this.busy || this.requiresReload) return;
     this.saved = undefined;
-    this.error = "";
+    this.failure = undefined;
     this.load();
   }
   settings() {
@@ -193,16 +197,15 @@ export class TracksGame {
     const hash = this.navigation.hash;
     this.run(
       settlement(this.database, next).pipe(
-        Effect.tap(() =>
+        Effect.tap((saved) =>
           Effect.sync(() => {
-            next.revision++;
-            this.saved = next;
+            this.saved = saved;
             if (navigate && this.tracks && this.navigation.hash === hash) this.returnToDeck();
           }),
         ),
         Effect.tapError((e) =>
           Effect.sync(() => {
-            this.error = e.message;
+            this.failure = e;
           }),
         ),
         Effect.ensuring(

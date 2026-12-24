@@ -4,6 +4,7 @@ import { IDBObjectStore } from "fake-indexeddb";
 import { afterEach, vi } from "vitest";
 import { it, expect } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Queue, Stream } from "effect";
+import { TestClock } from "effect/testing";
 import type { EntryRow } from "#lib/app/database/schema.ts";
 import { DexieStore } from "#lib/kdm/collection/state/dexie-store.ts";
 import { OptimisticStore } from "#lib/kdm/collection/state/optimistic-store.ts";
@@ -101,6 +102,66 @@ it.live("observes remote revisions while accepting local saves and isolating oth
     yield* local.save({ [core]: { owned: true, copyNumber: 3 } });
     expect(yield* Queue.take(changes)).toBe(false);
     yield* Fiber.interrupt(watcher);
+  }),
+);
+
+it.effect("reconnects observation after each disconnect and rechecks revisions missed while closed", () =>
+  Effect.gen(function* () {
+    const f = fixture();
+    const session = f.session();
+    const local = f.make("guest", session);
+    const remote = f.make();
+    yield* local.load();
+    yield* remote.load();
+    const original = yield* session.open;
+    const unsubscribe = vi.spyOn(original.on("close"), "unsubscribe");
+    const changes = yield* Queue.make<boolean>();
+    const watcher = yield* Effect.forkChild(local.changes.pipe(Stream.runForEach((stale) => Queue.offer(changes, stale))));
+
+    expect(yield* Queue.take(changes)).toBe(false);
+    const reconnect = vi.spyOn(indexedDB, "databases").mockRejectedValueOnce(new Error("Temporary database enumeration failure"));
+    original.close();
+    yield* remote.save({ [core]: { owned: true } });
+    yield* TestClock.adjust("150 millis");
+    expect(yield* Queue.take(changes)).toBe(true);
+    expect(reconnect).toHaveBeenCalledTimes(2);
+    expect(unsubscribe).toHaveBeenCalledOnce();
+
+    expect(yield* local.load()).toEqual({ [core]: { owned: true } });
+    const reopened = yield* session.open;
+    expect(reopened).not.toBe(original);
+    reopened.close();
+    yield* TestClock.adjust("50 millis");
+    expect(yield* Queue.take(changes)).toBe(false);
+    const current = yield* session.open;
+    expect(current).not.toBe(reopened);
+    const stopWatching = vi.spyOn(current.on("close"), "unsubscribe");
+    yield* Fiber.interrupt(watcher);
+    expect(stopWatching).toHaveBeenCalledOnce();
+  }),
+);
+
+it.effect("reports unavailable storage after the observer exhausts reconnection attempts", () =>
+  Effect.gen(function* () {
+    const f = fixture();
+    const session = f.session();
+    const store = f.make("guest", session);
+    yield* store.load();
+    const db = yield* session.open;
+    const ready = yield* Deferred.make<void>();
+    const watcher = yield* Effect.forkChild(
+      store.changes.pipe(
+        Stream.runForEach(() => Deferred.succeed(ready, undefined)),
+        Effect.flip,
+      ),
+    );
+    yield* Deferred.await(ready);
+    const failure = new Error("Unable to list databases");
+    const reconnect = vi.spyOn(indexedDB, "databases").mockRejectedValue(failure);
+    db.close();
+    yield* TestClock.adjust("350 millis");
+    expect(yield* Fiber.join(watcher)).toMatchObject({ reason: "unavailable", cause: failure });
+    expect(reconnect).toHaveBeenCalledTimes(3);
   }),
 );
 
@@ -337,7 +398,7 @@ it.effect("settles an interrupted write and publishes its revision before a late
   }),
 );
 
-it.live("ends monitoring and rejects retries after another tab deletes the database", () =>
+it.effect("ends monitoring and rejects retries after another tab deletes the database", () =>
   Effect.gen(function* () {
     const f = fixture();
     const store = f.make();

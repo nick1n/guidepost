@@ -1,13 +1,76 @@
 import "fake-indexeddb/auto";
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import Dexie from "dexie";
+import { Effect, Fiber } from "effect";
 import { vi } from "vitest";
+import { createActions, type Actions } from "#lib/app/actions.ts";
+import { DatabaseInvalidated } from "#lib/app/database/errors.ts";
 import { Database } from "#lib/app/database/schema.ts";
+import { Notifications } from "#lib/app/notifications/notifications.ts";
 import { createDraftStore } from "#lib/kdm/edit/state/dexie-store.ts";
+import { createEditorStore } from "#lib/kdm/edit/state/editor-store.svelte.ts";
 import { cardFromTemplate } from "#lib/kdm/edit/model/templates.ts";
 import { databaseFixture } from "./fixtures/database.ts";
 
 const database = databaseFixture();
+
+it.effect("requires reload for all draft storage operations after another tab deletes the database", () =>
+  Effect.gen(function* () {
+    const f = database();
+    const db = yield* f.inspect;
+    yield* Effect.promise(() => db.referenceCardDrafts.put({ draft: null }, "current"));
+    const drafts = createDraftStore(f.session());
+    expect(yield* Effect.flip(drafts.load())).toMatchObject({ unreadable: true });
+
+    yield* Effect.promise(() => Dexie.delete(f.name));
+
+    const baseline = cardFromTemplate("a");
+    const draft = { card: baseline, baseline, template: "a" as const };
+    expect(yield* Effect.flip(drafts.resetUnreadable())).toBeInstanceOf(DatabaseInvalidated);
+    expect(yield* Effect.flip(drafts.load())).toBeInstanceOf(DatabaseInvalidated);
+    expect(yield* Effect.flip(drafts.save(draft, undefined))).toBeInstanceOf(DatabaseInvalidated);
+    expect(yield* Effect.flip(drafts.replace(draft))).toBeInstanceOf(DatabaseInvalidated);
+    const databases = yield* Effect.promise(() => indexedDB.databases());
+    expect(databases.some(({ name }) => name === f.name)).toBe(false);
+  }),
+);
+
+it.effect("keeps the edited snapshot and navigation guards after autosave requires a reload", () =>
+  Effect.gen(function* () {
+    const f = database();
+    const fibers: Fiber.Fiber<unknown, unknown>[] = [];
+    const appActions = createActions(Notifications.layer);
+    const actions: Actions = {
+      run(effect, options) {
+        const fiber = appActions.run(effect, options);
+        fibers.push(fiber);
+        return fiber;
+      },
+    };
+    const editor = createEditorStore(actions, f.session(), () => {});
+    const stop = editor.mount();
+    yield* Effect.addFinalizer(() => Effect.sync(stop));
+    yield* Effect.forEach(fibers.splice(0), Fiber.await);
+    expect(editor.ready).toBe(true);
+    yield* Effect.promise(() => Dexie.delete(f.name));
+
+    editor.card.title = "Unsaved title";
+    editor.flushPendingEdits();
+    yield* Effect.forEach(fibers.splice(0), Fiber.await);
+    expect(editor).toMatchObject({
+      ready: true,
+      canRetry: false,
+      hasPendingChanges: true,
+      hasBlockedEdits: true,
+      error: "Database changed. Export your edits from the menu, then reload this page.",
+    });
+    expect(editor.snapshot().card.title).toBe("Unsaved title");
+    editor.retry();
+    editor.start();
+    expect(fibers).toHaveLength(0);
+    expect(editor.snapshot().card.title).toBe("Unsaved title");
+  }),
+);
 
 it.effect("restores the card and original upload across connections", () =>
   Effect.gen(function* () {
@@ -43,7 +106,7 @@ it.effect("rejects a stale write from another connection without replacing the s
     const original = { card: baseline, baseline, template: "a" as const };
     const revision = yield* first.save(original, undefined);
     const competing = { ...original, card: { ...baseline, title: "Other tab" } };
-    expect((yield* Effect.flip(second.save(competing, undefined))).conflict).toBe(true);
+    expect(yield* Effect.flip(second.save(competing, undefined))).toMatchObject({ conflict: true });
     expect(yield* second.load()).toMatchObject({ revision, draft: original });
   }),
 );
@@ -59,7 +122,7 @@ it.effect("replaces the current draft on adoption and checks that revision on la
     const oldRevision = yield* local.save(original, undefined);
     const adopted = { ...original, card: { ...baseline, title: "Edited shared card" } };
     const revision = yield* shared.replace(adopted);
-    expect((yield* Effect.flip(local.save(original, oldRevision))).conflict).toBe(true);
+    expect(yield* Effect.flip(local.save(original, oldRevision))).toMatchObject({ conflict: true });
     const next = { ...adopted, card: { ...adopted.card, subtitle: "New subtitle" } };
     const nextRevision = yield* shared.save(next, revision);
     expect(yield* local.load()).toMatchObject({ revision: nextRevision, draft: next });
@@ -72,7 +135,7 @@ it.effect("can retry a storage read failure without authorizing a reset", () =>
     const drafts = createDraftStore(f.session());
     const open = vi.spyOn(Database.prototype, "open").mockRejectedValueOnce(new Error("Storage unavailable"));
     try {
-      expect((yield* Effect.flip(drafts.load())).unreadable).toBeUndefined();
+      expect(yield* Effect.flip(drafts.load())).toMatchObject({ message: "Could not open the saved card draft." });
     } finally {
       open.mockRestore();
     }
@@ -92,8 +155,8 @@ it.effect("preserves an unreadable draft until an explicit reset and accepts a n
     const baseline = cardFromTemplate("a");
     const draft = { card: baseline, baseline, template: "a" as const };
 
-    expect((yield* Effect.flip(drafts.load())).unreadable).toBe(true);
-    expect((yield* Effect.flip(drafts.save(draft, undefined))).conflict).toBe(true);
+    expect(yield* Effect.flip(drafts.load())).toMatchObject({ unreadable: true });
+    expect(yield* Effect.flip(drafts.save(draft, undefined))).toMatchObject({ conflict: true });
     expect(yield* Effect.promise(() => db.referenceCardDrafts.get("current"))).toEqual(rejected);
     yield* drafts.resetUnreadable();
     expect(yield* drafts.load()).toBeUndefined();
@@ -113,7 +176,7 @@ it.effect("rejects creating a draft when the saved revision is explicitly undefi
     yield* Effect.promise(() => db.referenceCardDrafts.put(rejected, "current"));
 
     const drafts = createDraftStore(f.session());
-    expect((yield* Effect.flip(drafts.save(draft, undefined))).conflict).toBe(true);
+    expect(yield* Effect.flip(drafts.save(draft, undefined))).toMatchObject({ conflict: true });
     expect(yield* Effect.promise(() => db.referenceCardDrafts.get("current"))).toStrictEqual(rejected);
   }),
 );
@@ -124,16 +187,16 @@ it.effect("does not reset a draft another tab replaced after the failed read", (
     const db = yield* f.inspect;
     yield* Effect.promise(() => db.referenceCardDrafts.put({ version: 1, revision: "old" }, "current"));
     const drafts = createDraftStore(f.session());
-    expect((yield* Effect.flip(drafts.load())).unreadable).toBe(true);
+    expect(yield* Effect.flip(drafts.load())).toMatchObject({ unreadable: true });
 
     const baseline = cardFromTemplate("a");
     const draft = { card: baseline, baseline, template: "a" as const };
     const otherTab = createDraftStore(f.session());
-    expect((yield* Effect.flip(otherTab.load())).unreadable).toBe(true);
+    expect(yield* Effect.flip(otherTab.load())).toMatchObject({ unreadable: true });
     yield* otherTab.resetUnreadable();
     const revision = yield* otherTab.save(draft, undefined);
 
-    expect((yield* Effect.flip(drafts.resetUnreadable())).conflict).toBe(true);
+    expect(yield* Effect.flip(drafts.resetUnreadable())).toMatchObject({ conflict: true });
     expect(yield* drafts.load()).toMatchObject({ revision, draft });
   }),
 );
@@ -145,10 +208,10 @@ it.effect("does not reset a replacement unreadable draft without a revision", ()
     const record = (image: string) => ({ draft: { image: { source: new Blob([image], { type: "image/png" }) } } });
     yield* Effect.promise(() => db.referenceCardDrafts.put(record("art"), "current"));
     const drafts = createDraftStore(f.session());
-    expect((yield* Effect.flip(drafts.load())).unreadable).toBe(true);
+    expect(yield* Effect.flip(drafts.load())).toMatchObject({ unreadable: true });
 
     yield* Effect.promise(() => db.referenceCardDrafts.put(record("new"), "current"));
-    expect((yield* Effect.flip(drafts.resetUnreadable())).conflict).toBe(true);
+    expect(yield* Effect.flip(drafts.resetUnreadable())).toMatchObject({ conflict: true });
     const current = (yield* Effect.promise(() => db.referenceCardDrafts.get("current"))) as ReturnType<typeof record>;
     expect(yield* Effect.promise(() => current.draft.image.source.text())).toBe("new");
   }),

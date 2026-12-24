@@ -1,4 +1,5 @@
 import { Predicate, Result, Schema, Struct, type Effect } from "effect";
+import { DatabaseInvalidated } from "../database/errors.ts";
 
 export const preferenceStorageErrorFields = {
   operation: Schema.Literals(["load", "save"]),
@@ -7,7 +8,8 @@ export const preferenceStorageErrorFields = {
 
 type PreferenceStorageOperation = typeof preferenceStorageErrorFields.operation.Type;
 
-export function preferenceStorageMessage(subject: string, operation: PreferenceStorageOperation) {
+export function preferenceStorageMessage(subject: string, { operation, cause }: { operation: PreferenceStorageOperation; cause: unknown }) {
+  if (cause instanceof DatabaseInvalidated) return cause.message;
   return operation === "load"
     ? `${subject} preferences could not be loaded on this device.`
     : `${subject} preference changed, but could not be saved on this device.`;

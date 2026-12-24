@@ -1,5 +1,6 @@
 import Dexie from "dexie";
 import { Effect, Equal, Schema } from "effect";
+import { DatabaseInvalidated } from "#lib/app/database/errors.ts";
 import type { DatabaseSession } from "#lib/app/database/session.ts";
 import type { Database } from "#lib/app/database/schema.ts";
 import { assertRevision } from "#lib/app/database/revision.ts";
@@ -7,12 +8,15 @@ import { DraftError, DraftRecord, type Draft } from "./draft-record";
 
 const draftKey = "current";
 const decode = Schema.decodeUnknownEffect(DraftRecord);
-const loadError = (cause: unknown) => new DraftError({ message: "Could not open the saved card draft.", cause });
-const saveError = (cause: unknown) =>
-  cause instanceof DraftError ? cause : new DraftError({ message: "Could not save the card draft.", cause });
+const saveError = draftError("Could not save the card draft.");
 const revisionConflict = () =>
   new DraftError({ message: "Another tab saved a newer draft. Export your edits from the menu before reloading.", conflict: true });
 const createRecord = (draft: Draft): typeof DraftRecord.Type => ({ version: 1, revision: crypto.randomUUID(), draft });
+
+function draftError(message: string) {
+  return (cause: unknown) =>
+    cause instanceof DatabaseInvalidated || cause instanceof DraftError ? cause : new DraftError({ message, cause });
+}
 
 function compareStoredDrafts(saved: unknown, current: unknown) {
   // Compare the raw record because a rejected draft might have no revision.
@@ -102,7 +106,9 @@ export function createDraftStore(session: DatabaseSession) {
   return {
     load: Effect.fn("ReferenceCards.loadDraft")(function* () {
       unreadableDraft = undefined;
-      const saved = yield* session.run((db) => db.referenceCardDrafts.get(draftKey), loadError, { readOnly: true });
+      const saved = yield* session.run((db) => db.referenceCardDrafts.get(draftKey), draftError("Could not open the saved card draft."), {
+        readOnly: true,
+      });
       if (saved === undefined) return;
       return yield* decode(saved).pipe(
         Effect.mapError((cause) => {
@@ -115,11 +121,7 @@ export function createDraftStore(session: DatabaseSession) {
       const rejected = unreadableDraft;
       if (rejected === undefined) return yield* new DraftError({ message: "There is no unreadable card draft to discard." });
 
-      yield* session.run(
-        (db) => discardUnreadable(db, rejected),
-        (cause) =>
-          cause instanceof DraftError ? cause : new DraftError({ message: "Could not discard the unreadable card draft.", cause }),
-      );
+      yield* session.run((db) => discardUnreadable(db, rejected), draftError("Could not discard the unreadable card draft."));
     }),
     save: Effect.fn("ReferenceCards.saveDraft")((draft: Draft, expectedRevision: string | undefined) =>
       session.run((db) => saveDraft(db, draft, expectedRevision), saveError),

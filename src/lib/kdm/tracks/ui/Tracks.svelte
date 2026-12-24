@@ -190,6 +190,13 @@
   }
 </script>
 
+{#snippet failureNotice()}
+  <div class="notice" role="alert">
+    <span>{game.error}</span>
+    {#if !game.requiresReload}<Button onclick={() => game.retry()} disabled={game.busy}>Retry</Button>{/if}
+  </div>
+{/snippet}
+
 <svelte:window {onkeydown} />
 <main
   class={["tracks", game.landing && "landing"]}
@@ -229,6 +236,7 @@
           </button>
         </h1>
       {/if}
+      {#if game.requiresReload}{@render failureNotice()}{/if}
     </header>
   {/if}
   <TrackDecks {controls} onselect={selectTrack} {restoreSelection} />
@@ -240,10 +248,7 @@
   {/if}
 
   {#if game.error}
-    <div class="notice" role="alert">
-      <span>{game.error}</span>
-      <Button onclick={() => game.retry()} disabled={game.busy}>Retry</Button>
-    </div>
+    {#if !game.landing || !game.requiresReload}{@render failureNotice()}{/if}
   {:else if !game.ready}
     <p class="notice" role="status">Loading settlement…</p>
   {/if}
@@ -615,6 +620,11 @@
     border: var(--border-width) solid var(--control-border);
     border-radius: var(--radius-control);
     background: var(--panel);
+  }
+
+  header .notice {
+    position: static;
+    margin-block-start: 0.5rem;
   }
 
   @keyframes pulse-glow {

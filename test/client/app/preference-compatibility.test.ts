@@ -24,6 +24,21 @@ const stores = [
   },
 ] as const;
 
+it.effect.each(stores)("requires reload for $name preferences after cross-tab deletion", ({ create, tag }) =>
+  Effect.gen(function* () {
+    const f = database();
+    const session = f.session();
+    const store = create(session);
+    yield* session.open;
+    yield* Effect.promise(() => Dexie.delete(f.name));
+    for (const operation of ["load", "save"] as const) {
+      const action: Effect.Effect<unknown, AppStorageError | HuntStorageError | ShowdownStorageError> =
+        operation === "load" ? store.load() : store.save({});
+      expect(yield* Effect.flip(action)).toMatchObject({ _tag: tag, operation, message: expect.stringContaining("Reload") });
+    }
+  }),
+);
+
 function fixture() {
   const f = database();
   const session = f.session();

@@ -10,7 +10,7 @@ const Lightness = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }
 
 export class ShowdownStorageError extends Schema.TaggedError<ShowdownStorageError>()("ShowdownStorageError", preferenceStorageErrorFields) {
   get message() {
-    return preferenceStorageMessage("Showdown display", this.operation);
+    return preferenceStorageMessage("Showdown display", this);
   }
 }
 

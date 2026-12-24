@@ -1,6 +1,7 @@
 import { liveQuery } from "dexie";
-import { Cause, Effect, Queue, Result, Schema, Stream } from "effect";
-import { DatabaseInvalidated, type DatabaseSession } from "#lib/app/database/session.ts";
+import { Cause, Effect, Queue, Result, Schedule, Schema, Stream } from "effect";
+import { DatabaseInvalidated } from "#lib/app/database/errors.ts";
+import type { DatabaseSession } from "#lib/app/database/session.ts";
 import { type Database, EntryRow, Metadata } from "#lib/app/database/schema.ts";
 import { assertRevision } from "#lib/app/database/revision.ts";
 import {
@@ -15,6 +16,16 @@ import { acquisitionKey, SavedCollectionSchema } from "./collection-identity.ts"
 import { StoreError, type CollectionStore } from "./collection-store";
 
 const sameEntryState = Schema.toEquivalence(EntryStateSchema);
+const decodeEntryRows = Schema.decodeUnknownResult(Schema.Array(EntryRow));
+
+class MonitorDisconnected extends Schema.TaggedError<MonitorDisconnected>()("MonitorDisconnected", {
+  cause: Schema.Defect(),
+}) {}
+
+const reconnect = Schedule.exponential("50 millis").pipe(
+  Schedule.upTo({ times: 3 }),
+  Schedule.while(({ input }) => input instanceof MonitorDisconnected),
+);
 
 const storeError =
   (operation: StoreError["operation"], reason: StoreError["reason"] = "unavailable") =>
@@ -33,14 +44,38 @@ export class DexieStore implements CollectionStore {
     private readonly ownerId = "guest",
   ) {}
 
+  private readonly openObservation = Effect.gen({ self: this }, function* () {
+    const retry = yield* Schedule.CurrentMetadata;
+    return yield* this.session.open.pipe(
+      Effect.mapError((cause) => {
+        // A failed reopen can use the remaining attempts from the same disconnect.
+        if (retry.input instanceof MonitorDisconnected && !(cause instanceof DatabaseInvalidated)) {
+          return new MonitorDisconnected({ cause });
+        }
+        return storeError("load")(cause);
+      }),
+    );
+  });
+
   readonly changes = Stream.unwrap(
-    Effect.suspend(() => this.session.open).pipe(
-      Effect.mapError(storeError("load")),
+    this.openObservation.pipe(
       Effect.map((db) =>
-        Stream.callback<boolean, StoreError>((queue) =>
+        Stream.callback<boolean, StoreError | MonitorDisconnected>((queue) =>
           Effect.acquireRelease(
             Effect.sync(() => {
-              const fail = (cause: unknown) => Queue.failCauseUnsafe(queue, Cause.fail(storeError("load")(cause)));
+              const fail = (cause: StoreError | MonitorDisconnected) => Queue.failCauseUnsafe(queue, Cause.fail(cause));
+              const closed = () =>
+                fail(
+                  this.session.invalidated
+                    ? storeError("load")(new DatabaseInvalidated())
+                    : new MonitorDisconnected({ cause: new Error("Database connection closed") }),
+                );
+              db.on("close", closed);
+              if (!db.isOpen()) {
+                closed();
+                return () => db.on("close").unsubscribe(closed);
+              }
+              // Each subscription reads the current revision, including changes made during a disconnect.
               const subscription = liveQuery(() => db.metadata.get(this.ownerId)).subscribe({
                 next: (metadata) => {
                   if (!metadata) {
@@ -58,10 +93,8 @@ export class DexieStore implements CollectionStore {
                     this.revision !== undefined && metadata.revision !== this.revision && metadata.revision !== this.pendingRevision,
                   );
                 },
-                error: fail,
+                error: (cause) => fail(storeError("load")(cause)),
               });
-              const closed = () => fail(this.session.invalidated ? new DatabaseInvalidated() : new Error("Database connection closed"));
-              db.on("close", closed);
               return () => {
                 db.on("close").unsubscribe(closed);
                 subscription.unsubscribe();
@@ -72,6 +105,9 @@ export class DexieStore implements CollectionStore {
         ),
       ),
     ),
+  ).pipe(
+    Stream.retry(reconnect),
+    Stream.mapError((error) => (error instanceof MonitorDisconnected ? storeError("load")(error.cause) : error)),
   );
 
   load = Effect.fn("DexieStore.load")(
@@ -125,7 +161,7 @@ export class DexieStore implements CollectionStore {
   }
 
   private decodeRows(rows: unknown, operation: StoreError["operation"]) {
-    const decoded = Schema.decodeUnknownResult(Schema.Array(EntryRow))(rows);
+    const decoded = decodeEntryRows(rows);
     if (Result.isFailure(decoded)) throw new StoreError({ operation, reason: "invalid-data", cause: decoded.failure });
     for (const row of decoded.success) {
       const key = collectionKey(row.contentId, row.editionId);
@@ -170,15 +206,15 @@ export class DexieStore implements CollectionStore {
           if (Result.isFailure(decoded)) {
             throw new StoreError({ operation, reason: "invalid-data", cause: decoded.failure });
           }
-          const existing = this.decodeRows(await this.ownerEntries(db), operation);
-          const byId = new Map(existing.map((row) => [row.id, row]));
-          const nextIds = new Set(rows.map((row) => row.id));
-          const removed = existing.filter((row) => !nextIds.has(row.id)).map((row) => row.id);
-          const changed = rows.filter((row) => {
-            const previous = byId.get(row.id)?.state;
-            return previous === undefined || !sameEntryState(previous, row.state);
-          });
-          if (removed.length) await db.entries.bulkDelete(removed);
+          const remaining = new Map<string, EntryState>();
+          for (const row of this.decodeRows(await this.ownerEntries(db), operation)) remaining.set(row.id, row.state);
+          const changed: EntryRow[] = [];
+          for (const row of rows) {
+            const previous = remaining.get(row.id);
+            remaining.delete(row.id);
+            if (previous === undefined || !sameEntryState(previous, row.state)) changed.push(row);
+          }
+          if (remaining.size) await db.entries.bulkDelete([...remaining.keys()]);
           if (changed.length) await db.entries.bulkPut(changed);
           await db.metadata.put({ ...decoded.success, revision: nextRevision });
         });

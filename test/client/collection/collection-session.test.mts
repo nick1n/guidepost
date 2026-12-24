@@ -169,6 +169,20 @@ it.effect("a readiness restart waits for the preceding observer to finish unsubs
   }),
 );
 
+it.effect("an invalidated observer requires a page reload even while the store is attached", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture();
+    const active = yield* f.start();
+    f.session.monitor(true);
+    const changes = yield* Queue.take(f.started);
+    yield* Queue.fail(changes, new StoreError({ operation: "load", reason: "reload-required", cause: "Database replaced" }));
+    yield* Queue.take(f.reported);
+    expect(f.collection.hasStore).toBe(true);
+    expect(f.collection.requiresReload).toBe(true);
+    yield* Fiber.interrupt(active);
+  }),
+);
+
 it.effect("observer failure preserves the snapshot and resubscribes only after a successful retry", () =>
   Effect.gen(function* () {
     const f = yield* fixture();
@@ -179,6 +193,7 @@ it.effect("observer failure preserves the snapshot and resubscribes only after a
     yield* Queue.take(f.reported);
     f.session.monitor(f.collection.canObserve);
     expect(f.collection.canWrite).toBe(false);
+    expect(f.collection.requiresReload).toBe(false);
     expect(f.collection.state).toEqual({ [key]: { owned: true } });
     f.failLoad(true);
     yield* Effect.exit(f.collection.refresh());

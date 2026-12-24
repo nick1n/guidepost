@@ -8,6 +8,30 @@ import { databaseFixture } from "../../fixtures/database.ts";
 
 const database = databaseFixture();
 
+it("drains a write queued while shutdown waits for a standalone open", async () => {
+  const f = database();
+  const session = f.session();
+  const opening = Effect.runPromise(session.open);
+  const closing = Effect.runPromise(session.finalize);
+  const gate = Promise.withResolvers<void>();
+  const saving = Effect.runPromise(
+    session.run(
+      async (db) => {
+        await gate.promise;
+        return db.preferences.put({ glass: false }, "app");
+      },
+      (cause) => cause,
+    ),
+  );
+  const db = await opening;
+  gate.resolve();
+  await Promise.all([saving, closing]);
+  expect(db.isOpen()).toBe(false);
+  expect(session.hasPendingWrites).toBe(false);
+  const reopened = await Effect.runPromise(f.inspect);
+  expect(await reopened.preferences.get("app")).toEqual({ glass: false });
+});
+
 it("coalesces concurrent opens and closes the connection once even during startup", async () => {
   const session = database().session();
   const first = Effect.runPromise(session.open);
@@ -107,6 +131,7 @@ it("interrupts the caller but drains its in-flight transaction before closing", 
   const stop = Effect.runPromise(Fiber.interrupt(worker));
   await draining.promise;
   expect(db.isOpen()).toBe(true);
+  await expect(Effect.runPromise(session.open)).rejects.toThrow("ended");
   finish.resolve();
   await stop;
   expect(db.isOpen()).toBe(false);

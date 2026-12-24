@@ -1,6 +1,7 @@
 import { Deferred, Effect, Fiber } from "effect";
 import { untrack } from "svelte";
 import type { Actions } from "#lib/app/actions.ts";
+import type { DatabaseInvalidated } from "#lib/app/database/errors.ts";
 import type { DatabaseSession } from "#lib/app/database/session.ts";
 import { decodeBackgroundImage } from "../render/assets";
 import type { Card } from "../model/card";
@@ -34,7 +35,7 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
   let ready = $state(false);
   let sharedPreview = $state(false);
   let saving = $state(false);
-  let error = $state("");
+  let error = $state.raw<DraftError | DatabaseInvalidated>();
   let canRetry = $state(false);
   let loadRecovery = $state<"retry" | "reset">();
   let imageError = $state(false);
@@ -135,13 +136,13 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
           if (pending === next) pending = undefined;
           confirmed = draftIdentity(next);
           sharedPreview = false;
-          error = "";
+          error = undefined;
         }
       }).pipe(
         Effect.tapError((failure) =>
           Effect.sync(() => {
-            writable = !disposed && !failure.conflict;
-            error = failure.message;
+            writable = !disposed && failure._tag === "ReferenceCardDraftError" && !failure.conflict;
+            error = failure;
             canRetry = writable;
           }),
         ),
@@ -182,16 +183,16 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
     writable = true;
   }
 
-  function recoverDraft(operation: Effect.Effect<void, DraftError>) {
+  function recoverDraft(operation: Effect.Effect<void, DraftError | DatabaseInvalidated>) {
     ready = false;
     loadRecovery = undefined;
-    error = "";
+    error = undefined;
     loadFiber = actions.run(
       operation.pipe(
         Effect.tapError((failure) =>
           Effect.sync(() => {
-            loadRecovery = failure.unreadable ? "reset" : "retry";
-            error = failure.message;
+            if (failure._tag === "ReferenceCardDraftError") loadRecovery = failure.unreadable ? "reset" : "retry";
+            error = failure;
           }),
         ),
         Effect.ensuring(
@@ -204,7 +205,7 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
   }
 
   function start(sharedCard?: Card) {
-    if (disposed) return;
+    if (disposed || error?._tag === "DatabaseInvalidated") return;
     if (sharedCard) {
       replaceCard(captureCardSnapshot(sharedCard, sharedCard, ""));
       enableAutosave(currentIdentity);
@@ -279,7 +280,10 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
       return hasUnsavedChanges && (!writable || (!saving && !!error));
     },
     get error() {
-      return error;
+      if (error?._tag === "DatabaseInvalidated" && hasUnsavedChanges) {
+        return "Database changed. Export your edits from the menu, then reload this page.";
+      }
+      return error?.message ?? "";
     },
     get canRetry() {
       return canRetry;

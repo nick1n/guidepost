@@ -12,7 +12,7 @@ const expansionPreference = Schema.NullOr(Schema.Boolean);
 
 export class HuntStorageError extends Schema.TaggedError<HuntStorageError>()("HuntStorageError", preferenceStorageErrorFields) {
   get message() {
-    return preferenceStorageMessage("Hunt", this.operation);
+    return preferenceStorageMessage("Hunt", this);
   }
 }
 

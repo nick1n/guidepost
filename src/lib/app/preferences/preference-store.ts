@@ -15,7 +15,7 @@ export type InterfaceDensity = typeof InterfaceDensity.Type;
 
 export class AppStorageError extends Schema.TaggedError<AppStorageError>()("AppStorageError", preferenceStorageErrorFields) {
   get message() {
-    return preferenceStorageMessage("App", this.operation);
+    return preferenceStorageMessage("App", this);
   }
 }
 

@@ -1,4 +1,5 @@
 import { Context, Effect, Exit, Fiber, Layer, Scope } from "effect";
+import { DatabaseInvalidated } from "./errors.ts";
 import type { Database } from "./schema.ts";
 
 type Disconnected = { status: "disconnected"; version: number; identity: string };
@@ -33,18 +34,13 @@ async function databaseIdentity(db: Database, previous?: Disconnected) {
   });
 }
 
-export class DatabaseInvalidated extends Error {
-  constructor() {
-    super("Database changed. Reload this page.");
-  }
-}
-
 /** One browser app owns the connection. Adapters borrow it and own their transactions. */
 export class DatabaseSession {
   private connection: Connection = { status: "idle" };
   private readonly pending = new Set<Promise<unknown>>();
   private readonly writers = Scope.makeUnsafe();
   private writes = 0;
+  private closing = false;
 
   get invalidated() {
     return this.connection.status === "invalidated";
@@ -78,7 +74,13 @@ export class DatabaseSession {
   }
 
   /** Long-lived observers own their subscription in a separate Effect scope. */
-  readonly open = Effect.tryPromise({ try: () => this.getConnection(), catch: (cause) => cause });
+  readonly open = Effect.tryPromise({
+    try: () => {
+      if (this.closing) throw new Error("Database session has ended");
+      return this.track(this.getConnection(), false);
+    },
+    catch: (cause) => cause,
+  });
 
   private async connect(previous?: Disconnected) {
     const { Database } = await import("./schema.ts");
@@ -129,7 +131,7 @@ export class DatabaseSession {
           }),
           !readOnly,
         ),
-      catch: onError,
+      catch: (cause) => onError(this.invalidated ? new DatabaseInvalidated() : cause),
     });
   }
 
@@ -157,8 +159,9 @@ export class DatabaseSession {
   }
 
   private readonly drain = Effect.promise(async () => {
+    // Stop new observers. Flushes can still submit transactions while their writers drain.
+    this.closing = true;
     while (this.pending.size) await Promise.allSettled(this.pending);
-    if (this.connection.status === "opening") await this.connection.promise.catch(() => undefined);
     const current = this.connection;
     this.connection = { status: "closed" };
     if (current.status === "ready") current.db.close();

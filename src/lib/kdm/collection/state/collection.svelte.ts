@@ -142,6 +142,11 @@ export class Collection {
     return this.store !== undefined;
   }
 
+  get requiresReload() {
+    const cause = (this.loadError ?? this.saveError)?.cause;
+    return !this.hasStore || (cause instanceof StoreError && cause.reason === "reload-required");
+  }
+
   get canObserve() {
     // Keep an existing subscription active while a refresh reads the next snapshot.
     return this.loadStatus !== "error" && this.writer !== undefined && !this.observationFailed;

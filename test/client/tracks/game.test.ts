@@ -1,6 +1,8 @@
 import "fake-indexeddb/auto";
+import Dexie from "dexie";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { DatabaseInvalidated } from "#lib/app/database/errors.ts";
 import {
   withHuntPromos,
   active,
@@ -526,15 +528,35 @@ it.effect("round trips draw order and undo history, and rejects another tab's st
     const missing = yield* Effect.flip(settlement(otherTab, { ...save, revision: 3 }));
     expect(missing.message).toContain("another tab");
     expect(yield* settlement(session)).toBeUndefined();
-    const first = yield* settlement(session, save);
+    const write = settlement(session, save);
+    expect(yield* settlement(otherTab)).toBeUndefined();
+    const first = yield* write;
     expect(first).toEqual({ ...save, revision: 1 });
+    expect(save.revision).toBe(0);
     expect(yield* settlement(otherTab)).toEqual(first);
 
-    const next = { ...save, revision: 1, name: "Returning hunters" };
+    const next = { ...first, name: "Returning hunters" };
     expect(yield* settlement(session, next)).toEqual({ ...next, revision: 2 });
     const stale = yield* Effect.flip(settlement(otherTab, { ...next, name: "Stale tab" }));
     expect(stale.message).toContain("another tab");
     expect(yield* settlement(otherTab)).toEqual({ ...next, revision: 2 });
+  }),
+);
+
+it.effect("requires reload for settlement reads and writes after the database is replaced", () =>
+  Effect.gen(function* () {
+    const fixture = database();
+    const session = fixture.session();
+    const save: Save = { version: 1, revision: 0, name: "Ashfall", current: fresh(emptyConfig()), undo: [] };
+    const committed = yield* settlement(session, save);
+
+    yield* Effect.promise(() => Dexie.delete(fixture.name));
+    const otherTab = fixture.session();
+    const replacement = yield* settlement(otherTab, { ...save, name: "New settlement" });
+
+    expect(yield* Effect.flip(settlement(session))).toBeInstanceOf(DatabaseInvalidated);
+    expect(yield* Effect.flip(settlement(session, committed))).toBeInstanceOf(DatabaseInvalidated);
+    expect(yield* settlement(otherTab)).toEqual(replacement);
   }),
 );
 

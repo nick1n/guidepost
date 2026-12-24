@@ -32,8 +32,8 @@
   let { route }: { route: { readonly value: CollectionView; replace: (view: CollectionView) => void } } = $props();
   const collection = getCollection();
   const retryLabel = $derived.by(() => {
-    if (!collection.loadError) return "Refresh collection";
-    return collection.hasStore ? "Retry loading" : "Reload page";
+    if (collection.requiresReload) return "Reload page";
+    return collection.loadError ? "Retry loading" : "Refresh collection";
   });
   const actions = getActions();
   let shopListingDialog: ShopListingDialog;
@@ -145,7 +145,7 @@
     actions.run(collection.setEditionsOwned(targets, true), { success: ownershipMessage(targets, true) });
   }
   function refreshCollection() {
-    if (!collection.hasStore) {
+    if (collection.requiresReload) {
       window.location.reload();
       return;
     }
