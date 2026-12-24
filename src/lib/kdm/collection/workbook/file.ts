@@ -1,5 +1,5 @@
 import { normalizeWhitespace } from "#lib/helpers.ts";
-import type { Sheet } from "read-excel-file/universal";
+import type { CellValue, Sheet } from "read-excel-file/universal";
 import { Effect, Result, Schema } from "effect";
 import mappingJson from "#static/kdm/catalog/workbook-map.json";
 import {
@@ -34,7 +34,7 @@ const decodeCopyNumber = Schema.decodeUnknownResult(CopyNumberSchema);
 const decodeMetadata = Schema.decodeUnknownSync(Schema.fromJsonString(MetadataSchema), { onExcessProperty: "error" });
 
 type Selection = Draft["options"][number];
-type Cell = { value: unknown; address: string; sheet: string };
+type Cell = { value: CellValue | null | undefined; address: string; sheet: string };
 
 function cell(sheet: Sheet, row: number, column: string): Cell {
   const index = [...column].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0);
@@ -268,7 +268,7 @@ export const readWorkbook = Effect.fn("WorkbookFile.read")(function* (file: Pick
   return drafts;
 });
 
-const validateRows = (rows: unknown) =>
+const validateRows = (rows: readonly WorkbookRow[]) =>
   Schema.decodeUnknownEffect(WorkbookRowsSchema, { onExcessProperty: "error" })(rows).pipe(
     Effect.mapError(() => invalid("import", "The workbook contains invalid row identities or collection values.")),
   );

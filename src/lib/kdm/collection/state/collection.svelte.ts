@@ -7,6 +7,7 @@ import { OptimisticStore } from "./optimistic-store.ts";
 import { acquisitionKey, mergeSharedAcquisitions } from "./collection-identity.ts";
 import { decodeBackup, encodeBackup, previewWorkbookRows, exportWorkbookRows, exportCollectionRows } from "./collection-transfer.ts";
 import { ownershipPatch, planOwnership } from "./ownership.ts";
+import type { WorkbookMap, WorkbookRow } from "#lib/types/workbook.ts";
 import type { Catalog, CollectionPatch, CollectionSnapshot, EntryState } from "#lib/types/index.ts";
 import { collectionKey, copyNumberMaximum, CopyNumberSchema, parseCollectionKey } from "#lib/types/collection.ts";
 import { reviewIndex, reviewEditions, type EditionSelection } from "#lib/catalog-view.ts";
@@ -422,22 +423,25 @@ export class Collection {
     return yield* this.reportSave(writer.replace(snapshot), keys);
   });
 
-  previewWorkbook = Effect.fn("Collection.previewWorkbook")({ self: this }, function* (rows: unknown, mapping?: unknown) {
-    const entries = mergeSharedAcquisitions(yield* this.guardGeneration(previewWorkbookRows(rows, this.catalogData, mapping)));
-    const patch: CollectionPatch = {};
-    for (const [key, entry] of Object.entries(entries)) {
-      patch[key] = {
-        ...(entry.owned === undefined ? {} : ownershipPatch(entry.owned)),
-        ...entry,
-      };
-    }
-    for (const [key, entry] of Object.entries(patch)) {
-      if (entry.owned ?? this.get(key).owned) patch[key] = { ...entry, wished: false };
-    }
-    return patch;
-  });
+  previewWorkbook = Effect.fn("Collection.previewWorkbook")(
+    { self: this },
+    function* (rows: readonly WorkbookRow[], mapping?: WorkbookMap) {
+      const entries = mergeSharedAcquisitions(yield* this.guardGeneration(previewWorkbookRows(rows, this.catalogData, mapping)));
+      const patch: CollectionPatch = {};
+      for (const [key, entry] of Object.entries(entries)) {
+        patch[key] = {
+          ...(entry.owned === undefined ? {} : ownershipPatch(entry.owned)),
+          ...entry,
+        };
+      }
+      for (const [key, entry] of Object.entries(patch)) {
+        if (entry.owned ?? this.get(key).owned) patch[key] = { ...entry, wished: false };
+      }
+      return patch;
+    },
+  );
 
-  importWorkbook = Effect.fn("Collection.importWorkbook")({ self: this }, function* (rows: unknown, mapping?: unknown) {
+  importWorkbook = Effect.fn("Collection.importWorkbook")({ self: this }, function* (rows: readonly WorkbookRow[], mapping?: WorkbookMap) {
     const entries = yield* this.previewWorkbook(rows, mapping);
     return yield* this.commitMany(entries);
   });
@@ -451,7 +455,7 @@ export class Collection {
     );
   });
 
-  exportMappedWorkbook = Effect.fn("Collection.exportMappedWorkbook")({ self: this }, function* (mapping?: unknown) {
+  exportMappedWorkbook = Effect.fn("Collection.exportMappedWorkbook")({ self: this }, function* (mapping?: WorkbookMap) {
     const generation = this.generation;
     const writer = yield* this.requireWriter("save", []);
     return yield* this.guardGeneration(

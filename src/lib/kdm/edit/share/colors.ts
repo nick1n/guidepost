@@ -25,7 +25,7 @@ const palette = [
   "#9a302d",
 ] as const;
 
-export function isCompactColor(field: string, value: unknown): value is string {
+export function isCompactColor(field: keyof ShareOptions, value: ShareOptions[keyof ShareOptions]): value is string {
   return typeof value === "string" && /^#[0-9a-f]{6}$/.test(value) && colorFields.some((colorField) => field === colorField);
 }
 

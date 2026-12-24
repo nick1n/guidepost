@@ -10,7 +10,7 @@ const fonts = {
   "KD Icons": "kdm/fonts/kd-icons-v1.woff2",
 } as const;
 
-class CardAssetsError extends Schema.TaggedError<CardAssetsError>()("CardAssetsError", {
+export class CardAssetsError extends Schema.TaggedError<CardAssetsError>()("CardAssetsError", {
   message: Schema.String,
   cause: Schema.Defect(),
 }) {}

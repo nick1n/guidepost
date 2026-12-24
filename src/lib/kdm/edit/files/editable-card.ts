@@ -16,7 +16,7 @@ const EditableCard = Schema.Struct({
   ),
 });
 
-class EditableCardError extends Schema.TaggedError<EditableCardError>()("EditableCardError", {
+export class EditableCardError extends Schema.TaggedError<EditableCardError>()("EditableCardError", {
   message: Schema.String,
   cause: Schema.Defect(),
 }) {}

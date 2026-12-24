@@ -5,7 +5,7 @@ import { createUpdateSession } from "#lib/app/update-session.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
-function fixture(postMessage: (message: unknown) => void = () => {}) {
+function fixture(postMessage: (message: { type: "activate-update" }) => void = () => {}) {
   const current = Object.assign(new EventTarget(), { state: "activated" });
   const waiting = Object.assign(new EventTarget(), { state: "installed", postMessage: vi.fn(postMessage) });
   const registration = Object.assign(new EventTarget(), {

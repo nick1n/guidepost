@@ -6,7 +6,7 @@ type Context = {
   base: URL;
   send: Send;
   evaluate: <T = unknown>(expression: string) => Promise<T>;
-  waitFor: (condition: string | (() => Promise<unknown>), timeout?: number) => Promise<void>;
+  waitFor: (condition: string | (() => Promise<boolean | undefined>), timeout?: number) => Promise<void>;
   frames: () => Promise<void>;
   viewport: (width: number, height?: number, mobile?: boolean) => Promise<void>;
   key: (key: string, code?: string, windowsVirtualKeyCode?: number) => Promise<void>;

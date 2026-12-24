@@ -32,7 +32,7 @@ export type PreferenceStore<T extends object, E> = {
   saveIfNull?(patch: Partial<T>): Effect.Effect<Partial<T>, E>;
 };
 
-export type PreferenceStoreFor<R extends PreferenceRecord<object, unknown>> = PreferenceStore<R["defaults"], ReturnType<R["error"]>>;
+export type PreferenceStoreFor<R extends PreferenceRecord<object, Error>> = PreferenceStore<R["defaults"], ReturnType<R["error"]>>;
 
 export function fieldsWithNullValues<T extends object>(current: T, patch: Partial<T>): Partial<T> {
   const result: Partial<T> = {};

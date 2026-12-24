@@ -29,6 +29,12 @@ import {
   type TemplateEntry,
 } from "#lib/types/workbook.ts";
 
+function resolvedRows(...args: Parameters<typeof resolveDrafts>) {
+  const rows = resolveDrafts(...args);
+  assert.ok(rows, "Expected all workbook choices to be resolved");
+  return rows;
+}
+
 const data = catalogJson as Catalog;
 const exportedSheets = [...sheets, simulatorSheet];
 const products = workbookProducts(reviewEntries(data), mapping);
@@ -163,7 +169,7 @@ it.effect("combines First Run and Encore on one product row with independent rel
     const unchanged = new Collection(data);
     const unchangedStore = makeStore();
     yield* unchanged.setStore(unchangedStore);
-    yield* unchanged.importWorkbook(resolveDrafts(yield* readWorkbook(file(bytes))));
+    yield* unchanged.importWorkbook(resolvedRows(yield* readWorkbook(file(bytes))));
     assert.deepEqual(unchangedStore.state, snapshot);
 
     const edited = editWorkbook(bytes, (worksheet) => {
@@ -176,7 +182,7 @@ it.effect("combines First Run and Encore on one product row with independent rel
     const target = new Collection(data);
     const store = makeStore();
     yield* target.setStore(store);
-    yield* target.importWorkbook(resolveDrafts(yield* readWorkbook(file(edited))));
+    yield* target.importWorkbook(resolvedRows(yield* readWorkbook(file(edited))));
     assert.deepEqual(store.state, { [firstRun]: { copyNumber: 23 }, [encore]: { owned: true } });
   }),
 );
@@ -403,12 +409,12 @@ it.effect("uses First Run checkboxes for Deathgrey releases while preserving Enc
     const target = new Collection(data);
     const store = makeStore();
     yield* target.setStore(store);
-    yield* target.importWorkbook(resolveDrafts(yield* readWorkbook(file(bytes))));
+    yield* target.importWorkbook(resolvedRows(yield* readWorkbook(file(bytes))));
     assert.deepEqual(store.state, snapshot);
     const edited = editWorkbook(bytes, (worksheet) => {
       for (const row of xmlProductRows(worksheet("KDM Miniatures"), "questing-aya", "deathgrey")) setCell(row, "M", false);
     });
-    yield* target.importWorkbook(resolveDrafts(yield* readWorkbook(file(edited))));
+    yield* target.importWorkbook(resolvedRows(yield* readWorkbook(file(edited))));
     assert.deepEqual(store.state[collectionKey("questing-aya", "deathgrey")], { copyNumber: 7 });
     assert.deepEqual(store.state[collectionKey("questing-aya", "first-run")], snapshot[collectionKey("questing-aya", "first-run")]);
   }),
@@ -442,7 +448,7 @@ it.effect("reattaches identical model titles by material after Excel sorts only 
         }
       }
     });
-    const drafts = resolveDrafts(yield* readWorkbook(file(edited)));
+    const drafts = resolvedRows(yield* readWorkbook(file(edited)));
     assert.ok(drafts);
     const target = new Collection(data);
     const store = makeStore();
@@ -543,7 +549,7 @@ it.effect("exports Simulator releases and reimports edited ownership and wishes"
     const target = new Collection(data);
     const store = makeStore();
     yield* target.setStore(store);
-    yield* target.importWorkbook(resolveDrafts(yield* readWorkbook(file(edited))));
+    yield* target.importWorkbook(resolvedRows(yield* readWorkbook(file(edited))));
     assert.deepEqual(store.state, { [key]: snapshot[key], [core]: { owned: true } });
   }),
 );
@@ -609,7 +615,7 @@ it.effect("fills missing workbook run counts from catalog facts while preserving
     const target = new Collection(data);
     const store = makeStore();
     yield* target.setStore(store);
-    yield* target.importWorkbook(resolveDrafts(yield* readWorkbook(file(bytes))));
+    yield* target.importWorkbook(resolvedRows(yield* readWorkbook(file(bytes))));
     assert.deepEqual(store.state, snapshot);
   }),
 );
@@ -644,12 +650,12 @@ it.effect("shares included and standalone material rows without changing their i
     const target = new Collection(data);
     const store = makeStore();
     yield* target.setStore(store);
-    yield* target.importWorkbook(resolveDrafts(yield* readWorkbook(file(bytes))));
+    yield* target.importWorkbook(resolvedRows(yield* readWorkbook(file(bytes))));
     assert.deepEqual(store.state, snapshot, "Unchanged import preserves acquisition source and separate wish/copy fields");
     const edited = editWorkbook(bytes, (worksheet) => {
       for (const row of xmlProductRows(worksheet("KDM Miniatures"), id, "plastic")) setCell(row, "O", false);
     });
-    yield* target.importWorkbook(resolveDrafts(yield* readWorkbook(file(edited))));
+    yield* target.importWorkbook(resolvedRows(yield* readWorkbook(file(edited))));
     assert.deepEqual(store.state, { [standalone]: { wished: true }, [included]: { copyNumber: 42 }, [painters]: { owned: true } });
   }),
 );
@@ -669,12 +675,12 @@ it.effect("shows included model coverage on shared rows while reimport preserves
     const row = productRows(workbook, "pinup-storm-knight-armor").find((row) => row.getCell("H").text === "Plastic")!;
     assert.equal(row.getCell("A").value, true);
     assert.equal(row.getCell("O").value, true);
-    yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(bytes))));
+    yield* collection.importWorkbook(resolvedRows(yield* readWorkbook(file(bytes))));
     assert.deepEqual(store.state, snapshot, "Derived model coverage must not become standalone ownership");
     const edited = editWorkbook(bytes, (worksheet) => {
       for (const row of xmlProductRows(worksheet("KDM Miniatures"), "pinup-storm-knight-armor", "plastic")) setCell(row, "O", false);
     });
-    yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(edited))));
+    yield* collection.importWorkbook(resolvedRows(yield* readWorkbook(file(edited))));
     assert.deepEqual(store.state, { ...snapshot, [included]: { missing: true } });
     assert.equal(store.state[standalone], undefined);
 
@@ -682,7 +688,7 @@ it.effect("shows included model coverage on shared rows while reimport preserves
     const restored = editWorkbook(missing, (worksheet) => {
       for (const row of xmlProductRows(worksheet("KDM Miniatures"), "pinup-storm-knight-armor", "plastic")) setCell(row, "O", true);
     });
-    yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(restored))));
+    yield* collection.importWorkbook(resolvedRows(yield* readWorkbook(file(restored))));
     assert.deepEqual(store.state, snapshot, "Checking a supplied missing component clears its override without inventing an acquisition");
   }),
 );
@@ -705,7 +711,7 @@ it.effect("editing unowned shared model fields records only its standalone editi
       const collection = new Collection(data);
       const store = makeStore();
       yield* collection.setStore(store);
-      yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(edited))));
+      yield* collection.importWorkbook(resolvedRows(yield* readWorkbook(file(edited))));
       assert.deepEqual(store.state, { [collectionKey("pinup-storm-knight-armor", "plastic")]: expected }, column);
     }
   }),
@@ -732,7 +738,7 @@ it.effect("clearing Wanted on a shared model row removes both wishes while prese
       setCell(row, "J", null);
     });
 
-    yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(edited))));
+    yield* collection.importWorkbook(resolvedRows(yield* readWorkbook(file(edited))));
     assert.deepEqual(store.state, {
       [parent]: { owned: true },
       [standalone]: { copyNumber: 12 },
@@ -750,7 +756,7 @@ it.effect("preserves both copy numbers on a shared model and requires a choice w
     const store = makeStore(snapshot);
     yield* collection.setStore(store);
     const bytes = yield* writeWorkbook(yield* collection.exportWorkbook(), reviewEntries(data));
-    yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(bytes))));
+    yield* collection.importWorkbook(resolvedRows(yield* readWorkbook(file(bytes))));
     assert.deepEqual(store.state, snapshot);
     const edited = editWorkbook(bytes, (worksheet) => {
       for (const row of xmlProductRows(worksheet("KDM Miniatures"), "pinup-storm-knight-armor", "plastic")) setCell(row, "L", 99);
@@ -759,7 +765,7 @@ it.effect("preserves both copy numbers on a shared model and requires a choice w
     assert.equal(resolveDrafts(drafts), undefined);
     const choice = drafts.find((draft) => draft.options.length)!;
     const option = choice.options.find((option) => option.editionId === "plastic-included")!;
-    yield* collection.importWorkbook(resolveDrafts(drafts, { [choice.id]: JSON.stringify(option) }));
+    yield* collection.importWorkbook(resolvedRows(drafts, { [choice.id]: JSON.stringify(option) }));
     assert.deepEqual(store.state, { [standalone]: snapshot[standalone], [included]: { owned: true, copyNumber: 99 } });
   }),
 );
@@ -779,7 +785,7 @@ it.effect("keeps explicitly missing included models unchecked even when their ac
     const row = productRows(workbook, "pinup-storm-knight-armor").find((row) => row.getCell("H").text === "Plastic")!;
     assert.equal(row.getCell("A").value, false);
     assert.equal(row.getCell("O").value, false);
-    yield* collection.importWorkbook(resolveDrafts(yield* readWorkbook(file(bytes))));
+    yield* collection.importWorkbook(resolvedRows(yield* readWorkbook(file(bytes))));
     assert.deepEqual(store.state, snapshot);
   }),
 );
@@ -912,7 +918,7 @@ it.effect("imports copy numbers stored as numbers or text and ignores run-size p
       const collection = new Collection(data);
       const store = makeStore({ [key]: { copyNumber: 17 } });
       yield* collection.setStore(store);
-      const rows = resolveDrafts(yield* readWorkbook(yield* legacyFile(workbook)));
+      const rows = resolvedRows(yield* readWorkbook(yield* legacyFile(workbook)));
       yield* collection.importWorkbook(rows, mapping);
       assert.deepEqual(store.state[key], { owned: true, copyNumber: expected });
     }
@@ -931,7 +937,7 @@ it.effect("blanking an exported copy-number cell preserves the saved copy number
       assert.ok(row);
       setCell(row, "L", null);
     });
-    const rows = resolveDrafts(yield* readWorkbook(file(edited)));
+    const rows = resolvedRows(yield* readWorkbook(file(edited)));
     yield* collection.importWorkbook(rows);
     assert.deepEqual(store.state, snapshot);
   }),
@@ -1238,7 +1244,7 @@ it.effect("imports edits to added shirts, dice, and content without losing indep
       }
     });
     const drafts = yield* readWorkbook(file(edited));
-    const rows = resolveDrafts(drafts);
+    const rows = resolvedRows(drafts);
     assert.ok(rows);
     const target = new Collection(data);
     const store = makeStore();
@@ -1289,7 +1295,7 @@ it.effect("keeps stable product identities when Excel sorts the visible table wi
       }
     });
     const drafts = yield* readWorkbook(file(edited));
-    const resolved = resolveDrafts(drafts);
+    const resolved = resolvedRows(drafts);
     const target = new Collection(data);
     const store = makeStore();
     yield* target.setStore(store);

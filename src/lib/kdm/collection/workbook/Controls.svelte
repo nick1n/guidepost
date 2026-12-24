@@ -44,7 +44,7 @@
   const count = $derived(Object.keys(patch ?? {}).length);
   const choices = $derived(drafts.filter((draft) => draft.options.length));
   let current = Effect.void;
-  let active: Fiber.Fiber<unknown, unknown> | undefined;
+  let active: Fiber.Fiber<void, TransferError | CollectionError> | undefined;
 
   const loadAdapter = Effect.tryPromise({
     try: () => import("./file.ts"),
@@ -56,7 +56,7 @@
     if (active) Effect.runFork(Fiber.interrupt(active));
   });
 
-  function run(effect: Effect.Effect<unknown, TransferError | CollectionError>, success: string | false = false) {
+  function run(effect: Effect.Effect<void, TransferError | CollectionError>, success: string | false = false) {
     busy = true;
     error = "";
     active = actions.run(

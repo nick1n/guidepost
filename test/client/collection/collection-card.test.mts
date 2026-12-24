@@ -5,6 +5,7 @@ import { Parser } from "htmlparser2";
 import { reviewIndex } from "#lib/catalog-view.ts";
 import CollectionCard from "#lib/kdm/collection/ui/CollectionCard.svelte";
 import { collectionKey } from "#lib/types/collection.ts";
+import type { Collection } from "#lib/kdm/collection/state/collection.svelte.ts";
 import data from "#static/kdm/catalog/data.json";
 
 const context = await vi.hoisted(async () => {
@@ -12,9 +13,10 @@ const context = await vi.hoisted(async () => {
   const { resolve } = await import("node:path");
   const filename = resolve("src/lib/kdm/collection/ui/CollectionCard.svelte").replaceAll("\\", "/");
   const hash = createHash("sha256").update(filename).digest("hex").slice(0, 8);
-  return { collection: {} as unknown, stylesheet: `/src/lib/kdm/collection/ui/__uno_CollectionCard_${hash}.svelte.css` };
+  return { stylesheet: `/src/lib/kdm/collection/ui/__uno_CollectionCard_${hash}.svelte.css` };
 });
-vi.mock("#lib/kdm/collection/state/collection.svelte.ts", () => ({ getCollection: () => context.collection }));
+let collection: Pick<Collection, "catalog" | "state" | "canWrite" | "getEdition" | "coverage">;
+vi.mock("#lib/kdm/collection/state/collection.svelte.ts", () => ({ getCollection: () => collection }));
 vi.mock("#lib/app/actions.ts", () => ({ getActions: () => ({ run: vi.fn() }) }));
 vi.mock("#lib/kdm/collection/state/copy-number-edits.svelte.ts", () => ({
   getCopyNumberEdits: () => ({ value: () => undefined, flush: vi.fn() }),
@@ -48,7 +50,7 @@ it("checks only the physical edition supplied by an owned product", () => {
   };
   const catalog = reviewIndex(data);
   const snapshot = { [collectionKey("box", "item")]: { owned: true }, [collectionKey("core", "new")]: { wished: true } };
-  context.collection = {
+  collection = {
     catalog,
     state: snapshot,
     canWrite: true,
@@ -88,7 +90,7 @@ it("checks the Core Sim edition when a physical Simulator key supplies it", () =
   const catalog = reviewIndex(data as Catalog);
   const item = catalog.byId.get("core")!;
   const snapshot = { [collectionKey("kingdom-death-simulator", "master-dwelling-key")]: { owned: true } };
-  context.collection = {
+  collection = {
     catalog,
     state: snapshot,
     canWrite: true,

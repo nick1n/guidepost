@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 
-class CardDownloadError extends Schema.TaggedError<CardDownloadError>()("CardDownloadError", {
+export class CardDownloadError extends Schema.TaggedError<CardDownloadError>()("CardDownloadError", {
   message: Schema.String,
   cause: Schema.optional(Schema.Defect()),
 }) {}
@@ -9,6 +9,8 @@ class CardClipboardError extends Schema.TaggedError<CardClipboardError>()("CardC
   message: Schema.String,
   cause: Schema.Defect(),
 }) {}
+
+export type PngExportError = CardDownloadError | CardClipboardError;
 
 const encodeError = (cause?: unknown) => new CardDownloadError({ message: "The PNG could not be created.", cause });
 

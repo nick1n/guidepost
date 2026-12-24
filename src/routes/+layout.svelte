@@ -6,7 +6,8 @@
   import { afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { Effect, Fiber } from "effect";
-  import { resetSavedData } from "#lib/app/database/reset.ts";
+  import Button from "#lib/components/ui/Button.svelte";
+  import { resetSavedData, type ResetError } from "#lib/app/database/reset.ts";
   import { Collection, setCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
   import { createActions, reportAction, setActions } from "#lib/app/actions.ts";
   import { DatabaseService, DatabaseSession } from "#lib/app/database/session.ts";
@@ -30,19 +31,22 @@
   const collection = setCollection(new Collection(undefined, (keys) => hunts.enableOwnedExpansions(keys)));
   const database = setDatabaseSession(new DatabaseSession());
   const session = new CollectionSession(collection, collectionStore);
-  let deleting = false;
+  let reset = $state.raw<"deleting" | "blocked" | ResetError>();
   let stopStorage: Effect.Effect<void> = Effect.void;
-  const resetData = Effect.fn("App.resetData")((onBlocked: () => void) =>
-    resetSavedData({
-      prepare: Effect.sync(() => {
-        deleting = true;
-        collection.setUser(undefined);
-      }),
-      stop: stopStorage,
-      reload: Effect.sync(() => location.reload()),
-      onBlocked,
-    }),
-  );
+
+  function resetData() {
+    if (reset === "deleting" || reset === "blocked") return;
+    reset = "deleting";
+    actions.run(
+      resetSavedData({
+        prepare: Effect.sync(() => collection.setUser(undefined)),
+        stop: stopStorage,
+        reload: Effect.sync(() => location.reload()),
+        onBlocked: () => (reset = "blocked"),
+      }).pipe(Effect.tapError((error) => Effect.sync(() => (reset = error)))),
+    );
+  }
+
   const menu = setSiteMenu(new SiteMenu());
   const log = setNotificationLog(new NotificationLog());
   const appPreferences = provideAppPreferences(log.record);
@@ -80,24 +84,24 @@
         log.record({ kind: "info", message: "A new version of Guidepost is ready.", timestamp: Date.now() }, { markUnread: false });
       }
     },
-    canReload: () => !deleting && pendingWrites.canReload(),
+    canReload: () => !reset && pendingWrites.canReload(),
     reload: () => location.reload(),
   });
 
   function onbeforeunload(event: BeforeUnloadEvent) {
-    if (deleting || pendingWrites.canReload()) return;
+    if (reset || pendingWrites.canReload()) return;
     // IndexedDB work is asynchronous; allow the user to stay until all queued writes finish.
     event.preventDefault();
     event.returnValue = "";
   }
 
   function onvisibilitychange() {
-    if (deleting) return;
+    if (reset) return;
     if (document.visibilityState === "hidden") pendingWrites.flush();
   }
 
   function onpagehide() {
-    if (deleting) return;
+    if (reset) return;
     pendingWrites.flush();
   }
 
@@ -133,7 +137,39 @@
   <title>Guidepost</title>
 </svelte:head>
 
-{@render children()}
-{#if page.status < 400}
-  <SiteMenuPanel onreset={resetData} onupdate={updates.update} />
+{#if reset}
+  <main class="reset">
+    {#if typeof reset === "string"}
+      <p role="status">{reset === "blocked" ? "Close other Guidepost tabs to finish deleting saved data." : "Deleting saved data…"}</p>
+    {:else}
+      <h1>Reset interrupted</h1>
+      <p role="alert">{reset.message}</p>
+      <Button variant="destructive" onclick={resetData}>Retry reset</Button>
+      <Button onclick={() => location.reload()}>Reload Guidepost</Button>
+    {/if}
+  </main>
+{:else}
+  {@render children()}
+  {#if page.status < 400}
+    <SiteMenuPanel onreset={resetData} onupdate={updates.update} />
+  {/if}
 {/if}
+
+<style>
+  .reset {
+    display: grid;
+    align-content: center;
+    max-inline-size: 26rem;
+    min-block-size: 100svh;
+    margin-inline: auto;
+    padding: 1rem;
+    gap: 1rem;
+    text-align: center;
+    text-wrap: balance;
+
+    h1 {
+      font-weight: var(--font-bold);
+      font-size: 2rem;
+    }
+  }
+</style>

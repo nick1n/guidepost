@@ -7,7 +7,7 @@ import { createActions, type Actions } from "#lib/app/actions.ts";
 import { DatabaseInvalidated } from "#lib/app/database/errors.ts";
 import { Database } from "#lib/app/database/schema.ts";
 import { Notifications } from "#lib/app/notifications/notifications.ts";
-import { createDraftStore } from "#lib/kdm/edit/state/dexie-store.ts";
+import * as draftStorage from "#lib/kdm/edit/state/dexie-store.ts";
 import { draftSession } from "#lib/kdm/edit/state/draft-session.ts";
 import { createPendingWrites } from "#lib/app/pending-writes.ts";
 import { createEditorStore } from "#lib/kdm/edit/state/editor-store.svelte.ts";
@@ -15,6 +15,7 @@ import { cardFromTemplate } from "#lib/kdm/edit/model/templates.ts";
 import { databaseFixture } from "./fixtures/database.ts";
 
 const database = databaseFixture();
+const { createDraftStore } = draftStorage;
 
 it.effect("requires reload for all draft storage operations after another tab deletes the database", () =>
   Effect.gen(function* () {
@@ -38,7 +39,7 @@ it.effect("requires reload for all draft storage operations after another tab de
 );
 
 function editorActions() {
-  const fibers: Fiber.Fiber<unknown, unknown>[] = [];
+  const fibers: ReturnType<Actions["run"]>[] = [];
   const appActions = createActions(Notifications.layer);
   const actions: Actions = {
     run(effect, options) {
@@ -53,8 +54,9 @@ function editorActions() {
 it.effect("waits for the departing editor's final save before reading the draft", () =>
   Effect.gen(function* () {
     const session = database().session();
-    const { actions, settle } = editorActions();
+    const { actions, settle, fibers } = editorActions();
     const gate = Deferred.makeUnsafe<void>();
+    yield* Effect.addFinalizer(() => Deferred.succeed(gate, undefined));
     const first = createEditorStore(
       {
         run: (effect, options) => actions.run(Deferred.await(gate).pipe(Effect.andThen(effect)), options),
@@ -65,14 +67,17 @@ it.effect("waits for the departing editor's final save before reading the draft"
     const stop = first.mount(cardFromTemplate("a"));
     first.card.title = "Leaving";
     stop();
+    const writer = fibers[0];
+    if (!writer) throw new Error("The departing editor did not start its save.");
+    const waitForWriter = vi.spyOn(writer, "addObserver");
+    yield* Effect.addFinalizer(() => Effect.sync(() => waitForWriter.mockRestore()));
     const next = createEditorStore(actions, session, () => {});
     const close = next.mount();
     yield* Effect.addFinalizer(() => Effect.sync(close));
-    yield* Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
-    const premature = next.ready;
+    expect(waitForWriter).toHaveBeenCalledOnce();
+    expect(next.ready).toBe(false);
     yield* Deferred.succeed(gate, undefined);
     yield* settle();
-    expect(premature).toBe(false);
     expect(next.card.title).toBe("Leaving");
     next.card.title = "Returned";
     next.flushPendingEdits();
@@ -81,7 +86,7 @@ it.effect("waits for the departing editor's final save before reading the draft"
   }),
 );
 
-it.effect("recovers a failed final save for retry on return to the editor", () =>
+it.effect("recovers a failed final save before opening the storage adapter on return", () =>
   Effect.gen(function* () {
     const session = database().session();
     const { actions, settle } = editorActions();
@@ -97,18 +102,60 @@ it.effect("recovers a failed final save for retry on return to the editor", () =
     yield* settle();
     const pending = createPendingWrites(draftSession(session));
     expect(pending.canReload()).toBe(false);
+    const adapter = vi.spyOn(draftStorage, "createDraftStore");
+    yield* Effect.addFinalizer(() => Effect.sync(() => adapter.mockRestore()));
     const next = createEditorStore(actions, session, () => {});
     pending.register(next);
     const close = next.mount();
     yield* Effect.addFinalizer(() => Effect.sync(close));
     yield* settle();
-    expect(next).toMatchObject({ canRetry: true, hasBlockedEdits: true, card: { title: "Recover me" } });
+    expect(next).toMatchObject({ ready: true, canRetry: true, hasBlockedEdits: true, card: { title: "Recover me" } });
+    expect(adapter).not.toHaveBeenCalled();
     expect(pending.canReload()).toBe(false);
     next.retry();
     yield* settle();
+    expect(adapter).toHaveBeenCalledOnce();
     expect(next.hasPendingChanges).toBe(false);
     expect(pending.canReload()).toBe(true);
     expect(yield* createDraftStore(session).load()).toMatchObject({ draft: { card: { title: "Recover me" } } });
+  }),
+);
+
+it.effect("keeps a failed shared-card adoption when visiting another shared preview", () =>
+  Effect.gen(function* () {
+    const session = database().session();
+    const local = createDraftStore(session);
+    const baseline = cardFromTemplate("a");
+    const saved = { card: { ...baseline, title: "Local card" }, baseline, template: "a" as const };
+    yield* local.save(saved, undefined);
+
+    const { actions, settle } = editorActions();
+    const first = createEditorStore(actions, session, () => {});
+    const stop = first.mount(baseline);
+    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {
+      throw new Error("Storage full");
+    });
+    yield* Effect.addFinalizer(() => Effect.sync(() => put.mockRestore()));
+    first.card.title = "Edited shared card";
+    stop();
+    yield* settle();
+
+    const preview = createEditorStore(actions, session, () => {});
+    const closePreview = preview.mount({ ...baseline, title: "Another shared card" });
+    yield* Effect.addFinalizer(() => Effect.sync(closePreview));
+    expect(preview).toMatchObject({ ready: true, sharedPreview: true, card: { title: "Another shared card" } });
+    closePreview();
+    expect(yield* local.load()).toMatchObject({ draft: saved });
+
+    const next = createEditorStore(actions, session, () => {});
+    const close = next.mount();
+    yield* Effect.addFinalizer(() => Effect.sync(close));
+    yield* settle();
+    expect(next).toMatchObject({ ready: true, sharedPreview: true, canRetry: true, card: { title: "Edited shared card" } });
+    next.retry();
+    yield* settle();
+    expect(next.sharedPreview).toBe(false);
+    expect(yield* local.load()).toMatchObject({ draft: { card: { title: "Edited shared card" } } });
   }),
 );
 

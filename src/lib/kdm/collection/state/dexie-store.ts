@@ -118,24 +118,34 @@ export class DexieStore implements CollectionStore {
   load = Effect.fn("DexieStore.load")(
     { self: this },
     function* () {
-      const snapshot = yield* this.session
-        .run(async (db) => {
-          const snapshot = await db.transaction("r", db.entries, db.metadata, async () => {
-            const metadata = await db.metadata.get(this.ownerId);
-            if (metadata === undefined) return;
-            return { metadata, rows: await this.ownerEntries(db) };
-          });
-          if (snapshot !== undefined) return snapshot;
-          return db.transaction("rw", db.entries, db.metadata, async () => {
-            let metadata = await db.metadata.get(this.ownerId);
-            if (!metadata) {
-              metadata = { ownerId: this.ownerId, schemaVersion: 1, revision: crypto.randomUUID() };
-              await db.metadata.add(metadata);
-            }
-            return { metadata, rows: await this.ownerEntries(db) };
-          });
-        }, loadError)
+      let snapshot = yield* this.session
+        .run(
+          (db) =>
+            db.transaction("r", db.entries, db.metadata, async () => {
+              const metadata = await db.metadata.get(this.ownerId);
+              if (metadata === undefined) return;
+              return { metadata, rows: await this.ownerEntries(db) };
+            }),
+          loadError,
+          { readOnly: true },
+        )
         .pipe(Effect.uninterruptible);
+      if (snapshot === undefined) {
+        snapshot = yield* this.session
+          .run(
+            (db) =>
+              db.transaction("rw", db.entries, db.metadata, async () => {
+                let metadata = await db.metadata.get(this.ownerId);
+                if (metadata === undefined) {
+                  metadata = { ownerId: this.ownerId, schemaVersion: 1, revision: crypto.randomUUID() };
+                  await db.metadata.add(metadata);
+                }
+                return { metadata, rows: await this.ownerEntries(db) };
+              }),
+            loadError,
+          )
+          .pipe(Effect.uninterruptible);
+      }
       const metadata = yield* Schema.decodeUnknownEffect(Metadata)(snapshot.metadata).pipe(
         Effect.mapError(storeError("load", "invalid-data")),
       );
@@ -162,7 +172,7 @@ export class DexieStore implements CollectionStore {
     return db.entries.where("ownerId").equals(this.ownerId).toArray();
   }
 
-  private decodeRows(rows: unknown, operation: StoreError["operation"]) {
+  private decodeRows(rows: readonly EntryRow[], operation: StoreError["operation"]) {
     const decoded = decodeEntryRows(rows);
     if (Result.isFailure(decoded)) throw new StoreError({ operation, reason: "invalid-data", cause: decoded.failure });
     for (const row of decoded.success) {

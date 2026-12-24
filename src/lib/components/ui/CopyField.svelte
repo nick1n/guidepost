@@ -37,7 +37,7 @@
   const copied = $derived(copiedText === text);
   const failed = $derived(failedText === text);
   let resetFeedback: ReturnType<typeof setTimeout> | undefined;
-  let copyFiber: Fiber.Fiber<unknown, unknown> | undefined;
+  let copyFiber: Fiber.Fiber<void, ClipboardCopyError> | undefined;
 
   onDestroy(() => {
     clearTimeout(resetFeedback);

@@ -15,7 +15,7 @@ await runBrowser(
       if (!Array.isArray(records)) throw new Error("Expected stored collection rows");
       return records;
     };
-    const savedRows = async (matches: (rows: StoredRow[]) => unknown) => {
+    const savedRows = async (matches: (rows: StoredRow[]) => boolean | undefined) => {
       let saved: StoredRow[] = [];
       await waitFor(async () => {
         saved = await rows();

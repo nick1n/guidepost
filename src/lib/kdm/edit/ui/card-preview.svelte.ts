@@ -1,10 +1,10 @@
-import type { ActionError, Actions } from "#lib/app/actions.ts";
+import type { Actions } from "#lib/app/actions.ts";
 import { COPY_SUCCESS_DURATION } from "#lib/constants.ts";
 import { Effect, Fiber } from "effect";
 import { untrack } from "svelte";
 import { isArmorBanner, ribbons } from "../model/ribbons";
-import { useCardAssets, useOptionalArtwork, type OptionalArtwork } from "../render/assets";
-import { copyCardPng, createCardPng, downloadCardPng } from "../files/download";
+import { useCardAssets, useOptionalArtwork, type OptionalArtwork, type CardAssetsError } from "../render/assets";
+import { copyCardPng, createCardPng, downloadCardPng, type PngExportError } from "../files/download";
 import { cardFilename, hasCardHeader, type Card } from "../model/card";
 import { drawCard } from "../render/renderer";
 import { recipeIndex } from "../model/backgrounds";
@@ -14,7 +14,7 @@ type PngDestination = "save" | "copy";
 function createOptionalArtwork(actions: Actions, kind: OptionalArtwork, isNeeded: () => boolean) {
   let image = $state.raw<ImageBitmap>();
   let error = $state("");
-  let fiber: Fiber.Fiber<unknown, unknown> | undefined;
+  let fiber: Fiber.Fiber<void, CardAssetsError> | undefined;
   const needed = $derived(isNeeded());
 
   function load() {
@@ -87,14 +87,14 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
   });
   const artworkLoadingMessage = $derived(atlas ? (optionalArtwork.find(({ artwork }) => artwork.loading)?.loadingMessage ?? "") : "");
   let assetError = $state("");
-  let assetFiber: Fiber.Fiber<unknown, unknown> | undefined;
+  let assetFiber: Fiber.Fiber<void, CardAssetsError> | undefined;
   let exportError = $state.raw<{ destination: PngDestination; message: string }>();
   let copiedImage = $state(false);
   let resetCopyFeedback: ReturnType<typeof setTimeout> | undefined;
   let metrics = $state.raw<ReturnType<typeof drawCard>>();
   let exporting = $state<PngDestination>();
   let exportedPreview: { png?: Blob } = {};
-  let exportFiber: Fiber.Fiber<unknown, unknown> | undefined;
+  let exportFiber: Fiber.Fiber<void, PngExportError> | undefined;
 
   function loadAssets() {
     assetError = "";
@@ -138,7 +138,7 @@ export function createCardPreview(actions: Actions, getCard: () => Card) {
     const png = preview.png
       ? Effect.succeed(preview.png)
       : createCardPng(canvas).pipe(Effect.tap((blob) => Effect.sync(() => (preview.png = blob))));
-    let exportImage: Effect.Effect<void, ActionError>;
+    let exportImage: Effect.Effect<void, PngExportError>;
     if (destination === "copy") {
       clearTimeout(resetCopyFeedback);
       copiedImage = false;

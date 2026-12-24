@@ -136,7 +136,7 @@ export class TracksGame {
         Effect.tap((value) =>
           Effect.sync(() => {
             if (value) {
-              this.saved = structuredClone(value) as Save;
+              this.saved = value;
               return;
             }
             const config = emptyConfig();
@@ -191,12 +191,19 @@ export class TracksGame {
       this.navigation.replace("");
     } else this.home();
   }
-  private commit(change: (s: Decks, save: Save) => boolean | void, history = true, navigate = false) {
+  private commit(change: (s: Decks) => boolean | void, history = true, navigate = false) {
+    return this.save((previous) => {
+      const current = structuredClone(this.state!);
+      if (change(current) === false) return;
+      const undo = history ? previous.undo.slice(-29) : previous.undo;
+      if (history) undo.push(previous.current);
+      return { ...previous, current, undo };
+    }, navigate);
+  }
+  private save(update: (previous: Save) => Save | undefined, navigate = false) {
     if (!this.saved || this.busy || this.error) return;
-    const previous = this.saved;
-    const next = { ...previous, current: structuredClone(this.state!), undo: previous.undo.slice(history ? -29 : 0) };
-    if (change(next.current, next) === false) return;
-    if (history) next.undo.push(previous.current);
+    const next = update(this.saved);
+    if (!next) return;
     this.busy = true;
     const hash = this.navigation.hash;
     this.run(
@@ -222,9 +229,7 @@ export class TracksGame {
     return true;
   }
   rename(name: string) {
-    this.commit((_, save) => {
-      save.name = name.trim();
-    }, false);
+    this.save((save) => ({ ...save, current: this.state!, name: name.trim() }));
   }
   select(t: Track) {
     if (this.pending) {
@@ -273,13 +278,7 @@ export class TracksGame {
   }
   undo() {
     if (!this.canUndo) return;
-    this.commit(
-      (_, save) => {
-        save.current = save.undo.pop()!;
-      },
-      false,
-      true,
-    );
+    this.save((save) => ({ ...save, current: save.undo.at(-1)!, undo: save.undo.slice(0, -1) }), true);
   }
   apply(config: Config) {
     if (this.pending) {
@@ -297,14 +296,7 @@ export class TracksGame {
     this.panel = "Reset decks";
   }
   confirmReset() {
-    this.commit(
-      (s, save) => {
-        save.current = fresh(s.config);
-        save.undo = [];
-      },
-      false,
-      true,
-    );
+    this.save((save) => ({ ...save, current: fresh(structuredClone(this.state!.config)), undo: [] }), true);
   }
   actions(id: string) {
     this.editing = id;

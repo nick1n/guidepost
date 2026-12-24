@@ -12,7 +12,7 @@ import { vi } from "vitest";
 import { makeStore } from "./test-store.ts";
 import { FetchHttpClient } from "effect/http";
 import catalogJson from "#static/kdm/catalog/data.json";
-import workbookMap from "#static/kdm/catalog/workbook-map.json";
+import { mapping as workbookMap } from "#lib/kdm/collection/workbook/file.ts";
 
 vi.mock("$app/paths", () => ({ asset: (path: string) => `https://guidepost.test/test-base/${path}` }));
 const workbookFetch: typeof globalThis.fetch = async () => Response.json(workbookMap);
@@ -1417,7 +1417,10 @@ for (const operation of ["import", "export"] as const) {
             : collection.exportMappedWorkbook();
         const active = yield* Effect.forkChild(
           Effect.exit(
-            reportAction<unknown>(action).pipe(Effect.provide(notifications), Effect.provideService(FetchHttpClient.Fetch, fetch)),
+            reportAction<Effect.Success<typeof action>>(action).pipe(
+              Effect.provide(notifications),
+              Effect.provideService(FetchHttpClient.Fetch, fetch),
+            ),
           ),
         );
         yield* Deferred.await(started);

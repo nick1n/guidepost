@@ -6,7 +6,8 @@
   import { Effect, Fiber } from "effect";
   import { onMount } from "svelte";
   import type { CardSnapshot } from "../model/snapshot";
-  import { downloadEditableCard, readEditableCard } from "../files/editable-card";
+  import type { CardDownloadError } from "../files/download";
+  import { downloadEditableCard, readEditableCard, type EditableCardError } from "../files/editable-card";
   import type { createEditorStore } from "../state/editor-store.svelte.ts";
 
   interface Props {
@@ -23,8 +24,8 @@
   let pendingCardFile: CardSnapshot | undefined;
   let readingCard = $state(false);
   let downloadingCard = $state(false);
-  let fileFiber: Fiber.Fiber<unknown, unknown> | undefined;
-  let downloadFiber: Fiber.Fiber<unknown, unknown> | undefined;
+  let fileFiber: Fiber.Fiber<void | CardSnapshot, EditableCardError> | undefined;
+  let downloadFiber: Fiber.Fiber<void, CardDownloadError | EditableCardError> | undefined;
 
   onMount(() => {
     const unregisterCardFiles = menu.registerCardFiles({

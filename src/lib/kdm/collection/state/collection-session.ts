@@ -60,7 +60,7 @@ export class CollectionSession<R = never> {
         Queue.offerUnsafe(updates, this.enabled);
         // Scoped shutdown waits for subscriptions before the app closes the database.
         yield* Effect.gen({ self: this }, function* () {
-          let observation: Fiber.Fiber<unknown, unknown> | undefined;
+          let observation: Fiber.Fiber<void, CollectionError> | undefined;
           while (true) {
             const enabled = yield* Queue.take(updates);
             if (observation) yield* Fiber.interrupt(observation);

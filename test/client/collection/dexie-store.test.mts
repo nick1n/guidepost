@@ -46,8 +46,8 @@ it.effect("writes only changed entries and removes only entries absent from the 
     const store = f.make();
     yield* store.load();
     yield* store.save({ [core]: { owned: true }, [resin]: { wished: true } });
-    const puts: unknown[] = [];
-    const deletes: unknown[] = [];
+    const puts: EntryRow[] = [];
+    const deletes: (IDBValidKey | IDBKeyRange)[] = [];
     const originalPut = IDBObjectStore.prototype.put;
     const originalDelete = IDBObjectStore.prototype.delete;
     vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (this: IDBObjectStore, value, key) {
@@ -268,6 +268,28 @@ it.effect("initializes one metadata row when concurrent connections first load",
     expect(yield* Effect.promise(() => db.table("metadata").toArray())).toEqual([
       expect.objectContaining({ ownerId: "guest", schemaVersion: 1, revision: expect.any(String) }),
     ]);
+  }),
+);
+
+it.effect("tracks pending writes when a collection load creates metadata", () =>
+  Effect.gen(function* () {
+    const f = fixture();
+    const session = f.session();
+    const store = f.make("guest", session);
+    const db = yield* session.open;
+    const pendingWrites: boolean[] = [];
+    db.metadata.hook("creating", () => {
+      pendingWrites.push(session.hasPendingWrites);
+    });
+    expect(yield* store.load()).toEqual({});
+    const snapshot = { [core]: { owned: true } };
+    yield* store.save(snapshot);
+    db.entries.hook("reading", (entry) => {
+      pendingWrites.push(session.hasPendingWrites);
+      return entry;
+    });
+    expect(yield* store.load()).toEqual(snapshot);
+    expect(pendingWrites).toEqual([true, false]);
   }),
 );
 

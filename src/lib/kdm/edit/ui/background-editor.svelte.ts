@@ -1,6 +1,6 @@
 import { Effect, Fiber } from "effect";
 import type { Actions } from "#lib/app/actions.ts";
-import { decodeBackgroundImage } from "../render/assets";
+import { decodeBackgroundImage, type CardAssetsError } from "../render/assets";
 import { cardSize, type Card } from "../model/card";
 
 const imageControls = [
@@ -20,7 +20,7 @@ export function createBackgroundEditor(
 ) {
   let adjusting = $state(false);
   let uploadRequest = $state<symbol>();
-  let imageUpload: Fiber.Fiber<unknown, unknown> | undefined;
+  let imageUpload: Fiber.Fiber<void | ImageBitmap, CardAssetsError> | undefined;
   let drag:
     | {
         pointerId: number;

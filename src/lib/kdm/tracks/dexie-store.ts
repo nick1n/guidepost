@@ -14,12 +14,13 @@ function settlementError(message: string) {
     cause instanceof DatabaseInvalidated || cause instanceof TracksError ? cause : new TracksError({ message, cause });
 }
 
-export function settlement(session: DatabaseSession, next?: undefined): Effect.Effect<ReturnType<typeof decode>, SettlementError>;
+export function settlement(session: DatabaseSession, next?: undefined): Effect.Effect<Save | undefined, SettlementError>;
 export function settlement(session: DatabaseSession, next: Save): Effect.Effect<Save, SettlementError>;
 export function settlement(session: DatabaseSession, next?: Save) {
   if (next === undefined) {
     return session.run(
-      (db) => db.huntDecks.get(settlementKey).then(decode),
+      // IndexedDB reads provide an owned copy, and decoding validates its shape.
+      (db) => db.huntDecks.get(settlementKey).then((value) => decode(value) as Save | undefined),
       settlementError("Could not load the settlement on this device."),
       { readOnly: true },
     );

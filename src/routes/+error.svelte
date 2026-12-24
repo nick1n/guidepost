@@ -6,7 +6,7 @@
   import { onDestroy } from "svelte";
   import { online } from "svelte/reactivity/window";
   import { getActions } from "#lib/app/actions.ts";
-  import { navigate } from "#lib/app/navigation/navigate.ts";
+  import { navigate, type NavigationError } from "#lib/app/navigation/navigate.ts";
   import { suggestPage } from "#lib/app/navigation/route-suggestion.ts";
 
   const actions = getActions();
@@ -16,7 +16,7 @@
   const title = $derived(missing ? "Page not found" : offline ? "You're offline" : "This page couldn't open");
   let retrying = $state(false);
   let retryFailed = $state(false);
-  let active: Fiber.Fiber<unknown, unknown> | undefined;
+  let active: Fiber.Fiber<void, NavigationError> | undefined;
 
   const retry = Effect.fn("Page.retry")(() =>
     Effect.acquireUseRelease(

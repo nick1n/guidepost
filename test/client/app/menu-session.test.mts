@@ -94,7 +94,7 @@ describe("menu session", () => {
   it("ignores clicks inside the drawer, its button, or a just-closed modal", () => {
     const view = fixture();
     view.synchronize(true);
-    const event = (path: unknown[] = []) => {
+    const event = (path: (EventTarget | typeof view.trigger)[] = []) => {
       const event = new Event("click");
       Object.defineProperty(event, "composedPath", { value: () => path });
       return event;

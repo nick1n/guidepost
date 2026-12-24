@@ -351,5 +351,29 @@ await runBrowser(
     }
     assert(await evaluate(`!${drawer}.querySelector('input[id$="-wall"]').checked`), "The Wall requires both products");
     assert(await evaluate(`${flowerKnight}.checked && !${pack(2)}.checked`), "Manual selections and pack choices are preserved");
+
+    await activateMenuButton("Reset decks");
+    const confirmReset = `[...document.querySelectorAll('dialog[open] .controls button')].find(button => button.textContent.trim() === 'Reset decks')`;
+    await waitFor(confirmReset);
+    await evaluate(`${confirmReset}.click()`);
+    const pathDeck = "document.querySelector('button.deck[data-track=path]:enabled')";
+    await waitFor(`location.hash === '' && ${pathDeck}`);
+    await send("Page.reload");
+    await waitFor(pathDeck);
+    assert(await evaluate("!document.querySelector('.deck .discarded')"), "Reset clears discards across reload");
+    await openMenu();
+    await activateMenuButton("Tracks of Death settings");
+    await waitFor(`${pack(1)} && !${pack(1)}.disabled`);
+    assert(
+      await evaluate(`${pack(1)}.checked && ${pack(4)}.checked && ${objectOfDesire}.checked`),
+      "Reset preserves the applied pack and promo settings",
+    );
+    await activate("Back to menu");
+    await activate("Close menu");
+    await waitFor(`!${drawer}.open`);
+    await evaluate(`${pathDeck}.click()`);
+    const undo = `document.querySelector('button[aria-label="Undo"]')`;
+    await waitFor(`document.querySelector('[data-tracks-primary]:enabled') && ${undo}`);
+    assert(await evaluate(`${undo}.disabled`), "Reset clears undo history across reload");
   },
 );

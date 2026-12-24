@@ -38,7 +38,6 @@
   import Button from "#lib/components/ui/Button.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { Effect, Fiber } from "effect";
-  import type { ResetError } from "#lib/app/database/reset.ts";
   import type { createUpdateSession, UpdateError } from "#lib/app/update-session.ts";
   import { getActions } from "#lib/app/actions.ts";
   import { goto } from "$app/navigation";
@@ -75,14 +74,11 @@
   const actions = getActions();
   const tracksGame = getTracksGame();
   interface Props {
-    onreset: (onBlocked: () => void) => Effect.Effect<void, ResetError>;
+    onreset: () => void;
     onupdate: ReturnType<typeof createUpdateSession>["update"];
   }
 
   let { onreset, onupdate }: Props = $props();
-  let resetting = $state(false);
-  let resetBlocked = $state(false);
-  let resetError = $state("");
   let resetDialog: Modal;
   const id = $props.id();
   let view = $state<keyof typeof titles>("main");
@@ -100,7 +96,7 @@
   let updateFeedback = $state<{ available: boolean; message: string }>();
   let manualUpdate = $state<"check" | "apply">();
   const updatePending = $derived(Boolean(manualUpdate) || menu.checkingForUpdates);
-  let updateAction: Fiber.Fiber<unknown, UpdateError> | undefined;
+  let updateAction: Fiber.Fiber<void | keyof typeof updateMessages, UpdateError> | undefined;
   const updateLabel = $derived.by(() => {
     if (manualUpdate === "apply") return "Updating Guidepost…";
     if (updatePending) return "Checking for updates…";
@@ -249,28 +245,6 @@
         Effect.ensuring(Effect.sync(() => (manualUpdate = undefined))),
       ),
     );
-  }
-
-  function resetData() {
-    if (resetting) return;
-    resetting = true;
-    resetError = "";
-    actions.run(
-      Effect.suspend(() => onreset(() => (resetBlocked = true))).pipe(
-        Effect.tapError((error) => Effect.sync(() => (resetError = error.message))),
-        Effect.ensuring(
-          Effect.sync(() => {
-            resetting = false;
-            resetBlocked = false;
-          }),
-        ),
-      ),
-      { success: false },
-    );
-  }
-
-  function reloadGuidepost() {
-    location.reload();
   }
 </script>
 
@@ -522,19 +496,12 @@
               <div class="reset-settings">
                 <Field>
                   {#snippet children({ describedBy })}
-                    <Button variant="destructive" disabled={resetting} aria-describedby={describedBy} onclick={() => resetDialog.show()}>
-                      {resetting ? "Deleting saved data…" : "Reset saved data"}
+                    <Button variant="destructive" aria-describedby={describedBy} onclick={() => resetDialog.show()}>
+                      Reset saved data
                     </Button>
                   {/snippet}
                   {#snippet help()}Permanently delete all saved collections and settings from this browser.{/snippet}
                 </Field>
-                <p class={["reset-status", !resetBlocked && "visually-hidden"]} role="status">
-                  {resetBlocked ? "Close other Guidepost tabs to finish deleting saved data." : ""}
-                </p>
-                {#if resetError}
-                  <p class="error" role="alert">{resetError}</p>
-                  <Button onclick={reloadGuidepost}>Reload Guidepost</Button>
-                {/if}
               </div>
             {/if}
           </div>
@@ -556,8 +523,7 @@
   description="This permanently deletes your saved collections, settings, reference card draft, and Tracks of Death decks from this browser. Guidepost will reload with defaults. Export a backup from your collection first if you want to keep it."
   confirmLabel="Reset saved data"
   variant="destructive"
-  confirmDisabled={resetting}
-  onconfirm={resetData}
+  onconfirm={onreset}
 />
 
 <style>
@@ -736,11 +702,6 @@
       text-align: center;
       text-wrap-style: balance;
     }
-  }
-  .reset-status {
-    color: var(--muted-foreground);
-    font-size: var(--text-sm);
-    text-align: center;
   }
   .rate-note {
     display: block;

@@ -7,9 +7,9 @@ import { formatHash, readHash } from "#lib/app/navigation/hash.ts";
 
 vi.mock("svelte", async (original) => ({
   ...(await original<typeof import("svelte")>()),
-  createContext: () => {
-    let value: unknown;
-    return [() => value, (next: unknown) => (value = next)];
+  createContext: <T>() => {
+    let value: T;
+    return [() => value, (next: T) => (value = next)];
   },
 }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));

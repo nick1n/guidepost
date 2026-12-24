@@ -111,7 +111,8 @@ it("rejects deletion of an input, including for a no-op publication", async () =
 it("cleans staged files when a later output cannot be prepared", async () => {
   const { root, path } = await fixture();
   await writeFile(path, "original");
-  const cycle: { self?: unknown } = {};
+  type Cycle = { self?: Cycle };
+  const cycle: Cycle = {};
   cycle.self = cycle;
   await expect(
     publishFiles([

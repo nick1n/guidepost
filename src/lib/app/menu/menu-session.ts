@@ -1,9 +1,9 @@
 type Options = {
   history: {
     isOpen: () => boolean;
-    open: () => Promise<unknown>;
+    open: () => Promise<void>;
     back: () => void;
-    navigate: (href: string) => Promise<unknown>;
+    navigate: (href: string) => Promise<void>;
   };
   onchange: (open: boolean) => void;
   report: (message: string) => void;

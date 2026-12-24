@@ -23,6 +23,7 @@
   import { CollectionBrowsing } from "#lib/kdm/collection/collection-browsing.svelte.ts";
   import { categories, type CollectionView } from "#lib/kdm/collection/url.ts";
   import { CollectionCards } from "#lib/kdm/collection/collection-cards.svelte.ts";
+  import type { ExchangeError } from "#lib/app/currency/model.ts";
   import { getCurrencyPreferences } from "#lib/app/currency/preferences.svelte.ts";
   import { getActions } from "#lib/app/actions.ts";
   import { ownershipMessage } from "#lib/kdm/collection/messages.ts";
@@ -45,7 +46,7 @@
   }
   const money = getCurrencyPreferences();
   const totalReady = $derived(money.ready && collection.loadStatus !== "pending");
-  let rateRequest: Fiber.Fiber<unknown, unknown> | undefined;
+  let rateRequest: Fiber.Fiber<void, ExchangeError> | undefined;
   function refreshRates() {
     if (document.visibilityState === "hidden" || money.pending) return;
     rateRequest = actions.run(money.refresh(), { success: false });

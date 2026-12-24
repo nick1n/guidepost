@@ -1,7 +1,6 @@
 import { Deferred, Effect, Fiber } from "effect";
 import { untrack } from "svelte";
 import type { Actions } from "#lib/app/actions.ts";
-import type { DatabaseInvalidated } from "#lib/app/database/errors.ts";
 import type { DatabaseSession } from "#lib/app/database/session.ts";
 import { decodeBackgroundImage } from "../render/assets";
 import type { Card } from "../model/card";
@@ -39,8 +38,8 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
 
   let store: ReturnType<typeof createDraftStore> | undefined;
   let revision: string | undefined;
-  let loadFiber: Fiber.Fiber<unknown, unknown> | undefined;
-  let imageFiber: Fiber.Fiber<unknown, unknown> | undefined;
+  let loadFiber: Fiber.Fiber<void, SaveFailure> | undefined;
+  let imageFiber: Fiber.Fiber<void> | undefined;
   let recoveryRequest: symbol | undefined;
   let flushDelay: Deferred.Deferred<void> | undefined;
   let pending: Draft | undefined;
@@ -116,7 +115,7 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
 
   function saveFailed(failure: SaveFailure) {
     if (disposed && pending) {
-      drafts.recovery = { draft: pending, confirmed, revision, sharedPreview, failure };
+      drafts.retainRecovery({ draft: pending, confirmed, revision, sharedPreview, failure });
       return;
     }
     writable = failure._tag === "ReferenceCardDraftError" && !failure.conflict;
@@ -130,17 +129,16 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
     canRetry = false;
     const delay = debounce && !disposed && !sharedPreview ? Deferred.makeUnsafe<void>() : undefined;
     flushDelay = delay;
-    const previous = drafts.writer;
-    const save = actions.run(
+    drafts.runSave(
+      actions,
       Effect.gen(function* () {
-        if (previous) yield* Fiber.await(previous);
         if (delay) yield* Effect.raceFirst(Effect.sleep("250 millis"), Deferred.await(delay));
         const adapter = (store ??= yield* createAdapter(session));
         // Each transaction completes before the newest waiting snapshot is written.
         while (pending) {
           const next = pending;
           revision = yield* sharedPreview ? adapter.replace(next) : adapter.save(next, revision);
-          drafts.recovery = undefined;
+          drafts.clearRecovery();
           if (pending === next) pending = undefined;
           confirmed = draftIdentity(next);
           sharedPreview = false;
@@ -156,11 +154,6 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
         ),
       ),
     );
-    drafts.writer = save;
-    save.addObserver(() => {
-      if (drafts.writer === save) drafts.writer = undefined;
-    });
-    session.waitFor(save);
   }
 
   function enqueue(draft: Draft, identity: DraftIdentity) {
@@ -189,7 +182,7 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
     writable = true;
   }
 
-  function recoverDraft(operation: Effect.Effect<void, DraftError | DatabaseInvalidated>) {
+  function recoverDraft(operation: Effect.Effect<void, SaveFailure>) {
     ready = false;
     loadRecovery = undefined;
     error = undefined;
@@ -221,10 +214,7 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
     }
     recoverDraft(
       Effect.gen(function* () {
-        const adapter = (store ??= yield* createAdapter(session));
-        const writer = drafts.writer;
-        if (writer) yield* Fiber.await(writer);
-        const recovery = drafts.recovery;
+        const recovery = yield* drafts.takeRecovery;
         if (recovery) {
           replaceCard(recovery.draft);
           pending = recovery.draft;
@@ -233,9 +223,9 @@ export function createEditorStore(actions: Actions, session: DatabaseSession, re
           revision = recovery.revision;
           sharedPreview = recovery.sharedPreview;
           saveFailed(recovery.failure);
-          drafts.recovery = undefined;
           return;
         }
+        const adapter = (store ??= yield* createAdapter(session));
         const saved = yield* adapter.load();
         if (saved) replaceCard(saved.draft);
         revision = saved?.revision;

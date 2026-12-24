@@ -17,7 +17,7 @@
   const dates = getDatePreferences();
   let modal: Modal;
   let body: HTMLDivElement;
-  let request: Fiber.Fiber<unknown, unknown> | undefined;
+  let request: Fiber.Fiber<void> | undefined;
   let listing = $state.raw<ShopListingSelection>();
   let versionIndex = $state(0);
   let content = $state.raw<{ status: "idle" | "loading" | "failed" } | { status: "ready"; snapshot: ShopListingsSnapshot }>({
@@ -57,8 +57,12 @@
       readShopDescriptions(assetUrl.href).pipe(
         Effect.provide(FetchHttpClient.layer),
         Effect.match({
-          onSuccess: (snapshot) => (content = { status: "ready", snapshot }),
-          onFailure: () => (content = { status: "failed" }),
+          onSuccess: (snapshot) => {
+            content = { status: "ready", snapshot };
+          },
+          onFailure: () => {
+            content = { status: "failed" };
+          },
         }),
       ),
     );

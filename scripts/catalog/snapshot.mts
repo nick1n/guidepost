@@ -19,7 +19,7 @@ export async function readSnapshot(options: SnapshotOptions = {}) {
   const offline = options.offline !== false;
   const folder = join(catalogCache(dirname(path)), "shopify-products");
   const client = options.client ?? new ShopClient({ refresh: true, signal: options.signal });
-  const files: { path: string; json: unknown }[] = [];
+  const files: { path: string; json: object }[] = [];
   const baselines: { path: string; text: string | undefined; message: string }[] = [];
   const products: Product[] = [];
   const cacheTimes: number[] = [];
@@ -37,26 +37,26 @@ export async function readSnapshot(options: SnapshotOptions = {}) {
     const { path: cachePath, text } = baseline;
     options.signal?.throwIfAborted();
     if (offline && text === undefined) throw new Error(`No saved shop page ${page}; run pnpm catalog:availability --fetch to download it.`);
-    const raw = offline
+    const raw: unknown = offline
       ? JSON.parse(text ?? "")
       : (await client.get(`https://shop.kingdomdeath.com/products.json?limit=${pageSize}&page=${page}`)).data;
-    if (!raw || typeof raw !== "object" || !Array.isArray((raw as { products?: unknown }).products))
+    if (!raw || typeof raw !== "object" || !("products" in raw) || !Array.isArray(raw.products))
       throw new Error(`Invalid products page ${page}; catalog availability was not changed.`);
     if (offline) cacheTimes.push((await stat(cachePath)).mtimeMs);
-    const response = raw as { products: unknown[] };
-    if (response.products.length > pageSize)
+    const pageProducts: unknown[] = raw.products;
+    if (pageProducts.length > pageSize)
       throw new Error(`Products page ${page} exceeds ${pageSize} products; catalog availability was not changed.`);
-    if (page === maxPages && response.products.length === pageSize)
+    if (page === maxPages && pageProducts.length === pageSize)
       throw new Error("Shop snapshot exceeds three pages; catalog availability was not changed.");
-    const normalized = response.products.map((value) => shopProduct(value, "json"));
+    const normalized = pageProducts.map((value) => shopProduct(value, "json"));
     if (
       normalized.some((product) => !product.variants.length || product.variants.some((variant) => typeof variant.available !== "boolean"))
     )
       throw new Error(`Missing variant availability on page ${page}; catalog availability was not changed.`);
-    if (!offline) files.push({ path: cachePath, json: response });
+    if (!offline) files.push({ path: cachePath, json: raw });
     products.push(...normalized);
     pages = page;
-    if (page >= 2 && response.products.length < pageSize) break;
+    if (page >= 2 && pageProducts.length < pageSize) break;
   }
   if (!products.length) throw new Error("Shop returned no products; catalog availability was not changed.");
   const checkedAt = new Date(offline ? Math.min(...cacheTimes) : Date.now()).toISOString();

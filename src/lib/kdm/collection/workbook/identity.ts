@@ -1,6 +1,7 @@
+import type { CellValue } from "read-excel-file/universal";
 import type { Metadata } from "#lib/types/workbook.ts";
 
-type Product = { name: string; material?: unknown };
+type Product = { name: string; material?: CellValue | null | undefined };
 
 /** Matches visible products to their metadata even when a sort leaves the hidden column in place. */
 export function workbookIdentities(byRow: ReadonlyMap<number, Metadata>) {
