@@ -79,6 +79,7 @@
         </a>
       {/each}
       <a href={resolve("/kdm/showdown5")} data-sveltekit-reload>Lantern</a>
+      <a href={resolve("/kdm/showdown6")} data-sveltekit-reload>Chorus</a>
     </nav>
   </fieldset>
   <Accordion title="Quick view key">
