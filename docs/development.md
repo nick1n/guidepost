@@ -95,6 +95,8 @@ The command compares the original and optimized dimensions, decoded RGBA pixels 
 
 ## Service worker
 
+Keep SvelteKit's automatic registration and `paths.relative: false`. The worker URL must resolve from the configured deployment base even if client navigation changes the page URL before the load event. Run `pnpm test:browser app/worker-registration.test.mts` after building with the same `BASE_PATH` as the test. This suite starts its own production preview.
+
 Use SvelteKit 3 APIs.
 
 - `immutable`, `assets`, `prerendered` from `$app/manifest`

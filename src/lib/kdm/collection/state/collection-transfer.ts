@@ -12,10 +12,12 @@ import {
 } from "#lib/types/index.ts";
 
 import {
+  decodeWorkbookMap,
   workbookLocator,
   releaseColumns,
   WorkbookMapSchema,
   WorkbookRowsSchema,
+  type MappingRow,
   type WorkbookMap,
   type WorkbookRow,
   type MappedWorkbookRow,
@@ -42,7 +44,23 @@ function invalid(operation: TransferError["operation"], message: string, referen
   return new TransferError({ operation, reason: "invalid-data", message, ...(reference === undefined ? {} : { reference }) });
 }
 
+type IndexedWorkbookMap = { map: WorkbookMap; byLocator: ReadonlyMap<string, MappingRow> };
+const preparedMappings = new WeakMap<object, IndexedWorkbookMap>();
+
+function indexWorkbookMap(map: WorkbookMap): IndexedWorkbookMap {
+  return { map, byLocator: new Map(map.rows.map((row) => [workbookLocator(row), row])) };
+}
+
+// The XLSX adapter prepares its bundled mapping once and shares it with workbook actions.
+export function prepareWorkbookMapping(input: unknown) {
+  const indexed = indexWorkbookMap(decodeWorkbookMap(input));
+  preparedMappings.set(indexed.map, indexed);
+  return indexed;
+}
+
 const decodeMapping = Effect.fn("CollectionTransfer.decodeMapping")(function* (operation: TransferError["operation"], mapping?: unknown) {
+  const prepared = typeof mapping === "object" && mapping !== null ? preparedMappings.get(mapping) : undefined;
+  if (prepared) return prepared;
   const input =
     mapping ??
     (yield* HttpClient.get(asset("kdm/catalog/workbook-map.json")).pipe(
@@ -54,7 +72,7 @@ const decodeMapping = Effect.fn("CollectionTransfer.decodeMapping")(function* (o
   const map = yield* Schema.decodeUnknownEffect(WorkbookMapSchema, { onExcessProperty: "error" })(input).pipe(
     Effect.mapError(() => invalid(operation, "Workbook mapping is invalid.")),
   );
-  return map;
+  return indexWorkbookMap(map);
 });
 
 function knownTarget(catalog: Catalog) {
@@ -115,18 +133,17 @@ export const previewWorkbookRows = Effect.fn("CollectionTransfer.previewWorkbook
     Effect.mapError(() => invalid("preview", "Workbook rows are invalid.")),
   );
   const direct = rows.length > 0 && rows.every((row) => row.sheet === "Guidepost collection");
-  const map = direct ? undefined : yield* decodeMapping("preview", mapping);
-  return yield* resolveWorkbookRows(rows, catalog, map, "preview");
+  const indexed = direct ? undefined : yield* decodeMapping("preview", mapping);
+  return yield* resolveWorkbookRows(rows, catalog, indexed?.byLocator, "preview");
 });
 
 // Inputs are decoded at the public boundary; exports reuse the same resolution rules without decoding them again.
 const resolveWorkbookRows = Effect.fn("CollectionTransfer.resolveWorkbookRows")(function* (
   rows: readonly WorkbookRow[],
   catalog: Catalog,
-  map: WorkbookMap | undefined,
+  byLocator: ReadonlyMap<string, MappingRow> | undefined,
   operation: "preview" | "export",
 ) {
-  const byLocator = new Map((map?.rows ?? []).map((row) => [workbookLocator(row), row]));
   const hasTarget = knownTarget(catalog);
   const entries: Record<string, EntryState> = {};
   const seenRows = new Set<string>();
@@ -148,7 +165,7 @@ const resolveWorkbookRows = Effect.fn("CollectionTransfer.resolveWorkbookRows")(
     const selection = JSON.stringify([row.sheet, row.row, row.releaseColumn ?? null]);
     if (seenRows.has(selection)) return yield* invalid(operation, `Workbook selection ${selection} appears more than once.`, locator);
     seenRows.add(selection);
-    const source = byLocator.get(locator);
+    const source = byLocator?.get(locator);
     if (!source || source.name !== row.name) {
       return yield* new TransferError({
         operation,
@@ -226,7 +243,7 @@ export const exportWorkbookRows = Effect.fn("CollectionTransfer.exportWorkbookRo
   );
   yield* validateSnapshot(validated, catalog, "export");
   const entries = normalizeSnapshot(mergeSharedAcquisitions(validated));
-  const map = yield* decodeMapping("export", mapping);
+  const { map, byLocator } = yield* decodeMapping("export", mapping);
   const rows: MappedWorkbookRow[] = [];
   const represented = new Set<string>();
   for (const source of map.rows) {
@@ -280,7 +297,7 @@ export const exportWorkbookRows = Effect.fn("CollectionTransfer.exportWorkbookRo
       });
   }
   // Revalidate the chosen row identities so exports cannot silently change collection values.
-  const roundtrip = mergeSharedAcquisitions(yield* resolveWorkbookRows(rows, catalog, map, "export"));
+  const roundtrip = mergeSharedAcquisitions(yield* resolveWorkbookRows(rows, catalog, byLocator, "export"));
   if (
     Object.keys(roundtrip).length !== Object.keys(entries).length ||
     Object.entries(entries).some(

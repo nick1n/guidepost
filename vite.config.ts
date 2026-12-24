@@ -31,7 +31,7 @@ export default defineConfig({
     sveltekit({
       preprocess: vitePreprocess(),
       adapter: adapter({ fallback: "404.html" }),
-      paths: { base },
+      paths: { base, relative: false },
       prerender: {
         handleHttpError: ({ message, status }) => {
           if (status === 404) return;

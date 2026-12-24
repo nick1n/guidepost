@@ -12,6 +12,8 @@ The window owns scrolling as the link list grows; do not add a navigation scroll
 
 Use Svelte 5 runes and callback props.
 
+Prefer `SvelteSet` and `SvelteMap` from `svelte/reactivity` for mutable collections in `.svelte`, `.svelte.ts`, and `.svelte.js` files. Prefer native `Set` and `Map` in plain TypeScript. Keep existing autofixer-compliant choices unless a specific correctness or performance issue warrants a change.
+
 Keep a prop shape inline when the full `$props()` declaration fits on one line. If the declaration wraps, including when the destructuring wraps, move the shape into a local `Props` interface. Use a type alias for shapes an interface cannot express, such as a union. Existing named types and standalone utility types such as `Omit` can be used directly.
 
 Keep `if`, `each`, and `key` blocks inline when they fit on one line. In multiline blocks, put block markers, including `{:else}` and `{:else if ...}`, on their own lines and indent the body.

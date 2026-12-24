@@ -3,7 +3,6 @@ import type { CellValue, Sheet } from "read-excel-file/universal";
 import { Effect, Result, Schema } from "effect";
 import mappingJson from "#static/kdm/catalog/workbook-map.json";
 import {
-  decodeWorkbookMap,
   sheets,
   releaseColumns,
   workbookLocator,
@@ -18,8 +17,8 @@ import {
   type CollectionWorkbookRow,
   type Metadata,
 } from "#lib/types/workbook.ts";
-import { TransferError } from "../state/collection-transfer.ts";
-import { CopyNumberSchema, copyNumberMaximum } from "#lib/types/collection.ts";
+import { prepareWorkbookMapping, TransferError } from "../state/collection-transfer.ts";
+import { collectionKey, CopyNumberSchema, copyNumberMaximum } from "#lib/types/collection.ts";
 import type { CatalogEntry } from "#lib/catalog-view.ts";
 import { workbookIdentities } from "./identity.ts";
 import { planTemplateImport, type Draft, type TemplateEdit, type TemplateRow } from "./template-import.ts";
@@ -28,8 +27,8 @@ import { miniatureLayout, templateLayout } from "./template-layout.ts";
 export type { Draft } from "./template-import.ts";
 
 // The product-only mapping loads after a workbook action; the XLSX reader loads only for imports.
-export const mapping = decodeWorkbookMap(mappingJson);
-const sources = new Map(mapping.rows.map((row) => [workbookLocator(row), row]));
+const { map: mapping, byLocator: sources } = prepareWorkbookMapping(mappingJson);
+export { mapping };
 const decodeCopyNumber = Schema.decodeUnknownResult(CopyNumberSchema);
 const decodeMetadata = Schema.decodeUnknownSync(Schema.fromJsonString(MetadataSchema), { onExcessProperty: "error" });
 
@@ -225,6 +224,7 @@ function readTemplate(workbook: Sheet[]): Draft[] {
 
 export function resolveDrafts(drafts: readonly Draft[], selected: Readonly<Record<string, string>> = {}) {
   const rows: WorkbookRow[] = [];
+  const firstDirectRows = new Map<string, number>();
   for (const draft of drafts) {
     const option = draft.options.find((option) => JSON.stringify(option) === selected[draft.id]);
     if (draft.options.length && !option) return;
@@ -234,15 +234,16 @@ export function resolveDrafts(drafts: readonly Draft[], selected: Readonly<Recor
       ...(option?.contentId ? { contentId: option.contentId } : {}),
       ...(option?.releaseColumn ? { releaseColumn: option.releaseColumn } : {}),
     };
-    const existing =
-      draft.overlay && row.sheet === "Guidepost collection"
-        ? rows.findIndex(
-            (previous) =>
-              previous.sheet === "Guidepost collection" && previous.contentId === row.contentId && previous.editionId === row.editionId,
-          )
-        : -1;
-    if (existing >= 0) rows[existing] = { ...rows[existing], ...row };
-    else rows.push(row);
+    if (row.sheet === "Guidepost collection") {
+      const key = collectionKey(row.contentId, row.editionId);
+      const first = firstDirectRows.get(key);
+      if (first !== undefined && draft.overlay) {
+        rows[first] = { ...rows[first], ...row };
+        continue;
+      }
+      if (first === undefined) firstDirectRows.set(key, rows.length);
+    }
+    rows.push(row);
   }
   return rows;
 }

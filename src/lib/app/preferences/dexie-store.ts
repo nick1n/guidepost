@@ -45,7 +45,7 @@ export class DexiePreferenceStore<T extends object, E> implements PreferenceStor
   // Validation stays synchronous so unrelated async work cannot close the Dexie transaction.
   private decode(input: unknown) {
     const result = this.options.decode(input);
-    if (Result.isFailure(result)) throw this.options.error("save", result.failure);
+    if (Result.isFailure(result)) throw result.failure;
     return result.success;
   }
 }

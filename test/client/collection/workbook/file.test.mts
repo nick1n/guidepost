@@ -12,7 +12,7 @@ import { collectionKey, type Catalog, type Edition } from "#lib/types/index.ts";
 import { Collection } from "#lib/kdm/collection/state/collection.svelte.ts";
 import { mergeSharedAcquisitions } from "#lib/kdm/collection/state/collection-identity.ts";
 import { previewWorkbookRows, TransferError } from "#lib/kdm/collection/state/collection-transfer.ts";
-import { mapping, readWorkbook, writeWorkbook, resolveDrafts } from "#lib/kdm/collection/workbook/file.ts";
+import { mapping, readWorkbook, writeWorkbook, resolveDrafts, type Draft } from "#lib/kdm/collection/workbook/file.ts";
 import { makeStore } from "../test-store.ts";
 import { reviewEntries, reviewEditions, type CatalogEntry } from "#lib/catalog-view.ts";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
@@ -40,6 +40,19 @@ const exportedSheets = [...sheets, simulatorSheet];
 const products = workbookProducts(reviewEntries(data), mapping);
 const first = mapping.rows[0];
 const key = collectionKey(first.primary.contentId, first.primary.editionId);
+
+it("applies overlays to the first matching direct row and leaves later duplicates in order", () => {
+  const base = { sheet: "Guidepost collection", row: 2, name: "Model", contentId: "model", editionId: "first", owned: true } as const;
+  const mapped = { sheet: "KDM Miniatures", row: 3, name: "Mapped", editionId: "first" } as const;
+  const duplicate = { ...base, row: 4, owned: false };
+  const other = { ...base, row: 5, editionId: "second" };
+  const option = { contentId: base.contentId, editionId: base.editionId };
+  const overlay = { sheet: other.sheet, row: 6, name: other.name, contentId: other.contentId, editionId: other.editionId, copyNumber: 42 };
+  const drafts: Draft[] = [base, mapped, duplicate, other].map((row) => ({ id: String(row.row), row, options: [], hint: "" }));
+  drafts.push({ id: "6", row: overlay, options: [option], hint: "", overlay: true });
+
+  assert.deepEqual(resolvedRows(drafts, { "6": JSON.stringify(option) }), [{ ...base, ...overlay, ...option }, mapped, duplicate, other]);
+});
 
 it("pairs painter and remaster releases within their sculpt families and classifies their scale", () => {
   const editions: Edition[] = [
@@ -968,6 +981,20 @@ it.effect("legacy ownership, wishes, copy numbers, shirts, and dice use the revi
     assert.equal(patch[collectionKey(target.contentId, target.editionId)].copyNumber, 42);
     assert.ok(drafts.some((draft) => draft.row.sheet === "Shirt Catalog"));
     assert.ok(drafts.some((draft) => draft.row.sheet === "Dice Catalog"));
+  }),
+);
+
+it.effect("importing a mapped workbook uses the ownership recorded after preview", () =>
+  Effect.gen(function* () {
+    const collection = new Collection(data);
+    const store = makeStore();
+    yield* collection.setStore(store);
+    const rows = [{ sheet: first.sheet, row: first.row, name: first.name, wished: true }];
+    const preview = yield* collection.previewWorkbook(rows, mapping);
+    assert.deepEqual(preview[key], { wished: true });
+    yield* collection.setOwned(key, true);
+    yield* collection.importWorkbook(rows, mapping);
+    assert.deepEqual(store.state[key], { owned: true });
   }),
 );
 

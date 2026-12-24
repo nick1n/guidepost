@@ -1,8 +1,18 @@
-﻿import { template, title, dialog, saveButton, controls } from "./support/reference-card.mts";
+import { canvasSetup, template, title, dialog, saveButton, controls } from "./support/reference-card.mts";
 import { runBrowser } from "./support/harness.mts";
 
 const canUnload = 'window.dispatchEvent(new Event("beforeunload", { cancelable: true }))';
 const savedDraftUrl = `${canUnload} && location.href === document.querySelector('input[aria-label="Share link"]').value`;
+const copyButton = 'document.querySelector(".card-actions button.image-button:not(.save-button)")';
+const exportCard = (button: string) => `new Promise(resolve => {
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function() {
+    if (!this.download.endsWith(".json")) return click.call(this);
+    HTMLAnchorElement.prototype.click = click;
+    resolve(fetch(this.href).then(response => response.text()));
+  };
+  (${button}).click();
+})`;
 
 await runBrowser(
   { name: "reference-card-draft", diagnostics: "document.body.innerText" },
@@ -16,7 +26,7 @@ await runBrowser(
       setValue(field("Title"), "My saved Glass Mask");
       setSelect("Body background", "Custom");
     `);
-    await evaluate(`
+    const imageSize = await evaluate<number>(`
       (async () => {
         const source = document.createElement("canvas");
         source.width = source.height = 10;
@@ -27,16 +37,45 @@ await runBrowser(
         const picker = document.querySelector('input[accept="image/*"]');
         picker.files = transfer.files;
         picker.dispatchEvent(new Event("change", { bubbles: true }));
+        return blob.size;
       })()
     `);
     await waitFor('document.querySelector(".file-name")?.textContent === "local.png"');
     await evaluate('setValue(field("Opacity", "input[type=range]"), 68)');
     await waitFor(savedDraftUrl);
+    const holdDecode = await send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `
+        const createBitmap = window.createImageBitmap.bind(window);
+        window.createImageBitmap = (source, ...args) => source instanceof Blob && source.size === ${imageSize}
+          ? new Promise((resolve, reject) => {
+              window.releaseSavedImage = () => {
+                window.createImageBitmap = createBitmap;
+                createBitmap(source, ...args).then(resolve, reject);
+              };
+            })
+          : createBitmap(source, ...args);
+      `,
+    });
     await evaluate("window.beforeDraftReload = true");
     await send("Page.reload");
-    await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
-    await evaluate(controls);
+    await waitFor('window.releaseSavedImage && document.querySelector(".status")?.textContent.includes("Restoring background image")');
+    assert(await evaluate(`${copyButton}?.disabled && ${saveButton}?.disabled`), "PNG actions wait for the custom background to restore");
+    await activate("Open menu");
+    const exportButton = menuButton("Export card");
+    await waitFor(`${exportButton}?.disabled === false`);
+    const pendingFile = JSON.parse(await evaluate<string>(exportCard(exportButton)));
+    assert(
+      pendingFile.card.title === "My saved Glass Mask" && pendingFile.image?.name === "local.png" && !!pendingFile.image.source,
+      "Editable export includes the saved image while its decode is pending",
+    );
+    await activate("Close menu");
+    await settle("dialog[data-swipe-ignore]");
+    await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: holdDecode.identifier });
+    await evaluate("window.releaseSavedImage()");
+    await waitFor(`${copyButton}?.disabled === false && ${saveButton}?.disabled === false`);
+    await evaluate(canvasSetup);
     await waitFor('document.querySelector(".file-name")?.textContent === "local.png"');
+    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "PNG actions become available and export the restored preview");
     assert(
       await evaluate(`field("Title").value === "My saved Glass Mask" && ${template}.selectedIndex === 0
         && document.querySelector(".file-name")?.textContent === "local.png"
@@ -190,15 +229,7 @@ await runBrowser(
     );
     await evaluate('document.querySelector("dialog[open] h2 button").click()');
     await waitFor(`Boolean(${menuButton("Export card")})`);
-    const file = await evaluate<string>(`new Promise(resolve => {
-      const click = HTMLAnchorElement.prototype.click;
-      HTMLAnchorElement.prototype.click = function() {
-        if (!this.download.endsWith(".json")) return click.call(this);
-        HTMLAnchorElement.prototype.click = click;
-        resolve(fetch(this.href).then(response => response.text()));
-      };
-      (${menuButton("Export card")}).click();
-    })`);
+    const file = await evaluate<string>(exportCard(exportButton));
     assert(Boolean(file), "The stale tab can download its editable card");
 
     const homeLink = "document.querySelector('nav[aria-label=\"Site\"] a')";

@@ -33,6 +33,8 @@
   });
   const card = $derived(draft.card);
   const preview = createCardPreview(actions, () => card);
+  const restoringCustomBackground = $derived(card.background === "Custom" && draft.restoringImage);
+  const canExportPng = $derived(draft.ready && preview.canExport && !restoringCustomBackground);
   const backgroundEditor = createBackgroundEditor(
     () => card,
     () => preview.metrics?.backgroundHeight,
@@ -65,7 +67,7 @@
       if (artworkLoadingMessage) return artworkLoadingMessage;
     }
     if (!draft.ready || !preview.artworkReady) return "Loading card editor…";
-    if (card.background === "Custom" && draft.restoringImage) return "Restoring background image…";
+    if (restoringCustomBackground) return "Restoring background image…";
     return "";
   });
 
@@ -179,7 +181,7 @@
       <Button
         class="image-button"
         onclick={() => preview.exportPng("copy")}
-        disabled={!draft.ready || !preview.canExport}
+        disabled={!canExportPng}
         aria-busy={preview.exporting === "copy"}
       >
         <CopyIcon copied={preview.copiedImage} failed={preview.copyFailed} />
@@ -200,7 +202,7 @@
         variant="primary"
         class="image-button save-button"
         onclick={() => preview.exportPng("save")}
-        disabled={!draft.ready || !preview.canExport}
+        disabled={!canExportPng}
         aria-busy={preview.exporting === "save"}
       >
         <span class="control-icon i-material-symbols:download" aria-hidden="true"></span>

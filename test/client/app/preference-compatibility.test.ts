@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { afterEach, vi } from "vitest";
 import { expect, it } from "@effect/vitest";
-import { Cause, Deferred, Effect, Exit, Fiber, Result } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber, Result, Schema } from "effect";
 import type { DatabaseSession } from "#lib/app/database/session.ts";
 import { Database } from "#lib/app/database/schema.ts";
 import { DexiePreferenceStore } from "#lib/app/preferences/dexie-store.ts";
@@ -188,13 +188,21 @@ it.effect("rejects malformed present values with feature errors and leaves store
     for (const malformed of [[], "invalid", { glass: undefined }, { dateFormat: "invalid" }, ...nonRecords]) {
       yield* Effect.promise(() => db.preferences.put(malformed, "app"));
       expect(yield* app.load().pipe(Effect.flip)).toMatchObject({ _tag: "AppStorageError", operation: "load" });
-      expect(yield* app.save({ glass: true }).pipe(Effect.flip)).toMatchObject({ _tag: "AppStorageError", operation: "save" });
+      expect(yield* app.save({ glass: true }).pipe(Effect.flip)).toMatchObject({
+        _tag: "AppStorageError",
+        operation: "save",
+        cause: expect.any(Schema.SchemaError),
+      });
       expect(yield* Effect.promise(() => db.preferences.get("app"))).toEqual(malformed);
     }
     for (const malformed of [[], false, { option: undefined }, { bravadoBeta: "false" }, ...nonRecords]) {
       yield* Effect.promise(() => db.preferences.put(malformed, "hunt"));
       expect(yield* hunt.load().pipe(Effect.flip)).toMatchObject({ _tag: "HuntStorageError", operation: "load" });
-      expect(yield* hunt.save({ option: "ccg" }).pipe(Effect.flip)).toMatchObject({ _tag: "HuntStorageError", operation: "save" });
+      expect(yield* hunt.save({ option: "ccg" }).pipe(Effect.flip)).toMatchObject({
+        _tag: "HuntStorageError",
+        operation: "save",
+        cause: expect.any(Schema.SchemaError),
+      });
       expect(yield* Effect.promise(() => db.preferences.get("hunt"))).toEqual(malformed);
     }
   }),
