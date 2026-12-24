@@ -21,16 +21,19 @@ A **seam** is the public boundary you test at: the interface where you observe b
 
 Choose the public interface that exercises the requested behavior and state what the test covers. Use existing authorization and established interfaces; ask only when an unresolved product or interface choice affects the test.
 
+When proposing multiple seams, explain briefly what each catches and which relevant behavior it leaves uncovered.
+
 When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), read [codebase-design](../codebase-design/SKILL.md) for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
 
 ## Anti-patterns
 
 - **Implementation-coupled**: mocks internal collaborators, tests private methods, or verifies through a side channel (querying the database instead of using the interface). The tell: the test breaks when you refactor but behavior hasn't changed.
 - **Tautological**: the assertion recomputes the expected value the way the code does (`expect(add(a, b)).toBe(a + b)`, a snapshot derived by hand the same way, a constant asserted equal to itself), so it passes by construction and can never disagree with the code. Expected values must come from an independent source of truth: a known-good literal, a worked example, the spec.
+- **Mock drift**: a mock returns, throws, or writes something the real dependency never would. Base the mock's behavior on independent evidence such as a recorded response, the dependency's documented contract, or a contract test.
 - **Horizontal slicing**: writing all tests first, then all implementation. Bulk tests verify _imagined_ behavior: you test the _shape_ of things rather than user-facing behavior, the tests go insensitive to real changes, and you commit to test structure before understanding the implementation. Work in **vertical slices** instead: one test → one implementation → repeat, each test a **tracer bullet** that responds to what the last cycle taught you.
 
 ## Rules of the loop
 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
-- **Refactor after green.** Keep the same behavior covered while simplifying; rerun affected tests.
+- **Keep refactoring separate from red and green.** Once the behavior passes, simplify in a separate step and rerun the affected tests.

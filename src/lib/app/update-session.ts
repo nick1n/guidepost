@@ -29,7 +29,12 @@ function waitForWorker(worker: ServiceWorker, ready: () => boolean, workers?: Se
   }).pipe(Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.fail(installError()) }));
 }
 
-export function createUpdateSession(options: { available: (available: boolean) => void; canReload: () => boolean; reload: () => void }) {
+export function createUpdateSession(options: {
+  available: (available: boolean) => void;
+  checking: (checking: boolean) => void;
+  canReload: () => boolean;
+  reload: () => void;
+}) {
   let pageWorker: ServiceWorker | null = null;
   let offered: ServiceWorker | null = null;
 
@@ -48,7 +53,11 @@ export function createUpdateSession(options: { available: (available: boolean) =
     const listeners = new AbortController();
     const { signal } = listeners;
     let installing: ServiceWorker | null = null;
-    const refresh = () => findUpdate(registration, workers);
+    let requesting = false;
+    const refresh = () => {
+      findUpdate(registration, workers);
+      options.checking(requesting || Boolean(registration.installing));
+    };
     function onupdatefound() {
       installing?.removeEventListener("statechange", refresh);
       installing = registration.installing;
@@ -58,7 +67,21 @@ export function createUpdateSession(options: { available: (available: boolean) =
     registration.addEventListener("updatefound", onupdatefound, { signal });
     workers.addEventListener("controllerchange", refresh, { signal });
     onupdatefound();
-    return listeners;
+    const check = Effect.suspend(() => {
+      if (!navigator.onLine || document.hidden || registration.installing) return Effect.void;
+      requesting = true;
+      refresh();
+      return requestUpdate(registration).pipe(
+        Effect.ignore,
+        Effect.ensuring(
+          Effect.sync(() => {
+            requesting = false;
+            refresh();
+          }),
+        ),
+      );
+    });
+    return { check, listeners };
   }
 
   const run = Effect.fn("AppUpdates.run")(function* () {
@@ -68,12 +91,12 @@ export function createUpdateSession(options: { available: (available: boolean) =
     const registration = yield* Effect.promise(() => workers.ready);
     yield* Effect.acquireUseRelease(
       Effect.sync(() => observe(registration, workers)),
-      () =>
-        Effect.suspend(() => {
-          if (!navigator.onLine || document.hidden || registration.installing) return Effect.void;
-          return requestUpdate(registration).pipe(Effect.ignore);
-        }).pipe(Effect.repeat(Schedule.spaced("5 minutes"))),
-      (listeners) => Effect.sync(() => listeners.abort()),
+      ({ check }) => check.pipe(Effect.repeat(Schedule.spaced("5 minutes"))),
+      ({ listeners }) =>
+        Effect.sync(() => {
+          listeners.abort();
+          options.checking(false);
+        }),
     );
   });
 

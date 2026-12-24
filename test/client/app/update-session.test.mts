@@ -8,16 +8,23 @@ afterEach(() => vi.unstubAllGlobals());
 function fixture(postMessage: (message: unknown) => void = () => {}) {
   const current = Object.assign(new EventTarget(), { state: "activated" });
   const waiting = Object.assign(new EventTarget(), { state: "installed", postMessage: vi.fn(postMessage) });
-  const registration = { active: current, waiting: waiting as typeof waiting | null };
+  const registration = Object.assign(new EventTarget(), {
+    active: current,
+    waiting: waiting as typeof waiting | null,
+    installing: null as EventTarget | null,
+    update: vi.fn(() => Promise.resolve()),
+  });
   const workers = Object.assign(new EventTarget(), {
     controller: current,
     getRegistration: () => Promise.resolve(registration),
+    ready: Promise.resolve(registration),
   });
-  vi.stubGlobal("navigator", { serviceWorker: workers });
+  vi.stubGlobal("navigator", { onLine: true, serviceWorker: workers });
   const available = vi.fn();
+  const checking = vi.fn<(checking: boolean) => void>();
   const canReload = vi.fn(() => true);
   const reload = vi.fn();
-  const session = createUpdateSession({ available, canReload, reload });
+  const session = createUpdateSession({ available, checking, canReload, reload });
   function activate() {
     registration.waiting = null;
     registration.active = workers.controller = waiting;
@@ -25,8 +32,42 @@ function fixture(postMessage: (message: unknown) => void = () => {}) {
     waiting.state = "activated";
     waiting.dispatchEvent(new Event("statechange"));
   }
-  return { session, available, canReload, reload, waiting, activate };
+  return { session, available, checking, canReload, reload, registration, waiting, activate };
 }
+
+it.effect("keeps checking while a background update installs", () =>
+  Effect.gen(function* () {
+    const requested = yield* Latch.make();
+    const requestFinished = yield* Latch.make();
+    const request = Promise.withResolvers<void>();
+    const { session, available, checking, registration, waiting } = fixture();
+    vi.stubGlobal("document", { hidden: false });
+    registration.waiting = null;
+    registration.update.mockImplementation(() => {
+      requested.openUnsafe();
+      return request.promise;
+    });
+
+    yield* session.run().pipe(Effect.forkScoped);
+    yield* requested.await;
+    expect(checking).toHaveBeenLastCalledWith(true);
+
+    waiting.state = "installing";
+    registration.installing = waiting;
+    registration.dispatchEvent(new Event("updatefound"));
+    checking.mockImplementationOnce(() => requestFinished.openUnsafe());
+    request.resolve();
+    yield* requestFinished.await;
+    expect(checking).toHaveBeenLastCalledWith(true);
+
+    registration.installing = null;
+    registration.waiting = waiting;
+    waiting.state = "installed";
+    waiting.dispatchEvent(new Event("statechange"));
+    expect(available).toHaveBeenLastCalledWith(true);
+    expect(checking).toHaveBeenLastCalledWith(false);
+  }).pipe(Effect.scoped),
+);
 
 it.effect("offers an already waiting update and leaves the current tab open while changes are saving", () =>
   Effect.gen(function* () {

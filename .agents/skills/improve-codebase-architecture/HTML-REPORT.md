@@ -45,7 +45,7 @@ Repo name, date, and a compact legend: solid box = module, dashed line = seam, r
 
 ## Candidate card
 
-The diagrams carry the weight. Prose is sparse, plain, and uses the glossary terms (from the `/codebase-design` skill) without ceremony.
+The diagrams carry the weight. Keep the prose brief and use the vocabulary in [codebase-design](../codebase-design/SKILL.md).
 
 Each candidate is one `<article>`:
 

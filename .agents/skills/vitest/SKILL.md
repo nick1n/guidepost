@@ -16,6 +16,7 @@ Use the existing configuration and scripts. Read `package.json` and `vite.config
 
 Follow nearby tests and exercise observable behavior through public interfaces. Preserve regression coverage when refactoring.
 Add coverage for the changed behavior, not assertions that repeat the implementation.
+For non-Effect tests, restore spies, global stubs, and fake timers in teardown so a failed assertion cannot leak state into the next test.
 
 ## Effect and persistence
 
@@ -29,3 +30,4 @@ For persistence changes, exercise deferred execution, failure, interruption, and
 Run a focused suite while developing. Before finishing, follow [required checks](../../../AGENTS.md#required-checks):
 `pnpm test:run` runs Vitest once; `pnpm test:scripts` also runs the Node script checks; `pnpm test:catalog` aliases it.
 `pnpm test` is watch mode.
+Run browser tests separately. Use `pnpm test:browser --list` to find suites, then pass the relevant paths and local URL as described in the browser guide.

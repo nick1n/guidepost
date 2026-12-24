@@ -49,6 +49,9 @@
   setCopyNumberEdits(new CopyNumberEdits(collection, actions));
   const hasPendingWrites = () => collection.hasPendingChanges || preferences.hasPendingChanges || tracks.busy;
   const updates = createUpdateSession({
+    checking(checking) {
+      menu.checkingForUpdates = checking;
+    },
     available(available) {
       menu.updateAvailable = available;
       if (available) {

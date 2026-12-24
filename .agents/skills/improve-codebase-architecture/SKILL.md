@@ -24,7 +24,7 @@ This command is _informed_ by the project's domain model and built on a shared d
 
 Read the project's domain glossary (`GLOSSARY.md`) and any ADRs in the area you're touching first.
 
-Walk the codebase directly, or delegate when authorized. Don't follow rigid heuristics; explore organically and note where you experience friction:
+Walk the codebase directly, or delegate the exploration to an agent with a fresh context when authorized. Give it the agreed scope and pointers to the relevant glossary and ADRs. Explore organically and note where you experience friction:
 
 - Where does understanding one concept require bouncing between many small modules?
 - Where are modules **shallow**, with an interface nearly as complex as the implementation?

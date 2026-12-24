@@ -120,7 +120,7 @@ Key rule from Dexie transaction docs: do not call unrelated async APIs inside th
 
 ## 6. Versioning and Migrations
 
-Increment schema versions and migrate forward in `upgrade()` callbacks.
+Only for explicitly requested migrations, increment schema versions and migrate forward in `upgrade()` callbacks.
 
 ```ts
 db.version(2)

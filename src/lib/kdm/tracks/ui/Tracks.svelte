@@ -425,7 +425,7 @@
     display: grid;
     position: relative;
     justify-items: center;
-    padding-block: clamp(0.5rem, 4vh, 2.5rem) 0.5rem;
+    padding-block: clamp(0.5rem, 4vh, 2rem) 0.5rem;
   }
 
   h1,

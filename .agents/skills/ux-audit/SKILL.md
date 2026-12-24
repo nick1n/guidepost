@@ -22,6 +22,7 @@ If required access is missing, report what could and could not be tested.
 
 1. Inventory the in-scope routes, controls, and complete user workflows.
 2. Exercise the controls, including typing, clicking, keyboard navigation, dismissal, and recovery from errors. Verify outcomes after navigation or reload where persistence matters.
+   For edits, navigate back to the parent list before reloading. Check the changed row and any totals, then reload and compare. Record which step first showed stale data.
 3. Compare narrow and wide layouts, loading and feedback states, focus, reduced motion, and combinations of active controls.
 4. Capture console and network diagnostics on every audited page. Run axe on every audited page, alongside manual keyboard and focus checks.
 5. Measure LCP, CLS, and interaction latency on a representative route after real interactions. Record the build, viewport, throttling, tool, and measurement limits. Expand to other primary routes if a budget fails.

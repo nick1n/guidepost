@@ -97,11 +97,12 @@
     return fullscreen ? "Exit fullscreen" : "Fullscreen";
   });
   let updateFeedback = $state<{ available: boolean; message: string }>();
-  let updatePending = $state("");
-  let updateAttempt = $state(0);
+  let manualUpdate = $state<"check" | "apply">();
+  const updatePending = $derived(Boolean(manualUpdate) || menu.checkingForUpdates);
   let updateAction: Fiber.Fiber<unknown, UpdateError> | undefined;
   const updateLabel = $derived.by(() => {
-    if (updatePending) return updatePending;
+    if (manualUpdate === "apply") return "Updating Guidepost…";
+    if (updatePending) return "Checking for updates…";
     if (updateFeedback?.available === menu.updateAvailable && updateFeedback.message) return updateFeedback.message;
     return menu.updateAvailable ? "New version available" : "Check for updates";
   });
@@ -234,8 +235,7 @@
     if (updatePending) return;
     const apply = menu.updateAvailable;
     updateFeedback = undefined;
-    updatePending = apply ? "Updating Guidepost…" : "Checking for updates…";
-    updateAttempt += 1;
+    manualUpdate = apply ? "apply" : "check";
     const update = onupdate(apply);
     // Let the check run immediately and hold its outcome until the pending label has had time to show.
     const operation = apply
@@ -245,7 +245,7 @@
       operation.pipe(
         Effect.tap((result) => Effect.sync(() => (updateFeedback = { available: menu.updateAvailable, message: updateMessages[result] }))),
         Effect.tapError(({ message }) => Effect.sync(() => (updateFeedback = { available: apply, message }))),
-        Effect.ensuring(Effect.sync(() => (updatePending = ""))),
+        Effect.ensuring(Effect.sync(() => (manualUpdate = undefined))),
       ),
     );
   }
@@ -306,7 +306,7 @@
               <button
                 class={["brand", menu.updateAvailable && "update-ready"]}
                 type="button"
-                aria-disabled={Boolean(updatePending)}
+                aria-disabled={updatePending}
                 onclick={updateGuidepost}
               >
                 <svg class="logo" viewBox="205 300 440 440" aria-hidden="true" focusable="false">
@@ -316,11 +316,9 @@
                   <strong>Guidepost <span class="version">v{version}</span></strong>
                   <span role="status">{updateLabel}</span>
                 </span>
-                {#key updateAttempt}
-                  <span class="refresh" aria-hidden="true">
-                    <span class={["row-icon i-material-symbols:refresh", updatePending && "spin"]}></span>
-                  </span>
-                {/key}
+                <span class="refresh" aria-hidden="true">
+                  <span class={["row-icon i-material-symbols:refresh", updatePending && "spin"]}></span>
+                </span>
               </button>
               <div class="menu-group">
                 <MenuRow
@@ -747,7 +745,7 @@
     &[aria-disabled="true"] {
       --menu-update-strength: 100%;
 
-      animation: update-border-turn 2s linear both;
+      animation: update-border-turn 2s linear infinite;
     }
     & .row-icon {
       color: var(--muted-foreground);
@@ -767,8 +765,6 @@
     overflow: visible;
   }
   .refresh {
-    --spin-iterations: 2;
-
     display: grid;
     flex: none;
     place-items: center;
@@ -784,17 +780,8 @@
     initial-value: 0%;
   }
   @keyframes update-border-turn {
-    from {
-      --menu-update-angle: 0deg;
-      --menu-update-strength: 0%;
-    }
-    20%,
-    80% {
-      --menu-update-strength: 100%;
-    }
     to {
       --menu-update-angle: 360deg;
-      --menu-update-strength: 0%;
     }
   }
   .copy {

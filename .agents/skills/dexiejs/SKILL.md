@@ -43,15 +43,10 @@ Implement Dexie as a production data layer, not as scattered table calls inside 
 - Use `db.transaction()` for multi-table consistency and read-modify-write logic.
 - Avoid unrelated async APIs inside transactions unless deliberately wrapped with `Dexie.waitFor()`.
 
-6. Plan upgrades before release
-
-- Add new versions with `db.version(n).stores(...).upgrade(...)`.
-- Make migration code idempotent and safe for partially-updated datasets.
-
-7. Validate behavior
+6. Validate behavior
 
 - Test cold start, reload persistence, and multi-tab updates.
-- Test migration from previous schema with realistic data.
+- Follow the [current-format policy](../../../AGENTS.md#working-rules). Only when explicitly asked to support older data, plan and test upgrades from the requested versions using representative fixtures.
 - Verify SSR/client boundaries are enforced in hybrid frameworks.
 
 ## Output Contract
@@ -62,7 +57,7 @@ When using this skill, return:
 - Final schema and index rationale per query path.
 - Data-layer API surface (read/write helpers and transaction rules).
 - Reactive read strategy for the selected framework.
-- Migration plan and rollback considerations.
+- Upgrade and rollback considerations when migration support was requested.
 - Remaining risks and targeted tests.
 
 ## References

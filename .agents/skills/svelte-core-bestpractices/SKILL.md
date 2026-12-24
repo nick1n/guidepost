@@ -35,6 +35,8 @@ Deriveds are writable — you can assign to them, just like `$state`, except tha
 
 If the derived expression is an object or array, it will be returned as-is — it is _not_ made deeply reactive. You can, however, use `$state` inside `$derived.by` in the rare cases that you need this.
 
+For Guidepost markup, keep simple values that are used once inline. Use `{const label = $derived(item.name)}` for a reactive block-local value and `{const limit = 5}` for a static one. Avoid legacy `{@const}` tags. Use `$derived` in `<script>` for reactive values shared across blocks or used by script code.
+
 ## `$effect`
 
 Effects are an escape hatch and should mostly be avoided. In particular, avoid updating state inside effects.
@@ -64,6 +66,10 @@ let color = type === "danger" ? "red" : "green";
 ## `$inspect.trace`
 
 `$inspect.trace` is a debugging tool for reactivity. If something is not updating properly or running more than it should you can add `$inspect.trace(label)` as the first line of an `$effect` or `$derived.by` (or any function they call) to trace their dependencies and discover which one triggered an update.
+
+## Key blocks
+
+A `{#key}` block destroys and recreates its contents when the key changes. Reserve it for deliberate resets or transitions that need remounting. To update a child component when its props change, derive the dependent values inside the child with `$derived`.
 
 ## Events
 
@@ -162,7 +168,7 @@ Use `createContext` rather than `setContext` and `getContext`, as it provides ty
 
 ## Async Svelte
 
-If using version 5.36 or higher, you can use [await expressions](references/await-expressions.md) and [hydratable](references/hydratable.md) to use promises directly inside components. Note that these require the `experimental.async` option to be enabled in `svelte.config.js` as they are not yet considered fully stable.
+If using version 5.36 or higher, you can use [await expressions](references/await-expressions.md) and [hydratable](references/hydratable.md) to use promises directly inside components. These experimental features require `experimental.async` in Svelte's compiler options, which can be set in the Vite plugin configuration or `svelte.config.js`. Guidepost currently leaves this option disabled.
 
 ## Avoid legacy features
 

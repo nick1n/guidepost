@@ -9,7 +9,7 @@ Actively build and sharpen the project's domain model as you design. This is the
 
 ## File structure
 
-Most repos have a single context:
+Most repos have a single bounded context, an area where the domain terms have consistent meanings:
 
 ```
 /
@@ -48,6 +48,9 @@ When the user uses a term that conflicts with the existing language in `GLOSSARY
 ### Sharpen fuzzy language
 
 When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account': do you mean the Customer or the User? Those are different things."
+
+If a generic term has several meanings within the same context, qualify it with the concept it belongs to. For example, use
+**Order Status** when that context also has a payment status. Keep the shorter name when the context already makes its meaning clear.
 
 ### Discuss concrete scenarios
 
