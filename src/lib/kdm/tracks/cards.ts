@@ -29,6 +29,10 @@ export type Card = (typeof cards)[number];
 export type { Track };
 export const decks: Record<Track, Deck> = deckData.decks as Record<keyof typeof deckData.decks, Deck>;
 export const tracks = Object.keys(decks) as Track[];
+export function deckCounts(count: (track: Track) => number): Record<Track, number> {
+  return Object.fromEntries(tracks.map((track) => [track, count(track)])) as Record<Track, number>;
+}
+
 export function cardPackLabel(card: Card) {
   if (card.role === "promo") return "Promo event";
   return card.pack ? `Pack ${card.pack}` : "Base";

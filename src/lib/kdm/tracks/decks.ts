@@ -1,3 +1,4 @@
+import { latestDraw, logDraw } from "./hunt-log.ts";
 import { Schema, Struct } from "effect";
 import { byId, cards, huntOptions, included, isSecret, tracks, type Card, type Track } from "./cards.ts";
 export function cardStatus(s: Decks | undefined, id: string) {
@@ -209,18 +210,6 @@ export function configure(s: Decks, next: Config) {
   }
 }
 
-export const undoLimit = 30;
-const huntLogLimit = 100;
-
-export function latestDrawIndex(rows: Decks["recent"], track: Decks["selected"]) {
-  return rows.findIndex((row) => row.source === track);
-}
-
-export function latestDraw(rows: Decks["recent"], track: Decks["selected"]) {
-  const index = latestDrawIndex(rows, track);
-  return index < 0 ? undefined : rows[index];
-}
-
 export function current(s: Decks) {
   if (s.selected && s.staged?.[s.selected]) return undefined;
   if (s.links.length) return s.links.at(-1);
@@ -232,50 +221,9 @@ export function drawCard(s: Decks) {
   const id = s.piles[s.selected][0];
   if (!id || !discardCard(s, id)) return false;
   (s.staged ??= {})[s.selected] = id;
-  s.recent.unshift({ id, source: s.selected, face: "back", drawnAt: Date.now() });
-  if (s.recent.length > huntLogLimit) trimLog(s);
+  logDraw(s, id, s.selected);
   s.links = [];
   return true;
-}
-
-// Overflow belongs to the log, since another deck can still undo after this draw expires.
-// Each index counts visible rows newer than the hidden row, even when timestamps tie.
-function trimLog(s: Decks) {
-  const latest = new Set(tracks.map((t) => latestDraw(s.recent, t)));
-  const index = s.recent.findLastIndex((row) => !latest.has(row));
-  const [row] = s.recent.splice(index, 1);
-  const overflow = (s.overflow ??= []);
-  let at = 0;
-  while (at < overflow.length && overflow[at].index < index) {
-    overflow[at].index++;
-    at++;
-  }
-  overflow.splice(at, 0, { row, index });
-
-  // Keep enough rows to refill the log and recover each deck's previous readers.
-  const refill = undoLimit * tracks.length;
-  if (overflow.length <= refill) return;
-  const counts = { path: 0, trail: 0, unknown: 0 };
-  s.overflow = overflow.filter(({ row }, i) => {
-    counts[row.source]++;
-    return i < refill || counts[row.source] <= undoLimit;
-  });
-}
-
-export function undoDraw(s: Decks, track: Track) {
-  const index = latestDrawIndex(s.recent, track);
-  if (index < 0) return;
-  s.recent.splice(index, 1);
-  const overflow = s.overflow;
-  if (!overflow?.length) return;
-  // A previously protected reader takes priority over the newest hidden row.
-  const previous = latestDraw(s.recent, track) ? 0 : overflow.findIndex((item) => item.row.source === track);
-  const at = Math.max(0, previous);
-  for (const item of overflow) if (item.index > index) item.index--;
-  const [item] = overflow.splice(at, 1);
-  s.recent.splice(item.index, 0, item.row);
-  for (let i = at; i < overflow.length; i++) overflow[i].index++;
-  if (!overflow.length) delete s.overflow;
 }
 
 export function evolve(s: Decks, from: Card, to: Card) {
@@ -336,7 +284,7 @@ export function deckPromos(promos: string[]) {
 export function withHuntPromos(s: Decks, enabled: string[]) {
   if (sameHuntPromos(s, enabled)) return s;
   const next = structuredClone(s);
-  applyHuntPromos(next, enabled);
+  replaceHuntPromos(next, enabled);
   return next;
 }
 
@@ -345,7 +293,10 @@ function sameHuntPromos(s: Decks, enabled: string[]) {
 }
 
 export function applyHuntPromos(next: Decks, enabled: string[]) {
-  if (sameHuntPromos(next, enabled)) return;
+  if (!sameHuntPromos(next, enabled)) replaceHuntPromos(next, enabled);
+}
+
+function replaceHuntPromos(next: Decks, enabled: string[]) {
   const before = desiredCards(next.config);
   next.config.promos = [...deckPromos(next.config.promos), ...enabled.filter((id) => sharedPromos.has(id))];
   const after = desiredCards(next.config);

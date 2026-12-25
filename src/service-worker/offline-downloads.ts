@@ -7,12 +7,13 @@ export const isDownloadMessage = Schema.is(Schema.Struct({ type: Schema.Literal(
 type DownloadCache = Pick<Cache, "keys" | "match" | "add" | "put" | "delete">;
 
 type Listener = (progress: OfflineProgress) => void;
-type Peers = () => Promise<Listener[]>;
+type Peer = { id: string; postMessage: Listener };
 
 export function createOfflineLibrary(
   scope: string,
   { bytes, revisions }: { bytes: number; revisions: Record<string, string> },
   storage: { open(name: string): Promise<DownloadCache> },
+  peers?: () => Promise<readonly Peer[]>,
 ) {
   const name = "guidepost-cards:" + scope;
   const marker = new URL(".offline-cards", scope).href;
@@ -25,6 +26,8 @@ export function createOfflineLibrary(
   }
 
   const listeners = new Set<Listener>();
+  const subscribers = new Set<string>();
+  let cancellations = 0;
   let progress: OfflineProgress = { state: "checking", completed: 0, total: resources.size, bytes };
   let running: Promise<void> | undefined;
   let active: DownloadAction | undefined;
@@ -69,12 +72,15 @@ export function createOfflineLibrary(
     yield* prune(cache);
   });
 
-  const sync = Effect.fn("OfflineDownloads.sync")(function* (action: DownloadAction, controller: AbortController, peers?: Peers) {
+  const sync = Effect.fn("OfflineDownloads.sync")(function* (action: DownloadAction, controller: AbortController) {
     if (peers) {
       const tabs = yield* Effect.tryPromise(peers).pipe(Effect.orElseSucceed(() => []));
       for (const tab of tabs) {
-        listeners.add(tab);
-        if (action === "remove") tab(progress);
+        const broadcast: Listener = (update) => {
+          if (!subscribers.has(tab.id)) tab.postMessage(update);
+        };
+        listeners.add(broadcast);
+        if (action === "remove") broadcast(progress);
       }
     }
     const cache = yield* cacheOperation("open", () => storage.open(name));
@@ -95,7 +101,10 @@ export function createOfflineLibrary(
       publish("checking");
       preference = "removed";
     }
-    if (action !== "download" && (preference === "removed" || (!preference && action === "check"))) return publish("idle");
+    if (action !== "download" && (preference === "removed" || (!preference && action === "check"))) {
+      yield* prune(cache).pipe(Effect.ignore);
+      return publish("idle");
+    }
     if (!resources.size) return publish("error");
     const paused = action !== "download" && preference === "paused";
     if (!paused && preference !== "download") yield* cacheOperation("put", () => cache.put(marker, new Response("download")));
@@ -134,12 +143,20 @@ export function createOfflineLibrary(
   });
 
   // Every message event keeps the same transfer alive. A tab can join after it started.
-  function subscribe(action: DownloadAction, notify: Listener, peers?: Peers): Promise<void> {
-    if (action === "cancel" || action === "remove") cancellation?.abort();
-    if (action === "cancel") action = "check";
+  function subscribe(action: DownloadAction, notify: Listener, senderId?: string): Promise<void> {
+    const cancel = action === "cancel";
+    if (cancel || action === "remove") {
+      cancellations++;
+      cancellation?.abort();
+    }
+    if (cancel) action = "check";
     // Serialize conflicting requests from different tabs. Passive checks can join any operation.
     const joinsDownload = progress.state === "downloading" && (action === "automatic" || action === "download");
-    if (running && action !== "check" && action !== active && !joinsDownload) return running.then(() => subscribe(action, notify, peers));
+    if (running && action !== "check" && action !== active && !joinsDownload) {
+      const queuedAt = cancellations;
+      return running.then(() => subscribe(queuedAt === cancellations || action === "remove" ? action : "check", notify, senderId));
+    }
+    if (senderId) subscribers.add(senderId);
     listeners.add(notify);
     if (running) {
       notify(progress);
@@ -147,10 +164,12 @@ export function createOfflineLibrary(
     }
     active = action;
     cancellation = new AbortController();
+    // A cancel can wake a new worker with an interrupted download on disk.
+    if (cancel) cancellation.abort();
     const removing = action === "remove";
     publish(removing ? "removing" : "checking", 0);
     running = runWorker(
-      sync(action, cancellation, peers).pipe(
+      sync(action, cancellation).pipe(
         Effect.catchTag("WorkerCacheError", () => Effect.sync(() => publish(progress.state === "removing" ? "remove-error" : "error"))),
       ),
     ).finally(() => {
@@ -158,6 +177,7 @@ export function createOfflineLibrary(
       active = undefined;
       cancellation = undefined;
       listeners.clear();
+      subscribers.clear();
     });
     return running;
   }

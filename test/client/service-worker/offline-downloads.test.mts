@@ -30,8 +30,8 @@ function fixture() {
     delete: deleteEntry,
     add: (input: RequestInfo | URL) => add(input instanceof Request ? input : new Request(input)),
   };
-  const library = (revision = "a") =>
-    createOfflineLibrary(scope, { bytes: 42, revisions: { [hunt]: revision, [tracks]: "b" } }, { open: async () => cache });
+  const library = (revision = "a", peers?: Parameters<typeof createOfflineLibrary>[3]) =>
+    createOfflineLibrary(scope, { bytes: 42, revisions: { [hunt]: revision, [tracks]: "b" } }, { open: async () => cache }, peers);
   return { library, add, saved, deleteEntry };
 }
 
@@ -128,6 +128,68 @@ it("finishes revision cleanup after a restart without touching a waiting worker'
   expect(saved.has(scope + hunt + "?revision=new")).toBe(true);
   expect(saved.has(future.url)).toBe(true);
   expect(saved.has(scope + ".offline-cleanup")).toBe(false);
+});
+
+it("pauses an interrupted download when cancel wakes a new worker", async () => {
+  const { library, saved, add } = fixture();
+  const report = vi.fn();
+  await library().subscribe("download", report);
+  saved.delete(scope + hunt + "?revision=a");
+  add.mockClear();
+  await library().subscribe("cancel", report);
+  await library().subscribe("automatic", report);
+  expect(add).not.toHaveBeenCalled();
+  expect(report).toHaveBeenLastCalledWith({ state: "paused", completed: 1, total: 2, bytes: 42 });
+  await library().subscribe("download", report);
+  expect(add).toHaveBeenCalledTimes(1);
+});
+
+it("cancels downloads queued behind a passive check", async () => {
+  const { library, add } = fixture();
+  const worker = library();
+  const report = vi.fn();
+  await Promise.all([worker.subscribe("check", report), worker.subscribe("automatic", report), worker.subscribe("cancel", report)]);
+  expect(add).not.toHaveBeenCalled();
+  expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ state: "idle" }));
+});
+
+it("retires old revisions after ordinary browsing caches the replacement", async () => {
+  const { library, saved, add } = fixture();
+  const old = library().resources.get("/guidepost/" + hunt)!;
+  saved.set(old.url, old);
+  const next = library("new");
+  await Effect.runPromise(next.activate());
+  await next.subscribe("check", vi.fn());
+  expect(saved.has(old.url)).toBe(true);
+  const replacement = next.resources.get("/guidepost/" + hunt)!;
+  saved.set(replacement.url, replacement);
+  await library("new").subscribe("check", vi.fn());
+  expect(saved.has(old.url)).toBe(false);
+  expect(saved.has(replacement.url)).toBe(true);
+  expect(saved.has(scope + ".offline-cleanup")).toBe(false);
+  expect(add).not.toHaveBeenCalled();
+});
+
+it("switches a watching tab to its own port when it joins a transfer", async () => {
+  const { library, add } = fixture();
+  const guest = vi.fn();
+  const gate = Promise.withResolvers<void>();
+  add.mockImplementationOnce(() => gate.promise);
+  const watch = vi.fn();
+  const direct = vi.fn();
+  const worker = library("a", async () => [
+    { id: "guest", postMessage: guest },
+    { id: "watch", postMessage: watch },
+  ]);
+  const transfer = worker.subscribe("download", vi.fn(), "main");
+  await vi.waitFor(() => expect(guest).toHaveBeenCalled());
+  guest.mockClear();
+  const joined = worker.subscribe("check", direct, "guest");
+  gate.resolve();
+  await Promise.all([transfer, joined]);
+  expect(guest).not.toHaveBeenCalled();
+  for (const listener of [watch, direct]) expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ state: "ready" }));
+  expect(add).toHaveBeenCalledTimes(2);
 });
 
 it("remembers removal across installed launches until the user downloads again", async () => {

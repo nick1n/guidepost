@@ -175,6 +175,28 @@ it("restores interleaved discards when shuffles are undone out of order", () => 
   expect(save.current.used).toEqual(expected);
 });
 
+it.each(tracks)("keeps discard order when a later %s shuffle expires", (expired) => {
+  const save = start();
+  const remaining = tracks.filter((track) => track !== expired);
+  const expected: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    for (const track of tracks) {
+      deal(save, track);
+      if (track !== expired) expected.push(save.current.recent[0].id);
+    }
+  }
+  for (const track of remaining) shuffleDeck(save, track);
+  for (let i = 0; i < 31; i++) shuffleDeck(save, expired);
+  for (const order of [remaining, remaining.toReversed()]) {
+    let restored = structuredClone(save);
+    for (const track of order) {
+      restored.current.selected = track;
+      restored = undoDeck(restored)!;
+    }
+    expect(restored.current.used).toEqual(expected);
+  }
+});
+
 it("keeps the shuffle limit local to the deck shuffled from the landing page", () => {
   const save = start();
   deal(save, "unknown");

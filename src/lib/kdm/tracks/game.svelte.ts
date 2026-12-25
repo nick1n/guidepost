@@ -27,7 +27,7 @@ import {
   type Decks,
   type Save,
 } from "./decks.ts";
-import { byId, cards, huntOptions, included, decks, type Track } from "./cards.ts";
+import { byId, cards, huntOptions, included, decks, deckCounts, type Track } from "./cards.ts";
 import { cardCode, cardLocation, cardMatches, isBaseGregalopeLocation } from "./card-location.ts";
 import { remember, undoDeck, undoIndex } from "./history.ts";
 import {
@@ -48,6 +48,7 @@ import { settlement, TracksError } from "./dexie-store.ts";
 export type { Track } from "./cards.ts";
 export const defaultSettlementName = "Unnamed Settlement 1";
 export type Panel = "Current event" | "Card index" | "Guide" | "Resolve" | "Reset decks" | "Reshuffle";
+
 export class TracksGame {
   private navigation = getHashNavigation();
   private collection = getCollection();
@@ -77,13 +78,9 @@ export class TracksGame {
     return { ...config, promos: deckPromos(config.promos) };
   });
   readonly selected = $derived(this.state?.selected ?? null);
-  readonly counts = $derived({
-    path: this.state?.piles.path.length ?? 0,
-    trail: this.state?.piles.trail.length ?? 0,
-    unknown: this.state?.piles.unknown.length ?? 0,
-  });
+  readonly counts = $derived(deckCounts((track) => this.state?.piles[track].length ?? 0));
   readonly discarded = $derived.by(() => {
-    const counts = { path: 0, trail: 0, unknown: 0 };
+    const counts = deckCounts(() => 0);
     for (const id of this.state?.used ?? []) {
       const track = this.trackFor(id);
       if (track) counts[track]++;

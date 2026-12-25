@@ -1,5 +1,6 @@
+import { latestDrawIndex } from "./hunt-log.ts";
 import { byId, included, decks, tracks, type Card, type Track } from "./cards.ts";
-import { active, archive, current, latestDrawIndex, addEvent, drawCard, evolve, remove, reshufflePile, type Decks } from "./decks.ts";
+import { active, archive, current, addEvent, drawCard, evolve, remove, reshufflePile, type Decks } from "./decks.ts";
 export function pendingEvent(s: Decks) {
   if (s.pending) return s.pending;
   const event = current(s);

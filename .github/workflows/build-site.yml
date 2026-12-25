@@ -44,6 +44,9 @@ jobs:
       - name: Check
         run: pnpm check
 
+      - name: Lint
+        run: pnpm lint
+
       - name: Test app
         if: inputs.test-client
         run: pnpm test:client

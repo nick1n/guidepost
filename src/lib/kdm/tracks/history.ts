@@ -1,16 +1,7 @@
 import { Equal } from "effect";
 import { byId, tracks, type Track } from "./cards.ts";
-import {
-  destination,
-  latestDraw,
-  latestDrawIndex,
-  undoDraw,
-  undoLimit,
-  sharedFields,
-  applyHuntPromos,
-  type Decks,
-  type Save,
-} from "./decks.ts";
+import { latestDraw, latestDrawIndex, undoDraw, undoLimit } from "./hunt-log.ts";
+import { destination, sharedFields, applyHuntPromos, type Decks, type Save } from "./decks.ts";
 
 type Entry = Save["undo"][number];
 
@@ -57,6 +48,7 @@ function recordDeckChanges(entry: Entry, before: Decks, after: Decks) {
       changed.add(t);
     }
   }
+  if (Equal.equals(before.used, after.used)) return changed;
   const oldUsed = new Set(before.used);
   const newUsed = new Set(after.used);
   for (const id of newUsed) {
@@ -77,14 +69,42 @@ function recordDeckChanges(entry: Entry, before: Decks, after: Decks) {
 
 function trimHistory(undo: Entry[], owner: Decks["selected"]) {
   let count = 0;
-  const oldest = undo.findLastIndex((step) => step.selected === owner && ++count > undoLimit);
-  if (oldest < 0) return undo;
-  // Once an action expires, earlier steps that depend on reversing it must expire too.
-  const expired = undo.splice(oldest, 1);
-  for (let i = oldest - 1; i >= 0; i--) {
-    if (expired.some((step) => overlaps(undo[i], step))) expired.push(...undo.splice(i, 1));
+  for (let i = undo.length - 1; i >= 0; i--) {
+    if (undo[i].selected !== owner) continue;
+    count++;
+    if (count > undoLimit) {
+      expireHistory(undo, i);
+      break;
+    }
   }
   return undo;
+}
+
+function expireHistory(undo: Entry[], index: number) {
+  const expired = undo.splice(index, 1);
+  const permanent = expired[0].removed?.map((gap) => gap.index) ?? [];
+  for (let i = index - 1; i >= 0; i--) {
+    const step = undo[i];
+    const dependent = expired.some((later) => overlaps(step, later));
+    if (step.removed && permanent.length) {
+      const removed = step.removed.map((gap) => ({ ...gap, index: restorePosition(gap.index, permanent) }));
+      if (!dependent) undo[i] = { ...step, removed };
+    }
+    if (!dependent) continue;
+    expired.push(...undo.splice(i, 1));
+    for (const gap of step.removed ?? []) permanent.push(gap.index);
+  }
+}
+
+// Earlier removals shift this card left. Later ones shift right as we walk back
+// through the shuffle and put this card into its original slot.
+function restorePosition(index: number, permanent: number[]) {
+  let position = index;
+  for (let i = 0; i < permanent.length; i++) {
+    if (permanent[i] < index) position--;
+    else permanent[i]++;
+  }
+  return position;
 }
 
 function touches(entry: Entry, track: Track) {

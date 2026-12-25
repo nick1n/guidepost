@@ -16,7 +16,7 @@ import { createWorker, runWorker } from "./worker";
 const resolveManifestPath = resolve as (path: string) => string;
 const manifestAssets = [...immutable, ...assets, ...prerendered];
 const scope = self.registration.scope;
-const library = createOfflineLibrary(scope, manifest, caches);
+const library = createOfflineLibrary(scope, manifest, caches, () => self.clients.matchAll({ type: "window" }));
 const worker = createWorker(
   {
     caches,
@@ -53,18 +53,7 @@ self.addEventListener("message", (event) => {
   if (port && isDownloadMessage(event.data)) {
     const sender = event.source;
     const senderId = sender && "id" in sender ? sender.id : undefined;
-    event.waitUntil(
-      library
-        .subscribe(
-          event.data.action,
-          (progress) => port.postMessage(progress),
-          async () => {
-            const tabs = await self.clients.matchAll({ type: "window" });
-            return tabs.filter((tab) => tab.id !== senderId).map((tab) => (progress) => tab.postMessage(progress));
-          },
-        )
-        .finally(() => port.close()),
-    );
+    event.waitUntil(library.subscribe(event.data.action, (progress) => port.postMessage(progress), senderId).finally(() => port.close()));
     return;
   }
   event.waitUntil(runWorker(worker.message(event.data)));
