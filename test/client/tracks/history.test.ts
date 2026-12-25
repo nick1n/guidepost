@@ -1,7 +1,9 @@
+import { Schema } from "effect";
+import { reveal } from "./reveal.ts";
 import { expect, it } from "vitest";
-import { current, emptyConfig, fresh, withHuntPromos, type Save } from "#lib/kdm/tracks/decks.ts";
+import { current, emptyConfig, fresh, saveSchema, withHuntPromos, type Save } from "#lib/kdm/tracks/decks.ts";
 import { remember, undoDeck, undoIndex } from "#lib/kdm/tracks/history.ts";
-import { draw, reveal, reshuffle, turnCard } from "#lib/kdm/tracks/outcomes.ts";
+import { draw, reshuffle, turnCard } from "#lib/kdm/tracks/outcomes.ts";
 import { tracks, type Track } from "#lib/kdm/tracks/cards.ts";
 
 function start(): Save {
@@ -52,6 +54,44 @@ it("restores the previous reader when a later deck also overflowed the Hunt log"
   expect(restored.current.recent).toEqual([save.current.recent[0], ...full.slice(0, 98), original]);
   restored.current.selected = "unknown";
   expect(undoDeck(restored)!.current.recent).toEqual(full);
+});
+
+it("restores the correct log row after later draws expire from another deck's undo history", () => {
+  const save = start();
+  for (let i = 0; i < 100; i++) {
+    if (!save.current.piles.trail.length) shuffleDeck(save, "trail");
+    deal(save, "trail");
+  }
+  const full = [...save.current.recent];
+  deal(save, "path");
+  for (let i = 0; i < 31; i++) deal(save, "unknown");
+  const later = save.current.recent.slice(0, 31);
+  save.current.selected = "path";
+  const restored = undoDeck(save)!;
+  expect(restored.current.recent).toEqual([...later, ...full.slice(0, 69)]);
+  restored.current.selected = "unknown";
+  let next = restored;
+  for (let i = 0; i < 30; i++) next = undoDeck(next)!;
+  expect(undoDeck(next)).toBeUndefined();
+  expect(next.current.recent).toEqual([later.at(-1), ...full.slice(0, 99)]);
+});
+
+it("keeps an inactive reader across reload without retaining an unlimited draw log", () => {
+  const save = start();
+  deal(save, "path");
+  const original = save.current.recent[0];
+  deal(save, "path");
+  for (let i = 0; i < 300; i++) {
+    if (!save.current.piles.trail.length) shuffleDeck(save, "trail");
+    deal(save, "trail");
+  }
+  save.current.selected = "path";
+  const loaded = Schema.decodeUnknownSync(saveSchema)(structuredClone(save)) as Save;
+  expect(loaded.current.overflow!.length).toBeLessThanOrEqual(91);
+  const restored = undoDeck(loaded)!;
+  expect(restored.current.recent).toHaveLength(100);
+  expect(current(restored.current)).toEqual(original);
+  expect(restored.current.recent.at(-1)).toEqual(original);
 });
 
 it("copies only the affected event and staged selection on a flip", () => {

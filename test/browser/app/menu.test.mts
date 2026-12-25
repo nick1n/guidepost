@@ -8,7 +8,7 @@ await runBrowser(
   },
   async ({ base, send, reload, evaluate, waitFor, activate, assert, saveScreenshot, viewport, key, activateMenuButton, settle }) => {
     const settings = async () => {
-      await activateMenuButton("Settings");
+      await activateMenuButton("Site settings");
       await waitFor("document.querySelector('dialog[data-swipe-ignore] select') !== null");
     };
     const open = async () => {
@@ -133,7 +133,7 @@ await runBrowser(
     );
     assert(await evaluate("getComputedStyle(document.documentElement).overflow === 'hidden'"), "Desktop menu locks background scrolling");
     assert(
-      await evaluate(`["Guest", "Settings", "Import workbook", "Export workbook"].every(label => {
+      await evaluate(`["Guest", "Site settings", "Import workbook", "Export workbook"].every(label => {
         const row = [...document.querySelectorAll("dialog[data-swipe-ignore] .row")]
           .find(button => button.querySelector("strong")?.textContent.trim() === label);
         const icon = row?.querySelector(".icon");

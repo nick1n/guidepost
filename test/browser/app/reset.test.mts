@@ -2,7 +2,20 @@ import { runBrowser } from "../support/harness.mts";
 
 await runBrowser(
   { name: "reset", diagnostics: "document.body.innerText.slice(-800)" },
-  async ({ base, send, activate, activateMenuButton, waitFor, evaluate, viewport, saveScreenshot, key, assert, settle }) => {
+  async ({
+    base,
+    send,
+    activate,
+    activateMenuButton,
+    waitFor,
+    waitForDocumentAfter,
+    evaluate,
+    viewport,
+    saveScreenshot,
+    key,
+    assert,
+    settle,
+  }) => {
     const deleteButton = ".reset-settings button";
     const deleteDialog = "dialog[open]:not([data-swipe-ignore])";
     async function checkFooter() {
@@ -22,7 +35,7 @@ await runBrowser(
     await send("Page.navigate", { url: base.href });
     await waitFor("document.querySelector('[data-menu-trigger]') && document.readyState === 'complete'");
     await activate("Open menu");
-    await activateMenuButton("Settings");
+    await activateMenuButton("Site settings");
     await waitFor(`document.querySelector('${deleteButton}')?.textContent.trim() === 'Delete saved data…'`);
     await evaluate(`document.querySelector('${deleteButton}').focus()`);
     await settle("dialog[open]");
@@ -64,7 +77,6 @@ await runBrowser(
     await key("Enter");
     await waitFor(chooseDataOnly);
     await evaluate(`(() => {
-      window.beforeReset = true;
       indexedDB.deleteDatabase = () => {
         delete indexedDB.deleteDatabase;
         throw new DOMException("Test failure", "UnknownError");
@@ -82,8 +94,8 @@ await runBrowser(
     );
     await key("Tab");
     assert(await evaluate("document.activeElement.textContent.trim() === 'Retry reset'"), "Retry is reachable by keyboard");
-    await evaluate("document.activeElement.click()");
-    await waitFor("!window.beforeReset && document.querySelector('[data-menu-trigger]')");
+    await waitForDocumentAfter(() => evaluate("document.activeElement.click()"));
+    await waitFor("document.querySelector('[data-menu-trigger]')");
     await waitFor("indexedDB.databases().then(list => list.some(db => db.name === 'guidepost'))");
   },
 );

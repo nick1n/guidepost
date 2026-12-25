@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { iconView } from "./statuses";
-  import type { Icon, IconContext } from "./statuses";
+  import { iconView, type Icon, type IconContext } from "./statuses";
   let { icon, active = false, context = "control" }: { icon: Icon; active?: boolean; context?: IconContext } = $props();
   let classes = $derived(iconView(icon, { active, context }));
 </script>

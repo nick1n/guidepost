@@ -58,7 +58,7 @@ await runBrowser(
     await send("Page.navigate", { url: new URL("/kdm/previews/showdown4/", base).href });
     await waitFor("document.querySelector('main.showdown') && document.documentElement.hasAttribute('data-glass')");
     await activate("Open menu");
-    await activateMenuButton("Settings");
+    await activateMenuButton("Site settings");
     await waitFor(`document.querySelector('nav[aria-label="Showdown themes"]')`);
     await evaluate(
       `[...document.querySelectorAll('nav[aria-label="Showdown themes"] a')].find(a => a.textContent.trim() === "Lantern").click()`,

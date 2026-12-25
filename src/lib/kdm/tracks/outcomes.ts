@@ -15,14 +15,6 @@ export function draw(s: Decks) {
   return !pendingEvent(s) && !needsOutcome(s) && drawCard(s);
 }
 
-export function reveal(s: Decks) {
-  if (!s.selected || !s.staged?.[s.selected]) return false;
-  const next = turnCard(s, "front");
-  if (!next) return false;
-  Object.assign(s, next);
-  return true;
-}
-
 export function turnCard(s: Decks, face: Decks["recent"][number]["face"]) {
   const staged = s.selected && s.staged?.[s.selected];
   const key = !staged && s.links.length ? "links" : "recent";

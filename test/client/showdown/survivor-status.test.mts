@@ -1,6 +1,5 @@
 import unoConfig from "../../../uno.config.ts";
-import { statuses } from "#lib/kdm/ui/status/statuses.ts";
-import { iconView } from "#lib/kdm/ui/status/statuses.ts";
+import { iconView, statuses } from "#lib/kdm/ui/status/statuses.ts";
 import { describe, expect, it } from "vitest";
 import {
   availableActions,

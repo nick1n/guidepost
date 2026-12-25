@@ -83,23 +83,35 @@ try {
   const openSettings = async ({ evaluate, activate, activateMenuButton, waitFor }: Parameters<Parameters<typeof runBrowser>[1]>[0]) => {
     await waitFor("document.documentElement?.hasAttribute('data-glass')");
     if (!(await evaluate("document.querySelector('dialog[data-swipe-ignore]')?.open"))) await activate("Open menu");
-    await activateMenuButton("Settings");
+    await activateMenuButton("Site settings");
   };
 
   await runBrowser({ name: "offline-downloads", base, diagnostics }, async (browser) => {
-    const { base, send, reload, evaluate, waitFor, assert, viewport, frames, key, menuButton, activateMenuButton, saveScreenshot } =
-      browser;
+    const {
+      base,
+      send,
+      reload,
+      waitForDocumentAfter,
+      evaluate,
+      waitFor,
+      assert,
+      viewport,
+      frames,
+      key,
+      menuButton,
+      activateMenuButton,
+      saveScreenshot,
+    } = browser;
     const download = menuButton("Download for offline use");
     const cancel = menuButton("Cancel download");
     const resume = menuButton("Resume download");
     const remove = menuButton("Remove offline downloads");
     async function deleteFromDevice(choice: string) {
-      await evaluate("window.beforeDeletion = true");
       await activateMenuButton("Delete saved data…");
       const action = `[...document.querySelectorAll('dialog[open] button')].find(button => button.textContent.trim() === '${choice}')`;
       await waitFor(action);
-      await evaluate(`${action}.click()`);
-      await waitFor("!window.beforeDeletion && document.querySelector('[data-menu-trigger]')");
+      await waitForDocumentAfter(() => evaluate(`${action}.click()`));
+      await waitFor("document.querySelector('[data-menu-trigger]')");
     }
     const geometry = new Map<number, number>();
     async function capture(state: string) {
@@ -214,9 +226,27 @@ try {
     }
 
     await waitFor(`${remove}?.getAttribute('aria-disabled') === 'false'`);
+    // A second controlled window shares the cache but has its own download session.
+    await evaluate(`(() => {
+      const peer = document.createElement("iframe");
+      peer.id = "peer";
+      peer.src = location.href;
+      document.body.append(peer);
+    })()`);
+    const peer = "document.querySelector('#peer').contentDocument";
+    await waitFor(`${peer}.documentElement.hasAttribute("data-glass")`);
+    await evaluate(`${peer}.querySelector('[data-menu-trigger]').click()`);
+    const settings = menuButton("Site settings").replace("document.querySelectorAll", peer + ".querySelectorAll");
+    await waitFor(settings);
+    await evaluate(`${settings}.click()`);
+    const peerStatus = status.replace("document.querySelector", peer + ".querySelector");
+    await waitFor(`${peerStatus}?.includes("Ready for offline use.")`);
     await activateMenuButton("Remove offline downloads");
     const reconnect = `${status}?.includes('Reconnect to download.') && ${download}?.getAttribute('aria-disabled') === 'true'`;
     await waitFor(reconnect);
+    await waitFor(`${peerStatus}?.includes("Reconnect to download.")`);
+    assert(true, "A second open window observes removal without reloading");
+    await evaluate("document.querySelector('#peer').remove()");
     assert((await evaluate(libraryInCache)) === 0, "Removing downloads offline clears the library from cache");
     await reload();
     await waitFor("!navigator.onLine");

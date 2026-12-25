@@ -1,4 +1,4 @@
-﻿import { createServer } from "node:http";
+﻿import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve, relative, extname } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -27,59 +27,62 @@ const types: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
 };
-const server = createServer(async (request, response) => {
-  try {
-    const url = new URL(request.url ?? "/", "http://localhost");
-    const path = url.pathname;
-    if (prefix && !path.startsWith(`${prefix}/`)) {
-      response.writeHead(404).end();
-      return;
-    }
-    const local = decodeURIComponent(path.slice(prefix.length));
-    if (local === "/__browser-navigation__/") {
-      response.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "no-store" });
-      // Commit a document without its root, as can happen while a real response is still arriving.
-      response.write("<!doctype html>");
-      await documentGate;
-      response.end('<html data-glass><body><div class="startup">Loading</div></body></html>');
-      return;
-    }
-    const file = resolve(root, `.${local.endsWith("/") ? `${local}index.html` : local}`);
-    if (relative(root, file).startsWith("..")) {
-      response.writeHead(403).end();
-      return;
-    }
-    const isCatalog = local === "/kdm/catalog/data.json";
-    const status = isCatalog ? responseStatus : 200;
-    if (isCatalog) {
-      requests.push({ headers: request.headers, status });
-      await catalogGate;
-    }
-    if (local === "/kdm/catalog/shop-listing-descriptions.json") {
-      listingRequests.push(url);
-      await listingGate;
-    }
-    // Hold only the two bootstrap entries, leaving connections available for the JSON preload.
-    if (local.includes("/_app/immutable/entry/")) await scriptGate;
-    let body = await readFile(file);
-    if (scriptGate && local === "/kdm/collection/") {
-      body = Buffer.from(body.toString().replace('as="fetch"', 'as="fetch" onload="window.catalogPreloaded=true"'));
-    }
-    if (mismatch && local === "/kdm/collection/")
-      body = Buffer.from(body.toString().replace('crossorigin="anonymous"', 'crossorigin="use-credentials"'));
-    const mime = types[extname(file)] ?? "application/octet-stream";
-    const compressed = /text|json|javascript|svg/.test(mime) && request.headers["accept-encoding"]?.includes("gzip");
-    const payload = compressed ? gzipSync(body) : body;
-    response.writeHead(status, {
-      "Content-Type": mime,
-      "Cache-Control": "no-store",
-      "Content-Length": payload.length,
-      ...(compressed ? { "Content-Encoding": "gzip" } : {}),
-    });
-    response.end(payload);
-  } catch {
+async function serve(request: IncomingMessage, response: ServerResponse) {
+  const url = new URL(request.url ?? "/", "http://localhost");
+  const path = url.pathname;
+  if (prefix && !path.startsWith(`${prefix}/`)) {
     response.writeHead(404).end();
+    return;
   }
+  const local = decodeURIComponent(path.slice(prefix.length));
+  if (local === "/__browser-navigation__/") {
+    response.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "no-store" });
+    // Commit a document without its root, as can happen while a real response is still arriving.
+    response.write("<!doctype html>");
+    await documentGate;
+    response.end('<html data-glass><body><div class="startup">Loading</div></body></html>');
+    return;
+  }
+  const file = resolve(root, `.${local.endsWith("/") ? `${local}index.html` : local}`);
+  if (relative(root, file).startsWith("..")) {
+    response.writeHead(403).end();
+    return;
+  }
+  const isCatalog = local === "/kdm/catalog/data.json";
+  const status = isCatalog ? responseStatus : 200;
+  if (isCatalog) {
+    requests.push({ headers: request.headers, status });
+    await catalogGate;
+  }
+  if (local === "/kdm/catalog/shop-listing-descriptions.json") {
+    listingRequests.push(url);
+    await listingGate;
+  }
+  // Hold only the two bootstrap entries, leaving connections available for the JSON preload.
+  if (local.includes("/_app/immutable/entry/")) await scriptGate;
+  let body = await readFile(file);
+  if (scriptGate && local === "/kdm/collection/") {
+    body = Buffer.from(body.toString().replace('as="fetch"', 'as="fetch" onload="window.catalogPreloaded=true"'));
+  }
+  if (mismatch && local === "/kdm/collection/")
+    body = Buffer.from(body.toString().replace('crossorigin="anonymous"', 'crossorigin="use-credentials"'));
+  const mime = types[extname(file)] ?? "application/octet-stream";
+  const compressed = /text|json|javascript|svg/.test(mime) && request.headers["accept-encoding"]?.includes("gzip");
+  const payload = compressed ? gzipSync(body) : body;
+  response.writeHead(status, {
+    "Content-Type": mime,
+    "Cache-Control": "no-store",
+    "Content-Length": payload.length,
+    ...(compressed ? { "Content-Encoding": "gzip" } : {}),
+  });
+  response.end(payload);
+}
+
+const server = createServer((request, response) => {
+  serve(request, response).catch(() => {
+    if (response.headersSent) response.destroy();
+    else response.writeHead(404).end();
+  });
 });
 await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 const address = server.address();

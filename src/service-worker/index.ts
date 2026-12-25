@@ -51,7 +51,20 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   const port = event.ports[0];
   if (port && isDownloadMessage(event.data)) {
-    event.waitUntil(library.subscribe(event.data.action, (progress) => port.postMessage(progress)).finally(() => port.close()));
+    const sender = event.source;
+    const senderId = sender && "id" in sender ? sender.id : undefined;
+    event.waitUntil(
+      library
+        .subscribe(
+          event.data.action,
+          (progress) => port.postMessage(progress),
+          async () => {
+            const tabs = await self.clients.matchAll({ type: "window" });
+            return tabs.filter((tab) => tab.id !== senderId).map((tab) => (progress) => tab.postMessage(progress));
+          },
+        )
+        .finally(() => port.close()),
+    );
     return;
   }
   event.waitUntil(runWorker(worker.message(event.data)));

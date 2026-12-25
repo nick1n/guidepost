@@ -12,7 +12,11 @@ function fixture() {
   const add = vi.fn(async (request: Request) => {
     saved.set(request.url, request);
   });
-  const deleteEntry = vi.fn(async (request: RequestInfo | URL) => saved.delete(new Request(request).url));
+  const deleteEntry = vi.fn(async (request: RequestInfo | URL) => {
+    const url = new Request(request).url;
+    markers.delete(url);
+    return saved.delete(url);
+  });
   const cache = {
     match: async (url: RequestInfo | URL) => {
       if (url instanceof Request && saved.has(url.url)) return new Response("art");
@@ -101,19 +105,44 @@ it("cancels active requests, stays paused on an installed launch and resumes onl
   expect(report).toHaveBeenLastCalledWith({ state: "ready", completed: 2, total: 2, bytes: 42 });
 });
 
+it("cancels during initialization before any files start downloading", async () => {
+  const { library, add } = fixture();
+  const worker = library();
+  const report = vi.fn();
+  await Promise.all([worker.subscribe("download", report), worker.subscribe("cancel", report)]);
+  expect(add).not.toHaveBeenCalled();
+  expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ state: "paused" }));
+  await library().subscribe("automatic", report);
+  expect(add).not.toHaveBeenCalled();
+});
+
+it("finishes revision cleanup after a restart without touching a waiting worker's files", async () => {
+  const { library, saved } = fixture();
+  const report = vi.fn();
+  await library().subscribe("download", report);
+  await Effect.runPromise(library("new").activate());
+  const future = library("future").resources.get("/guidepost/" + hunt)!;
+  saved.set(future.url, future);
+  await library("new").subscribe("check", report);
+  expect(saved.has(scope + hunt + "?revision=a")).toBe(false);
+  expect(saved.has(scope + hunt + "?revision=new")).toBe(true);
+  expect(saved.has(future.url)).toBe(true);
+  expect(saved.has(scope + ".offline-cleanup")).toBe(false);
+});
+
 it("remembers removal across installed launches until the user downloads again", async () => {
   const { library, saved, add } = fixture();
   const report = vi.fn();
   const worker = library();
   await Promise.all([worker.subscribe("automatic", report), worker.subscribe("remove", report)]);
-  expect(add).toHaveBeenCalledTimes(2);
+  expect(add).not.toHaveBeenCalled();
   expect(saved.size).toBe(1);
   await library("updated").subscribe("automatic", report);
   expect(report).toHaveBeenLastCalledWith({ state: "idle", completed: 0, total: 2, bytes: 42 });
-  expect(add).toHaveBeenCalledTimes(2);
+  expect(add).not.toHaveBeenCalled();
   await library("updated").subscribe("download", report);
   expect(report).toHaveBeenLastCalledWith({ state: "ready", completed: 2, total: 2, bytes: 42 });
-  expect(add).toHaveBeenCalledTimes(4);
+  expect(add).toHaveBeenCalledTimes(2);
 });
 
 it.each(["check", "automatic"] as const)("recovers interrupted removal when a new worker receives %s", async (action) => {

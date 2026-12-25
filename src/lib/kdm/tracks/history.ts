@@ -1,8 +1,17 @@
 import { Equal } from "effect";
 import { byId, tracks, type Track } from "./cards.ts";
-import { destination, latestDraw, latestDrawIndex, prependDraw, sharedFields, withHuntPromos, type Decks, type Save } from "./decks.ts";
+import {
+  destination,
+  latestDraw,
+  latestDrawIndex,
+  undoDraw,
+  undoLimit,
+  sharedFields,
+  applyHuntPromos,
+  type Decks,
+  type Save,
+} from "./decks.ts";
 
-const undoLimit = 30;
 type Entry = Save["undo"][number];
 
 function discardSource(state: Decks, id: string) {
@@ -21,10 +30,6 @@ export function remember(history: Save["undo"], before: Decks, after: Decks, own
   if (before.config.promos.length) entry.promos = before.config.promos;
   if (owner && after.staged?.[owner] && after.staged[owner] !== before.staged?.[owner]) {
     entry.draw = true;
-    if (after.recent.length === before.recent.length) {
-      const evicted = prependDraw([...before.recent], after.recent[0]);
-      if (evicted) entry.evicted = evicted;
-    }
   }
   const changed = recordDeckChanges(entry, before, after);
   if (owner) {
@@ -101,12 +106,11 @@ export function undoIndex({ current, undo }: Save) {
   return blocked ? -1 : index;
 }
 
-export function undoDeck(save: Save): Save | undefined {
-  const index = undoIndex(save);
+export function undoDeck(save: Save, index = undoIndex(save)): Save | undefined {
   if (index < 0) return;
-  const entry = save.undo[index];
+  const { current, entry } = structuredClone({ current: save.current, entry: save.undo[index] });
   const undo = save.undo.toSpliced(index, 1);
-  const current = structuredClone(withHuntPromos(save.current, entry.config?.promos ?? entry.promos ?? []));
+  applyHuntPromos(current, entry.config?.promos ?? entry.promos ?? []);
   const restored = tracks.filter((t) => touches(entry, t));
   for (const t of restored) {
     if (entry.piles[t]) current.piles[t] = entry.piles[t];
@@ -114,11 +118,12 @@ export function undoDeck(save: Save): Save | undefined {
     else if (current.staged) delete current.staged[t];
   }
   restoreDiscards(current, entry, undo, index);
-  restoreDraws(current, entry, restored, undo, index);
+  restoreDraws(current, entry, restored);
   current.links = entry.links;
   current.pending = entry.pending;
   for (const key of sharedFields) if (key in entry) Object.assign(current, { [key]: entry[key] });
-  return { ...save, current: withHuntPromos(current, save.current.config.promos), undo };
+  applyHuntPromos(current, save.current.config.promos);
+  return { ...save, current, undo };
 }
 
 function restoreDiscards(current: Decks, entry: Entry, undo: Entry[], index: number) {
@@ -157,35 +162,14 @@ function restoreDiscards(current: Decks, entry: Entry, undo: Entry[], index: num
   if (gaps.length) current.used = order.filter((item) => typeof item === "string");
 }
 
-function restoreDraws(current: Decks, entry: Entry, restored: Track[], undo: Entry[], index: number) {
+function restoreDraws(current: Decks, entry: Entry, restored: Track[]) {
   if (entry.draw && entry.selected) {
-    undoDraw(current.recent, entry, undo, index);
+    undoDraw(current, entry.selected);
     return;
   }
   for (const t of restored) {
     const row = latestDrawIndex(current.recent, t);
     const previous = latestDraw(entry.recent, t);
     if (row >= 0 && previous) current.recent[row] = previous;
-  }
-}
-
-function undoDraw(rows: Decks["recent"], entry: Entry, undo: Entry[], index: number) {
-  // Rewind later draws and replay them with the previous reader protected.
-  const later: { index: number; event: Decks["recent"][number] }[] = [];
-  for (let i = undo.length - 1; i >= index; i--) {
-    const step = undo[i];
-    if (!step.evicted) continue;
-    later.push({ index: i, event: rows.shift()! });
-    rows.splice(step.evicted.index, 0, step.evicted.row);
-  }
-  const row = latestDrawIndex(rows, entry.selected);
-  if (row >= 0) rows.splice(row, 1);
-  if (entry.evicted) rows.splice(entry.evicted.index, 0, entry.evicted.row);
-  for (const { index: i, event } of later.reverse()) {
-    const step = { ...undo[i] };
-    const evicted = prependDraw(rows, event);
-    if (evicted) step.evicted = evicted;
-    else delete step.evicted;
-    undo[i] = step;
   }
 }

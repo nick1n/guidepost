@@ -6,6 +6,7 @@ type Context = {
   base: URL;
   send: Send;
   reload: () => Promise<void>;
+  waitForDocumentAfter: (action: () => Promise<unknown>) => Promise<void>;
   evaluate: <T = unknown>(expression: string) => Promise<T>;
   waitFor: (condition: string | (() => Promise<boolean | undefined>), timeout?: number) => Promise<void>;
   frames: () => Promise<void>;
@@ -79,6 +80,13 @@ export async function runBrowser(
       }
       throw new Error(`Timed out: ${String(condition)}`);
     };
+    async function waitForDocumentAfter(action: () => Promise<unknown>) {
+      const previous = navigation;
+      await action();
+      await waitFor(async function newDocumentDOMContentLoaded() {
+        return readyNavigation > previous && readyNavigation === navigation;
+      });
+    }
     const frames = () => evaluate<void>("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
     const viewport: Context["viewport"] = async (width, height = 900, mobile = width < 600) => {
       await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
@@ -142,12 +150,8 @@ export async function runBrowser(
     await run({
       base,
       send,
-      async reload() {
-        // Chrome acknowledges Page.reload before the old execution context is gone.
-        const previous = navigation;
-        await send("Page.reload");
-        await waitFor(async () => readyNavigation > previous && readyNavigation === navigation);
-      },
+      reload: () => waitForDocumentAfter(() => send("Page.reload")),
+      waitForDocumentAfter,
       evaluate,
       waitFor,
       frames,

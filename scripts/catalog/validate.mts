@@ -2,11 +2,10 @@ import { hasStock } from "./stock.mts";
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { compareEditions } from "./order.mts";
+import { compareEditions, organizeCatalog } from "./order.mts";
 import { categories, type Catalog } from "./types.mts";
 import { normalizeWorkbookMap, readWorkbookMap } from "./workbook/map.mts";
 import { normalizeItem } from "./normalize.mts";
-import { organizeCatalog } from "./order.mts";
 import { prefixedId } from "./identity.mts";
 
 export type CapturedCatalogValidation = {

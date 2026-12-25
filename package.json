@@ -31,6 +31,8 @@
     "preview": "vite preview",
     "check": "pnpm generate:types && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc --project src/service-worker/tsconfig.json --noEmit",
     "check:build": "node scripts/check-build.mts",
+    "lint": "oxlint src scripts test uno.config.ts vite.config.ts",
+    "lint:fix": "pnpm lint --fix",
     "format": "prettier --write --ignore-unknown \"**/*\" \"!.cache/**\" \"!local-data/**\"",
     "format:check": "prettier --check --ignore-unknown \"**/*\" \"!.cache/**\" \"!local-data/**\""
   },
@@ -61,6 +63,8 @@
     "fake-indexeddb": "^6.2.9",
     "htmlparser2": "^12.0.0",
     "json-schema-to-typescript": "^16.0.0",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "7.0.2009",
     "pngjs": "7.0.0",
     "prettier": "^3.10.3",
     "prettier-plugin-css-order": "^2.2.0",

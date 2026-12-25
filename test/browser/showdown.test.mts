@@ -42,7 +42,7 @@ await runBrowser(
       const isOpen = await evaluate("document.querySelector('dialog[data-swipe-ignore]')?.open");
       if (!isOpen) await activate("Open menu");
       if (!(await evaluate("Boolean(document.querySelector('dialog[data-swipe-ignore] .lightness-fields'))"))) {
-        await activateMenuButton("Settings");
+        await activateMenuButton("Site settings");
       }
     };
     await openSettings();

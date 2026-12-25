@@ -1,8 +1,7 @@
 import { errorMessage } from "#lib/helpers.ts";
 import { Schema } from "effect";
 import { CatalogInputError } from "./review/schema.mts";
-import { categories } from "./types.mts";
-import type { Mapping } from "./types.mts";
+import { categories, type Mapping } from "./types.mts";
 
 const id = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/));
 const text = Schema.String.check(Schema.isPattern(/\S/, { expected: "a nonblank string" }));

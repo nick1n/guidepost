@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "svelte.svelte-vscode",
+    "esbenp.prettier-vscode",
+    "oxc.oxc-vscode",
+    "antfu.unocss",
+    "vitest.explorer",
+    "streetsidesoftware.code-spell-checker"
+  ]
+}

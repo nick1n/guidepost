@@ -29,7 +29,7 @@ await runBrowser(
     const usd = await evaluate<string>("document.querySelector('.stat-value strong').textContent");
     await activate("Open menu");
     await waitFor("document.querySelector('dialog[data-swipe-ignore]').open");
-    await activateMenuButton("Settings");
+    await activateMenuButton("Site settings");
     await waitFor("document.querySelector('select[id$=\"-currency\"]')");
     await waitFor("document.querySelector('dialog .rate-note')?.textContent.includes('2026-10-29')");
     assert(await evaluate("!document.querySelector('.stat-value .rate-note')"), "The rate date is removed from the collection total");
@@ -89,7 +89,7 @@ await runBrowser(
     assert(true, "Saved ownership, chosen currency, and cached rates survive reload");
     await activate("Open menu");
     await waitFor("document.querySelector('dialog[data-swipe-ignore]').open");
-    await activateMenuButton("Settings");
+    await activateMenuButton("Site settings");
     await waitFor("document.querySelector('select[id$=\"-currency\"]')?.value === 'GBP'");
     await evaluate(
       "document.querySelector('select[id$=\"-currency\"]').value='USD'; document.querySelector('select[id$=\"-currency\"]').dispatchEvent(new Event('change',{bubbles:true}))",
@@ -101,7 +101,7 @@ await runBrowser(
     await waitFor("document.querySelector('.landing.is-ready') && document.documentElement.hasAttribute('data-glass')");
     await activate("Open menu");
     await waitFor("document.querySelector('dialog[data-swipe-ignore]').open");
-    await activateMenuButton("Settings");
+    await activateMenuButton("Site settings");
     await waitFor("document.querySelector('dialog .rate-note')?.textContent.includes('Default estimate: €1 = $1.13')");
     assert(true, "Settings identifies the built-in euro estimate before any rates are downloaded");
     for (const width of [1280, 390]) {

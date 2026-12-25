@@ -26,7 +26,7 @@ export function makeSheet(index = -1) {
     survivalLimit: 1,
     life: 5,
     perfectHitRange: 1,
-    nickname: index == 1 ? "Foolish Coward of Darkness" : "",
+    nickname: index === 1 ? "Foolish Coward of Darkness" : "",
     restrict: {
       survival: index !== 2,
       fightingArts: index !== 0,

@@ -1,7 +1,9 @@
 import { expansions, names } from "#lib/gen/hunt-names.json";
 import { page } from "$app/state";
 import { createContext, tick, untrack } from "svelte";
-import { Effect } from "effect";
+import { SvelteSet } from "svelte/reactivity";
+import { Effect, Result } from "effect";
+import { parseCollectionKey } from "#lib/types/collection.ts";
 import { getHashNavigation } from "#lib/app/navigation/hash-route.svelte.ts";
 import { getActions } from "#lib/app/actions.ts";
 import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
@@ -104,10 +106,20 @@ export class TracksGame {
   readonly face = $derived(this.reference ? this.previewFace : (this.frame?.face ?? "back"));
   readonly prompt = $derived(this.state ? pendingEvent(this.state) : "");
   readonly pending = $derived(!!this.prompt || !!(this.state && needsOutcome(this.state)));
-  readonly canUndo = $derived(!this.reference && !!this.snapshot && undoIndex(this.snapshot) >= 0);
+  private undoPosition = $derived(!this.reference && this.snapshot ? undoIndex(this.snapshot) : -1);
+  readonly canUndo = $derived(this.undoPosition >= 0);
   readonly collectionReady = $derived(this.collection.loadStatus === "ready");
+  private readonly ownedItemIds = $derived.by(() => {
+    const ids = new SvelteSet<string>();
+    for (const [key, entry] of Object.entries(this.collection.state)) {
+      if (!entry.owned) continue;
+      const parsed = parseCollectionKey(key);
+      if (Result.isSuccess(parsed)) ids.add(parsed.success[0]);
+    }
+    return ids;
+  });
   owns(id: string) {
-    return Object.entries(this.collection.state).some(([key, value]) => value.owned && key.startsWith("[" + JSON.stringify(id) + ","));
+    return this.ownedItemIds.has(id);
   }
   readonly expansions = $derived(
     expansions.map((id) => ({
@@ -264,7 +276,7 @@ export class TracksGame {
   }
   undo() {
     if (!this.canUndo) return;
-    this.save(undoDeck, { navigate: true, reverse: true });
+    this.save((save) => undoDeck(save, this.undoPosition), { navigate: true, reverse: true });
   }
   apply(config: Config) {
     if (this.pending) {
@@ -360,16 +372,17 @@ export class TracksGame {
     if (!s) return;
     const events = active(s);
     const spectre = events.includes("000") && this.trackFor("000");
+    const includedCards = cards.filter((card) => included(card, s.config));
     const data = {
       name: this.name === defaultSettlementName ? "" : this.name,
       notes: s.notes,
       active: events,
-      included: cards.filter((c) => included(c, s.config)).map((c) => c.id),
+      included: includedCards.map((card) => card.id),
       dreamSpectreTrack: spectre ? decks[spectre].name : undefined,
       pickaxe: s.pickaxe,
       survivor: s.survivor,
       resources: s.resources,
-      promos: cards.filter((card) => card.role === "promo" && included(card, s.config)).map((card) => `${card.title} (${card.track})`),
+      promos: includedCards.filter((card) => card.role === "promo").map((card) => `${card.title} (${card.track})`),
     };
     this.run(
       Effect.tryPromise({

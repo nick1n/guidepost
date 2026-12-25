@@ -299,6 +299,9 @@
   "svelte.plugin.svelte.format.config.printWidth": 140,
   "editor.defaultFormatter": "svelte.svelte-vscode",
   "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.oxc": "explicit"
+  },
   "[typescript]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode"
   },

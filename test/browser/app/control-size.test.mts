@@ -3,7 +3,7 @@ import { saveButton, title } from "../support/reference-card.mts";
 
 await runBrowser(
   { name: "control-size", diagnostics: "document.body.innerText" },
-  async ({ base, send, evaluate, waitFor, activate, assert, saveScreenshot, viewport, settle, activateMenuButton }) => {
+  async ({ base, send, evaluate, waitFor, activate, assert, saveScreenshot, viewport, settle, activateMenuButton, key }) => {
     const cancel = async () => {
       await evaluate("[...document.querySelectorAll('dialog:modal button')].find(b=>b.textContent.trim()==='Cancel').click()");
       await waitFor("!document.querySelector('dialog:modal')");
@@ -21,7 +21,7 @@ await runBrowser(
         await send("Page.navigate", { url: base.href });
         await waitFor("document.querySelector('.landing.is-ready')");
         await activate("Open menu");
-        await activateMenuButton("Settings");
+        await activateMenuButton("Site settings");
         await waitFor("document.querySelector('.reset-settings button')");
         await evaluate(
           `document.querySelector('dialog[data-swipe-ignore] input[type="radio"][value="${label.toLowerCase()}"]').labels[0].click()`,
@@ -30,14 +30,16 @@ await runBrowser(
         await waitFor("document.querySelector('dialog:modal')");
         await settle("dialog:modal");
         assert(
-          await evaluate(`getComputedStyle(document.querySelector('dialog:modal .action')).minBlockSize==='${size}px'`),
+          await evaluate(
+            `[...document.querySelectorAll('dialog:modal footer button')].filter(button => getComputedStyle(button).minBlockSize === '${size}px').length === 3`,
+          ),
           `${width}px ${label}: Settings confirmation uses ${size}px controls`,
         );
         await cancel();
-        await evaluate("if(document.querySelector('dialog[data-swipe-ignore]').open)document.querySelector('[data-menu-trigger]').click()");
+        await key("Escape");
         await waitFor("!document.querySelector('dialog[data-swipe-ignore]').open");
         await evaluate("document.querySelector('a[href*=\"/kdm/edit\"]').click()");
-        await waitFor(`${saveButton}?.disabled === false && document.title.startsWith('Reference Card Editor')`);
+        await waitFor(`${saveButton}?.disabled === false && document.title.startsWith('Reference Editor')`);
         assert(
           await evaluate(
             `[...document.querySelectorAll('main header button, main header input'), document.querySelector('main select'), ${title}]

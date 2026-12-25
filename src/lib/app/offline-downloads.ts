@@ -1,5 +1,5 @@
 import { Effect, Option, Queue, Schema, Stream } from "effect";
-import { OfflineProgress, type DownloadAction } from "./offline-progress.ts";
+import { OfflineProgress, type DownloadAction, type UserDownloadAction } from "./offline-progress.ts";
 
 export type OfflineDownloadsStatus = OfflineProgress | { state: "waiting" | "unavailable" };
 
@@ -71,7 +71,7 @@ export const removeOfflineDownloads = Effect.fn("OfflineDownloads.remove")(funct
 
 export function createOfflineDownloadsSession(publish: (status: OfflineDownloadsStatus) => void) {
   let refresh: (() => void) | undefined;
-  let requested: "download" | "cancel" | "remove" | undefined;
+  let requested: UserDownloadAction | undefined;
 
   const run = Effect.fn("OfflineDownloads.run")(function* () {
     const workers = navigator.serviceWorker;
@@ -90,6 +90,15 @@ export function createOfflineDownloadsSession(publish: (status: OfflineDownloads
           };
           refresh = trigger;
           workers.addEventListener("controllerchange", trigger, options);
+          workers.addEventListener(
+            "message",
+            (event) => {
+              if (!workers.controller || event.source !== workers.controller) return;
+              const progress = decodeProgress(event.data);
+              if (Option.isSome(progress)) publish(progress.value);
+            },
+            options,
+          );
           window.addEventListener("online", trigger, options);
           trigger();
           return listeners;
@@ -134,7 +143,7 @@ export function createOfflineDownloadsSession(publish: (status: OfflineDownloads
 
   return {
     run,
-    request(action: "download" | "cancel" | "remove") {
+    request(action: UserDownloadAction) {
       requested = action;
       refresh?.();
     },

@@ -7,6 +7,8 @@ See [AGENTS.md](../AGENTS.md) for required checks and [UI conventions](ui-conven
 | Command             | Purpose                            |
 | ------------------- | ---------------------------------- |
 | `pnpm check`        | Check Svelte and TypeScript        |
+| `pnpm lint`         | Check project rules with Oxlint    |
+| `pnpm lint:fix`     | Apply safe Oxlint fixes            |
 | `pnpm check:build`  | Verify built HTML and assets       |
 | `pnpm test:run`     | Run all Vitest tests once          |
 | `pnpm test:client`  | Run client-facing app tests        |
@@ -18,6 +20,12 @@ See [AGENTS.md](../AGENTS.md) for required checks and [UI conventions](ui-conven
 | `pnpm format:check` | Check formatting                   |
 
 Use `pnpm test` for watch mode.
+
+Install the recommended Oxc extension in VS Code to apply safe fixes on explicit saves. The workspace uses the rules in [the Oxlint configuration](../.oxlintrc.json). For example, saving converts `{ label: label }` to `{ label }`. Prettier still handles formatting.
+
+The Promise rules use `oxlint-tsgolint` in TypeScript files. Keep the backend pinned to 7.0.2009 until a newer version works with the Svelte content mapper in the root TypeScript config. The Promise rules currently skip scripts embedded in `.svelte` components. Keep running `pnpm check` for Svelte diagnostics.
+
+Node's test runner tracks top-level `test()` calls. The floating Promise rule allows those registrations and still checks the work inside each test.
 
 Prettier skips `.cache/` and `local-data/`. The CSS order plugin uses SMACSS and preserves shorthand and longhand override order. Keep the `css-declaration-sorter` patch until upstream sorts `corner-shape` beside the radius properties. Verify CSS and Svelte formatting after upgrading.
 
@@ -110,9 +118,11 @@ Keep the optional library out of the shell. The [cache policy](../src/service-wo
 
 Vite fingerprints each file and totals its bytes for the Settings estimate. Use the same final JSON representation for fingerprinting, preview and deployment. The worker shares revision-specific cache keys between individual views and full downloads. Development omits prerendered HTML.
 
-Use **Settings** and **Download for offline use** on localhost with `pnpm dev` to test downloads without building. Development page navigation still needs the server. Use a production preview for offline reloads and installed launch checks. Each port has its own browser storage.
+Use **Site settings** and **Download for offline use** on localhost with `pnpm dev` to test downloads without building. Development page navigation still needs the server. Use a production preview for offline reloads and installed launch checks. Each port has its own browser storage.
 
 Scope shell and library cache names to the service worker registration. Activation removes older Guidepost shell caches for that scope and identifies obsolete library files. Keep superseded revisions until their replacements are cached. Routine checks can encounter a waiting worker's files, so they must leave unfamiliar revisions alone. If a revision fails integrity verification, retry the original request without caching the response under the old revision.
+
+The worker records obsolete URLs in the library cache during activation so cleanup can resume after a restart. It sends progress to the requester through its message port and to other controlled windows through their service worker message listeners.
 
 Removing downloads records a pending removal in the library cache before deleting files. The next check resumes interrupted cleanup. Keep the opt-out marker after removal so only a manual download restarts the full download. Saved-data deletion alone leaves the library intact.
 

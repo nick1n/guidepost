@@ -1,4 +1,4 @@
-﻿import { template, title, dialog, saveButton, controls } from "./support/reference-card.mts";
+﻿import { saveButton, controls } from "./support/reference-card.mts";
 import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(

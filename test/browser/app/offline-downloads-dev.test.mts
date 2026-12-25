@@ -12,7 +12,7 @@ try {
       await send("Page.navigate", { url: base.href });
       await waitFor("document.documentElement?.hasAttribute('data-glass')", 30000);
       await activate("Open menu");
-      await activateMenuButton("Settings");
+      await activateMenuButton("Site settings");
       await activateMenuButton("Download for offline use");
       const help = "document.querySelector('.offline-settings .help')?.textContent";
       await waitFor(`/Ready for offline use|interrupted|unavailable/.test(${help})`, 60000);

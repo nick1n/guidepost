@@ -7,18 +7,24 @@ import { openBrowser } from "./support/connection.mts";
 const fixture = `data:text/html,${encodeURIComponent("<title>Harness fixture</title><input><button aria-label='Confirm' onclick='window.confirmed=true'>Confirm</button>")}`;
 
 test("reload returns with the replacement document ready to inspect", async () => {
-  await runBrowser({ name: "harness-reload", diagnostics: "document.title" }, async ({ send, evaluate, waitFor, reload }) => {
-    await send("Page.navigate", { url: fixture });
-    await waitFor("document.title === 'Harness fixture'");
-    for (let i = 0; i < 3; i++) {
-      await evaluate("window.beforeReload = true");
-      await reload();
-      assert.equal(
-        await evaluate("!window.beforeReload && document.title === 'Harness fixture' && document.readyState !== 'loading'"),
-        true,
-      );
-    }
-  });
+  await runBrowser(
+    { name: "harness-reload", diagnostics: "document.title" },
+    async ({ send, evaluate, waitFor, reload, waitForDocumentAfter }) => {
+      await send("Page.navigate", { url: fixture });
+      await waitFor("document.title === 'Harness fixture'");
+      for (let i = 0; i < 3; i++) {
+        await evaluate("window.beforeReload = true");
+        await reload();
+        assert.equal(
+          await evaluate("!window.beforeReload && document.title === 'Harness fixture' && document.readyState !== 'loading'"),
+          true,
+        );
+      }
+      await evaluate("document.querySelector('button').addEventListener('click', () => location.href = 'about:blank')");
+      await waitForDocumentAfter(() => evaluate("document.querySelector('button').click()"));
+      assert.equal(await evaluate("location.href === 'about:blank' && document.readyState !== 'loading'"), true);
+    },
+  );
 });
 
 test("disconnect rejects pending and subsequent commands without waiting for command timeouts", { timeout: 8000 }, async () => {

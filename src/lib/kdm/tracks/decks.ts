@@ -52,6 +52,7 @@ const state = Schema.Struct({
   ...reader,
   piles,
   used: ids,
+  overflow: Schema.optionalKey(Schema.Array(Schema.Struct({ row: frame, index: Schema.Int }))),
   discardTracks: Schema.optionalKey(Schema.Record(Schema.String, track)),
 });
 const historyEntry = Schema.Struct({
@@ -60,7 +61,6 @@ const historyEntry = Schema.Struct({
   piles: piles.mapFields(Struct.map(Schema.optionalKey)),
   added: Schema.optionalKey(ids),
   removed: Schema.optionalKey(Schema.Array(Schema.Struct({ id: Schema.String, index: Schema.Int, source: Schema.optionalKey(track) }))),
-  evicted: Schema.optionalKey(Schema.Struct({ row: frame, index: Schema.Int })),
   promos: Schema.optionalKey(ids),
   draw: Schema.optionalKey(Schema.Boolean),
   affected: Schema.optionalKey(Schema.Array(track)),
@@ -209,6 +209,7 @@ export function configure(s: Decks, next: Config) {
   }
 }
 
+export const undoLimit = 30;
 const huntLogLimit = 100;
 
 export function latestDrawIndex(rows: Decks["recent"], track: Decks["selected"]) {
@@ -231,19 +232,50 @@ export function drawCard(s: Decks) {
   const id = s.piles[s.selected][0];
   if (!id || !discardCard(s, id)) return false;
   (s.staged ??= {})[s.selected] = id;
-  prependDraw(s.recent, { id, source: s.selected, face: "back", drawnAt: Date.now() });
+  s.recent.unshift({ id, source: s.selected, face: "back", drawnAt: Date.now() });
+  if (s.recent.length > huntLogLimit) trimLog(s);
   s.links = [];
   return true;
 }
 
-// The latest draw of each deck also backs its reader.
-export function prependDraw(rows: Decks["recent"], event: Decks["recent"][number]) {
-  rows.unshift(event);
-  if (rows.length <= huntLogLimit) return;
-  const latest = new Set(tracks.map((t) => latestDraw(rows, t)));
-  const index = rows.findLastIndex((row) => !latest.has(row));
-  const [row] = rows.splice(index, 1);
-  return { row, index: index - 1 };
+// Overflow belongs to the log, since another deck can still undo after this draw expires.
+// Each index counts visible rows newer than the hidden row, even when timestamps tie.
+function trimLog(s: Decks) {
+  const latest = new Set(tracks.map((t) => latestDraw(s.recent, t)));
+  const index = s.recent.findLastIndex((row) => !latest.has(row));
+  const [row] = s.recent.splice(index, 1);
+  const overflow = (s.overflow ??= []);
+  let at = 0;
+  while (at < overflow.length && overflow[at].index < index) {
+    overflow[at].index++;
+    at++;
+  }
+  overflow.splice(at, 0, { row, index });
+
+  // Keep enough rows to refill the log and recover each deck's previous readers.
+  const refill = undoLimit * tracks.length;
+  if (overflow.length <= refill) return;
+  const counts = { path: 0, trail: 0, unknown: 0 };
+  s.overflow = overflow.filter(({ row }, i) => {
+    counts[row.source]++;
+    return i < refill || counts[row.source] <= undoLimit;
+  });
+}
+
+export function undoDraw(s: Decks, track: Track) {
+  const index = latestDrawIndex(s.recent, track);
+  if (index < 0) return;
+  s.recent.splice(index, 1);
+  const overflow = s.overflow;
+  if (!overflow?.length) return;
+  // A previously protected reader takes priority over the newest hidden row.
+  const previous = latestDraw(s.recent, track) ? 0 : overflow.findIndex((item) => item.row.source === track);
+  const at = Math.max(0, previous);
+  for (const item of overflow) if (item.index > index) item.index--;
+  const [item] = overflow.splice(at, 1);
+  s.recent.splice(item.index, 0, item.row);
+  for (let i = at; i < overflow.length; i++) overflow[i].index++;
+  if (!overflow.length) delete s.overflow;
 }
 
 export function evolve(s: Decks, from: Card, to: Card) {
@@ -302,10 +334,20 @@ export function deckPromos(promos: string[]) {
 
 // Project the shared preferences onto each snapshot without reshuffling the settlement or its undo history.
 export function withHuntPromos(s: Decks, enabled: string[]) {
-  if (huntOptions.every(({ card }) => s.config.promos.includes(card.id) === enabled.includes(card.id))) return s;
+  if (sameHuntPromos(s, enabled)) return s;
   const next = structuredClone(s);
-  next.config.promos = [...deckPromos(s.config.promos), ...enabled.filter((id) => sharedPromos.has(id))];
-  const before = desiredCards(s.config);
+  applyHuntPromos(next, enabled);
+  return next;
+}
+
+function sameHuntPromos(s: Decks, enabled: string[]) {
+  return huntOptions.every(({ card }) => s.config.promos.includes(card.id) === enabled.includes(card.id));
+}
+
+export function applyHuntPromos(next: Decks, enabled: string[]) {
+  if (sameHuntPromos(next, enabled)) return;
+  const before = desiredCards(next.config);
+  next.config.promos = [...deckPromos(next.config.promos), ...enabled.filter((id) => sharedPromos.has(id))];
   const after = desiredCards(next.config);
   for (const { card } of huntOptions) {
     const from = before.get(slot(card))!.id;
@@ -319,6 +361,6 @@ export function withHuntPromos(s: Decks, enabled: string[]) {
       for (const track of tracks) if (next.staged[track] === from) next.staged[track] = to;
     }
     for (const frame of [...next.recent, ...next.links]) if (frame.id === from) frame.id = to;
+    for (const { row } of next.overflow ?? []) if (row.id === from) row.id = to;
   }
-  return next;
 }

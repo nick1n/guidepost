@@ -1,3 +1,4 @@
+import { reveal } from "./reveal.ts";
 import { remember, undoDeck } from "#lib/kdm/tracks/history.ts";
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
@@ -27,7 +28,6 @@ import settings from "#lib/kdm/tracks/data/packs.json";
 import { packBoxes, sheetLayout } from "#lib/kdm/tracks/export/sheet-layout.ts";
 import {
   draw,
-  reveal,
   pendingEvent,
   reshuffle,
   needsOutcome,

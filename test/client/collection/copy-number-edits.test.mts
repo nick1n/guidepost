@@ -5,7 +5,6 @@ import { createActions } from "#lib/app/actions.ts";
 import { Collection } from "#lib/kdm/collection/state/collection.svelte.ts";
 import { CopyNumberEdits } from "#lib/kdm/collection/state/copy-number-edits.svelte.ts";
 import { Notifications, type Notice } from "#lib/app/notifications/notifications.ts";
-import { type CollectionStore } from "#lib/kdm/collection/state/collection-store.ts";
 import { collectionKey, type Catalog, type CollectionSnapshot } from "#lib/types/index.ts";
 import { makeStore } from "./test-store.ts";
 

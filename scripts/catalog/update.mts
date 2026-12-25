@@ -245,7 +245,7 @@ export function planUpdate(
       for (const { label, edition: existing, prices, materials } of resolved.releases) {
         let edition = existing;
         if (!edition) {
-          edition = { id: editionId(label, item.editions), label: label };
+          edition = { id: editionId(label, item.editions), label };
           item.editions.push(edition);
         }
         edition.prices = prices;

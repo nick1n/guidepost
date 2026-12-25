@@ -60,6 +60,7 @@
   import { MenuSession } from "./menu-session.ts";
   import { createSwipeDismiss } from "#lib/swipe-dismiss.svelte.ts";
   import MenuButton from "./MenuButton.svelte";
+  import OfflineDownloads from "./OfflineDownloads.svelte";
   import ShowdownSettings from "#lib/kdm/showdown/ui/ShowdownSettings.svelte";
   import HuntSettings from "#lib/kdm/hunt/ui/HuntSettings.svelte";
   import TracksSettings from "#lib/kdm/tracks/ui/TracksSettings.svelte";
@@ -107,47 +108,6 @@
   let online = $state(true);
   let offlineDownloads = $state.raw<OfflineDownloadsStatus>({ state: "idle", completed: 0, total: 0, bytes: 0 });
   const offlineSession = createOfflineDownloadsSession((status) => (offlineDownloads = status));
-  const canRemove = $derived(offlineDownloads.state === "ready" || offlineDownloads.state === "remove-error");
-  const downloading = $derived(offlineDownloads.state === "downloading");
-  const canRemovePartial = $derived(offlineDownloads.state === "paused" || offlineDownloads.state === "error");
-  const progress = $derived(
-    offlineDownloads.state === "downloading" && offlineDownloads.total ? (100 * offlineDownloads.completed) / offlineDownloads.total : 0,
-  );
-  const downloadDisabled = $derived(
-    !canRemove && !downloading && (!online || !["idle", "error", "paused"].includes(offlineDownloads.state)),
-  );
-  const downloadLabel = $derived.by(() => {
-    if (downloading) return "Cancel download";
-    if (offlineDownloads.state === "paused") return "Resume download";
-    if (canRemove || offlineDownloads.state === "removing") return "Remove offline downloads";
-    return offlineDownloads.state === "error" ? "Retry download" : "Download for offline use";
-  });
-  const downloadStatus = $derived.by(() => {
-    switch (offlineDownloads.state) {
-      case "ready":
-        return "Ready for offline use.";
-      case "removing":
-        return "Removing offline downloads…";
-      case "remove-error":
-        return "Could not remove downloads. Try again.";
-      case "unavailable":
-        return "Offline downloads are unavailable.";
-      case "waiting":
-        return "Waiting for Guidepost to start…";
-      case "checking":
-        return "Checking saved files…";
-      case "downloading":
-        return "Downloading…";
-      case "paused":
-        return online ? "Download paused." : "Reconnect to resume.";
-      case "error":
-        return online ? "Download interrupted. Try again." : "Reconnect to finish downloading.";
-      case "idle":
-        if (!online) return "Reconnect to download.";
-        if (!offlineDownloads.bytes) return "Includes cards and the full catalog.";
-        return `Includes cards and the full catalog (~${Math.round(offlineDownloads.bytes / 1_000_000)} MB).`;
-    }
-  });
   const latest = $derived(log.notices[0]);
   const notificationKind = $derived(log.unreadKind);
   const inShowdown = $derived(page.route.id?.startsWith("/kdm/previews/showdown"));
@@ -232,12 +192,6 @@
 
   function closeImport() {
     if (view === "workbook") back();
-  }
-
-  function manageOfflineDownloads() {
-    if (downloadDisabled) return;
-    if (downloading) offlineSession.request("cancel");
-    else offlineSession.request(canRemove ? "remove" : "download");
   }
 
   function onfullscreenchange() {
@@ -545,44 +499,7 @@
                 <ToggleButton pressed={glass.enabled} onclick={() => glass.setEnabled(!glass.enabled)}>Glass effects</ToggleButton>
               </div>
               {#if inShowdown}<ShowdownSettings {onnavigate} />{/if}
-              <div class={["offline-settings", { downloading }]} style:--progress={`${progress}%`}>
-                <Field>
-                  {#snippet children({ id: downloadId, describedBy })}
-                    <Button
-                      id={downloadId}
-                      class="download-action"
-                      aria-describedby={describedBy}
-                      aria-disabled={downloadDisabled}
-                      onclick={manageOfflineDownloads}
-                    >
-                      {downloadLabel}
-                    </Button>
-                    {#if canRemovePartial}
-                      <Button
-                        onclick={() => {
-                          document.getElementById(downloadId)?.focus();
-                          offlineSession.request("remove");
-                        }}
-                      >
-                        Remove offline downloads
-                      </Button>
-                    {/if}
-                  {/snippet}
-                  {#snippet help()}
-                    <span role="status">{downloadStatus}</span>
-                    {#if offlineDownloads.state === "downloading" || offlineDownloads.state === "paused"}
-                      <span
-                        role="progressbar"
-                        aria-label="Offline files saved"
-                        aria-valuenow={offlineDownloads.completed}
-                        aria-valuemax={offlineDownloads.total}
-                      >
-                        {offlineDownloads.completed} of {offlineDownloads.total} files
-                      </span>
-                    {/if}
-                  {/snippet}
-                </Field>
-              </div>
+              <OfflineDownloads status={offlineDownloads} {online} onrequest={offlineSession.request} />
               <div class="reset-settings">
                 <Field>
                   {#snippet children({ describedBy })}
@@ -799,7 +716,7 @@
     }
   }
   .reset-settings,
-  .offline-settings {
+  .content > :global(.offline-settings) {
     display: grid;
     margin-block-start: 1rem;
     padding-block-start: 1rem;
@@ -808,14 +725,6 @@
     & :global(.help) {
       text-align: center;
       text-wrap-style: balance;
-    }
-  }
-  .offline-settings {
-    --control-disabled-foreground: var(--muted-foreground);
-    &.downloading :global(.download-action) {
-      --button-background: linear-gradient(to right, var(--blue-7) var(--progress), var(--panel) var(--progress));
-      --button-hover-background: var(--button-background);
-      --button-hover-border: var(--control-selected-border);
     }
   }
   .rate-note {

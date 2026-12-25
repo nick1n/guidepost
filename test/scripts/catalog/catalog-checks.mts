@@ -310,7 +310,7 @@ test("cached Death Pink and Second Run names match their distinct catalog editio
     availabilityFromUrls(catalog, [listing]);
     assert.deepEqual(
       { ...catalog.content.model.editions![1], shop: undefined },
-      { shop: undefined, label: label, prices: [3000], available: true },
+      { shop: undefined, label, prices: [3000], available: true },
     );
     if (label === "Bust: Second Run")
       assert.equal(

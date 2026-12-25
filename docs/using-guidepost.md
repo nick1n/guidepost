@@ -6,11 +6,11 @@ Use **Check for updates** in the menu to check manually. When Guidepost marks th
 
 ### Offline downloads
 
-Open the installed app while online to start the offline download. In a browser tab, choose **Settings** and **Download for offline use** to start the same download. Settings shows the estimated size of the full library. Otherwise, Guidepost saves resources as you use them.
+Open the installed app while online to start the offline download. In a browser tab, choose **Site settings** and **Download for offline use** to start the same download. Settings shows the estimated size of the full library. Otherwise, Guidepost saves resources as you use them.
 
 The download includes Hunt Events and Tracks of Death cards, the Tracks PDF, the Collection page and catalog, saved shop descriptions, recipe backgrounds, armor banners and the KD Icons reference. Live shop links still require a connection.
 
-The button fills as files are saved. Choose **Cancel download** to stop and keep the files already saved. Guidepost waits until you choose **Resume download**, even if you reopen the installed app.
+The button fills as files are saved. Tabs in the same browser profile share the download and show its progress. Choose **Cancel download** to stop and keep the files already saved. Guidepost waits until you choose **Resume download**, even if you reopen the installed app.
 
 Wait for **Ready for offline use** before disconnecting. If the connection drops, reopen Guidepost online or choose **Retry download**. Guidepost reuses saved files and downloads missing or changed ones. Clearing site data or running low on device storage can remove saved files.
 
@@ -18,7 +18,7 @@ Choose **Remove offline downloads** in Settings to delete complete or partial do
 
 ### Delete saved data
 
-Export a collection backup first if you want to keep it. In **Settings**, choose **Delete saved data…**. Both deletion options permanently clear your collections, settings, reference card draft, and Tracks of Death decks from this browser.
+Export a collection backup first if you want to keep it. In **Site settings**, choose **Delete saved data…**. Both deletion options permanently clear your collections, settings, reference card draft, and Tracks of Death decks from this browser.
 
 - **Delete data and downloads** also clears complete and partial downloads. Guidepost itself still opens offline.
 - **Delete saved data only** keeps your offline downloads.
