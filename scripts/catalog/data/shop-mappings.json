@@ -3527,5 +3527,32 @@
     "category": "accessories",
     "itemId": "monster-1-3-token-sheets",
     "editionId": "1-3"
+  },
+  "deathmas-erza-painters-scale": {
+    "category": "content",
+    "itemId": "deathmas-erza",
+    "editionId": "painters"
+  },
+  "deathmas-ashbloom": {
+    "category": "content",
+    "itemId": "deathmas-ashbloom",
+    "variantEditionIds": {
+      "69407135269233": "first-run",
+      "69407135302001": "deathgrey",
+      "69407135334769": "encore"
+    }
+  },
+  "monday-bust": {
+    "category": "content",
+    "itemId": "bust-monday",
+    "variantEditionIds": {
+      "69407306449265": "bust-first-run",
+      "69407306482033": "bust-encore"
+    }
+  },
+  "deathmas-gunborg-plastic": {
+    "category": "content",
+    "itemId": "deathmas-gunborg",
+    "editionId": "box"
   }
 }

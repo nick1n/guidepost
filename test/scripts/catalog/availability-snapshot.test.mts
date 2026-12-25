@@ -248,6 +248,7 @@ it("preserves each version when shop copy and handles change on the same day", a
     const result = await refreshAvailability({ catalog, client: noNetwork });
     expect(result.shopChanged).toBe(0);
     const second = JSON.parse(await readFile(listingPath, "utf8"));
+    expect(Object.keys(second.listings.example.history[0])).toEqual(["title", "capturedOn", "html"]);
     expect(second.listings.example).toEqual({
       title: "Example",
       html: "<h3>Current details</h3>",

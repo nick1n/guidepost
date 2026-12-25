@@ -50,13 +50,13 @@ function mergeVersion(versions: ShopListingVersion[], observed: ShopListingVersi
 
 function listingVersions(listing: ShopListingsSnapshot["listings"][string], capturedOn: string) {
   return [
-    { title: listing.title, html: listing.html, capturedOn: listing.capturedOn ?? capturedOn },
+    { title: listing.title, capturedOn: listing.capturedOn ?? capturedOn, html: listing.html },
     ...(listing.history ?? (listing.previous ? [listing.previous] : [])),
   ];
 }
 
 function cleanVersion({ title, html, capturedOn }: ShopListingVersion, handle: string) {
-  return { title, html: linkShopDescriptionUrls(withoutShopBoilerplate(html, handle), handle), capturedOn };
+  return { title, capturedOn, html: linkShopDescriptionUrls(withoutShopBoilerplate(html, handle), handle) };
 }
 
 export function mergeShopListings(
@@ -100,8 +100,8 @@ export function mergeShopListings(
     const { title, html, capturedOn: date } = latest;
     entries[handle] = {
       title,
-      html,
       ...(date !== capturedOn ? { capturedOn: date } : {}),
+      html,
       ...(history.length ? { history } : {}),
     };
   }
@@ -276,7 +276,8 @@ export function planShopListingFiles(
       const retained = previous.listings[handle]!;
       // An implicit date belonged to the previously published snapshot.
       const date = retained.capturedOn ?? previous.capturedOn;
-      return [[handle, date === capturedOn ? retained : { ...retained, capturedOn: date }] as const];
+      const { title, ...copy } = retained;
+      return [[handle, date === capturedOn ? retained : { title, capturedOn: date, ...copy }] as const];
     }),
   );
   const snapshot = { capturedOn, listings };

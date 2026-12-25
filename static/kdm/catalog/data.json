@@ -1,6 +1,6 @@
 {
   "$schema": "./data.schema.json",
-  "shopUpdated": "2026-12-06",
+  "shopUpdated": "2026-12-25",
   "content": {
     "core": {
       "aliases": ["Collector's Resin Edition Kingdom Death Core 1.0", "Monster 1.5 Core Game", "Kingdom Death Monster 1.5", "Monster 1.6 Core Game", "Kingdom Death Monster 1.6", "KINGDOM DEATH"],
@@ -69,7 +69,8 @@
         "2026-08-31",
         "2026-09-30",
         "2026-10-30",
-        "2026-11-27"
+        "2026-11-27",
+        "2026-12-25"
       ],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kingdom-death-simulator-1", "prices": [2000], "releaseDate": "2022-11-25", "shop": "in-stock", "shopDescriptionIds": ["kingdom-death-simulator-1"], "simulator": true },
@@ -132,8 +133,8 @@
         "in-stock",
         "gear",
         "male",
-        "survivor",
         "resin",
+        "survivor",
         "2015",
         "resource",
         "sim",
@@ -198,8 +199,8 @@
         "hunt-event",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "disorder",
         "campaign",
@@ -212,7 +213,7 @@
       ]
     },
     "expansion-dung-beetle-knight": {
-      "announcements": ["2022-12-25", "2023-11-24", "2026-09-30", "2026-10-30"],
+      "announcements": ["2022-12-25", "2023-11-24", "2026-09-30", "2026-10-30", "2026-12-25"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-dung-beetle-knight-expansion", "prices": [700], "releaseDate": "2023-11-24", "shop": "in-stock", "shopDescriptionIds": ["kds-dung-beetle-knight-expansion"], "simulator": true },
         { "id": "1-3", "label": "1.3", "format": "physical", "materials": ["Plastic"], "prices": [3000, 6000], "releaseDate": "2016-02-16" },
@@ -238,8 +239,8 @@
         "gear",
         "male",
         "knight",
-        "terrain",
         "2026",
+        "terrain",
         "2016",
         "quarry",
         "resource",
@@ -250,8 +251,8 @@
         "hunt-event",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "disorder",
         "node-4-quarry",
@@ -294,8 +295,8 @@
         "hunt-event",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "disorder",
         "expansions-of-death-vol-1",
@@ -339,8 +340,8 @@
         "hunt-event",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "settlement-event",
         "disorder",
@@ -382,8 +383,8 @@
         "hunt-event",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "disorder",
         "node-4-quarry",
@@ -425,8 +426,8 @@
         "2021",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "disorder",
         "nemesis",
@@ -470,10 +471,10 @@
       ],
       "kind": "expansion",
       "name": "Manhunter Expansion",
-      "tags": ["female", "plastic", "gameplay", "monster", "in-stock", "gear", "male", "survivor", "2016", "resource", "sim", "expansion", "2021", "innovation", "fighting-art", "secret-fighting-art", "ai", "hit-location", "nemesis", "expansions-of-death-vol-1", "node-1-nemesis", "monster-manhunter"]
+      "tags": ["female", "plastic", "gameplay", "monster", "in-stock", "gear", "male", "survivor", "2016", "resource", "sim", "expansion", "2021", "innovation", "fighting-art", "ai", "secret-fighting-art", "hit-location", "nemesis", "expansions-of-death-vol-1", "node-1-nemesis", "monster-manhunter"]
     },
     "expansion-slenderman": {
-      "announcements": ["2022-12-25", "2023-11-24", "2026-09-30", "2026-10-30"],
+      "announcements": ["2022-12-25", "2023-11-24", "2026-09-30", "2026-10-30", "2026-12-25"],
       "editions": [
         { "id": "sim", "label": "Sim", "available": true, "format": "digital", "handle": "kds-slenderman-expansion", "prices": [700], "releaseDate": "2023-11-24", "shop": "in-stock", "shopDescriptionIds": ["kds-slenderman-expansion"], "simulator": true },
         { "id": "1-3", "label": "1.3", "format": "physical", "materials": ["Plastic"], "prices": [4000, 6000], "releaseDate": "2016-02-16" },
@@ -505,8 +506,8 @@
         "2021",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "settlement-event",
         "disorder",
@@ -552,8 +553,8 @@
         "hunt-event",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "settlement-event",
         "disorder",
@@ -600,8 +601,8 @@
         "innovation",
         "fighting-art",
         "pot-sun",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "disorder",
         "campaign",
@@ -718,12 +719,12 @@
         "finale-monster",
         "node-2-quarry",
         "core-monster",
+        "monster-atnas",
         "monster-bone-eaters",
         "monster-crimson-crocodile",
         "monster-smog-singers",
         "scale-small",
         "arc-survivor",
-        "monster-atnas",
         "prologue",
         "scale-medium",
         "encounter-monster",
@@ -763,8 +764,8 @@
         "expansion",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "settlement-event",
         "disorder",
@@ -809,8 +810,8 @@
         "hunt-event",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "settlement-event",
         "disorder",
@@ -860,8 +861,8 @@
         "expansion",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "settlement-event",
         "disorder",
@@ -908,8 +909,8 @@
         "hunt-event",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "disorder",
         "expansions-of-death-vol-2",
@@ -954,8 +955,8 @@
         "in-stock",
         "gear",
         "male",
-        "terrain",
         "2026",
+        "terrain",
         "quarry",
         "pattern",
         "resource",
@@ -966,16 +967,16 @@
         "hunt-event",
         "innovation",
         "fighting-art",
-        "secret-fighting-art",
         "ai",
+        "secret-fighting-art",
         "hit-location",
         "settlement-event",
         "disorder",
         "node-4-quarry",
         "expansions-of-death-vol-2",
         "knowledge",
-        "monster-screaming-god",
         "strain",
+        "monster-screaming-god",
         "finale-monster",
         "pillar",
         "collective-cognition",
@@ -1014,7 +1015,7 @@
       "name": "Dead Armor Expansion",
       "notes": "Death Armor and Dead Armor refer to the same expansion.",
       "shopDescriptionIds": ["preorder-death-armor-dead-armor-expansion"],
-      "tags": ["plastic", "gameplay", "upcoming", "resource", "expansion", "armor", "2027", "armor-kit", "expansions-of-death-vol-2", "preorder", "trait", "dead-armor", "set"]
+      "tags": ["plastic", "gameplay", "resource", "upcoming", "expansion", "armor", "2027", "armor-kit", "expansions-of-death-vol-2", "preorder", "trait", "dead-armor", "set"]
     },
     "expansion-first-hero": {
       "editions": [{ "id": "box", "label": "Preorder", "format": "physical", "materials": ["Plastic"], "prices": [3500, 7000, 8500], "releaseWindow": "2027", "shop": "missing" }],
@@ -1488,7 +1489,7 @@
       "name": "Before the Wall",
       "shopDescriptionIds": ["before-the-wall"],
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "gear", "2016", "white-box", "promo", "aya"]
+      "tags": ["female", "plastic", "gameplay", "generic", "gear", "2016", "white-box", "promo", "aya"]
     },
     "beyond-the-wall": {
       "aliases": ["Scared Survivor / Survivor - Beyond The Wall"],
@@ -1511,7 +1512,7 @@
       "name": "Beyond the Wall",
       "notes": "Includes two body options. Also offered through Promos of Death.",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "gear", "survivor", "white-box", "armor", "promo", "aya", "2012", "item"]
+      "tags": ["female", "plastic", "gameplay", "generic", "gear", "survivor", "white-box", "armor", "promo", "aya", "2012", "item"]
     },
     "biomech-butcher": {
       "announcements": ["2024-08-29"],
@@ -1565,7 +1566,7 @@
       "notes": "250 copies were sold at $70, followed by 400 at $75.",
       "shopDescriptionIds": ["painters-scale-black-cat"],
       "size": "50",
-      "tags": ["female", "generic", "2024", "scale-painters"]
+      "tags": ["female", "generic", "scale-painters", "2024"]
     },
     "black-friday-formal-erza": {
       "aliases": ["Black Friday Formal Erza - Painter's Scale"],
@@ -1584,7 +1585,7 @@
       "kind": "box",
       "name": "Black Friday Ninja",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "2015", "seasonal", "promo", "black-friday", "ninja"]
+      "tags": ["female", "plastic", "gameplay", "generic", "2015", "seasonal", "promo", "black-friday", "ninja"]
     },
     "black-friday-ninja-variant": {
       "aliases": ["Black Friday Ninja - Variant Deathgrey", "Black Friday Ninja - 2021 Variant", "Black Friday Ninja - 2021 Variant Deathgrey", "Black Friday Ninja Variant Encore"],
@@ -1743,6 +1744,18 @@
       "size": "120",
       "tags": ["female", "2025", "bust", "hollow"]
     },
+    "bust-monday": {
+      "announcements": ["2026-12-25"],
+      "editions": [
+        { "id": "bust-first-run", "label": "Bust: First Run", "format": "physical", "materials": ["Resin"], "numbered": true, "prices": [8500], "releaseDate": "2026-12-25", "shop": "out-of-stock" },
+        { "id": "bust-encore", "label": "Bust: Encore", "format": "physical", "materials": ["Resin"], "prices": [8500], "releaseDate": "2026-12-25", "shop": "out-of-stock" }
+      ],
+      "handle": "monday-bust",
+      "kind": "model",
+      "name": "Monday Bust",
+      "shopDescriptionIds": ["monday-bust"],
+      "tags": ["resin", "2026", "bust", "monster-screaming-nukealope"]
+    },
     "butcher": {
       "aliases": ["Butcher (Resin)", "Butcher Bust"],
       "announcements": ["2023-08-28"],
@@ -1860,7 +1873,7 @@
       "kind": "box",
       "name": "Character - Stone Wrecker",
       "shopDescriptionIds": ["stone-wrecker"],
-      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "photoresin", "2023", "deathgrey", "white-box", "ability", "character", "tier-d"]
+      "tags": ["female", "plastic", "gameplay", "generic", "in-stock", "photoresin", "2023", "deathgrey", "white-box", "ability", "character", "tier-d"]
     },
     "chef-female": {
       "editions": [
@@ -1975,7 +1988,7 @@
       "kind": "beta",
       "name": "Dark Confidant",
       "shopDescriptionIds": ["dark-confidant"],
-      "tags": ["female", "generic", "gameplay", "gear", "photoresin", "deathgrey", "2025", "beta", "tier-c", "diorama"]
+      "tags": ["female", "gameplay", "generic", "gear", "photoresin", "deathgrey", "2025", "beta", "tier-c", "diorama"]
     },
     "dark-elf": {
       "editions": [
@@ -2002,7 +2015,7 @@
       "name": "Dark Of Star",
       "shopDescriptionIds": ["dark-of-star"],
       "size": "30",
-      "tags": ["female", "generic", "gameplay", "gear", "photoresin", "2023", "deathgrey", "beta"]
+      "tags": ["female", "gameplay", "generic", "gear", "photoresin", "2023", "deathgrey", "beta"]
     },
     "dark-paladin": {
       "editions": [
@@ -2501,7 +2514,7 @@
       "name": "Death High - White Speaker",
       "notes": "First Death High release.",
       "shopDescriptionIds": ["death-high-white-speaker"],
-      "tags": ["female", "generic", "photoresin", "2024", "death-high", "2018", "white-speaker", "resculpt"]
+      "tags": ["female", "generic", "photoresin", "2024", "death-high", "2018", "resculpt", "white-speaker"]
     },
     "death-high-zachary": {
       "announcements": ["2022-11-25"],
@@ -2516,15 +2529,28 @@
       "size": "30",
       "tags": ["in-stock", "male", "photoresin", "death-high", "core-survivor", "2022", "zachary"]
     },
+    "deathmas-ashbloom": {
+      "announcements": ["2026-12-25"],
+      "editions": [
+        { "id": "first-run", "label": "First Run", "available": true, "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3400], "releaseDate": "2026-12-25", "shop": "in-stock" },
+        { "id": "deathgrey", "label": "Deathgrey", "available": true, "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3900], "releaseDate": "2026-12-25", "shop": "in-stock" },
+        { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [3400], "releaseDate": "2026-12-25", "shop": "out-of-stock" }
+      ],
+      "handle": "deathmas-ashbloom",
+      "kind": "model",
+      "name": "Deathmas Ashbloom",
+      "shopDescriptionIds": ["deathmas-ashbloom"],
+      "tags": ["female", "in-stock", "photoresin", "deathgrey", "2026", "seasonal", "deathmas", "ashbloom"]
+    },
     "deathmas-cockroach-queen": {
       "aliases": ["Deathmas - Cockroach Queen - Painter's Scale", "Deathmas Cockroach Queen - Painter Scale", "Deathmas - Cockroach Queen (Beta)", "Deathmas - Cockroach Queen Deathgrey M2 Edition"],
-      "announcements": ["2023-12-25", "2024-12-25", "2025-12-25"],
+      "announcements": ["2023-12-25", "2024-12-25", "2025-12-25", "2026-12-25"],
       "editions": [
         { "id": "first-run", "label": "First Run", "beta": true, "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [3000], "releaseDate": "2023-12-25", "runSize": 500, "shop": "out-of-stock", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "beta": true, "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2023-12-25", "runSize": 250, "shop": "out-of-stock", "size": "30" },
         { "id": "encore", "label": "Encore", "beta": true, "format": "physical", "materials": ["Photoresin"], "prices": [3000], "releaseDate": "2023-12-25", "shop": "out-of-stock", "size": "30" },
         { "id": "painters", "label": "Painters", "format": "physical", "gameplay": false, "handle": "deathmas-cockroach-queen-painterscale", "materials": ["Photoresin"], "prices": [6000], "releaseDate": "2023-12-25", "scales": ["xl"], "shop": "missing", "shopDescriptionIds": [], "size": "50" },
-        { "id": "box", "label": "Box", "format": "physical", "handle": "deathmas-cockroach-queen-1", "materials": ["Plastic"], "prices": [3500], "releaseDate": "2024-12-25", "shop": "missing", "shopDescriptionIds": [], "size": "30" }
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "handle": "deathmas-cockroach-queen-1", "materials": ["Plastic"], "prices": [3500], "releaseDate": "2024-12-25", "shop": "in-stock", "shopDescriptionIds": ["deathmas-cockroach-queen-1"], "size": "30" }
       ],
       "gameplay": true,
       "gameplayContent": "AI, sword craft, gear, resource",
@@ -2533,18 +2559,29 @@
       "name": "Deathmas - Cockroach Queen",
       "notes": "Painters: 400 printed.\n\nThe plastic model with gameplay was first released during Deathmas sale 2024.",
       "shopDescriptionIds": ["deathmas-cockroach-queen"],
-      "tags": ["female", "plastic", "gameplay", "gear", "photoresin", "2023", "deathgrey", "scale-painters", "seasonal", "beta", "resource", "ai", "tier-c", "vermin", "deathmas"]
+      "tags": ["female", "plastic", "gameplay", "in-stock", "gear", "photoresin", "2023", "deathgrey", "scale-painters", "seasonal", "beta", "resource", "ai", "tier-c", "deathmas", "vermin", "monster-atnas"]
+    },
+    "deathmas-erza": {
+      "announcements": ["2026-12-25"],
+      "editions": [{ "id": "painters", "label": "Painters", "format": "physical", "materials": ["Photoresin"], "prices": [6700], "releaseDate": "2026-12-25", "scales": ["xl"], "shop": "out-of-stock" }],
+      "handle": "deathmas-erza-painters-scale",
+      "kind": "model",
+      "name": "Deathmas Erza",
+      "shopDescriptionIds": ["deathmas-erza-painters-scale"],
+      "tags": ["female", "photoresin", "2026", "scale-painters", "seasonal", "erza", "deathmas"]
     },
     "deathmas-gunborg": {
       "aliases": ["Deathmas Gunborg Sleighs - Painter's Scale"],
-      "announcements": ["2025-12-25"],
+      "announcements": ["2025-12-25", "2026-12-25"],
       "editions": [
         { "id": "plastic", "label": "Plastic", "format": "physical", "handle": "deathmas-gunborg", "materials": ["Plastic"], "prices": [3400], "releaseDate": "2025-12-25", "shop": "missing" },
-        { "id": "painters", "label": "Painters", "format": "physical", "handle": "deathmas-gunborg-painters-scale", "prices": [6700], "releaseDate": "2025-12-25", "scales": ["xl"], "shop": "missing" }
+        { "id": "painters", "label": "Painters", "format": "physical", "handle": "deathmas-gunborg-painters-scale", "prices": [6700], "releaseDate": "2025-12-25", "scales": ["xl"], "shop": "missing" },
+        { "id": "box", "label": "Box", "available": true, "format": "physical", "gameplay": true, "handle": "deathmas-gunborg-plastic", "materials": ["Plastic"], "prices": [3500], "releaseDate": "2026-12-25", "shop": "in-stock", "shopDescriptionIds": ["deathmas-gunborg-plastic"] }
       ],
-      "kind": "model",
+      "gameplayContent": "AI, hit location, sword craft, gear, resource, glossary",
+      "kind": "box",
       "name": "Deathmas Gunborg",
-      "tags": ["female", "plastic", "2025", "scale-painters", "seasonal", "deathmas", "gunborg"]
+      "tags": ["female", "plastic", "gameplay", "in-stock", "gear", "2025", "scale-painters", "seasonal", "resource", "ai", "hit-location", "deathmas", "monster-atnas", "gunborg"]
     },
     "deathmas-kale": {
       "announcements": ["2025-12-25"],
@@ -2557,14 +2594,15 @@
     },
     "deathmas-percival": {
       "aliases": ["Deathmas Percival - Painter's Scale"],
-      "announcements": ["2024-12-25", "2025-12-25"],
+      "announcements": ["2024-12-25", "2025-12-25", "2026-12-25"],
       "editions": [
         { "id": "painters", "label": "Painters", "format": "physical", "handle": "deathmas-percival-painters-scale", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2024-12-25", "scales": ["xl"], "shop": "out-of-stock", "shopDescriptionIds": ["deathmas-percival-painters-scale"], "size": "50" },
-        { "id": "plastic", "label": "Plastic", "format": "physical", "handle": "deathmas-percival", "materials": ["Plastic"], "prices": [3500], "releaseDate": "2025-12-25", "shop": "missing" }
+        { "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "gameplay": true, "handle": "deathmas-percival", "materials": ["Plastic"], "prices": [3500], "releaseDate": "2025-12-25", "shop": "in-stock", "shopDescriptionIds": ["deathmas-percival"] }
       ],
-      "kind": "model",
+      "gameplayContent": "AI, sword craft, gear, resource",
+      "kind": "box",
       "name": "Deathmas Percival",
-      "tags": ["female", "plastic", "2024", "scale-painters", "seasonal", "tier-b", "deathmas", "percival", "doggo"]
+      "tags": ["female", "plastic", "gameplay", "in-stock", "gear", "photoresin", "scale-painters", "2024", "seasonal", "resource", "ai", "tier-b", "deathmas", "monster-atnas", "percival", "doggo"]
     },
     "dermacentaur": {
       "announcements": ["2026-06-30", "2026-10-30"],
@@ -2597,7 +2635,7 @@
       "name": "Detective Twilight Knight",
       "notes": "A detective-themed Pinup Twilight Knight with Twilight Revolver and Detective Cap promo gear cards.",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "knight", "2017", "promo", "twilight-knight"]
+      "tags": ["female", "plastic", "gameplay", "generic", "knight", "2017", "promo", "twilight-knight"]
     },
     "devil-satan": {
       "announcements": ["2019-10-31", "2020-10-30", "2023-10-31", "2024-10-31", "2025-10-31", "2026-10-30"],
@@ -2804,7 +2842,7 @@
       "kind": "box",
       "name": "Early Survivor - Zelda",
       "size": "30",
-      "tags": ["female", "plastic", "gameplay", "in-stock", "gear", "survivor", "resin", "2024", "white-box", "hunt-event", "bust", "tier-f", "zelda"]
+      "tags": ["female", "plastic", "gameplay", "in-stock", "gear", "resin", "survivor", "2024", "white-box", "hunt-event", "bust", "tier-f", "zelda"]
     },
     "easter-aya": {
       "announcements": ["2019-04-22", "2022-04-22", "2023-05-02", "2024-04-30", "2025-05-01", "2026-04-30"],
@@ -2826,7 +2864,7 @@
       "name": "Echoes of Death Paladin",
       "shopDescriptionIds": ["painters-scale-deathking-armor-paladin"],
       "size": "50",
-      "tags": ["female", "generic", "2024", "scale-painters", "paladin", "echoes-of-death"]
+      "tags": ["female", "generic", "scale-painters", "2024", "paladin", "echoes-of-death"]
     },
     "edlen": {
       "aliases": ["Edlen Deathgrey M2 Edition"],
@@ -2877,16 +2915,17 @@
     },
     "elgnirk-the-chaos-elf": {
       "aliases": ["Elgnirk, The Choas Elf"],
-      "announcements": ["2022-12-25", "2023-12-25", "2024-12-25", "2025-12-25"],
-      "editions": [{ "id": "box", "label": "Box", "format": "physical", "materials": ["Plastic"], "prices": [6000], "releaseDate": "2022-12-25", "shop": "missing" }],
+      "announcements": ["2022-12-25", "2023-12-25", "2024-12-25", "2025-12-25", "2026-12-25"],
+      "editions": [{ "id": "box", "label": "Box", "available": true, "format": "physical", "materials": ["Plastic"], "prices": [6000], "releaseDate": "2022-12-25", "shop": "in-stock" }],
       "gameplay": true,
       "gameplayContent": "Holiday Hunt Card, SFA",
       "handle": "elgnirk-the-chaos-elf",
       "kind": "box",
       "name": "Elgnirk, The Chaos Elf",
       "notes": "Includes a Holiday Hunt chaos card with rules for using Elgnirk during Holiday Hunts.",
+      "shopDescriptionIds": ["elgnirk-the-chaos-elf"],
       "size": "54",
-      "tags": ["female", "plastic", "gameplay", "seasonal", "hunt-event", "2022", "secret-fighting-art", "elgnirk"]
+      "tags": ["female", "plastic", "gameplay", "in-stock", "scale-painters", "seasonal", "hunt-event", "2022", "secret-fighting-art", "elgnirk"]
     },
     "endemic-life": {
       "announcements": ["2025-10-31"],
@@ -2969,7 +3008,7 @@
       "name": "Estate Hero - Male",
       "shopDescriptionIds": ["male-estate-hero"],
       "size": "30",
-      "tags": ["generic", "gameplay", "gear", "male", "photoresin", "deathgrey", "2025", "seasonal", "beta", "tier-d"]
+      "tags": ["gameplay", "generic", "gear", "male", "photoresin", "deathgrey", "2025", "seasonal", "beta", "tier-d"]
     },
     "expansion-green-knight-armor": {
       "aliases": ["Green Knight"],
@@ -3025,7 +3064,7 @@
       "kind": "box",
       "name": "False Messengers",
       "shopDescriptionIds": ["false-messengers", "kickstarter-false-messengers"],
-      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "gear", "2025", "white-box", "pattern", "settlement-event", "disorder", "pillar", "scale-small", "tier-f"]
+      "tags": ["female", "plastic", "gameplay", "generic", "in-stock", "gear", "2025", "white-box", "pattern", "settlement-event", "disorder", "pillar", "scale-small", "tier-f"]
     },
     "father-and-son": {
       "aliases": ["Father & Son - Painter's Scale", "Father and Son - Painters Scale"],
@@ -3064,7 +3103,7 @@
       "name": "Fighter - Male",
       "scales": ["large"],
       "shopDescriptionIds": ["male-fighter"],
-      "tags": ["generic", "gameplay", "gear", "male", "deathgrey", "2025", "beta", "tier-d", "fighter", "scale-large"]
+      "tags": ["gameplay", "generic", "gear", "male", "deathgrey", "2025", "beta", "tier-d", "fighter", "scale-large"]
     },
     "flower-knight": {
       "aliases": ["Flower Knight (Resin)", "Flower Knight Bust"],
@@ -3566,12 +3605,13 @@
     },
     "holiday-white-speaker-nico": {
       "aliases": ["Deathmas Nico - Painter's Scale"],
-      "announcements": ["2018-12-25", "2019-12-27", "2020-12-22", "2021-12-24", "2024-12-25"],
+      "announcements": ["2018-12-25", "2019-12-27", "2020-12-22", "2021-12-24", "2024-12-25", "2026-12-25"],
       "editions": [
         { "id": "box", "label": "Box", "format": "physical", "handle": "holiday-white-speaker-nico", "materials": ["Plastic"], "prices": [3500], "releaseDate": "2015-09-03", "shop": "missing" },
         {
           "id": "painters",
           "label": "Painters",
+          "available": true,
           "format": "physical",
           "gameplay": false,
           "handle": "holiday-white-speaker-nico-painters-scale",
@@ -3579,7 +3619,7 @@
           "prices": [7500],
           "releaseDate": "2024-12-25",
           "scales": ["xl"],
-          "shop": "out-of-stock",
+          "shop": "in-stock",
           "shopDescriptionIds": ["holiday-white-speaker-nico-painters-scale"],
           "size": "50"
         },
@@ -3596,7 +3636,7 @@
       "name": "Holiday White Speaker Nico",
       "notes": "A Christmas holiday release, packaged in either a white box with silver bows or a green box with black bows. The Plastic miniature is also part of Promos of Death.",
       "size": "30",
-      "tags": ["female", "plastic", "gameplay", "photoresin", "2024", "2015", "scale-painters", "seasonal", "promo", "white-speaker", "deathmas", "nico"]
+      "tags": ["female", "plastic", "gameplay", "in-stock", "photoresin", "scale-painters", "2024", "2015", "seasonal", "promo", "resculpt", "white-speaker", "deathmas", "nico"]
     },
     "hollowheart-rene": {
       "aliases": ["Hollowheart Rene - Painter's Scale"],
@@ -3691,7 +3731,7 @@
       "name": "Indomitable Survivor - Dashing Reaper Paleun",
       "shopDescriptionIds": ["indomitable-dashing-reaper-paleun"],
       "size": "30",
-      "tags": ["female", "plastic", "gameplay", "in-stock", "gear", "survivor", "2025", "2026", "white-box", "pattern", "resource", "sim", "indomitable-survivor", "tier-b", "monster-screaming-antelope", "scale-medium", "paleun"]
+      "tags": ["female", "plastic", "gameplay", "in-stock", "gear", "survivor", "2026", "2025", "white-box", "pattern", "resource", "sim", "indomitable-survivor", "tier-b", "monster-screaming-antelope", "scale-medium", "paleun"]
     },
     "indomitable-survivor-fated-dagger-domino": {
       "announcements": ["2025-09-30"],
@@ -3911,7 +3951,7 @@
       "kind": "box",
       "name": "Investment Sniper Punctual Bride",
       "shopDescriptionIds": ["investment-sniper-punctual-bride"],
-      "tags": ["female", "generic", "gameplay", "gear", "photoresin", "deathgrey", "2025", "scale-painters", "beta", "hunt-event", "diorama", "tier-s"]
+      "tags": ["female", "gameplay", "generic", "gear", "photoresin", "deathgrey", "2025", "scale-painters", "beta", "hunt-event", "diorama", "tier-s"]
     },
     "iron-succubus": {
       "announcements": ["2026-02-27"],
@@ -4014,7 +4054,7 @@
       "notes": "400 printed.",
       "shopDescriptionIds": ["kingslayer-twilight-knight"],
       "size": "50",
-      "tags": ["female", "generic", "photoresin", "knight", "2024", "scale-painters", "twilight-knight"]
+      "tags": ["female", "generic", "photoresin", "knight", "scale-painters", "2024", "twilight-knight"]
     },
     "knight": {
       "editions": [
@@ -4241,7 +4281,7 @@
       "name": "Legendary Character - Lantern Armor Aya",
       "notes": "Painters: 500 printed.",
       "size": "35 & 54",
-      "tags": ["female", "plastic", "gameplay", "gear", "deathgrey", "2024", "scale-painters", "white-box", "beta", "armor", "2022", "aya", "ability", "character", "legendary", "tier-s", "legendary-character"]
+      "tags": ["female", "plastic", "gameplay", "gear", "deathgrey", "scale-painters", "2024", "white-box", "beta", "armor", "2022", "aya", "ability", "character", "legendary", "tier-s", "legendary-character"]
     },
     "legendary-character-snow-the-savior": {
       "announcements": ["2025-08-29"],
@@ -4375,7 +4415,7 @@
       "kind": "box",
       "name": "Lunar Aya",
       "notes": "Painters: 400 printed.",
-      "tags": ["female", "plastic", "gameplay", "photoresin", "2024", "scale-painters", "seasonal", "pattern", "sim", "aya", "lunar"]
+      "tags": ["female", "plastic", "gameplay", "photoresin", "scale-painters", "2024", "seasonal", "pattern", "sim", "aya", "lunar"]
     },
     "lunar-red-witch-seer": {
       "announcements": ["2026-01-30"],
@@ -4430,7 +4470,7 @@
       "notes": "Rereleased as a Character in hard plastic. The original release was a Generic model.",
       "shopDescriptionIds": ["lune"],
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "resin", "2021", "ability", "character", "lune"]
+      "tags": ["female", "plastic", "gameplay", "generic", "in-stock", "resin", "2021", "ability", "character", "lune"]
     },
     "mage": {
       "editions": [
@@ -4744,7 +4784,7 @@
       "name": "Necromancer Boss",
       "notes": "The Remaster edition refines the original sculpt, adjusts its scale, and updates it for modern materials.",
       "shopDescriptionIds": ["necromancer-boss"],
-      "tags": ["female", "generic", "gameplay", "photoresin", "resin", "2024", "2017", "resculpt", "remaster", "necromancer"]
+      "tags": ["female", "gameplay", "generic", "photoresin", "resin", "2024", "2017", "resculpt", "remaster", "necromancer"]
     },
     "necromancer-variant": {
       "aliases": ["Necromancer Variant - Painter's Scale"],
@@ -4820,7 +4860,7 @@
       "kind": "box",
       "name": "Novice",
       "notes": "Painter's Scale: 200 copies of the resculpt were printed.\n\nThe Beta resculpt was the first Generic miniature released with Beta rules and gear.",
-      "tags": ["female", "generic", "gameplay", "gear", "scale-painters", "beta", "2019", "2022", "resculpt", "novice"]
+      "tags": ["female", "gameplay", "generic", "gear", "scale-painters", "beta", "2019", "2022", "resculpt", "novice"]
     },
     "oktoberfest-aya": {
       "aliases": ["Octoberfest Aya"],
@@ -5034,7 +5074,7 @@
       "kind": "beta",
       "name": "Phoenix Hunt Reenactment",
       "size": "30",
-      "tags": ["female", "generic", "gameplay", "deathgrey", "2024", "beta", "settlement-event"]
+      "tags": ["female", "gameplay", "generic", "deathgrey", "2024", "beta", "settlement-event"]
     },
     "pillar-fade": {
       "aliases": ["Pillar Survivor - Fade", "Fade"],
@@ -5064,7 +5104,7 @@
       "kind": "box",
       "name": "Pillar - Forge Priest",
       "size": "30",
-      "tags": ["plastic", "generic", "gameplay", "in-stock", "gear", "terrain", "2026", "white-box", "2017", "naked", "tier-c", "2011", "pillar", "minion"]
+      "tags": ["plastic", "gameplay", "generic", "in-stock", "gear", "2026", "terrain", "white-box", "2017", "naked", "tier-c", "2011", "pillar", "minion"]
     },
     "pillar-percival": {
       "aliases": ["Percival", "Percival (Resin)", "Percival (Plastic Resculpt)"],
@@ -5187,7 +5227,7 @@
       ],
       "kind": "model",
       "name": "Pinup Dragon Sacrifice",
-      "tags": ["female", "plastic", "generic", "monster", "resin", "pinup", "2015", "scale-painters", "quarry", "promo", "monster-dragon-king", "node-3-quarry"]
+      "tags": ["female", "plastic", "generic", "monster", "resin", "pinup", "scale-painters", "2015", "quarry", "promo", "monster-dragon-king", "node-3-quarry"]
     },
     "pinup-dung-ball": {
       "editions": [{ "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "materials": ["Plastic"], "prices": [1500, 3000], "releaseDate": "2020-12-12", "shop": "in-stock" }],
@@ -5237,7 +5277,7 @@
       "name": "Pinup Easter Twilight Knight",
       "notes": "First released as a resin in a craft box; rereleased in 2018 as a plastic promo in slim box.",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "resin", "knight", "pinup", "seasonal", "resource", "2017", "promo", "twilight-knight", "vermin", "easter"]
+      "tags": ["female", "plastic", "gameplay", "generic", "resin", "knight", "pinup", "seasonal", "resource", "2017", "promo", "twilight-knight", "vermin", "easter"]
     },
     "pinup-faceless-survivor": {
       "editions": [{ "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "materials": ["Plastic"], "prices": [1500, 3000], "releaseDate": "2020-12-12", "shop": "in-stock" }],
@@ -5298,7 +5338,7 @@
       "kind": "box",
       "name": "Halloween Special Pinup Twilight Knight",
       "notes": "Exclusive to All Hallows Eve. First released as a resin (small box), and in 2018 as plastic (large box).\n\nPainters: 400 printed.",
-      "tags": ["female", "plastic", "generic", "gameplay", "gear", "resin", "knight", "pinup", "scale-painters", "seasonal", "promo", "2014", "twilight-knight", "halloween"]
+      "tags": ["female", "plastic", "gameplay", "generic", "gear", "resin", "knight", "pinup", "scale-painters", "seasonal", "promo", "2014", "twilight-knight", "halloween"]
     },
     "pinup-honeycomb-weaver": {
       "aliases": ["Pinup Honeycomb Weaver - Painter's Scale"],
@@ -5423,7 +5463,7 @@
       "kind": "model",
       "name": "Pinup Nightmare Ram Armor",
       "notes": "The resin Pinup Nightmare Ram Armor was renamed Pinup Ramette for its Plastic release in Pinups of Death IV.\n\nPainter's Scale: selected by winners of the 2022 Pinup Painting Contest and limited to 250 prints.",
-      "tags": ["female", "plastic", "generic", "photoresin", "resin", "pinup", "2016", "scale-painters", "armor", "nightmare-ram"]
+      "tags": ["female", "plastic", "generic", "photoresin", "resin", "pinup", "scale-painters", "2016", "armor", "nightmare-ram"]
     },
     "pinup-nightmare-ram-armor-male": {
       "editions": [{ "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "materials": ["Plastic"], "prices": [1500, 3000], "releaseDate": "2020-12-12", "shop": "in-stock" }],
@@ -5443,7 +5483,7 @@
       "name": "Pinup Order Knight",
       "shopDescriptionIds": ["pinup-order-knight"],
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "gear", "knight", "pinup", "2016", "promo", "order-knight"]
+      "tags": ["female", "plastic", "gameplay", "generic", "gear", "knight", "pinup", "2016", "promo", "order-knight"]
     },
     "pinup-percival": {
       "editions": [{ "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "materials": ["Plastic"], "prices": [1500, 3000], "releaseDate": "2020-12-12", "shop": "in-stock" }],
@@ -5569,7 +5609,7 @@
       "notes": "Originally released as Gen Con 2015 Promo, with Pinup Twilight Knight Thank You card and 6x4 art card.",
       "shopDescriptionIds": ["pinup-sci-fi-twilight-knight-1"],
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "gear", "knight", "pinup", "2015", "promo", "twilight-knight", "sci-fi"]
+      "tags": ["female", "plastic", "gameplay", "generic", "gear", "knight", "pinup", "2015", "promo", "twilight-knight", "sci-fi"]
     },
     "pinup-scout-of-death": {
       "editions": [{ "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "materials": ["Plastic"], "prices": [1500, 3000], "releaseDate": "2020-12-12", "shop": "in-stock" }],
@@ -5625,7 +5665,7 @@
       "kind": "model",
       "name": "Pinup Storm Knight Armor",
       "notes": "Renamed from Pinup Storm Armor to Pinup Storm Knight Armor for Pinups of Death III.\n\nPainter's Scale: selected by winners of the 2022 Pinup Painting Contest and limited to 450 prints.",
-      "tags": ["female", "plastic", "generic", "in-stock", "photoresin", "resin", "knight", "pinup", "2016", "scale-painters", "armor"]
+      "tags": ["female", "plastic", "generic", "in-stock", "photoresin", "resin", "knight", "pinup", "scale-painters", "2016", "armor"]
     },
     "pinup-sunstalker-dancer": {
       "aliases": ["Sunstalker Dancer Bust", "Pinup Sunstalker Dancer - Painter's Scale", "Sunstalker Dancer - Painters Scale"],
@@ -5641,7 +5681,7 @@
       "kind": "model",
       "name": "Pinup Sunstalker Dancer",
       "notes": "Resin release contains two body options.\n\nBust: Only 250 were sold as First Runs. Nevertheless, the Collector's Edition card reads 'of 500'. 450 encores.\n\nPainters: Painter's Scale version of a model chosen by winners of the Pinup Painting Contest 2022; limited to 250 prints.",
-      "tags": ["female", "plastic", "generic", "monster", "photoresin", "resin", "pinup", "2015", "scale-painters", "quarry", "pot-sun", "bust", "node-3-quarry", "monster-sunstalker", "dancer"]
+      "tags": ["female", "plastic", "generic", "monster", "photoresin", "resin", "pinup", "scale-painters", "2015", "quarry", "pot-sun", "bust", "node-3-quarry", "monster-sunstalker", "dancer"]
     },
     "pinup-survivor-aya": {
       "editions": [
@@ -5652,7 +5692,7 @@
       "name": "Pinup Survivor Aya",
       "notes": "Comes with helm option.",
       "size": "30",
-      "tags": ["female", "plastic", "survivor", "resin", "pinup", "2014", "aya", "2012"]
+      "tags": ["female", "plastic", "resin", "survivor", "pinup", "2014", "aya", "2012"]
     },
     "pinup-titan-bee-armor": {
       "editions": [{ "id": "plastic", "label": "Plastic", "available": true, "format": "physical", "materials": ["Plastic"], "prices": [1500, 3000], "releaseDate": "2020-12-12", "shop": "in-stock" }],
@@ -5707,7 +5747,7 @@
       "kind": "model",
       "name": "Pinup Twilight Witch",
       "notes": "Painters: Painter's Scale version of a model chosen by winners of the Pinup Painting Contest 2022; limited to 200 prints.",
-      "tags": ["female", "plastic", "generic", "photoresin", "resin", "pinup", "2015", "scale-painters"]
+      "tags": ["female", "plastic", "generic", "photoresin", "resin", "pinup", "scale-painters", "2015"]
     },
     "pinup-valentines-day-twilight-knight": {
       "aliases": ["Valentine's Pinup Twilight Knight"],
@@ -5718,7 +5758,7 @@
       "kind": "box",
       "name": "Valentines Day Pinup Twilight Knight",
       "size": "35 & 54",
-      "tags": ["female", "plastic", "generic", "gameplay", "knight", "pinup", "seasonal", "2019", "promo", "twilight-knight", "valentine"]
+      "tags": ["female", "plastic", "gameplay", "generic", "knight", "pinup", "seasonal", "2019", "promo", "twilight-knight", "valentine"]
     },
     "pinup-visionary": {
       "announcements": ["2020-06-24"],
@@ -5750,7 +5790,7 @@
       "kind": "box",
       "name": "Pinup Warrior of the Sun",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "gear", "resin", "pinup", "2016", "promo", "pot-sun", "warrior"]
+      "tags": ["female", "plastic", "gameplay", "generic", "gear", "resin", "pinup", "2016", "promo", "pot-sun", "warrior"]
     },
     "pinup-weaponsmith": { "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2500], "releaseDate": "2015-05-19" }], "kind": "model", "name": "Pinup Weaponsmith", "size": "30", "tags": ["female", "generic", "resin", "pinup", "2015", "weaponsmith"] },
     "pinup-wet-nurse": {
@@ -5764,7 +5804,7 @@
       "name": "Pinup Wet Nurse",
       "notes": "The first pinup reimagining of a Kingdom Death monster.",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "gear", "resin", "pinup", "promo", "2014"]
+      "tags": ["female", "plastic", "gameplay", "generic", "gear", "resin", "pinup", "promo", "2014"]
     },
     "pinup-white-speaker-kisya": {
       "aliases": ["Pinup White Speaker (Kisya) metal version"],
@@ -5793,7 +5833,7 @@
       "name": "X-mas Special Pinup Twilight Knight",
       "notes": "The Box and Naked releases contain the same Plastic miniature. The Box includes gameplay.",
       "size": "54",
-      "tags": ["female", "plastic", "generic", "gameplay", "knight", "pinup", "seasonal", "promo", "2014", "naked", "twilight-knight", "deathmas"]
+      "tags": ["female", "plastic", "gameplay", "generic", "knight", "pinup", "seasonal", "promo", "2014", "naked", "twilight-knight", "deathmas"]
     },
     "possessed-twilight-knight": {
       "aliases": ["Possessed Twilight Knight - Painter's Scale (Oracle of Nozuki)", "Possessed Twilight Knight - Painter's Scale"],
@@ -5804,7 +5844,7 @@
       "name": "Possessed Twilight Knight",
       "notes": "Released as the Relic Knights Kickstarter bonus miniature originally offered by Soda Pop Miniatures and Ninja Division.",
       "size": "50",
-      "tags": ["female", "generic", "gameplay", "2023", "knight", "scale-painters", "twilight-knight"]
+      "tags": ["female", "gameplay", "generic", "2023", "knight", "scale-painters", "twilight-knight"]
     },
     "priestess": {
       "editions": [
@@ -5994,7 +6034,7 @@
       "kind": "model",
       "name": "Ringtail Survivor Variant",
       "size": "30",
-      "tags": ["female", "generic", "survivor", "resin", "2018", "variant", "ringtail"]
+      "tags": ["female", "generic", "resin", "survivor", "2018", "variant", "ringtail"]
     },
     "ringtail-vixen": {
       "announcements": ["2019-08-16", "2020-09-29", "2020-11-27", "2022-03-01"],
@@ -6021,7 +6061,7 @@
       "name": "Role Survivors",
       "notes": "The Resin First Run included two double-sided art cards.",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "monster", "male", "survivor", "resin", "2016", "lucy", "erza", "allister", "zachary", "monster-lion-knight"]
+      "tags": ["female", "plastic", "generic", "monster", "male", "resin", "survivor", "2016", "lucy", "erza", "allister", "zachary", "monster-lion-knight"]
     },
     "royal-chambermaid": {
       "announcements": ["2019-05-15"],
@@ -6063,14 +6103,15 @@
     },
     "samurai-variant": { "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2018-09-24" }], "kind": "model", "name": "Samurai Variant", "size": "30", "tags": ["female", "generic", "resin", "2018", "variant", "samurai"] },
     "santa-satan": {
-      "announcements": ["2018-12-25", "2019-12-27", "2020-12-22", "2021-12-24", "2022-12-25", "2023-12-25", "2024-12-25", "2025-12-25"],
-      "editions": [{ "id": "box", "label": "Box", "format": "physical", "materials": ["Plastic"], "prices": [5000], "releaseDate": "2018-12-25", "shop": "missing" }],
+      "announcements": ["2018-12-25", "2019-12-27", "2020-12-22", "2021-12-24", "2022-12-25", "2023-12-25", "2024-12-25", "2025-12-25", "2026-12-25"],
+      "editions": [{ "id": "box", "label": "Box", "available": true, "format": "physical", "materials": ["Plastic"], "prices": [5000, 6000], "releaseDate": "2018-12-25", "shop": "in-stock" }],
       "gameplay": true,
       "handle": "santa-satan",
       "kind": "box",
       "name": "Santa Satan",
+      "shopDescriptionIds": ["santa-satan"],
       "size": "35 & 54",
-      "tags": ["female", "plastic", "gameplay", "seasonal", "promo", "2018", "satan"]
+      "tags": ["female", "plastic", "gameplay", "in-stock", "scale-painters", "seasonal", "resource", "promo", "2018", "strain", "satan"]
     },
     "satan": {
       "aliases": ["Satan / 666"],
@@ -6260,7 +6301,7 @@
       "name": "Sci-Fi White Speaker",
       "shopDescriptionIds": ["sci-fi-white-speaker-1"],
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "gear", "2016", "promo", "white-speaker", "sci-fi"]
+      "tags": ["female", "plastic", "gameplay", "generic", "in-stock", "gear", "2016", "promo", "white-speaker", "sci-fi"]
     },
     "scissor-knight": {
       "editions": [
@@ -6456,7 +6497,7 @@
       "name": "Echoes of Death",
       "notes": "First release at Gen Con 2018. Features canon variants of Fighter, Mage, Thief & Necromancer.",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "white-box", "sim", "2018", "fighting-art", "tier-b", "strain", "scale-small", "mage", "echoes-of-death", "necromancer", "prototype", "fighter", "thief"]
+      "tags": ["female", "plastic", "gameplay", "generic", "in-stock", "white-box", "sim", "2018", "fighting-art", "tier-b", "strain", "scale-small", "mage", "echoes-of-death", "necromancer", "prototype", "fighter", "thief"]
     },
     "set-echoes-of-death-2": {
       "aliases": ["Echoes of Death II"],
@@ -6471,7 +6512,7 @@
       "name": "Echoes of Death 2",
       "notes": "First release at Gen Con 2019. Features canon variants of Bard, Monk, Ranger & Gladiator.",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "white-box", "sim", "2019", "fighting-art", "strain", "tier-a", "echoes-of-death", "prototype", "scale-medium", "bard"]
+      "tags": ["female", "plastic", "gameplay", "generic", "in-stock", "white-box", "sim", "2019", "fighting-art", "strain", "tier-a", "echoes-of-death", "prototype", "scale-medium", "bard"]
     },
     "set-echoes-of-death-3": {
       "aliases": ["Echoes of Death III"],
@@ -6486,7 +6527,7 @@
       "name": "Echoes of Death 3",
       "notes": "First release on Black Friday 2020. Features canon variants of Sniper, Knight, Dark Paladin & Monk.",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "knight", "white-box", "2020", "sim", "fighting-art", "strain", "tier-a", "vermin", "paladin", "echoes-of-death", "prototype", "scale-medium"]
+      "tags": ["female", "plastic", "gameplay", "generic", "in-stock", "knight", "white-box", "2020", "sim", "fighting-art", "strain", "tier-a", "vermin", "paladin", "echoes-of-death", "prototype", "scale-medium"]
     },
     "set-echoes-of-death-4": {
       "announcements": ["2023-08-28", "2023-10-02"],
@@ -6499,7 +6540,7 @@
       "notes": "First release at Gen Con 2023. Features canon variants of Paladin, Novice, Boxer & Mage.",
       "shopDescriptionIds": ["echoes-of-death-four"],
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "2023", "white-box", "fighting-art", "strain", "tier-a", "mage", "paladin", "echoes-of-death", "prototype", "scale-medium"]
+      "tags": ["female", "plastic", "gameplay", "generic", "in-stock", "2023", "white-box", "fighting-art", "strain", "tier-a", "mage", "paladin", "echoes-of-death", "prototype", "scale-medium"]
     },
     "set-halloween-survivors": {
       "aliases": ["Halloween Survivors (set of 4)", "Halloween Survivors I"],
@@ -6528,7 +6569,7 @@
       "notes": "Exclusive to All Hallows Eve. First released during Late Halloween Sale 2021 (Black Friday 2021).",
       "shopDescriptionIds": ["halloween-survivors-series-ii"],
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "gear", "survivor", "seasonal", "pattern", "2021", "seed", "monster-white-lion", "monster-gorm", "halloween", "monster-screaming-antelope", "monster-crimson-crocodile"]
+      "tags": ["female", "plastic", "gameplay", "generic", "gear", "survivor", "seasonal", "pattern", "2021", "seed", "monster-white-lion", "monster-gorm", "halloween", "monster-screaming-antelope", "monster-crimson-crocodile"]
     },
     "set-pathfinders-of-death": {
       "aliases": ["Pathfinders of Death (Kyra, Merisel, Seoni & Valeros)"],
@@ -6697,7 +6738,7 @@
       "notes": "Gen Con 2024. Features canon variants of Bullet Dancer, Hospitalar, Azure Knight & Investment Sniper.",
       "shopDescriptionIds": ["survivors-of-death-1"],
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "gear", "male", "survivor", "2024", "white-box", "pattern", "resource", "fighting-art", "variant", "indomitable-survivor", "seed", "knowledge", "strain", "tier-a", "monster-frogdog", "collective-cognition", "impairment"]
+      "tags": ["female", "plastic", "gameplay", "generic", "in-stock", "gear", "male", "survivor", "2024", "white-box", "pattern", "resource", "fighting-art", "variant", "indomitable-survivor", "seed", "knowledge", "strain", "tier-a", "monster-frogdog", "collective-cognition", "impairment"]
     },
     "set-survivors-of-death-2": {
       "announcements": ["2025-08-29"],
@@ -6707,7 +6748,7 @@
       "kind": "set",
       "name": "Survivors of Death II",
       "shopDescriptionIds": ["survivors-of-death-2"],
-      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "gear", "male", "survivor", "2025", "white-box", "pattern", "resource", "fighting-art", "indomitable-survivor", "seed", "knowledge", "strain", "tier-a", "collective-cognition", "impairment", "monster-tyrant"]
+      "tags": ["female", "plastic", "gameplay", "generic", "in-stock", "gear", "male", "survivor", "2025", "white-box", "pattern", "resource", "fighting-art", "indomitable-survivor", "seed", "knowledge", "strain", "tier-a", "collective-cognition", "impairment", "monster-tyrant"]
     },
     "set-survivors-of-death-3": {
       "announcements": ["2026-09-30"],
@@ -7040,7 +7081,7 @@
       "name": "Sunlantern Armor - Aya",
       "notes": "Painters: 250 printed.",
       "sortKey": "sun-aya",
-      "tags": ["female", "plastic", "gameplay", "in-stock", "gear", "2023", "deathgrey", "2024", "scale-painters", "white-box", "pattern", "beta", "resource", "armor", "pot-sun", "tier-b", "aya", "black-friday"]
+      "tags": ["female", "plastic", "gameplay", "in-stock", "gear", "2023", "deathgrey", "scale-painters", "2024", "white-box", "pattern", "beta", "resource", "armor", "pot-sun", "tier-b", "aya", "black-friday"]
     },
     "white-sunlion-armor-erza": {
       "aliases": ["White Sunlion Armor", "White Sunlion Armor - Erza (Beta)", "White Sun Lion / White Sunlion Armor", "White Sun Lion / White Sunlion Armor Deathgrey"],
@@ -7207,7 +7248,7 @@
       "name": "Swashbuckler",
       "notes": "The first Generic model produced in Plastic. The sprue is labeled 'Generic Pirate'.",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "2019", "promo"]
+      "tags": ["female", "plastic", "gameplay", "generic", "2019", "promo"]
     },
     "sword-hunter-variant": { "editions": [{ "id": "resin", "label": "Resin", "format": "physical", "materials": ["Resin"], "prices": [2700], "releaseDate": "2018-09-24" }], "kind": "model", "name": "Sword Hunter Variant", "size": "30", "tags": ["female", "generic", "resin", "2018", "variant", "sword-hunter"] },
     "sylvania": {
@@ -7337,7 +7378,7 @@
       "kind": "box",
       "name": "Till Death Do Us Part",
       "notes": "First Run / Encore: Valentines Day release.",
-      "tags": ["female", "generic", "gameplay", "photoresin", "2026", "innovation", "2018", "resculpt", "remaster", "intimacy-couple"]
+      "tags": ["female", "gameplay", "generic", "photoresin", "2026", "innovation", "2018", "resculpt", "remaster", "intimacy-couple"]
     },
     "twilight-knight": {
       "announcements": ["2026-08-31"],
@@ -7407,7 +7448,7 @@
       "notes": "190 printed.",
       "shopDescriptionIds": ["valentines-morgan-painters-scale"],
       "size": "50",
-      "tags": ["female", "2024", "scale-painters", "seasonal", "morgan", "valentine"]
+      "tags": ["female", "scale-painters", "2024", "seasonal", "morgan", "valentine"]
     },
     "valkyrie": {
       "editions": [
@@ -7431,7 +7472,7 @@
       "kind": "vignette",
       "name": "Vignette of Death: Killennium Butcher",
       "size": "100",
-      "tags": ["female", "plastic", "gameplay", "monster", "in-stock", "gear", "male", "core", "survivor", "terrain", "2024", "white-box", "resource", "sim", "ai", "monster-butcher", "node-1-nemesis", "strain", "tier-s", "snow", "weapon-proficiency", "vignette", "hollow", "novel-proficiency", "brave", "forgot", "red"]
+      "tags": ["female", "plastic", "gameplay", "monster", "in-stock", "gear", "male", "core", "survivor", "terrain", "2024", "white-box", "resource", "sim", "ai", "strain", "monster-butcher", "node-1-nemesis", "tier-s", "snow", "weapon-proficiency", "vignette", "hollow", "novel-proficiency", "brave", "forgot", "red"]
     },
     "vignette-of-death-killennium-butcher-survivors": {
       "aliases": ["Vignette of Death: Killennium Butcher Survivors (x4)"],
@@ -7444,7 +7485,7 @@
       "kind": "box",
       "name": "Vignette of Death: Killennium Butcher Survivors",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "survivor", "2024"]
+      "tags": ["female", "plastic", "gameplay", "generic", "survivor", "2024"]
     },
     "vignette-of-death-screaming-nukealope": {
       "aliases": ["KDS Vignette of Death: Screaming Nukealope", "Screaming Nukealope"],
@@ -7456,7 +7497,7 @@
       "gameplay": true,
       "kind": "vignette",
       "name": "Vignette of Death: Screaming Nukealope",
-      "tags": ["gameplay", "monster", "in-stock", "gear", "2025", "terrain", "white-box", "quarry", "resource", "sim", "settlement-location", "fighting-art", "secret-fighting-art", "ai", "strain", "node-2-quarry", "tier-s", "vignette", "minion", "monster-screaming-nukealope"]
+      "tags": ["gameplay", "monster", "in-stock", "gear", "2025", "terrain", "white-box", "quarry", "resource", "sim", "settlement-location", "fighting-art", "ai", "secret-fighting-art", "strain", "node-2-quarry", "tier-s", "vignette", "minion", "monster-screaming-nukealope"]
     },
     "vignette-of-death-super-survivors": {
       "aliases": ["Super Survivors (Set of 4 plus Super Dung Beetle Knight)"],
@@ -7495,7 +7536,7 @@
       "name": "Vignette of Death: White Gigalion Survivors",
       "notes": "Includes Gadrock, Hungry Basalt, Rock Knight, and Breccia.",
       "size": "30",
-      "tags": ["female", "plastic", "generic", "gameplay", "survivor", "2019"]
+      "tags": ["female", "plastic", "gameplay", "generic", "survivor", "2019"]
     },
     "visionary-female": {
       "aliases": ["Female Visionary"],
@@ -7601,7 +7642,7 @@
       "notes": "Plastic: Hyperlight Drifter.",
       "requires": ["expansion-gamblers-chest"],
       "size": "30",
-      "tags": ["plastic", "generic", "gameplay", "in-stock", "gear", "male", "2025", "white-box", "sim", "promo", "fighting-art", "knowledge", "strain", "crossover", "tier-s", "wanderer", "arc-survivor"]
+      "tags": ["plastic", "gameplay", "generic", "in-stock", "gear", "male", "2025", "white-box", "sim", "promo", "fighting-art", "knowledge", "strain", "crossover", "tier-s", "wanderer", "arc-survivor"]
     },
     "wanderer-goth": {
       "aliases": ["Goth Amy, the Unraveling", "KDS Wanderer Goth"],
@@ -7628,7 +7669,7 @@
       "name": "Wanderer - Preacher",
       "requires": ["expansion-gamblers-chest"],
       "shopDescriptionIds": ["wanderer-preacher"],
-      "tags": ["female", "plastic", "generic", "gameplay", "in-stock", "gear", "2026", "white-box", "innovation", "fighting-art", "disorder", "knowledge", "tier-s", "wanderer", "arc-survivor", "preacher", "best-of"]
+      "tags": ["female", "plastic", "gameplay", "generic", "in-stock", "gear", "2026", "white-box", "innovation", "fighting-art", "disorder", "knowledge", "tier-s", "wanderer", "arc-survivor", "preacher", "best-of"]
     },
     "warlords": {
       "editions": [
@@ -7664,18 +7705,31 @@
     },
     "wendy-the-frozen-star": {
       "aliases": ["Wendy The Frozen Star, Savior Of The Lifelight", "Wendy The Frozen Star, Savior Of The Lifelight Deathgrey", "Wendy the Frozen Star, Savior of Lifelight", "Wendy, The Frozen Star - Painter's Scale"],
-      "announcements": ["2021-12-24", "2022-12-25", "2025-01-31"],
+      "announcements": ["2021-12-24", "2022-12-25", "2025-01-31", "2026-12-25"],
       "editions": [
         { "id": "first-run", "label": "First Run", "format": "physical", "materials": ["Photoresin"], "numbered": true, "prices": [2700], "releaseDate": "2021-12-24", "runSize": 500, "shop": "missing", "size": "30" },
         { "id": "deathgrey", "label": "Deathgrey", "format": "physical", "materials": ["Deathgrey"], "numbered": true, "prices": [3500], "releaseDate": "2021-12-24", "runSize": 150, "shop": "missing", "size": "30" },
         { "id": "encore", "label": "Encore", "format": "physical", "materials": ["Photoresin"], "prices": [2700], "releaseDate": "2021-12-24", "shop": "missing", "size": "30" },
-        { "id": "painters", "label": "Painters", "format": "physical", "handle": "wendy-the-frozen-star-painters-scale", "materials": ["Photoresin"], "prices": [6500], "releaseDate": "2025-01-31", "scales": ["xl"], "shop": "missing", "size": "50" }
+        {
+          "id": "painters",
+          "label": "Painters",
+          "available": true,
+          "format": "physical",
+          "handle": "wendy-the-frozen-star-painters-scale",
+          "materials": ["Photoresin"],
+          "prices": [6500, 6700],
+          "releaseDate": "2025-01-31",
+          "scales": ["xl"],
+          "shop": "in-stock",
+          "shopDescriptionIds": ["wendy-the-frozen-star-painters-scale"],
+          "size": "50"
+        }
       ],
       "handle": "wendy-the-frozen-star",
       "kind": "model",
       "name": "Wendy, The Frozen Star",
       "notes": "First Seasonal mini in (photo)resin.",
-      "tags": ["female", "deathgrey", "scale-painters", "seasonal", "2021", "wendy"]
+      "tags": ["female", "in-stock", "photoresin", "deathgrey", "scale-painters", "seasonal", "2021", "wendy", "winter"]
     },
     "wet-nurse": {
       "editions": [
@@ -7771,7 +7825,7 @@
       "kind": "box",
       "name": "White Speaker Koshka",
       "notes": "KD's debut mini. Koshka is Russian for cat. First encore run of 40 had a box illustration by Joshua Dunbar.",
-      "tags": ["female", "plastic", "generic", "gameplay", "gear", "scale-painters", "white-box", "promo", "white-speaker", "2009", "koshka"]
+      "tags": ["female", "plastic", "gameplay", "generic", "gear", "scale-painters", "white-box", "promo", "white-speaker", "2009", "koshka"]
     },
     "white-speaker-nico": {
       "editions": [
@@ -7796,7 +7850,7 @@
       "kind": "box",
       "name": "White Speaker - Sword Hunter",
       "notes": "The Box edition uses the blindfold sculpt and includes a hunt event, a settlement event, and Excalibur rare gear. It debuted during the 2019 post-Gen Con sale.",
-      "tags": ["female", "plastic", "generic", "gameplay", "gear", "2015", "white-box", "2019", "hunt-event", "promo", "settlement-event", "white-speaker", "sword-hunter"]
+      "tags": ["female", "plastic", "gameplay", "generic", "gear", "2015", "white-box", "2019", "hunt-event", "promo", "settlement-event", "white-speaker", "sword-hunter"]
     },
     "willow": {
       "aliases": ["Willow Deathgrey", "Willow Deathpink"],
@@ -7817,15 +7871,16 @@
       "tags": ["female", "gameplay", "gear", "photoresin", "deathgrey", "beta", "2022", "weapon-proficiency", "deathpink", "willow"]
     },
     "winter-solstice-lucy": {
-      "announcements": ["2020-12-22", "2021-12-24", "2022-12-25", "2023-12-25", "2024-12-25", "2025-12-25"],
-      "editions": [{ "id": "box", "label": "Box", "format": "physical", "materials": ["Plastic"], "prices": [6000], "releaseDate": "2020-12-22", "shop": "missing" }],
+      "announcements": ["2020-12-22", "2021-12-24", "2022-12-25", "2023-12-25", "2024-12-25", "2025-12-25", "2026-12-25"],
+      "editions": [{ "id": "box", "label": "Box", "available": true, "format": "physical", "materials": ["Plastic"], "prices": [6000], "releaseDate": "2020-12-22", "shop": "in-stock" }],
       "gameplay": true,
       "gameplayContent": "Pattern -014",
       "handle": "winter-solstice-lucy",
       "kind": "box",
       "name": "Winter Solstice Lucy",
+      "shopDescriptionIds": ["winter-solstice-lucy"],
       "size": "35 & 54",
-      "tags": ["female", "plastic", "gameplay", "seasonal", "2020", "pattern", "core-survivor", "lucy", "doggo", "winter"]
+      "tags": ["female", "plastic", "gameplay", "in-stock", "gear", "scale-painters", "seasonal", "2020", "pattern", "core-survivor", "lucy", "doggo", "winter"]
     },
     "witch-of-the-east-star": {
       "aliases": ["Witch Of The East Star Bust", "Witch of the East Star - Painter's Scale"],
@@ -7851,7 +7906,7 @@
       "kind": "model",
       "name": "Witch of the East Star",
       "notes": "Painters: First batch during the sale was sold at $60.",
-      "tags": ["female", "generic", "resin", "2024", "scale-painters", "seasonal", "bust"]
+      "tags": ["female", "generic", "resin", "scale-painters", "2024", "seasonal", "bust"]
     },
     "woe-grimmory": {
       "announcements": ["2025-11-28", "2026-11-27"],
@@ -7868,7 +7923,7 @@
       "name": "Woe Grimmory",
       "notes": "The People of the Sun Box uses the same sculpt as the resin editions, cast in plastic, with revised gameplay contents.",
       "shopDescriptionIds": ["woe-grimmory"],
-      "tags": ["plastic", "gameplay", "in-stock", "gear", "male", "photoresin", "deathgrey", "2025", "2026", "pattern", "beta", "armor", "pot-sun", "disorder", "tier-a", "grimmory"]
+      "tags": ["plastic", "gameplay", "in-stock", "gear", "male", "photoresin", "deathgrey", "2026", "2025", "pattern", "beta", "armor", "pot-sun", "disorder", "tier-a", "grimmory"]
     },
     "woe-white-speaker": {
       "announcements": ["2026-06-30"],
@@ -9009,7 +9064,7 @@
       "accessoryType": "comic",
       "announcements": ["2026-11-27"],
       "editions": [
-        { "id": "allison", "label": "A - Allison & White Lion", "available": true, "format": "physical", "name": "Lokman Lam", "prices": [1300], "releaseDate": "2026-11-27", "shop": "in-stock" },
+        { "id": "allison", "label": "A - Allison & White Lion", "format": "physical", "name": "Lokman Lam", "prices": [1300], "releaseDate": "2026-11-27", "shop": "out-of-stock" },
         { "id": "dwelling-keeper", "label": "B - Dwelling Keeper & Simon", "available": true, "format": "physical", "name": "Ein Lee", "prices": [1300], "releaseDate": "2026-11-27", "shop": "in-stock" },
         { "id": "simon", "label": "C - Simon & Starting Survivor Sprue", "available": true, "format": "physical", "name": "Ein Lee", "prices": [1300], "releaseDate": "2026-11-27", "shop": "in-stock" },
         { "id": "simone", "label": "D - Simone", "available": true, "format": "physical", "name": "Lokman Lam", "prices": [1300], "releaseDate": "2026-11-27", "shop": "in-stock" }
@@ -9158,14 +9213,15 @@
     },
     "dice-holiday": {
       "accessoryType": "dice",
-      "announcements": ["2018-12-25", "2019-12-27", "2020-12-22", "2021-12-24", "2022-12-25", "2023-12-25", "2024-01-31", "2024-12-25", "2025-01-31", "2025-12-25"],
+      "announcements": ["2018-12-25", "2019-12-27", "2020-12-22", "2021-12-24", "2022-12-25", "2023-12-25", "2024-01-31", "2024-12-25", "2025-01-31", "2025-12-25", "2026-12-25"],
       "colors": ["#b29466", "#edeee4"],
       "handle": "holiday-death-dice",
       "kind": "accessory",
       "name": "Holiday Death Dice",
       "price": 2000,
       "releaseDate": "2018-12-25",
-      "shop": "missing",
+      "shop": "in-stock",
+      "shopDescriptionIds": ["holiday-death-dice"],
       "tags": ["seasonal", "2018", "dice", "white", "gold"],
       "text": ["Gold", "White"]
     },
@@ -9249,14 +9305,15 @@
     },
     "dice-winter": {
       "accessoryType": "dice",
-      "announcements": ["2018-12-25", "2019-01-30", "2019-12-27", "2020-01-22", "2020-02-14", "2020-12-22", "2021-02-15", "2021-12-24", "2022-12-25", "2023-02-01", "2023-12-25", "2024-01-31", "2024-12-25", "2025-01-31", "2025-03-03", "2025-12-25", "2026-01-30"],
+      "announcements": ["2018-12-25", "2019-01-30", "2019-12-27", "2020-01-22", "2020-02-14", "2020-12-22", "2021-02-15", "2021-12-24", "2022-12-25", "2023-02-01", "2023-12-25", "2024-01-31", "2024-12-25", "2025-01-31", "2025-03-03", "2025-12-25", "2026-01-30", "2026-12-25"],
       "colors": ["#d4dee6", "#7093a4"],
       "handle": "winter-death-dice",
       "kind": "accessory",
       "name": "Winter Death Dice",
       "price": 2000,
       "releaseDate": "2018-12-25",
-      "shop": "missing",
+      "shop": "in-stock",
+      "shopDescriptionIds": ["winter-death-dice"],
       "tags": ["seasonal", "2018", "dice", "white", "winter", "blue"],
       "text": ["White", "Ice blue"]
     },
@@ -9535,6 +9592,7 @@
       "name": "Adversaries and Allies Bundle",
       "price": 44400,
       "releaseDate": "2025-07-22",
+      "shopDescriptionIds": ["preorder-2025-adversaries-and-allies-bundle"],
       "tags": ["gameplay", "2025", "adversaries", "allies"]
     },
     "anniversary-survivors-collection": {
@@ -9925,8 +9983,8 @@
       "priceMinimum": true,
       "releaseWindow": "2026",
       "tags": [
-        "generic",
         "gameplay",
+        "generic",
         "homebrew",
         "3d-files",
         "revampedgame",
@@ -9955,6 +10013,7 @@
         "pot-stars",
         "monster-sunstalker",
         "monster-frogdog",
+        "monster-atnas",
         "monster-bone-eaters",
         "monster-crimson-crocodile",
         "monster-flower-knight",
@@ -9965,7 +10024,6 @@
         "monster-spidicules",
         "base",
         "gatherism",
-        "monster-atnas",
         "monster-parasite-queen",
         "monster-pariah",
         "monster-slenderman",
@@ -10010,7 +10068,7 @@
       "name": "RevampedGame Gambler's Chest Catalog",
       "price": 0,
       "releaseWindow": "2026",
-      "tags": ["homebrew", "3d-files", "monster", "revampedgame", "gamblers-chest", "terrain", "member-only", "crest", "accessory", "monster-bone-eaters", "monster-crimson-crocodile", "monster-smog-singers", "base", "monster-atnas", "model"]
+      "tags": ["homebrew", "3d-files", "monster", "revampedgame", "gamblers-chest", "terrain", "member-only", "crest", "accessory", "monster-atnas", "monster-bone-eaters", "monster-crimson-crocodile", "monster-smog-singers", "base", "model"]
     },
     "revampedgame-settlement-locations-bundle": {
       "includes": [
@@ -10329,7 +10387,7 @@
       ],
       "name": "Ultimate Starting Survivor Set",
       "notes": "2026: Includes Core 1.6, Gambler?s Chest, and seven expansion boxes, including Dung Beetle Knight 1.7 and Slenderman 1.7.",
-      "tags": ["gameplay", "2023", "core", "survivor", "gamblers-chest", "2025", "2026", "expansion", "bundle"]
+      "tags": ["gameplay", "2023", "core", "survivor", "gamblers-chest", "2026", "2025", "expansion", "bundle"]
     },
     "survivors-of-death-collection": {
       "editions": [{ "id": "box", "label": "Bundle", "format": "physical", "prices": [15400, 23100], "releaseDate": "2026-11-27", "shop": "missing" }],
