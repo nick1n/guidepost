@@ -39,7 +39,21 @@ const copyFieldStyle = (selector: string) => `(() => {
 
 await runBrowser(
   { name: "reference-card-share", diagnostics: "document.body.innerText" },
-  async ({ base, send, evaluate, waitFor, viewport, key, frames, settle, assert, saveScreenshot, activate, activateMenuButton }) => {
+  async ({
+    base,
+    send,
+    reload,
+    evaluate,
+    waitFor,
+    viewport,
+    key,
+    frames,
+    settle,
+    assert,
+    saveScreenshot,
+    activate,
+    activateMenuButton,
+  }) => {
     const editor = new URL("/kdm/edit/", base);
     await viewport(1280);
     await send("Page.navigate", { url: editor.href });
@@ -200,9 +214,9 @@ await runBrowser(
     await waitFor(`${imageCopyIcon}.maskImage === ${JSON.stringify(imageIdleMask)}`);
     await evaluate('navigator.clipboard.write = () => Promise.reject(new DOMException("Clipboard denied", "NotAllowedError"))');
     await evaluate(`${copyImageButton}.click()`);
-    const previewStatus = 'document.querySelector("figcaption [role=status]").textContent';
-    const titleWarning = `${previewStatus} === "Shorten the title to fit the header at full size."`;
-    await waitFor(`${saveButton}.disabled === false && ${previewStatus}.includes("Could not copy the image.")`);
+    const statuses = '[...document.querySelectorAll("figcaption [role=status]")]';
+    const titleWarning = `${statuses}.some(row => row.textContent === "Shorten the title to fit the header at full size.")`;
+    await waitFor(`${saveButton}.disabled === false && ${statuses}.some(row => row.textContent.includes("Could not copy the image."))`);
     const imageErrorMask = await evaluate<string>(`${imageCopyIcon}.maskImage`);
     assert(
       imageErrorMask !== "none" &&
@@ -266,9 +280,9 @@ await runBrowser(
       await evaluate(`location.href === ${JSON.stringify(shared.href)} && ${title} === window.sharedTitleInput`),
       "The first edit saves the card without changing its share URL or remounting the editor",
     );
-    await evaluate("window.beforeShareReload = true");
-    await send("Page.reload");
-    await waitFor(`!window.beforeShareReload && ${title}?.value === ${sharedTitle} && ${saveButton}?.disabled === false`);
+
+    await reload();
+    await waitFor(`${title}?.value === ${sharedTitle} && ${saveButton}?.disabled === false`);
     await evaluate(controls);
     assert(
       await evaluate(`!${sharedPreview} && field("Body background", "select").value === "Custom"`),

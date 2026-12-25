@@ -270,7 +270,8 @@
       max-inline-size: calc(100% - 2rem);
     }
     .content {
-      inline-size: 24rem;
+      inline-size: var(--modal-content-width, 24rem);
+      max-inline-size: 100%;
     }
   }
   .icon {

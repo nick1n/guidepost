@@ -2,7 +2,7 @@ import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
   { name: "tracks-reader", diagnostics: "JSON.stringify({url:location.href,text:document.body.innerText})" },
-  async ({ base, send, evaluate, waitFor, activate, assert, key, viewport, settle, saveScreenshot }) => {
+  async ({ base, send, reload, evaluate, waitFor, activate, assert, key, viewport, settle, saveScreenshot }) => {
     const path = "document.querySelector('button.deck[data-track=path]')";
     const draw = "document.querySelector('[data-tracks-primary]')";
     const trigger = "document.querySelector('button.selection')";
@@ -197,9 +197,8 @@ await runBrowser(
     await activate("Undo");
     await waitFor(`location.hash === ${JSON.stringify(hash)} && ${hiddenCard}`);
     await waitFor(`${trigger} && ${trigger}.getAttribute('aria-label').includes('Beaten') && Number(${count}) === ${before}`);
-    await evaluate("window.beforeReload = true");
-    await send("Page.reload");
-    await waitFor(`!window.beforeReload && location.hash === ${JSON.stringify(hash)} && ${hiddenCard} && !${trigger}.disabled`);
+    await reload();
+    await waitFor(`location.hash === ${JSON.stringify(hash)} && ${hiddenCard} && !${trigger}.disabled`);
     await evaluate(`${trigger}.click()`);
     await waitFor(`${path} && !${path}.disabled`);
     assert(

@@ -9,7 +9,7 @@ const gbp = new Intl.NumberFormat("en-US", { style: "currency", currency: "GBP",
 
 await runBrowser(
   { name: "currency", diagnostics: "document.body.innerText.slice(0, 4000)" },
-  async ({ base, send, evaluate, waitFor, activate, assert, saveScreenshot, viewport, key, activateMenuButton }) => {
+  async ({ base, send, reload, evaluate, waitFor, activate, assert, saveScreenshot, viewport, key, activateMenuButton }) => {
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await send("Page.navigate", { url: base.href });
     await waitFor("document.documentElement.hasAttribute('data-glass')");
@@ -77,11 +77,10 @@ await runBrowser(
         };
       `,
     });
-    await evaluate("window.currencyReloadSentinel = true");
-    await send("Page.reload");
-    await waitFor("!window.currencyReloadSentinel && document.querySelector('.stat-value strong')");
+    await reload();
+    await waitFor("document.querySelector('.stat-value strong')");
     await saveScreenshot("currency-startup.png");
-    await waitFor(`!window.currencyReloadSentinel && document.querySelector('.stat-value strong')?.textContent === ${JSON.stringify(gbp)}`);
+    await waitFor(`document.querySelector('.stat-value strong')?.textContent === ${JSON.stringify(gbp)}`);
     const startupTotals = await evaluate<string[]>("window.currencyStartupTotals");
     assert(
       !startupTotals.some((total) => total.includes("$")),
@@ -98,9 +97,8 @@ await runBrowser(
     await waitFor(`document.querySelector('.stat-value strong')?.textContent === ${JSON.stringify(usd)}`);
     assert(true, "Switching back to USD restores the original total");
     await evaluate("caches.delete('guidepost-exchange-rates-v1')");
-    await evaluate("window.currencyReloadSentinel = true");
     await send("Page.navigate", { url: base.href });
-    await waitFor("!window.currencyReloadSentinel && document.documentElement.hasAttribute('data-glass')");
+    await waitFor("document.querySelector('.landing.is-ready') && document.documentElement.hasAttribute('data-glass')");
     await activate("Open menu");
     await waitFor("document.querySelector('dialog[data-swipe-ignore]').open");
     await activateMenuButton("Settings");

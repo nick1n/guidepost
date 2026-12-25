@@ -39,7 +39,7 @@
   import { onMount, tick, untrack } from "svelte";
   import { Effect, Fiber } from "effect";
   import type { createUpdateSession, UpdateError } from "#lib/app/update-session.ts";
-  import { createOfflineCardsSession, type OfflineCardsStatus } from "#lib/app/offline-cards.ts";
+  import { createOfflineDownloadsSession, type OfflineDownloadsStatus } from "#lib/app/offline-downloads.ts";
   import { getActions } from "#lib/app/actions.ts";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -75,7 +75,7 @@
   const actions = getActions();
   const tracksGame = getTracksGame();
   interface Props {
-    onreset: () => void;
+    onreset: (includeDownloads: boolean) => void;
     onupdate: ReturnType<typeof createUpdateSession>["update"];
   }
 
@@ -105,22 +105,25 @@
     return menu.updateAvailable ? "New version available" : "Check for updates";
   });
   let online = $state(true);
-  let offlineCards = $state.raw<OfflineCardsStatus>({ state: "idle", completed: 0, total: 0, bytes: 0 });
-  const offlineSession = createOfflineCardsSession((status) => (offlineCards = status));
-  const canRemove = $derived(offlineCards.state === "ready" || offlineCards.state === "remove-error");
-  const downloading = $derived(offlineCards.state === "downloading");
+  let offlineDownloads = $state.raw<OfflineDownloadsStatus>({ state: "idle", completed: 0, total: 0, bytes: 0 });
+  const offlineSession = createOfflineDownloadsSession((status) => (offlineDownloads = status));
+  const canRemove = $derived(offlineDownloads.state === "ready" || offlineDownloads.state === "remove-error");
+  const downloading = $derived(offlineDownloads.state === "downloading");
+  const canRemovePartial = $derived(offlineDownloads.state === "paused" || offlineDownloads.state === "error");
   const progress = $derived(
-    offlineCards.state === "downloading" && offlineCards.total ? (100 * offlineCards.completed) / offlineCards.total : 0,
+    offlineDownloads.state === "downloading" && offlineDownloads.total ? (100 * offlineDownloads.completed) / offlineDownloads.total : 0,
   );
-  const downloadDisabled = $derived(!canRemove && !downloading && (!online || !["idle", "error", "paused"].includes(offlineCards.state)));
+  const downloadDisabled = $derived(
+    !canRemove && !downloading && (!online || !["idle", "error", "paused"].includes(offlineDownloads.state)),
+  );
   const downloadLabel = $derived.by(() => {
     if (downloading) return "Cancel download";
-    if (offlineCards.state === "paused") return "Resume download";
-    if (canRemove || offlineCards.state === "removing") return "Remove offline downloads";
-    return offlineCards.state === "error" ? "Retry download" : "Download for offline use";
+    if (offlineDownloads.state === "paused") return "Resume download";
+    if (canRemove || offlineDownloads.state === "removing") return "Remove offline downloads";
+    return offlineDownloads.state === "error" ? "Retry download" : "Download for offline use";
   });
   const downloadStatus = $derived.by(() => {
-    switch (offlineCards.state) {
+    switch (offlineDownloads.state) {
       case "ready":
         return "Ready for offline use.";
       case "removing":
@@ -141,8 +144,8 @@
         return online ? "Download interrupted. Try again." : "Reconnect to finish downloading.";
       case "idle":
         if (!online) return "Reconnect to download.";
-        if (!offlineCards.bytes) return "Save Guidepost resources for offline use.";
-        return `Save all Guidepost resources for offline use (~${Math.round(offlineCards.bytes / 1_000_000)} MB).`;
+        if (!offlineDownloads.bytes) return "Save Guidepost resources for offline use.";
+        return `Save all Guidepost resources for offline use (~${Math.round(offlineDownloads.bytes / 1_000_000)} MB).`;
     }
   });
   const latest = $derived(log.notices[0]);
@@ -362,7 +365,7 @@
                   onclick={() => showView("account")}
                 />
                 <MenuRow
-                  label="Settings"
+                  label="Site settings"
                   subtitle="Display and gameplay options"
                   icon="i-material-symbols:settings-outline"
                   chevron
@@ -544,21 +547,37 @@
               {#if inShowdown}<ShowdownSettings {onnavigate} />{/if}
               <div class={["offline-settings", { downloading }]} style:--progress={`${progress}%`}>
                 <Field>
-                  {#snippet children({ describedBy })}
-                    <Button aria-describedby={describedBy} aria-disabled={downloadDisabled} onclick={manageOfflineDownloads}>
+                  {#snippet children({ id: downloadId, describedBy })}
+                    <Button
+                      id={downloadId}
+                      class="download-action"
+                      aria-describedby={describedBy}
+                      aria-disabled={downloadDisabled}
+                      onclick={manageOfflineDownloads}
+                    >
                       {downloadLabel}
                     </Button>
+                    {#if canRemovePartial}
+                      <Button
+                        onclick={() => {
+                          document.getElementById(downloadId)?.focus();
+                          offlineSession.request("remove");
+                        }}
+                      >
+                        Remove offline downloads
+                      </Button>
+                    {/if}
                   {/snippet}
                   {#snippet help()}
                     <span role="status">{downloadStatus}</span>
-                    {#if offlineCards.state === "downloading" || offlineCards.state === "paused"}
+                    {#if offlineDownloads.state === "downloading" || offlineDownloads.state === "paused"}
                       <span
                         role="progressbar"
                         aria-label="Offline files saved"
-                        aria-valuenow={offlineCards.completed}
-                        aria-valuemax={offlineCards.total}
+                        aria-valuenow={offlineDownloads.completed}
+                        aria-valuemax={offlineDownloads.total}
                       >
-                        {offlineCards.completed} of {offlineCards.total} files
+                        {offlineDownloads.completed} of {offlineDownloads.total} files
                       </span>
                     {/if}
                   {/snippet}
@@ -568,10 +587,10 @@
                 <Field>
                   {#snippet children({ describedBy })}
                     <Button variant="destructive" aria-describedby={describedBy} onclick={() => resetDialog.show()}>
-                      Reset saved data
+                      Delete saved data…
                     </Button>
                   {/snippet}
-                  {#snippet help()}Permanently delete all saved collections and settings from this browser.{/snippet}
+                  {#snippet help()}Remove saved data with or without offline downloads.{/snippet}
                 </Field>
               </div>
             {/if}
@@ -590,14 +609,31 @@
 
 <Modal
   bind:this={resetDialog}
-  title="Reset saved data?"
-  description="This permanently deletes your saved collections, settings, reference card draft, and Tracks of Death decks from this browser. Guidepost will reload with defaults. Export a backup from your collection first if you want to keep it."
-  confirmLabel="Reset saved data"
+  --modal-content-width="34rem"
+  title="Delete saved data?"
+  description="This permanently deletes your saved collections, settings, reference card draft, and Tracks of Death decks from this browser. You can also remove your offline downloads. Guidepost will reload with defaults. Export a backup from your collection first if you want to keep it."
   variant="destructive"
-  onconfirm={onreset}
-/>
+>
+  {#snippet footer()}
+    <div class="reset-actions full-width">
+      <Button variant="destructive" onclick={() => resetDialog.close() && onreset(true)}>Delete data and downloads</Button>
+      <Button variant="destructive" onclick={() => resetDialog.close() && onreset(false)}>Delete saved data only</Button>
+      <Button autofocus onclick={() => resetDialog.close()}>Cancel</Button>
+    </div>
+  {/snippet}
+</Modal>
 
 <style>
+  .reset-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 0.5rem;
+  }
+  .reset-actions :global(button) {
+    padding-inline: 0.5rem;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
   /* Keep the live region from adding a pixel of scroll below a full-height page. */
   .visually-hidden[role="status"] {
     inset-block-start: 0;
@@ -776,7 +812,7 @@
   }
   .offline-settings {
     --control-disabled-foreground: var(--muted-foreground);
-    &.downloading {
+    &.downloading :global(.download-action) {
       --button-background: linear-gradient(to right, var(--blue-7) var(--progress), var(--panel) var(--progress));
       --button-hover-background: var(--button-background);
       --button-hover-border: var(--control-selected-border);

@@ -34,7 +34,7 @@ function fixture(dev = false) {
     dev,
     shellPrefix: "guidepost-shell:/app/:",
     version: "test",
-    library: { name: "guidepost-cards:/app/", cards: new Map([[cardPath, card]]) },
+    library: { name: "guidepost-cards:/app/", resources: new Map([[cardPath, card]]), activate: () => Effect.void },
     appAssets: ["/", "/shell.js", "/missing.png"],
     deferredAssets: new Set([collectionPath, catalogPath, "/kdm/icons/", cardPath]),
     networkFirstAssets: new Set(["/guidepost/test/drawn-innovations/", "/guidepost/test/drawn-innovations/__data.json"]),
@@ -98,6 +98,20 @@ it.effect("individual card views use the same versioned cache entries as full do
     expect(cache.match).toHaveBeenLastCalledWith(card, { ignoreSearch: false });
     expect(yield* Effect.promise(() => offline.response.text())).toBe("saved");
     expect(platform.fetch).toHaveBeenCalledTimes(1);
+  }),
+);
+
+it.effect("serves the original URL after a stale integrity check without caching it under the old revision", () =>
+  Effect.gen(function* () {
+    const { worker, platform, cache } = fixture();
+    const original = request(cardPath, "cors");
+    platform.fetch.mockRejectedValueOnce(new TypeError("Integrity mismatch")).mockResolvedValueOnce(new Response("new artwork"));
+    const result = yield* worker.respond(original);
+    expect(platform.fetch.mock.calls.map(([input]) => input)).toEqual([card, original]);
+    expect(yield* Effect.promise(() => result.response.text())).toBe("new artwork");
+    expect(result.retain).toBeUndefined();
+    expect(cache.put).not.toHaveBeenCalled();
+    expect((yield* worker.respond(original)).response.status).toBe(503);
   }),
 );
 

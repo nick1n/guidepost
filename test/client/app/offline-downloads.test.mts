@@ -2,14 +2,14 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Latch } from "effect";
 import { TestClock } from "effect/testing";
 import { afterEach, vi } from "vitest";
-import { createOfflineCardsSession, type OfflineCardsStatus } from "#lib/app/offline-cards.ts";
+import { createOfflineDownloadsSession, type OfflineDownloadsStatus } from "#lib/app/offline-downloads.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
 const fixture = Effect.gen(function* () {
   const waiting = yield* Latch.make();
   const ready = yield* Latch.make();
-  const publish = vi.fn((status: OfflineCardsStatus) => {
+  const publish = vi.fn((status: OfflineDownloadsStatus) => {
     if (status.state === "waiting") waiting.openUnsafe();
     if (status.state === "ready") ready.openUnsafe();
   });
@@ -23,7 +23,7 @@ const fixture = Effect.gen(function* () {
   vi.stubGlobal("navigator", { serviceWorker: workers });
   vi.stubGlobal("window", Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }) }));
 
-  const session = createOfflineCardsSession(publish);
+  const session = createOfflineDownloadsSession(publish);
   session.request("download");
   yield* session.run().pipe(Effect.forkScoped);
   yield* waiting.await;

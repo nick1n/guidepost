@@ -2,7 +2,7 @@ import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
   { name: "tracks-records", diagnostics: "JSON.stringify({url:location.href,text:document.body.innerText})" },
-  async ({ base, send, waitFor, activate, activateMenuButton, evaluate, assert, settle, saveScreenshot, viewport, key }) => {
+  async ({ base, send, reload, waitFor, activate, activateMenuButton, evaluate, assert, settle, saveScreenshot, viewport, key }) => {
     const primary = "document.querySelector('[data-tracks-primary]:enabled')";
     const reveal = async () => {
       // Undo can leave another face-down card sliding out while the next one is dealt.
@@ -20,7 +20,7 @@ await runBrowser(
     await evaluate("document.querySelector('.settings').click()");
     await waitFor("document.querySelector('input[id$=\"-pack4\"]')");
     // With top insertion, Pack 3 puts 78A, 76A and 69A first on The Unknown Way.
-    await evaluate("window.originalRandom=Math.random;Math.random=()=>0;document.querySelector('input[id$=\"-pack3\"]').click()");
+    await evaluate("Math.random=()=>0;document.querySelector('input[id$=\"-pack3\"]').click()");
     await activateMenuButton("Apply");
     await waitFor("document.body.innerText.includes('Deck settings saved.')");
     await activate("Back to menu");
@@ -69,10 +69,8 @@ await runBrowser(
     }
     await waitFor(`${primary}?.textContent.includes('Resolve')`);
     await settle(".stage");
-    await send("Page.reload");
-    await waitFor(
-      `!window.originalRandom && ${primary}?.textContent.includes('Resolve') && document.querySelector('.stage button.card:enabled')`,
-    );
+    await reload();
+    await waitFor(`${primary}?.textContent.includes('Resolve') && document.querySelector('.stage button.card:enabled')`);
     await settle(".stage");
     await saveScreenshot("time-lapse.png");
     const count = "Number(document.querySelector('.selection .count').textContent)";
@@ -102,10 +100,9 @@ await runBrowser(
     await action("No ring used");
     await waitFor(`${primary}?.textContent.includes('Draw')`);
     assert(await evaluate(`${count} === ${before}`), "69A only adds Destiny when the Hours Ring is used");
-    await evaluate("window.beforeReload = true");
-    await send("Page.reload");
-    await waitFor(`!window.beforeReload && ${primary}?.textContent.includes('Draw')`);
-    await evaluate("window.originalRandom=Math.random;Math.random=()=>0;document.querySelector('.selection').click()");
+    await reload();
+    await waitFor(`${primary}?.textContent.includes('Draw')`);
+    await evaluate("Math.random=()=>0;document.querySelector('.selection').click()");
     await waitFor("document.querySelector('.settings:enabled')");
     await evaluate("document.querySelector('.settings').click()");
     await waitFor("document.querySelector('input[id$=\"-pack4\"]')");
@@ -159,16 +156,15 @@ await runBrowser(
     );
     await key("Escape");
     await waitFor("!document.querySelector('dialog[open]')");
-    await send("Page.reload");
-    await waitFor(`!window.originalRandom && ${primary}?.textContent.includes('Draw')`);
+    await reload();
+    await waitFor(`${primary}?.textContent.includes('Draw')`);
     await activate("Undo");
     await waitFor(`location.hash==='#/86A' && ${primary}?.textContent.includes('Draw')`);
     await activate("Draw from The Beaten Path");
     await reveal();
     await waitFor(`location.hash==='#/86B' && ${primary}?.textContent.includes('Resolve')`);
-    await evaluate("window.beforeReload = true");
-    await send("Page.reload");
-    await waitFor(`!window.beforeReload && ${primary}?.textContent.includes('Resolve')`);
+    await reload();
+    await waitFor(`${primary}?.textContent.includes('Resolve')`);
     await evaluate(primary + ".click()");
     await waitFor("document.querySelector('dialog[open]')?.innerText.includes('Recorded resources: Bone')");
     await action("Save record");

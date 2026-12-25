@@ -5,6 +5,7 @@ import { openBrowser, type Send } from "./connection.mts";
 type Context = {
   base: URL;
   send: Send;
+  reload: () => Promise<void>;
   evaluate: <T = unknown>(expression: string) => Promise<T>;
   waitFor: (condition: string | (() => Promise<boolean | undefined>), timeout?: number) => Promise<void>;
   frames: () => Promise<void>;
@@ -45,10 +46,15 @@ export async function runBrowser(
   const errors: unknown[] = [];
   const report: string[] = [];
   const details: Record<string, unknown> = {};
+  let navigation = 0;
+  let readyNavigation = 0;
   try {
     browser = await openBrowser({
       name,
       onEvent: ({ method, params }) => {
+        const frame = params?.frame;
+        if (method === "Page.frameNavigated" && frame && typeof frame === "object" && !("parentId" in frame)) navigation++;
+        if (method === "Page.domContentEventFired") readyNavigation = navigation;
         if (method === "Runtime.exceptionThrown") errors.push(params?.exceptionDetails);
         if (method !== "Runtime.consoleAPICalled") return;
         if (params?.type === "error") errors.push(params);
@@ -136,6 +142,12 @@ export async function runBrowser(
     await run({
       base,
       send,
+      async reload() {
+        // Chrome acknowledges Page.reload before the old execution context is gone.
+        const previous = navigation;
+        await send("Page.reload");
+        await waitFor(async () => readyNavigation > previous && readyNavigation === navigation);
+      },
       evaluate,
       waitFor,
       frames,

@@ -1,5 +1,5 @@
 import { Cause, Effect, Schema } from "effect";
-import type { createCardLibrary } from "./offline-cards";
+import type { createOfflineLibrary } from "./offline-downloads";
 
 export class CacheError extends Schema.TaggedError<CacheError>()("WorkerCacheError", {
   operation: Schema.String,
@@ -37,7 +37,7 @@ type Options = {
   dev: boolean;
   shellPrefix: string;
   version: string;
-  library: Pick<ReturnType<typeof createCardLibrary>, "name" | "cards">;
+  library: Pick<ReturnType<typeof createOfflineLibrary>, "name" | "resources" | "activate">;
   appAssets: readonly string[];
   deferredAssets: ReadonlySet<string>;
   networkFirstAssets: ReadonlySet<string>;
@@ -72,16 +72,16 @@ export function createWorker(platform: Platform, options: Options) {
   const { dev, shellPrefix, version, library, appAssets, deferredAssets, networkFirstAssets, collectionPath, catalogPath } = options;
   const cacheName = shellPrefix + version;
   const open = cacheOperation("open", () => platform.caches.open(cacheName));
-  const openCards = cacheOperation("open", () => platform.caches.open(library.name));
+  const openDownloads = cacheOperation("open", () => platform.caches.open(library.name));
   const add = (cache: AssetCache, path: string) =>
     cacheOperation("add", () => cache.add(new Request(new URL(path, platform.origin), { cache: "no-cache" })));
   const match = (cache: AssetCache, request: RequestInfo, ignoreSearch = false) =>
     cacheOperation("match", () => cache.match(request, { ignoreSearch }));
 
   const retainPage = Effect.fn("ServiceWorker.retainPage")(function* (cache: AssetCache, path: string) {
-    const resource = library.cards.get(path);
+    const resource = library.resources.get(path);
     if (resource) {
-      const downloads = yield* openCards;
+      const downloads = yield* openDownloads;
       if (!(yield* match(downloads, resource))) yield* cacheOperation("add", () => downloads.add(resource));
       return;
     }
@@ -114,6 +114,7 @@ export function createWorker(platform: Platform, options: Options) {
     );
     // Include any pages opened while the new shell was installing or waiting.
     yield* Effect.flatMap(open, retainVisitedPages);
+    yield* optional(library.activate());
     yield* lifecycleOperation("claim", () => platform.clients.claim());
   });
 
@@ -136,27 +137,31 @@ export function createWorker(platform: Platform, options: Options) {
 
   const respond = Effect.fn("ServiceWorker.respond")(function* (request: Request): Effect.fn.Return<Fetched> {
     const url = new URL(request.url);
-    const card = library.cards.get(url.pathname);
-    const resource = card ?? request;
+    const revision = library.resources.get(url.pathname);
+    const resource = revision ?? request;
     const networkFirst = networkFirstAssets.has(url.pathname);
     const fresh = networkFirst
       ? yield* fetchRequest(request, "no-cache").pipe(Effect.catchTag("WorkerRequestError", () => Effect.void))
       : undefined;
-    const cache = yield* optional(card ? openCards : open);
+    const cache = yield* optional(revision ? openDownloads : open);
     // Prerendered HTML is the same for all search/filter URLs; the client restores their state.
     const cached =
-      !fresh && cache ? yield* optional(match(cache, resource, !card && (networkFirst || request.mode === "navigate"))) : undefined;
+      !fresh && cache ? yield* optional(match(cache, resource, !revision && (networkFirst || request.mode === "navigate"))) : undefined;
     const response =
       fresh ??
       cached ??
-      (networkFirst
-        ? unavailable()
-        : yield* fetchRequest(resource).pipe(Effect.catchTag("WorkerRequestError", () => Effect.sync(unavailable))));
+      (networkFirst ? undefined : yield* fetchRequest(resource).pipe(Effect.catchTag("WorkerRequestError", () => Effect.void)));
+    if (!response) {
+      // A deployment can change the file while this worker still expects the previous hash.
+      // Never store the unverified response under that revision.
+      if (!revision || request.signal.aborted) return { response: unavailable() };
+      return { response: yield* fetchRequest(request).pipe(Effect.catchTag("WorkerRequestError", () => Effect.sync(unavailable))) };
+    }
     const retention: Effect.Effect<void>[] = [];
     if (cache && response.ok && url.origin === platform.origin && (networkFirst || deferredAssets.has(url.pathname))) {
       // Clone before returning the original response, whose body may immediately be consumed by the browser.
       if (!cached) {
-        const key = card ?? (networkFirst || request.mode === "navigate" ? url.pathname : request);
+        const key = revision ?? (networkFirst || request.mode === "navigate" ? url.pathname : request);
         const copy = response.clone();
         retention.push(optional(cacheOperation("put", () => cache.put(key, copy))));
       }

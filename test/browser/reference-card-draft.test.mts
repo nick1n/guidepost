@@ -16,7 +16,21 @@ const exportCard = (button: string) => `new Promise(resolve => {
 
 await runBrowser(
   { name: "reference-card-draft", diagnostics: "document.body.innerText" },
-  async ({ base, send, evaluate, waitFor, viewport, frames, settle, saveScreenshot, assert, activate, activateMenuButton, menuButton }) => {
+  async ({
+    base,
+    send,
+    reload,
+    evaluate,
+    waitFor,
+    viewport,
+    frames,
+    settle,
+    saveScreenshot,
+    assert,
+    activate,
+    activateMenuButton,
+    menuButton,
+  }) => {
     await viewport(1280);
     await send("Page.navigate", { url: new URL("/kdm/edit/", base).href });
     await waitFor(`${saveButton}?.disabled === false`);
@@ -56,8 +70,8 @@ await runBrowser(
           : createBitmap(source, ...args);
       `,
     });
-    await evaluate("window.beforeDraftReload = true");
-    await send("Page.reload");
+
+    await reload();
     await waitFor('window.releaseSavedImage && document.querySelector(".status")?.textContent.includes("Restoring background image")');
     assert(await evaluate(`${copyButton}?.disabled && ${saveButton}?.disabled`), "PNG actions wait for the custom background to restore");
     await activate("Open menu");
@@ -94,9 +108,9 @@ await runBrowser(
           ? Promise.reject(new Error("Test image decode failure")) : createBitmap(source, ...args);
       `,
     });
-    await evaluate("window.beforeDraftReload = true");
-    await send("Page.reload");
-    await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
+
+    await reload();
+    await waitFor(`${saveButton}?.disabled === false`);
     await waitFor("Boolean(document.querySelector('button[aria-label=\"Retry background image\"]'))");
     await evaluate(controls);
     assert(
@@ -128,16 +142,16 @@ await runBrowser(
     await frames();
     await saveScreenshot("draft-file-error-mobile.png");
     await viewport(1280);
-    await evaluate("window.beforeDraftReload = true");
-    await send("Page.reload");
-    await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
+
+    await reload();
+    await waitFor(`${saveButton}?.disabled === false`);
     await waitFor("Boolean(document.querySelector('button[aria-label=\"Retry background image\"]'))");
     await evaluate(controls);
     await evaluate('setValue(field("Title"), "Edited with missing image")');
     await waitFor(savedDraftUrl);
-    await evaluate("window.beforeDraftReload = true");
-    await send("Page.reload");
-    await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
+
+    await reload();
+    await waitFor(`${saveButton}?.disabled === false`);
     await waitFor("Boolean(document.querySelector('button[aria-label=\"Retry background image\"]'))");
     await evaluate(controls);
     assert(await evaluate('field("Title").value === "Edited with missing image"'), "Autosave remains active after a failed image decode");
@@ -292,9 +306,9 @@ await runBrowser(
         };
       `,
     });
-    await evaluate("window.beforeDraftReload = true");
-    await send("Page.reload");
-    await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
+
+    await reload();
+    await waitFor(`${saveButton}?.disabled === false`);
     await waitFor('document.querySelector(".status button")?.textContent.trim() === "Retry loading"');
     await evaluate(controls);
     await evaluate('setValue(field("Title"), "Unsaved while storage unavailable")');
@@ -322,9 +336,9 @@ await runBrowser(
         transaction.onabort = () => { db.close(); reject(transaction.error); };
       };
     })`);
-    await evaluate("window.beforeDraftReload = true");
-    await send("Page.reload");
-    await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
+
+    await reload();
+    await waitFor(`${saveButton}?.disabled === false`);
     await waitFor('document.querySelector(".status button")?.textContent.trim() === "Reset card draft"');
     await frames();
     await saveScreenshot("draft-reset-mobile.png");
@@ -348,9 +362,9 @@ await runBrowser(
     await saveScreenshot("draft-reset-complete-mobile.png");
     await evaluate('setValue(field("Title"), "Edited after reset")');
     await waitFor(savedDraftUrl);
-    await evaluate("window.beforeDraftReload = true");
-    await send("Page.reload");
-    await waitFor(`!window.beforeDraftReload && ${saveButton}?.disabled === false`);
+
+    await reload();
+    await waitFor(`${saveButton}?.disabled === false`);
     await evaluate(controls);
     assert(
       await evaluate('field("Title").value === "Edited after reset"'),

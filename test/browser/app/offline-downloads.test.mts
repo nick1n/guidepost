@@ -86,12 +86,21 @@ try {
     await activateMenuButton("Settings");
   };
 
-  await runBrowser({ name: "offline-cards", base, diagnostics }, async (browser) => {
-    const { base, send, evaluate, waitFor, assert, viewport, frames, key, menuButton, activateMenuButton, saveScreenshot } = browser;
+  await runBrowser({ name: "offline-downloads", base, diagnostics }, async (browser) => {
+    const { base, send, reload, evaluate, waitFor, assert, viewport, frames, key, menuButton, activateMenuButton, saveScreenshot } =
+      browser;
     const download = menuButton("Download for offline use");
     const cancel = menuButton("Cancel download");
     const resume = menuButton("Resume download");
     const remove = menuButton("Remove offline downloads");
+    async function deleteFromDevice(choice: string) {
+      await evaluate("window.beforeDeletion = true");
+      await activateMenuButton("Delete saved data…");
+      const action = `[...document.querySelectorAll('dialog[open] button')].find(button => button.textContent.trim() === '${choice}')`;
+      await waitFor(action);
+      await evaluate(`${action}.click()`);
+      await waitFor("!window.beforeDeletion && document.querySelector('[data-menu-trigger]')");
+    }
     const geometry = new Map<number, number>();
     async function capture(state: string) {
       for (const width of [390, 1280]) {
@@ -138,15 +147,17 @@ try {
 
     await activateMenuButton("Cancel download");
     await waitFor(`${resume}?.getAttribute('aria-disabled') === 'false'`);
+    assert(
+      await evaluate(`${remove}?.getAttribute('aria-disabled') !== 'true' && !!${remove}`),
+      "Partial downloads can be removed without finishing",
+    );
     await waitFor(async () => pdfAborted);
     assert(pdfAborted, "Cancel stops the in-flight PDF request");
     assert((await evaluate(cardsInCache)) === 2, "Cancellation retains downloaded artwork and leaves the pending PDF uncached");
-    await evaluate("window.beforeOfflineReload = true");
-    await send("Page.reload");
-    await waitFor("!window.beforeOfflineReload && navigator.serviceWorker.controller?.state === 'activated'");
+    await deleteFromDevice("Delete saved data only");
     await openSettings(browser);
     await waitFor(`${resume}?.getAttribute('aria-disabled') === 'false'`);
-    assert((await evaluate(cardsInCache)) === 2, "Reload preserves the partial card library and the option to resume");
+    assert((await evaluate(cardsInCache)) === 2, "Deleting only saved data preserves partial downloads and the option to resume");
 
     await activateMenuButton("Resume download");
     await waitFor(async () => Boolean(interruptPdf), 60000);
@@ -163,9 +174,8 @@ try {
     await send("Network.enable");
     await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     blockDownloads = true;
-    await evaluate("window.beforeOfflineReload = true");
-    await send("Page.reload");
-    await waitFor("!window.beforeOfflineReload && !navigator.onLine");
+    await reload();
+    await waitFor("!navigator.onLine");
     await openSettings(browser);
     await waitFor(ready);
     assert(
@@ -208,9 +218,8 @@ try {
     const reconnect = `${status}?.includes('Reconnect to download.') && ${download}?.getAttribute('aria-disabled') === 'true'`;
     await waitFor(reconnect);
     assert((await evaluate(libraryInCache)) === 0, "Removing downloads offline clears the library from cache");
-    await evaluate("window.beforeOfflineReload = true");
-    await send("Page.reload");
-    await waitFor("!window.beforeOfflineReload && !navigator.onLine");
+    await reload();
+    await waitFor("!navigator.onLine");
     await openSettings(browser);
     await waitFor(reconnect);
 
@@ -219,7 +228,7 @@ try {
       source: "Object.defineProperty(navigator, 'standalone', { value: true });",
     });
     await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-    await send("Page.reload");
+    await reload();
     await waitFor("navigator.onLine && navigator.standalone && navigator.serviceWorker.controller?.state === 'activated'");
     await openSettings(browser);
     await waitFor(`${download}?.getAttribute('aria-disabled') === 'false' && ${showsDownloadSize}`);
@@ -231,10 +240,16 @@ try {
       (await evaluate(libraryInCache)) === cardUrls.length + extraUrls.length,
       "Manually downloading again restores the offline library",
     );
+    await deleteFromDevice("Delete data and downloads");
+    assert((await evaluate(libraryInCache)) === 0, "Combined deletion clears downloads before reload");
+    assert(
+      await evaluate("caches.match(location.origin + location.pathname).then(Boolean)"),
+      "Combined deletion preserves the offline shell",
+    );
   });
 
   blockDownloads = false;
-  await runBrowser({ name: "offline-cards-standalone", base, diagnostics }, async (browser) => {
+  await runBrowser({ name: "offline-downloads-standalone", base, diagnostics }, async (browser) => {
     const { base, send, waitFor, assert } = browser;
     await send("Page.addScriptToEvaluateOnNewDocument", {
       source: "Object.defineProperty(navigator, 'standalone', { value: true });",

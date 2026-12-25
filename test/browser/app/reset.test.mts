@@ -3,23 +3,73 @@ import { runBrowser } from "../support/harness.mts";
 await runBrowser(
   { name: "reset", diagnostics: "document.body.innerText.slice(-800)" },
   async ({ base, send, activate, activateMenuButton, waitFor, evaluate, viewport, saveScreenshot, key, assert, settle }) => {
+    const deleteButton = ".reset-settings button";
+    const deleteDialog = "dialog[open]:not([data-swipe-ignore])";
+    async function checkFooter() {
+      assert(
+        await evaluate(`(() => {
+        const buttons = [...document.querySelectorAll('${deleteDialog} footer button')];
+        return buttons.length === 3 && buttons.every(button => {
+          const rect = button.getBoundingClientRect();
+          return rect.top === buttons[0].getBoundingClientRect().top && rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+        });
+      })()`),
+        "All three actions fit in one visible footer row",
+      );
+    }
+    const chooseDataOnly = `[...document.querySelectorAll('${deleteDialog} button')].find(button => button.textContent.trim() === 'Delete saved data only')`;
     await viewport(375, 740, true);
     await send("Page.navigate", { url: base.href });
     await waitFor("document.querySelector('[data-menu-trigger]') && document.readyState === 'complete'");
     await activate("Open menu");
     await activateMenuButton("Settings");
-    await waitFor("document.querySelector('.reset-settings button')");
-    await activateMenuButton("Reset saved data");
-    await waitFor("document.querySelector('dialog[open] .confirm')");
-    await settle("dialog[open] .confirm", false);
-    await saveScreenshot("confirm.png");
+    await waitFor(`document.querySelector('${deleteButton}')?.textContent.trim() === 'Delete saved data…'`);
+    await evaluate(`document.querySelector('${deleteButton}').focus()`);
+    await settle("dialog[open]");
+    await saveScreenshot("settings-narrow.png");
+    await key("Enter");
+    await waitFor(chooseDataOnly);
+    await settle(deleteDialog);
+    await saveScreenshot("confirm-narrow.png");
+    await checkFooter();
+    assert(
+      await evaluate(`JSON.stringify([...document.querySelectorAll('${deleteDialog} button')].map(button => button.textContent.trim())) ===
+        JSON.stringify(['Delete data and downloads', 'Delete saved data only', 'Cancel'])`),
+      "The confirmation offers both deletion choices and Cancel",
+    );
+    assert(await evaluate("document.activeElement.textContent.trim() === 'Cancel'"), "Cancel has initial keyboard focus");
+    await key("Enter");
+    assert(
+      await evaluate(`!document.querySelector('${deleteDialog}') && document.activeElement.matches('${deleteButton}')`),
+      "Cancel returns keyboard focus to the deletion button",
+    );
+
+    await settle("dialog:has(button[autofocus])");
+    await viewport(1200, 840, false);
+    await saveScreenshot("settings-wide.png");
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    await key("Enter");
+    await waitFor(chooseDataOnly);
+    await settle(deleteDialog);
+    await saveScreenshot("confirm-wide.png");
+    await checkFooter();
+    await key("Escape");
+    assert(
+      await evaluate(`!document.querySelector('${deleteDialog}') && document.activeElement.matches('${deleteButton}')`),
+      "Escape returns keyboard focus to the deletion button with reduced motion",
+    );
+
+    await viewport(375, 740, true);
+    await send("Emulation.setEmulatedMedia", { features: [] });
+    await key("Enter");
+    await waitFor(chooseDataOnly);
     await evaluate(`(() => {
       window.beforeReset = true;
       indexedDB.deleteDatabase = () => {
         delete indexedDB.deleteDatabase;
         throw new DOMException("Test failure", "UnknownError");
       };
-      document.querySelector('dialog[open] .confirm').click();
+      ${chooseDataOnly}.click();
     })()`);
     await waitFor("document.body.innerText.includes('Could not delete saved data')");
     await saveScreenshot("failed-narrow.png");

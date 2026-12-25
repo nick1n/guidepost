@@ -7,7 +7,8 @@
   import { page } from "$app/state";
   import { Effect, Fiber } from "effect";
   import Button from "#lib/components/ui/Button.svelte";
-  import { resetSavedData, type ResetError } from "#lib/app/database/reset.ts";
+  import { resetSavedData, ResetError } from "#lib/app/database/reset.ts";
+  import { removeOfflineDownloads } from "#lib/app/offline-downloads.ts";
   import { Collection, setCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
   import { createActions, reportAction, setActions } from "#lib/app/actions.ts";
   import { DatabaseService, DatabaseSession } from "#lib/app/database/session.ts";
@@ -34,16 +35,30 @@
   let reset = $state.raw<"deleting" | "blocked" | ResetError>();
   let stopStorage: Effect.Effect<void> = Effect.void;
 
-  function resetData() {
+  let deleteDownloads = false;
+  function resetData(includeDownloads: boolean) {
     if (reset === "deleting" || reset === "blocked") return;
+    deleteDownloads = includeDownloads;
     reset = "deleting";
+    const cleanup = includeDownloads
+      ? removeOfflineDownloads().pipe(
+          Effect.mapError(
+            (cause) => new ResetError({ message: "Could not remove offline downloads. Your saved data is still here.", cause }),
+          ),
+        )
+      : Effect.void;
     actions.run(
-      resetSavedData({
-        prepare: Effect.sync(() => collection.setUser(undefined)),
-        stop: stopStorage,
-        reload: Effect.sync(() => location.reload()),
-        onBlocked: () => (reset = "blocked"),
-      }).pipe(Effect.tapError((error) => Effect.sync(() => (reset = error)))),
+      cleanup.pipe(
+        Effect.andThen(
+          resetSavedData({
+            prepare: Effect.sync(() => collection.setUser(undefined)),
+            stop: stopStorage,
+            reload: Effect.sync(() => location.reload()),
+            onBlocked: () => (reset = "blocked"),
+          }),
+        ),
+        Effect.tapError((error) => Effect.sync(() => (reset = error))),
+      ),
     );
   }
 
@@ -144,7 +159,7 @@
     {:else}
       <h1>Reset interrupted</h1>
       <p role="alert">{reset.message}</p>
-      <Button variant="destructive" onclick={resetData}>Retry reset</Button>
+      <Button variant="destructive" onclick={() => resetData(deleteDownloads)}>Retry reset</Button>
       <Button onclick={() => location.reload()}>Reload Guidepost</Button>
     {/if}
   </main>

@@ -7,7 +7,7 @@ type StoredRow = { contentId: string; state: { owned?: boolean } };
 
 await runBrowser(
   { name: "collection", diagnostics: "document.body.innerText.slice(0,4000)" },
-  async ({ base, send, evaluate, waitFor, activate, assert, saveScreenshot, frames, viewport, settle }) => {
+  async ({ base, send, reload, evaluate, waitFor, activate, assert, saveScreenshot, frames, viewport, settle }) => {
     const rows = async () => {
       const records = await evaluate<StoredRow[]>(
         `(async()=>{const db=await new Promise((r,j)=>{const q=indexedDB.open('guidepost');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});try{return await new Promise((r,j)=>{const q=db.transaction('entries','readonly').objectStore('entries').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)})}finally{db.close()}})()`,
@@ -107,7 +107,10 @@ await runBrowser(
       "Reduced motion removes progress animation duration",
     );
     await send("Emulation.setEmulatedMedia", { features: [] });
-    await activate("View Kingdom Death: Monster, 1.6, includes gameplay, Model scales: Tiny and Small");
+    await evaluate(
+      `document.querySelector('button[aria-label^="View Kingdom Death: Monster, 1.6, includes gameplay, Model scales: "]').click()`,
+    );
+    await frames();
     const includedCount = reviewIndex(data as Catalog).includedEditions("core", "1-6", false).length;
     const contentsSummary = "document.querySelector('.edition-detail:not(.inactive) .contents > summary .detail')";
     const butcherWishVisible = `getComputedStyle(document.querySelector('.edition-detail:not(.inactive) .wish[aria-label="Wishlist Butcher, Plastic"]')).visibility === 'visible'`;
@@ -137,10 +140,9 @@ await runBrowser(
     await activate("Remove ownership of Kingdom Death: Monster, 1.6");
     saved = await savedRows((rows) => rows.length === 0);
     assert(saved.length === 0, "Removing the product clears its included component and both empty records");
-    await evaluate("window.verificationReloadSentinel = true");
-    await send("Page.reload");
+    await reload();
     await waitFor(
-      "!window.verificationReloadSentinel && document.querySelector('input[aria-label=\"Have Kingdom Death: Monster, 1.6\"]:not(:disabled)') !== null && document.querySelector('.edition-detail:not(.inactive) details.contents summary') !== null",
+      "document.querySelector('input[aria-label=\"Have Kingdom Death: Monster, 1.6\"]:not(:disabled)') !== null && document.querySelector('.edition-detail:not(.inactive) details.contents summary') !== null",
     );
     await evaluate("document.querySelector('.edition-detail:not(.inactive) details.contents summary').click()");
     await waitFor("document.querySelector('input[aria-label=\"Have Butcher, Plastic\"]')?.checked === false");

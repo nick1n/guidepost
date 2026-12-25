@@ -1,9 +1,9 @@
 import { Effect, Option, Queue, Schema, Stream } from "effect";
-import { OfflineProgress, type CardAction } from "./offline-progress.ts";
+import { OfflineProgress, type DownloadAction } from "./offline-progress.ts";
 
-export type OfflineCardsStatus = OfflineProgress | { state: "waiting" | "unavailable" };
+export type OfflineDownloadsStatus = OfflineProgress | { state: "waiting" | "unavailable" };
 
-class OfflineCardsError extends Schema.TaggedError<OfflineCardsError>()("OfflineCardsError", {
+class OfflineDownloadsError extends Schema.TaggedError<OfflineDownloadsError>()("OfflineDownloadsError", {
   message: Schema.String,
   cause: Schema.Defect(),
 }) {}
@@ -15,12 +15,12 @@ function isStandalone() {
   return window.matchMedia("(display-mode: standalone)").matches || ("standalone" in navigator && navigator.standalone === true);
 }
 
-const requestCards = Effect.fn("OfflineCards.request")(function* (
+const requestDownloads = Effect.fn("OfflineDownloads.request")(function* (
   worker: ServiceWorker,
-  action: CardAction,
-  publish: (progress: OfflineProgress) => void,
+  action: DownloadAction,
+  publish?: (progress: OfflineProgress) => void,
 ) {
-  yield* Effect.callback<void, OfflineCardsError>((resume) => {
+  yield* Effect.callback<void, OfflineDownloadsError>((resume) => {
     const { port1, port2 } = new MessageChannel();
     let timer: ReturnType<typeof setTimeout>;
 
@@ -31,7 +31,7 @@ const requestCards = Effect.fn("OfflineCards.request")(function* (
 
     function fail(cause: unknown) {
       cleanup();
-      resume(Effect.fail(new OfflineCardsError({ message: "Could not contact the offline download.", cause })));
+      resume(Effect.fail(new OfflineDownloadsError({ message: "Could not contact the offline download.", cause })));
     }
 
     function waitForProgress() {
@@ -42,11 +42,12 @@ const requestCards = Effect.fn("OfflineCards.request")(function* (
     port1.onmessage = ({ data }: MessageEvent<unknown>) => {
       const progress = decodeProgress(data);
       if (Option.isNone(progress)) return;
-      publish(progress.value);
+      publish?.(progress.value);
       if (["checking", "downloading", "removing"].includes(progress.value.state)) {
         waitForProgress();
         return;
       }
+      if (action === "remove" && progress.value.state !== "idle") return fail(progress.value.state);
       cleanup();
       resume(Effect.void);
     };
@@ -62,11 +63,17 @@ const requestCards = Effect.fn("OfflineCards.request")(function* (
   });
 });
 
-export function createOfflineCardsSession(publish: (status: OfflineCardsStatus) => void) {
+export const removeOfflineDownloads = Effect.fn("OfflineDownloads.remove")(function* () {
+  const worker = navigator.serviceWorker?.controller;
+  if (!worker) return yield* new OfflineDownloadsError({ message: "Offline storage is unavailable.", cause: "No active worker" });
+  yield* requestDownloads(worker, "remove");
+});
+
+export function createOfflineDownloadsSession(publish: (status: OfflineDownloadsStatus) => void) {
   let refresh: (() => void) | undefined;
   let requested: "download" | "cancel" | "remove" | undefined;
 
-  const run = Effect.fn("OfflineCards.run")(function* () {
+  const run = Effect.fn("OfflineDownloads.run")(function* () {
     const workers = navigator.serviceWorker;
     if (!workers || typeof MessageChannel !== "function") {
       publish({ state: "unavailable" });
@@ -115,7 +122,7 @@ export function createOfflineCardsSession(publish: (status: OfflineCardsStatus) 
             const action = requested ?? (isStandalone() ? "automatic" : "check");
             requested = undefined;
             publish({ state: action === "remove" ? "removing" : "checking", ...noProgress });
-            return requestCards(worker, action, publish).pipe(
+            return requestDownloads(worker, action, publish).pipe(
               Effect.catch(() => Effect.sync(() => publish({ state: action === "remove" ? "remove-error" : "error", ...noProgress }))),
             );
           }),

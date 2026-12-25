@@ -7,6 +7,7 @@ import UnoCSS from "@unocss/svelte-scoped/vite";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig } from "vitest/config";
+import { minifyJson } from "./scripts/minify-build-json.mts";
 import { schemaTypes } from "./scripts/schema-types.ts";
 
 const base = (process.env.BASE_PATH ?? "") as "" | `/${string}`;
@@ -48,12 +49,12 @@ export default defineConfig({
   envPrefix: ["PUBLIC_"],
   plugins: [
     {
-      name: "offline-card-revisions",
+      name: "offline-resource-revisions",
       resolveId(id) {
-        if (id === "virtual:offline-card-revisions") return "\0" + id;
+        if (id === "virtual:offline-resource-revisions") return "\0" + id;
       },
       load(id) {
-        if (id !== "\0virtual:offline-card-revisions") return;
+        if (id !== "\0virtual:offline-resource-revisions") return;
         const production = this.environment.mode === "build";
         const paths = readdirSync("static", { recursive: true, withFileTypes: true })
           .filter((entry) => entry.isFile())
@@ -66,8 +67,7 @@ export default defineConfig({
         for (const path of paths) {
           const file = path.endsWith("/") ? `.svelte-kit/output/prerendered/pages/${path}index.html` : "static/" + path;
           let content = readFileSync(file);
-          // Match the final JSON emitted by scripts/minify-build-json.mts.
-          if (production && path.endsWith(".json")) content = Buffer.from(JSON.stringify(JSON.parse(content.toString("utf8"))));
+          if (production && path.endsWith(".json")) content = Buffer.from(minifyJson(content.toString("utf8")), "utf8");
           bytes += content.byteLength;
           revisions[path] = createHash("sha256").update(content).digest("base64");
         }

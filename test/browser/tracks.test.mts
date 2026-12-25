@@ -4,7 +4,7 @@ import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
   { name: "tracks", diagnostics: "JSON.stringify({url:location.href,text:document.body.innerText})" },
-  async ({ base, send, evaluate, waitFor, activate, activateMenuButton, menuButton, assert, key, settle }) => {
+  async ({ base, send, reload, evaluate, waitFor, activate, activateMenuButton, menuButton, assert, key, settle }) => {
     const drawer = "document.querySelector('dialog[data-swipe-ignore]')";
     const optionLabel = (suffix: string) =>
       evaluate<string>(
@@ -365,9 +365,8 @@ await runBrowser(
     await evaluate(`${confirmReset}.click()`);
     const pathDeck = "document.querySelector('button.deck[data-track=path]:enabled')";
     await waitFor(`location.hash === '' && ${pathDeck}`);
-    const beforeReload = await evaluate<number>("performance.timeOrigin");
-    await send("Page.reload");
-    await waitFor(`performance.timeOrigin !== ${beforeReload} && ${pathDeck}`);
+    await reload();
+    await waitFor(`${pathDeck}`);
     assert(await evaluate("!document.querySelector('.deck .discarded')"), "Reset clears discards across reload");
     // A reload can restore the menu's persisted history entry.
     if (!(await evaluate(`${drawer}.open`))) await openMenu();

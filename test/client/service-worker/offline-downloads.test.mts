@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { createCardLibrary } from "../../../src/service-worker/offline-cards.ts";
+import { Effect } from "effect";
+import { createOfflineLibrary } from "../../../src/service-worker/offline-downloads.ts";
 
 const scope = "https://example.org/guidepost/";
 const hunt = "kdm/hunts/first.png";
@@ -11,19 +12,23 @@ function fixture() {
   const add = vi.fn(async (request: Request) => {
     saved.set(request.url, request);
   });
+  const deleteEntry = vi.fn(async (request: RequestInfo | URL) => saved.delete(new Request(request).url));
   const cache = {
-    match: async (url: RequestInfo | URL) => markers.get(String(url))?.clone(),
+    match: async (url: RequestInfo | URL) => {
+      if (url instanceof Request && saved.has(url.url)) return new Response("art");
+      return markers.get(String(url))?.clone();
+    },
     put: async (url: RequestInfo | URL, response: Response) => {
       markers.set(String(url), response);
       saved.set(String(url), new Request(url));
     },
     keys: async () => [...saved.values()],
-    delete: async (request: RequestInfo | URL) => saved.delete(new Request(request).url),
+    delete: deleteEntry,
     add: (input: RequestInfo | URL) => add(input instanceof Request ? input : new Request(input)),
   };
   const library = (revision = "a") =>
-    createCardLibrary(scope, { bytes: 42, revisions: { [hunt]: revision, [tracks]: "b" } }, { open: async () => cache });
-  return { library, add, saved };
+    createOfflineLibrary(scope, { bytes: 42, revisions: { [hunt]: revision, [tracks]: "b" } }, { open: async () => cache });
+  return { library, add, saved, deleteEntry };
 }
 
 it("keeps ordinary visits light, shares concurrent downloads and reuses unchanged assets on updates", async () => {
@@ -38,11 +43,33 @@ it("keeps ordinary visits light, shares concurrent downloads and reuses unchange
   for (const listener of [report, joined]) expect(listener).toHaveBeenLastCalledWith({ state: "ready", completed: 2, total: 2, bytes: 42 });
   expect(add).toHaveBeenCalledTimes(2);
   const next = library("c");
+  await Effect.runPromise(next.activate());
+  expect(saved.has(scope + hunt + "?revision=a")).toBe(true);
   await next.subscribe("check", report);
   expect(add).toHaveBeenCalledTimes(3);
   expect(add.mock.calls[2][0].url).toBe(scope + hunt + "?revision=c");
   expect(saved.has(scope + hunt + "?revision=a")).toBe(false);
   expect(saved.has(scope + tracks + "?revision=b")).toBe(true);
+});
+
+it("leaves a waiting worker's resources alone and preserves old files across failed upgrades", async () => {
+  const { library, saved, add } = fixture();
+  const current = library();
+  const next = library("new");
+  const report = vi.fn();
+  await current.subscribe("download", report);
+  const replacement = next.resources.get("/guidepost/" + hunt)!;
+  saved.set(replacement.url, replacement);
+  await current.subscribe("check", report);
+  expect(saved.has(replacement.url)).toBe(true);
+  saved.delete(replacement.url);
+  await Effect.runPromise(next.activate());
+  add.mockRejectedValueOnce(new Error("offline"));
+  await next.subscribe("check", report);
+  expect(saved.has(scope + hunt + "?revision=a")).toBe(true);
+  await next.subscribe("download", report);
+  expect(saved.has(scope + hunt + "?revision=a")).toBe(false);
+  expect(saved.has(replacement.url)).toBe(true);
 });
 
 it("cancels active requests, stays paused on an installed launch and resumes only missing files", async () => {
@@ -89,16 +116,53 @@ it("remembers removal across installed launches until the user downloads again",
   expect(add).toHaveBeenCalledTimes(4);
 });
 
-it("resumes an interrupted download after worker restart and repairs an evicted file", async () => {
+it.each(["check", "automatic"] as const)("recovers interrupted removal when a new worker receives %s", async (action) => {
+  const { library, add, saved, deleteEntry } = fixture();
+  const report = vi.fn();
+  const worker = library();
+  await worker.subscribe("download", report);
+
+  deleteEntry.mockRejectedValueOnce(new Error("removal interrupted"));
+  await worker.subscribe("remove", report);
+  expect(report).toHaveBeenLastCalledWith({ state: "remove-error", completed: 0, total: 2, bytes: 42 });
+  expect(saved.has(scope + hunt + "?revision=a")).toBe(true);
+  expect(saved.has(scope + tracks + "?revision=b")).toBe(false);
+
+  deleteEntry.mockRejectedValueOnce(new Error("removal interrupted again"));
+  await library().subscribe(action, report);
+  expect(report).toHaveBeenLastCalledWith({ state: "remove-error", completed: 0, total: 2, bytes: 42 });
+
+  report.mockClear();
+  await library().subscribe(action, report);
+  expect(report).toHaveBeenCalledWith({ state: "removing", completed: 0, total: 2, bytes: 42 });
+  expect(report).toHaveBeenLastCalledWith({ state: "idle", completed: 0, total: 2, bytes: 42 });
+  expect(saved.size).toBe(1);
+  await library().subscribe("automatic", report);
+  expect(add).toHaveBeenCalledTimes(2);
+});
+
+it("aborts sibling requests on download failure, retries on restart and repairs an evicted file", async () => {
   const { library, add, saved } = fixture();
   const report = vi.fn();
-  add.mockRejectedValueOnce(new Error("offline"));
-  await library().subscribe("download", report);
+  const failure = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<AbortSignal>();
+  add.mockImplementationOnce(() => failure.promise);
+  add.mockImplementationOnce(
+    (request) =>
+      new Promise<void>((_, reject) => {
+        started.resolve(request.signal);
+        request.signal.addEventListener("abort", () => reject(request.signal.reason), { once: true });
+      }),
+  );
+  const transfer = library().subscribe("download", report);
+  const signal = await started.promise;
+  failure.reject(new Error("offline"));
+  await transfer;
+  expect(signal.aborted).toBe(true);
   expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ state: "error" }));
-  const retained = saved.size - 1;
   add.mockClear();
   await library().subscribe("check", report);
-  expect(add).toHaveBeenCalledTimes(2 - retained);
+  expect(add).toHaveBeenCalledTimes(2);
   expect(report).toHaveBeenLastCalledWith({ state: "ready", completed: 2, total: 2, bytes: 42 });
   saved.delete(scope + tracks + "?revision=b");
   add.mockClear();

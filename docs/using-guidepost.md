@@ -14,7 +14,15 @@ The button fills as files are saved. Choose **Cancel download** to stop and keep
 
 Wait for **Ready for offline use** before disconnecting. If the connection drops, reopen Guidepost online or choose **Retry download**. Guidepost reuses saved files and downloads missing or changed ones. Clearing site data or running low on device storage can remove saved files.
 
-Choose **Remove offline downloads** in Settings to delete the offline library, even while offline. Guidepost still opens offline and keeps your saved games. The installed app won't download the full library again until you choose **Download for offline use**. Individual resources are still saved as you use them.
+Choose **Remove offline downloads** in Settings to delete complete or partial downloads, even while offline. Guidepost still opens offline and keeps your saved games. The installed app won't download the full library again until you choose **Download for offline use**. Individual resources are still saved as you use them.
+
+### Delete saved data
+
+Export a collection backup first if you want to keep it. In **Settings**, choose **Delete saved data…**. Both deletion options permanently clear your collections, settings, reference card draft, and Tracks of Death decks from this browser.
+
+- **Delete data and downloads** also clears complete and partial downloads. Guidepost itself still opens offline.
+- **Delete saved data only** keeps your offline downloads.
+- **Cancel** closes the dialog without changing anything.
 
 ### Reference card editor
 

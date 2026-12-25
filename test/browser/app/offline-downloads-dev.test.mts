@@ -7,7 +7,7 @@ try {
   const url = server.resolvedUrls?.local[0];
   if (!url) throw new Error("Development server did not start");
   await runBrowser(
-    { name: "offline-cards-dev", base: url, diagnostics: "document.body.innerText" },
+    { name: "offline-downloads-dev", base: url, diagnostics: "document.body.innerText" },
     async ({ base, send, waitFor, evaluate, activate, activateMenuButton, assert }) => {
       await send("Page.navigate", { url: base.href });
       await waitFor("document.documentElement?.hasAttribute('data-glass')", 30000);

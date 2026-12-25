@@ -2,7 +2,7 @@ import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
   { name: "tracks-storage", diagnostics: "JSON.stringify({url:location.href,text:document.body.innerText})" },
-  async ({ base, send, evaluate, waitFor, activate, assert, viewport, saveScreenshot }) => {
+  async ({ base, send, reload, evaluate, waitFor, activate, assert, viewport, saveScreenshot }) => {
     const deck = "document.querySelector('button.deck[data-track=path]')";
     const heading = "document.querySelector('main.tracks h1')";
     const notice = "document.querySelector('main.tracks .notice[role=alert]')";
@@ -50,7 +50,7 @@ await runBrowser(
     assert(await evaluate(headingVisible), "The reload notice leaves the settlement heading visible on a narrow screen");
     await saveScreenshot("reload-after-load.png");
 
-    await send("Page.reload");
+    await reload();
     await expectSettlement(defaultName);
     await rename(defaultName, "Lantern");
     await expectSettlement("Lantern");

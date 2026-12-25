@@ -7,16 +7,16 @@ import { assets, immutable, prerendered } from "$app/manifest";
 import { resolve } from "$app/paths";
 import { self } from "$app/service-worker";
 import { Effect } from "effect";
-import manifest from "virtual:offline-card-revisions";
+import manifest from "virtual:offline-resource-revisions";
 import { isDeferredAsset } from "./cache-policy";
-import { createCardLibrary, isCardMessage } from "./offline-cards";
+import { createOfflineLibrary, isDownloadMessage } from "./offline-downloads";
 import { createWorker, runWorker } from "./worker";
 
 // Manifest paths are generated at build time, so they are not represented by resolve's static route-path union.
 const resolveManifestPath = resolve as (path: string) => string;
 const manifestAssets = [...immutable, ...assets, ...prerendered];
 const scope = self.registration.scope;
-const library = createCardLibrary(scope, manifest, caches);
+const library = createOfflineLibrary(scope, manifest, caches);
 const worker = createWorker(
   {
     caches,
@@ -50,7 +50,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   const port = event.ports[0];
-  if (port && isCardMessage(event.data)) {
+  if (port && isDownloadMessage(event.data)) {
     event.waitUntil(library.subscribe(event.data.action, (progress) => port.postMessage(progress)).finally(() => port.close()));
     return;
   }

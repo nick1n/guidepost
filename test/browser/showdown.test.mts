@@ -111,9 +111,11 @@ await runBrowser(
       "Interface density and Showdown settings survive a fresh page load in a different theme",
     );
 
-    await activateMenuButton("Reset saved data");
-    await waitFor("document.querySelector('dialog[open] .confirm')");
-    await evaluate("document.querySelector('dialog[open] .confirm').click()");
+    await activateMenuButton("Delete saved data…");
+    const deleteDataOnly =
+      "[...document.querySelectorAll('dialog[open] button')].find(button => button.textContent.trim() === 'Delete saved data only')";
+    await waitFor(deleteDataOnly);
+    await evaluate(`${deleteDataOnly}.click()`);
     await waitFor(`(() => {
       const showdown = document.querySelector('main.showdown.folio');
       return showdown?.dataset.density === 'default' && document.documentElement.dataset.density === 'default' &&

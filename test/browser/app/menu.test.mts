@@ -6,7 +6,7 @@ await runBrowser(
     diagnostics:
       "JSON.stringify({text:document.body.innerText.slice(0,4000),state:history.state,dialog:document.querySelector('dialog[data-swipe-ignore]')?.outerHTML.slice(0,700),active:document.activeElement?.outerHTML.slice(0,400)})",
   },
-  async ({ base, send, evaluate, waitFor, activate, assert, saveScreenshot, viewport, key, activateMenuButton, settle }) => {
+  async ({ base, send, reload, evaluate, waitFor, activate, assert, saveScreenshot, viewport, key, activateMenuButton, settle }) => {
     const settings = async () => {
       await activateMenuButton("Settings");
       await waitFor("document.querySelector('dialog[data-swipe-ignore] select') !== null");
@@ -163,9 +163,8 @@ await runBrowser(
     await closed();
     assert(true, "Back dismisses the menu and releases scrolling");
     await open();
-    await evaluate("void (window.beforeMenuReload = true)");
-    await send("Page.reload");
-    await waitFor("!window.beforeMenuReload && document.querySelector('dialog[data-swipe-ignore]')?.open");
+    await reload();
+    await waitFor("document.querySelector('dialog[data-swipe-ignore]')?.open");
     assert(
       !(await evaluate("document.activeElement?.matches('[data-menu-trigger]')")),
       "Reloading an open menu leaves the launcher unfocused",
@@ -214,9 +213,8 @@ await runBrowser(
     })`);
     await screenshot("desktop-settings");
     await escape();
-    await evaluate("window.menuReloadSentinel = true");
-    await send("Page.reload");
-    await waitFor("!window.menuReloadSentinel && /\\d{2}\\/\\d{2}\\/\\d{4}/.test(document.body?.innerText ?? '')");
+    await reload();
+    await waitFor("/\\d{2}\\/\\d{2}\\/\\d{4}/.test(document.body?.innerText ?? '')");
     await waitFor("document.querySelector('article input[type=checkbox]:not(:disabled)') !== null");
     await open();
     await settings();

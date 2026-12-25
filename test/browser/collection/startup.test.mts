@@ -376,7 +376,7 @@ try {
   );
   await runBrowser(
     { name: "collection-offline", diagnostics: "document.body?.innerText.slice(0,1000)", base: origin },
-    async ({ send, evaluate, waitFor, assert }) => {
+    async ({ send, reload, evaluate, waitFor, assert }) => {
       await send("Network.enable");
       await send("Page.navigate", { url: `${origin}${prefix}/kdm/collection/#/content/woe-white-speaker` });
       await waitFor("document.querySelector('.catalog article input[type=checkbox]:not(:disabled)') !== null");
@@ -390,11 +390,8 @@ try {
     })()`);
       await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
       try {
-        await evaluate("window.offlineReloadSentinel = true");
-        await send("Page.reload");
-        await waitFor(
-          "!window.offlineReloadSentinel && document.querySelector('.catalog article input[type=checkbox]:not(:disabled)') !== null",
-        );
+        await reload();
+        await waitFor("document.querySelector('.catalog article input[type=checkbox]:not(:disabled)') !== null");
         assert(
           await evaluate(
             "document.querySelectorAll('.catalog article').length === 1 && document.querySelector('#card-body-woe-white-speaker') !== null",

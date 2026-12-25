@@ -6,7 +6,21 @@ await runBrowser(
     diagnostics:
       "JSON.stringify({url:location.href,text:document.body.innerText,active:document.activeElement?.getAttribute('aria-label')})",
   },
-  async ({ base, send, evaluate, waitFor, activate, assert, saveScreenshot, frames, viewport, key, activateMenuButton, settle }) => {
+  async ({
+    base,
+    send,
+    reload,
+    evaluate,
+    waitFor,
+    activate,
+    assert,
+    saveScreenshot,
+    frames,
+    viewport,
+    key,
+    activateMenuButton,
+    settle,
+  }) => {
     await send("Page.addScriptToEvaluateOnNewDocument", {
       source: `
         window.huntIntervals = new Set();
@@ -162,9 +176,9 @@ await runBrowser(
         await evaluate(`history.length===${historyLength} && document.activeElement===${card} && ${state(1, "card back")}`),
         "Flip preserves focus and replaces history",
       );
-      await evaluate("window.huntReload=true");
-      await send("Page.reload");
-      await waitFor("!window.huntReload && document.readyState==='complete'");
+
+      await reload();
+
       await ready();
       assert(await evaluate(state(1, "card back")), "Reload restores the linked face");
 

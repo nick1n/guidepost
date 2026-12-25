@@ -112,6 +112,8 @@ Vite fingerprints each file and totals its bytes for the Settings estimate. Use 
 
 Use **Settings** and **Download for offline use** on localhost with `pnpm dev` to test downloads without building. Development page navigation still needs the server. Use a production preview for offline reloads and installed launch checks. Each port has its own browser storage.
 
-Scope shell and card cache names to the service worker registration. Activation removes only older Guidepost shell caches for that scope. Leave other caches intact. Removing offline downloads clears the library files and keeps an opt-out marker in the card cache. Only a manual download overrides that choice.
+Scope shell and library cache names to the service worker registration. Activation removes older Guidepost shell caches for that scope and identifies obsolete library files. Keep superseded revisions until their replacements are cached. Routine checks can encounter a waiting worker's files, so they must leave unfamiliar revisions alone. If a revision fails integrity verification, retry the original request without caching the response under the old revision.
+
+Removing downloads records a pending removal in the library cache before deleting files. The next check resumes interrupted cleanup. Keep the opt-out marker after removal so only a manual download restarts the full download. Saved-data deletion alone leaves the library intact.
 
 The app checks for updates every five minutes while online and visible. A replacement worker precaches the shell and waits for the menu's **New version available** action or for all controlled tabs to close. The menu checks the [pending write coordinator](../src/lib/app/pending-writes.ts) before activation and again before reloading its tab. The unload guard uses the same check. Register queued edits with a flush callback and expose pending or blocked changes. Session tracking covers writes that outlive their route, including draft autosaves.
