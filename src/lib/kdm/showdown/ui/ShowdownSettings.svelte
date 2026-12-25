@@ -82,6 +82,7 @@
       <a href={resolve("/kdm/previews/showdown6")} data-sveltekit-reload>Chorus</a>
       <a href={resolve("/kdm/previews/showdown7")} data-sveltekit-reload>Folio</a>
       <a href={resolve("/kdm/previews/showdown8")} data-sveltekit-reload>Sigil</a>
+      <a href={resolve("/kdm/previews/showdown9")} data-sveltekit-reload>Parallel</a>
     </nav>
   </fieldset>
   <Accordion title="Quick view key">

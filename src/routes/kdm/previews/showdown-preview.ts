@@ -5,7 +5,7 @@ import theme from "../../../app.css?raw";
 import layout from "./showdown-preview.html?raw";
 
 // Only ship the icons used by this standalone sheet.
-function symbols(set: typeof lucide, names: string[]) {
+export function symbols(set: typeof lucide, names: string[]) {
   return names
     .map((name) => {
       const icon = set.icons[name];
