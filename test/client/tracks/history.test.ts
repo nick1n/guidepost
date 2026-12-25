@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { emptyConfig, fresh, withHuntPromos, type Save } from "#lib/kdm/tracks/decks.ts";
+import { current, emptyConfig, fresh, withHuntPromos, type Save } from "#lib/kdm/tracks/decks.ts";
 import { remember, undoDeck, undoIndex } from "#lib/kdm/tracks/history.ts";
 import { draw, reveal, reshuffle, turnCard } from "#lib/kdm/tracks/outcomes.ts";
 import { tracks, type Track } from "#lib/kdm/tracks/cards.ts";
@@ -33,6 +33,25 @@ it("restores a full Hunt log when the next draw is undone", () => {
   expect(restored.current.recent).toEqual([save.current.recent[0], ...before.recent.slice(0, 99)]);
   restored.current.selected = "unknown";
   expect(undoDeck(restored)!.current.recent).toEqual(before.recent);
+});
+
+it("restores the previous reader when a later deck also overflowed the Hunt log", () => {
+  const save = start();
+  deal(save, "path");
+  const original = save.current.recent[0];
+  for (let i = 0; i < 99; i++) {
+    if (!save.current.piles.trail.length) shuffleDeck(save, "trail");
+    deal(save, "trail");
+  }
+  const full = [...save.current.recent];
+  deal(save, "path");
+  deal(save, "unknown");
+  save.current.selected = "path";
+  const restored = undoDeck(save)!;
+  expect(current(restored.current)).toEqual(original);
+  expect(restored.current.recent).toEqual([save.current.recent[0], ...full.slice(0, 98), original]);
+  restored.current.selected = "unknown";
+  expect(undoDeck(restored)!.current.recent).toEqual(full);
 });
 
 it("copies only the affected event and staged selection on a flip", () => {

@@ -1,17 +1,5 @@
 import { byId, included, decks, tracks, type Card, type Track } from "./cards.ts";
-import {
-  active,
-  archive,
-  current,
-  latestDrawIndex,
-  addEvent,
-  drawCard,
-  evolve,
-  remove,
-  reshufflePile,
-  revealCard,
-  type Decks,
-} from "./decks.ts";
+import { active, archive, current, latestDrawIndex, addEvent, drawCard, evolve, remove, reshufflePile, type Decks } from "./decks.ts";
 export function pendingEvent(s: Decks) {
   if (s.pending) return s.pending;
   const event = current(s);
@@ -27,8 +15,12 @@ export function draw(s: Decks) {
   return !pendingEvent(s) && !needsOutcome(s) && drawCard(s);
 }
 
-export function reveal(s: Decks, row?: Decks["recent"][number]) {
-  return !pendingEvent(s) && !needsOutcome(s) && revealCard(s, row);
+export function reveal(s: Decks) {
+  if (!s.selected || !s.staged?.[s.selected]) return false;
+  const next = turnCard(s, "front");
+  if (!next) return false;
+  Object.assign(s, next);
+  return true;
 }
 
 export function turnCard(s: Decks, face: Decks["recent"][number]["face"]) {
@@ -37,13 +29,13 @@ export function turnCard(s: Decks, face: Decks["recent"][number]["face"]) {
   const rows = s[key];
   const index = key === "links" ? rows.length - 1 : latestDrawIndex(rows, s.selected);
   if (index < 0) return;
-  if (staged && face !== "front") return;
+  if (staged && (face !== "front" || s.pending || rows[index].id !== staged)) return;
   if (!staged && key === "recent" && rows[index].returned) return;
   const event = { ...rows[index], face };
   const next = { ...s, [key]: rows.with(index, event) };
-  if (staged) {
+  if (staged && s.selected) {
     next.staged = { ...s.staged };
-    if (!reveal(next, event)) return;
+    delete next.staged[s.selected];
   } else if (face === "back" && next.pending === event.id) next.pending = "";
   return next;
 }

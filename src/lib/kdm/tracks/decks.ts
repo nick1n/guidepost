@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import { byId, cards, huntOptions, included, isSecret, tracks, type Card, type Track } from "./cards.ts";
 export function cardStatus(s: Decks | undefined, id: string) {
   if (!s || s.archived.includes(id)) return "Archived";
@@ -29,42 +29,39 @@ const frame = Schema.Struct({
   returned: Schema.optionalKey(Schema.Boolean),
   hoursRing: Schema.optionalKey(Schema.Boolean),
 });
-const state = Schema.Struct({
+const shared = {
   config,
-  selected: Schema.NullOr(track),
-  piles: Schema.Struct({ path: ids, trail: ids, unknown: ids }),
-  staged: Schema.optionalKey(mapping),
-  used: ids,
   evolved: mapping,
   archived: ids,
-  discardTracks: Schema.optionalKey(Schema.Record(Schema.String, track)),
-  recent: Schema.Array(frame),
-  links: Schema.Array(frame),
   notes: mapping,
-  pending: Schema.String,
   pickaxe: Schema.Boolean,
   survivor: Schema.String,
   resources: ids,
+};
+export const sharedFields = Struct.keys(shared);
+const reader = {
+  selected: Schema.NullOr(track),
+  staged: Schema.optionalKey(mapping),
+  recent: Schema.Array(frame),
+  links: Schema.Array(frame),
+  pending: Schema.String,
+};
+const piles = Schema.Struct({ path: ids, trail: ids, unknown: ids });
+const state = Schema.Struct({
+  ...shared,
+  ...reader,
+  piles,
+  used: ids,
+  discardTracks: Schema.optionalKey(Schema.Record(Schema.String, track)),
 });
-export const sharedFields = ["config", "evolved", "archived", "notes", "pickaxe", "survivor", "resources"] as const;
 const historyEntry = Schema.Struct({
-  selected: state.fields.selected,
-  piles: Schema.Struct({ path: Schema.optionalKey(ids), trail: Schema.optionalKey(ids), unknown: Schema.optionalKey(ids) }),
-  staged: state.fields.staged,
+  ...Struct.map(shared, Schema.optionalKey),
+  ...reader,
+  piles: piles.mapFields(Struct.map(Schema.optionalKey)),
   added: Schema.optionalKey(ids),
   removed: Schema.optionalKey(Schema.Array(Schema.Struct({ id: Schema.String, index: Schema.Int, source: Schema.optionalKey(track) }))),
-  recent: state.fields.recent,
   evicted: Schema.optionalKey(Schema.Struct({ row: frame, index: Schema.Int })),
-  links: state.fields.links,
-  pending: state.fields.pending,
   promos: Schema.optionalKey(ids),
-  config: Schema.optionalKey(config),
-  evolved: Schema.optionalKey(mapping),
-  archived: Schema.optionalKey(ids),
-  notes: Schema.optionalKey(mapping),
-  pickaxe: Schema.optionalKey(Schema.Boolean),
-  survivor: Schema.optionalKey(Schema.String),
-  resources: Schema.optionalKey(ids),
   draw: Schema.optionalKey(Schema.Boolean),
   affected: Schema.optionalKey(Schema.Array(track)),
 });
@@ -234,25 +231,21 @@ export function drawCard(s: Decks) {
   const id = s.piles[s.selected][0];
   if (!id || !discardCard(s, id)) return false;
   (s.staged ??= {})[s.selected] = id;
-  s.recent.unshift({ id, source: s.selected, face: "back", drawnAt: Date.now() });
-  if (s.recent.length > huntLogLimit) s.recent.splice(oldestRemovableDraw(s.recent), 1);
+  prependDraw(s.recent, { id, source: s.selected, face: "back", drawnAt: Date.now() });
   s.links = [];
   return true;
 }
 
 // The latest draw of each deck also backs its reader.
-export function oldestRemovableDraw(rows: Decks["recent"]) {
+export function prependDraw(rows: Decks["recent"], event: Decks["recent"][number]) {
+  rows.unshift(event);
+  if (rows.length <= huntLogLimit) return;
   const latest = new Set(tracks.map((t) => latestDraw(rows, t)));
-  return rows.findLastIndex((row) => !latest.has(row));
+  const index = rows.findLastIndex((row) => !latest.has(row));
+  const [row] = rows.splice(index, 1);
+  return { row, index: index - 1 };
 }
 
-export function revealCard(s: Decks, row = latestDraw(s.recent, s.selected)) {
-  if (!s.selected || !s.staged) return false;
-  if (!row || row.id !== s.staged[s.selected]) return false;
-  delete s.staged[s.selected];
-  row.face = "front";
-  return true;
-}
 export function evolve(s: Decks, from: Card, to: Card) {
   if (!active(s).includes(from.id) || !included(to, s.config) || from.family !== to.family || s.archived.includes(to.id)) return false;
   const target = destination(to, s) ?? destination(from, s);

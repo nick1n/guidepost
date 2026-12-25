@@ -216,16 +216,21 @@ export class TracksGame {
     return true;
   }
   rename(name: string) {
-    this.save((save, current) => ({ ...save, current, name: name.trim() }));
+    const trimmed = name.trim();
+    this.save((save, current) => (save.name === trimmed ? undefined : { ...save, current, name: trimmed }));
   }
   select(t: Track) {
     if (this.pending) {
       this.returnToDeck();
       return;
     }
+    if (this.selected === t) {
+      if (!this.busy && !this.error) this.returnToDeck();
+      return;
+    }
     this.commit(
       (s) => {
-        if (s.selected !== t) s.links = [];
+        s.links = [];
         s.selected = t;
       },
       { undoable: false, navigate: true },
@@ -269,9 +274,8 @@ export class TracksGame {
     if (sameConfig(config, this.config)) return;
     this.commit(
       (s) => {
-        const next = structuredClone($state.snapshot(config));
-        next.promos.push(...this.huntPromos);
-        configure(s, next);
+        const next = $state.snapshot(config);
+        configure(s, { ...next, promos: [...next.promos, ...this.huntPromos] });
       },
       { owner: null },
     );

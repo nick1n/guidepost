@@ -106,6 +106,12 @@ await runBrowser(
     await send("Input.insertText", { text: "Ashfall" });
     await evaluate("document.querySelector('.settlement-form').requestSubmit()");
     await waitFor("document.querySelector('h1')?.textContent.includes('Ashfall') && !document.querySelector('button.deck').disabled");
+    const renamed = await readSave();
+    await activate("Edit settlement name, Ashfall");
+    await send("Input.insertText", { text: " Ashfall " });
+    await evaluate("document.querySelector('.settlement-form').requestSubmit()");
+    await waitFor("!document.querySelector('.settlement-form')");
+    assert((await readSave()).revision === renamed.revision, "Submitting the same trimmed name leaves the saved revision unchanged");
     await send("Input.dispatchKeyEvent", { type: "keyDown", ...digit });
     await send("Input.dispatchKeyEvent", { type: "keyUp", ...digit, key: "!", modifiers: 8 });
     await waitFor(`${draw} && !${draw}.disabled && document.activeElement === ${draw}`);
@@ -181,6 +187,12 @@ await runBrowser(
     assert(await evaluate("!document.querySelector('.reader:not([inert])')"), "The departing reader cannot take focus");
     await waitFor(`${glow}.opacity === '0'`);
     assert(await evaluate("!document.querySelector('.reader, dialog[open]')"), "Select deck returns directly to the Tracks page");
+    await evaluate(`${path}.click()`);
+    await waitFor(`${card} && !${draw}.disabled`);
+    assert((await readSave()).revision === revision, "Reopening the selected deck leaves the saved revision unchanged");
+    await evaluate(`${trigger}.focus();${trigger}.click()`);
+    await waitFor(`location.hash === '' && ${path} && document.activeElement === ${path}`);
+    await waitFor("!document.querySelector('.reader, dialog[open]')");
     await key("r", "KeyR", 82);
     assert(
       await evaluate(`${path}.querySelector('.remaining').innerText.trim() === '${before - 1} left'`),

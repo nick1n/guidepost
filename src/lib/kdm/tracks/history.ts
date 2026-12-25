@@ -1,15 +1,6 @@
 import { Equal } from "effect";
 import { byId, tracks, type Track } from "./cards.ts";
-import {
-  destination,
-  latestDraw,
-  latestDrawIndex,
-  oldestRemovableDraw,
-  sharedFields,
-  withHuntPromos,
-  type Decks,
-  type Save,
-} from "./decks.ts";
+import { destination, latestDraw, latestDrawIndex, prependDraw, sharedFields, withHuntPromos, type Decks, type Save } from "./decks.ts";
 
 const undoLimit = 30;
 type Entry = Save["undo"][number];
@@ -31,8 +22,8 @@ export function remember(history: Save["undo"], before: Decks, after: Decks, own
   if (owner && after.staged?.[owner] && after.staged[owner] !== before.staged?.[owner]) {
     entry.draw = true;
     if (after.recent.length === before.recent.length) {
-      const index = oldestRemovableDraw([after.recent[0], ...before.recent]) - 1;
-      entry.evicted = { index, row: before.recent[index] };
+      const evicted = prependDraw([...before.recent], after.recent[0]);
+      if (evicted) entry.evicted = evicted;
     }
   }
   const changed = recordDeckChanges(entry, before, after);
@@ -132,59 +123,69 @@ export function undoDeck(save: Save): Save | undefined {
 
 function restoreDiscards(current: Decks, entry: Entry, undo: Entry[], index: number) {
   if (!entry.added && !entry.removed) return;
-  // Temporarily mark the gaps left by later shuffles. New discards always append.
-  type Removal = NonNullable<Entry["removed"]>[number];
-  let order: (string | Removal)[] = [...current.used];
-  for (let i = undo.length - 1; i >= index; i--) {
-    for (const gap of undo[i].removed ?? []) order.splice(gap.index, 0, gap);
-  }
 
-  if (entry.added) {
-    const added = new Set(entry.added);
-    order = order.filter((item) => typeof item !== "string" || !added.has(item));
-    if (current.discardTracks) for (const id of added) delete current.discardTracks[id];
+  type Removal = NonNullable<Entry["removed"]>[number];
+  // Keep the later shuffles' gaps in place until the original order is restored.
+  let order: (string | Removal)[] = current.used;
+  const gaps: Removal[] = [];
+  for (let i = undo.length - 1; i >= index; i--) {
+    const removed = undo[i].removed;
+    if (!removed) continue;
+    if (order === current.used) order = [...current.used];
+    const copies = removed.map((gap) => ({ ...gap }));
+    undo[i] = { ...undo[i], removed: copies };
+    for (const gap of copies) {
+      order.splice(gap.index, 0, gap);
+      gaps.push(gap);
+    }
+  }
+  for (const id of entry.added ?? []) {
+    if (current.discardTracks) delete current.discardTracks[id];
+    const at = order.indexOf(id);
+    if (at >= 0) order.splice(at, 1);
   }
   for (const { id, index, source } of entry.removed ?? []) {
     order.splice(index, 0, id);
     if (source) (current.discardTracks ??= {})[id] = source;
   }
 
-  // Close the gaps in action order and save their corrected positions for future undos.
-  for (let i = index; i < undo.length; i++) {
-    const later = undo[i];
-    if (!later.removed) continue;
-    const removed = later.removed.map((gap) => ({ ...gap, index: order.indexOf(gap) }));
-    for (let j = removed.length - 1; j >= 0; j--) order.splice(removed[j].index, 1);
-    undo[i] = { ...later, removed };
+  // Closing gaps in reverse insertion order gives each shuffle its new positions.
+  for (const gap of gaps.reverse()) {
+    gap.index = order.indexOf(gap);
+    order.splice(gap.index, 1);
   }
-  current.used = order.filter((item) => typeof item === "string");
+  if (gaps.length) current.used = order.filter((item) => typeof item === "string");
 }
 
 function restoreDraws(current: Decks, entry: Entry, restored: Track[], undo: Entry[], index: number) {
-  // Draws prepend one row. Other actions only edit the latest event for a deck.
+  if (entry.draw && entry.selected) {
+    undoDraw(current.recent, entry, undo, index);
+    return;
+  }
   for (const t of restored) {
     const row = latestDrawIndex(current.recent, t);
-    if (row < 0) continue;
-    if (entry.draw && entry.selected === t) {
-      current.recent.splice(row, 1);
-    } else {
-      const previous = latestDraw(entry.recent, t);
-      if (previous) current.recent[row] = previous;
-    }
+    const previous = latestDraw(entry.recent, t);
+    if (row >= 0 && previous) current.recent[row] = previous;
   }
-  // Undoing an older draw frees space for the most recently evicted row.
-  if (entry.draw) {
-    let evicted = entry.evicted;
-    for (let i = index; i < undo.length; i++) {
-      const later = undo[i];
-      if (!later.draw) continue;
-      if (!evicted && !later.evicted) continue;
-      const updated = { ...later };
-      if (evicted) updated.evicted = evicted;
-      else delete updated.evicted;
-      undo[i] = updated;
-      evicted = later.evicted;
-    }
-    if (evicted) current.recent.splice(evicted.index, 0, evicted.row);
+}
+
+function undoDraw(rows: Decks["recent"], entry: Entry, undo: Entry[], index: number) {
+  // Rewind later draws and replay them with the previous reader protected.
+  const later: { index: number; event: Decks["recent"][number] }[] = [];
+  for (let i = undo.length - 1; i >= index; i--) {
+    const step = undo[i];
+    if (!step.evicted) continue;
+    later.push({ index: i, event: rows.shift()! });
+    rows.splice(step.evicted.index, 0, step.evicted.row);
+  }
+  const row = latestDrawIndex(rows, entry.selected);
+  if (row >= 0) rows.splice(row, 1);
+  if (entry.evicted) rows.splice(entry.evicted.index, 0, entry.evicted.row);
+  for (const { index: i, event } of later.reverse()) {
+    const step = { ...undo[i] };
+    const evicted = prependDraw(rows, event);
+    if (evicted) step.evicted = evicted;
+    else delete step.evicted;
+    undo[i] = step;
   }
 }
