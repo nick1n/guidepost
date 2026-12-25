@@ -13,10 +13,10 @@
     ["Background lightness", "backgroundLightness"],
   ] as const;
   const themes = [
-    { label: "Obsidian", href: "/kdm/showdown1" },
-    { label: "Folio", href: "/kdm/showdown2" },
-    { label: "Signal", href: "/kdm/showdown3" },
-    { label: "Vigil", href: "/kdm/showdown4" },
+    { label: "Obsidian", id: "/kdm/previews/showdown1" },
+    { label: "Folio", id: "/kdm/previews/showdown2" },
+    { label: "Signal", id: "/kdm/previews/showdown3" },
+    { label: "Vigil", id: "/kdm/previews/showdown4" },
   ] as const;
   const statuses = [
     ["status:threat", "Threat", "Marked as a threat"],
@@ -69,17 +69,19 @@
   <fieldset class="settings-group">
     <legend>Theme</legend>
     <nav class="themes" aria-label="Showdown themes">
-      {#each themes as theme (theme.href)}
+      {#each themes as theme (theme.id)}
         <a
-          href={resolve(theme.href)}
-          aria-current={page.route.id === theme.href ? "page" : undefined}
-          onclick={(event) => onnavigate(event, resolve(theme.href))}
+          href={resolve(theme.id)}
+          aria-current={page.route.id === theme.id ? "page" : undefined}
+          onclick={(event) => onnavigate(event, resolve(theme.id))}
         >
           {theme.label}
         </a>
       {/each}
-      <a href={resolve("/kdm/showdown5")} data-sveltekit-reload>Lantern</a>
-      <a href={resolve("/kdm/showdown6")} data-sveltekit-reload>Chorus</a>
+      <a href={resolve("/kdm/previews/showdown5")} data-sveltekit-reload>Lantern</a>
+      <a href={resolve("/kdm/previews/showdown6")} data-sveltekit-reload>Chorus</a>
+      <a href={resolve("/kdm/previews/showdown7")} data-sveltekit-reload>Folio</a>
+      <a href={resolve("/kdm/previews/showdown8")} data-sveltekit-reload>Sigil</a>
     </nav>
   </fieldset>
   <Accordion title="Quick view key">

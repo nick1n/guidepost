@@ -14,8 +14,8 @@ function url(path: string) {
 vi.mock("$app/manifest", () => ({
   routes: [
     { id: "/kdm/collection", page: true },
-    { id: "/kdm/showdown1", page: true },
-    { id: "/kdm/showdown2", page: true },
+    { id: "/kdm/previews/showdown1", page: true },
+    { id: "/kdm/previews/showdown2", page: true },
     { id: "/test/palette", page: true },
     { id: "/kdm/campaign", page: true },
     { id: "/kdm/report", page: false },
@@ -36,9 +36,9 @@ describe("page suggestions", () => {
   });
 
   it("uses the first matching route in manifest order", () => {
-    expect(suggestPage(url("/kdm/SHOWDOWN1"))?.path).toBe("/kdm/showdown1");
-    expect(suggestPage(url("/kdm/SHOWDOWN4"))?.path).toBe("/kdm/showdown1");
-    expect(suggestPage(url("/kdm/showdown4"))?.path).toBe("/kdm/showdown1");
+    expect(suggestPage(url("/kdm/previews/SHOWDOWN1"))?.path).toBe("/kdm/previews/showdown1");
+    expect(suggestPage(url("/kdm/previews/SHOWDOWN4"))?.path).toBe("/kdm/previews/showdown1");
+    expect(suggestPage(url("/kdm/previews/showdown4"))?.path).toBe("/kdm/previews/showdown1");
   });
 
   it.each(["/kdm/Collection", "/KDM/collection", "/KDM/COLLECTION"])("suggests the canonical path for case-only typos: %s", (path) => {

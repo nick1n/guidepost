@@ -106,7 +106,7 @@
   let online = $state(true);
   const latest = $derived(log.notices[0]);
   const notificationKind = $derived(log.unreadKind);
-  const inShowdown = $derived(page.route.id?.startsWith("/kdm/showdown"));
+  const inShowdown = $derived(page.route.id?.startsWith("/kdm/previews/showdown"));
   const hasNavbar = $derived(inShowdown || page.route.id === "/kdm/hunt" || tracksGame.tracks);
 
   function record(message: string, kind: "info" | "error" = "info") {

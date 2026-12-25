@@ -62,16 +62,16 @@ await runBrowser(
 
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await viewport(1280);
-    const keyboardRoutes = new Set(["/", "/kdm/hunt/", "/kdm/tracks/", "/kdm/start/", "/kdm/showdown1/"]);
+    const keyboardRoutes = new Set(["/", "/kdm/hunt/", "/kdm/tracks/", "/kdm/start/", "/kdm/previews/showdown1/"]);
     for (const path of [
       "/",
       "/credits/",
       "/kdm/hunt/",
       "/kdm/tracks/",
       "/kdm/start/",
-      "/kdm/showdown1/",
-      "/kdm/showdown2/",
-      "/kdm/showdown3/",
+      "/kdm/previews/showdown1/",
+      "/kdm/previews/showdown2/",
+      "/kdm/previews/showdown3/",
     ]) {
       await send("Page.navigate", { url: new URL(path, base).href });
       await waitFor("Boolean(document.querySelector('[data-menu-trigger]') && document.querySelector('dialog[data-swipe-ignore]'))");
@@ -227,7 +227,7 @@ await runBrowser(
     const themes = "document.querySelector('nav[aria-label=\"Showdown themes\"]')";
     assert(await evaluate(`!${themes}`), "Collection settings omit the Showdown section");
     await escape();
-    await send("Page.navigate", { url: new URL("/kdm/showdown4/", base).href });
+    await send("Page.navigate", { url: new URL("/kdm/previews/showdown4/", base).href });
     await waitFor("document.querySelector('main.showdown') && document.documentElement.hasAttribute('data-glass')");
     await open();
     await settings();

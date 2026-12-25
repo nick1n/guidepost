@@ -1,0 +1,783 @@
+/* Shared controls and record editors come from Folio. */
+:root {
+  --pad: clamp(6px, 1.8vw, 14px);
+  --dock: calc(66px + env(safe-area-inset-bottom));
+  --gold: var(--innovation-action);
+  --row-height: 46px;
+  --gutter: 7px;
+}
+/* Keep the entire control interactive, including the space around small symbols. */
+:is(#board, dialog) :is(button, a, input, textarea, select, summary) {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+:root .credits a {
+  display: inline-flex;
+}
+#board {
+  padding-inline: var(--pad);
+  padding-bottom: calc(var(--dock) + var(--gutter));
+}
+.top {
+  padding-inline: 2px;
+  border: none;
+}
+h1 .kd,
+.level,
+.tag,
+.cue .kd {
+  color: var(--gold);
+}
+.beast {
+  padding: 5px 8px;
+  gap: 2px 7px;
+  border: none;
+  border-radius: 9px;
+  background: var(--red-8);
+}
+.beast img {
+  width: 52px;
+  height: 52px;
+}
+.lion {
+  padding-inline: 3px;
+  border: none;
+}
+.level {
+  padding: 0;
+  background: none;
+  clip-path: none;
+}
+.track i {
+  border-radius: 2px;
+  background: var(--red-9);
+}
+.track .filled {
+  background: var(--red-4);
+}
+.beast .metrics {
+  width: 100%;
+  padding: 0;
+  gap: 0;
+}
+.beast .metrics > span {
+  display: grid;
+  gap: 3px;
+}
+.beast .metrics > span + span {
+  border-inline-start: var(--fine);
+}
+.beast .metrics small {
+  color: var(--red-1);
+}
+.turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 4px;
+}
+.turn .phase-name {
+  font-size: clamp(21px, 5.8vw, 28px);
+}
+.turn b {
+  color: var(--green-1);
+}
+.roster .reminders {
+  height: 60px;
+  margin: 0 0 var(--gutter);
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--seed-yellow) 25%, var(--background));
+}
+.roster .reminders > div {
+  display: block;
+}
+.roster .cue {
+  padding: 3px 8px;
+}
+.tag small {
+  overflow: hidden;
+  color: var(--foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roster .more {
+  padding: 0 4px;
+  color: var(--gold);
+}
+
+.butterfly {
+  --ink: var(--red-2);
+  --paper: color-mix(in oklab, var(--seed-red) 47%, var(--red-9));
+}
+.wolf-head {
+  --ink: var(--blue-2);
+  --paper: color-mix(in oklab, var(--blue-7) 80%, var(--background));
+}
+.ram-profile {
+  --ink: var(--innovation-action);
+  --paper: color-mix(in oklab, var(--seed-background) 48%, var(--background));
+}
+.stag-head {
+  --ink: color-mix(in oklab, var(--green-2), var(--innovation-foreground) 36%);
+  --paper: color-mix(in oklab, var(--green-7), var(--blue-7) 44%);
+}
+.raven {
+  --ink: color-mix(in oklab, var(--accent-purple) 46%, var(--red-0));
+  --paper: color-mix(in oklab, var(--accent-purple) 38%, var(--red-10));
+}
+.scarab-beetle {
+  --ink: var(--green-2);
+  --paper: var(--green-8);
+}
+.stack {
+  display: grid;
+  gap: var(--gutter);
+}
+.strip {
+  --rule: 1px solid color-mix(in oklab, var(--ink) 25%, transparent);
+  --tint: color-mix(in oklab, var(--ink) 9%, transparent);
+  display: grid;
+  grid-template-rows: repeat(2, var(--row-height));
+  padding: 4px 6px;
+  gap: 3px;
+  border-radius: 9px;
+  background: var(--paper);
+}
+.summary,
+.offense,
+.moves {
+  display: grid;
+  align-items: stretch;
+  min-width: 0;
+}
+.summary {
+  grid-template-columns: clamp(44px, 12vw, 58px) minmax(0, 1fr) repeat(2, minmax(44px, 13%)) minmax(92px, 28%);
+}
+.crest,
+.person,
+.spend,
+.moves button,
+.acted,
+.exchange {
+  padding: 0;
+}
+.crest {
+  position: relative;
+  color: var(--ink);
+}
+.crest .icon {
+  font-size: clamp(35px, 9.6vw, 44px);
+}
+.crest .icon + .icon {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  padding: 2px;
+  border-radius: 4px;
+  background: var(--background);
+  color: var(--gold);
+  font-size: 21px;
+}
+.person {
+  flex-direction: column;
+  align-items: start;
+  padding-inline: 5px 1px;
+  gap: 2px;
+  text-align: left;
+}
+.person strong,
+.enlarge strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: clamp(17px, 4.8vw, 23px);
+  letter-spacing: var(--letter-spacing-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person > small,
+.bleed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.person > small::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green-2);
+  content: "";
+}
+.safe .person > small::before {
+  background: var(--red-3);
+}
+.bleed,
+.bleed .icon {
+  gap: 0;
+  color: var(--red-2);
+  font-size: 12px;
+}
+.spend {
+  gap: 3px;
+  color: var(--foreground);
+  font-size: 19px;
+}
+.spend .icon {
+  font-size: clamp(18px, 5vw, 24px);
+}
+.spend.survival .icon,
+.vital-buttons button:first-child .icon:first-child {
+  color: var(--strange-resource-back-dark-yellow);
+}
+.spend.insanity .icon {
+  color: var(--innovation-foreground);
+}
+.moves {
+  grid-template-columns: repeat(2, minmax(44px, 1fr));
+  gap: 4px;
+}
+.moves button,
+.incoming {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 12px;
+}
+.moves button {
+  border: 1px solid color-mix(in oklab, var(--ink) 55%, transparent);
+  background: var(--tint);
+}
+.moves button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--background);
+}
+.incoming {
+  display: flex;
+}
+.incoming b {
+  font-size: 18px;
+}
+.offense {
+  grid-template-columns: minmax(0, 1fr) minmax(134px, 45%) minmax(50px, 16%);
+  align-items: center;
+  border-top: var(--rule);
+}
+.exchange {
+  justify-content: start;
+  height: 100%;
+  padding: 0 3px;
+  gap: 5px;
+  font-size: clamp(13px, 3.5vw, 16px);
+  text-align: left;
+  text-wrap: balance;
+}
+.exchange .icon {
+  color: var(--ink);
+  font-size: 17px;
+}
+.rolls {
+  border-inline: var(--rule);
+}
+.rolls .legend {
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.2;
+}
+.rolls .targets .kd {
+  font-size: 29px;
+}
+.rolls .targets b {
+  font-size: 18px;
+}
+.rolls .missing {
+  color: var(--ink);
+}
+.acted {
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+.acted span {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid;
+  border-radius: 3px;
+}
+.acted[aria-pressed="true"] span {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--background);
+}
+.acted .icon {
+  font-size: 16px;
+}
+.strip .armor {
+  gap: 3px;
+  border-top: var(--rule);
+}
+.strip .armor button {
+  display: grid;
+  grid-template-rows: 1fr 8px;
+  grid-template-columns: auto auto;
+  align-content: center;
+  justify-content: center;
+  height: 100%;
+  padding-block: 3px;
+  gap: 0 2px;
+  border-radius: 4px;
+  background: var(--tint);
+}
+.strip .armor .kd {
+  color: var(--ink);
+  font-size: 18px;
+}
+.strip .shield {
+  width: 24px;
+}
+.strip .marks {
+  grid-column: 1/-1;
+  justify-content: center;
+}
+.strip .marks i {
+  width: 7px;
+  height: 7px;
+}
+.dock .wound {
+  border-color: var(--red-5);
+  background: var(--red-7);
+  color: var(--foreground);
+}
+.dock .primary {
+  background: var(--blue-2);
+  color: var(--background);
+}
+.dock .menu {
+  width: 48px;
+}
+
+.record-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: var(--fine);
+}
+.record-heading .icon:first-child,
+.grid .filled.equipped .icon {
+  color: var(--ink);
+}
+.enlarge {
+  flex: 1;
+  justify-content: start;
+  padding-left: 0;
+  overflow: hidden;
+}
+.enlarge .icon:first-child {
+  font-size: 36px;
+}
+.enlarge .icon:last-child {
+  color: var(--grey-3);
+  font-size: 16px;
+}
+.position {
+  color: var(--green-2);
+}
+.position[aria-pressed="true"] {
+  color: var(--red-2);
+}
+.enlarge + .position[aria-pressed="false"] .icon {
+  display: none;
+}
+.totals {
+  padding: 5px 0;
+  border-bottom: var(--fine);
+}
+.sheet-content {
+  overflow-anchor: none;
+}
+.sheet-content .metrics {
+  padding: 0;
+}
+.sheet-content .metrics strong {
+  color: var(--ink);
+}
+.sheet-content .sub {
+  margin: 0;
+}
+.locations {
+  margin-bottom: 6px;
+}
+.sheet-content .grid {
+  --slot: clamp(86px, 11svh, 110px);
+  margin-block: 0 6px;
+  gap: 5px;
+}
+.grid button {
+  background: var(--background);
+}
+.grid .filled .icon {
+  color: var(--gold);
+  font-size: clamp(31px, 4.5svh, 45px);
+}
+.grid .equipped {
+  border-color: var(--ink);
+  background: var(--paper);
+  box-shadow: none;
+}
+.grid.trinkets .filled .icon {
+  font-size: 25px;
+}
+.grid.under button {
+  overflow: hidden;
+  font-size: 13px;
+}
+.grid.under b {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.sheet-content .grid [aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.development > span {
+  font-size: 14px;
+}
+.scale {
+  display: flex;
+  margin-top: 5px;
+  gap: 2px;
+}
+.scale i {
+  flex: 1;
+  height: 9px;
+  border-radius: 1px;
+  background: var(--control-border);
+}
+.scale .filled {
+  background: var(--ink);
+}
+.scale .checkpoint {
+  outline: 1px solid var(--foreground);
+  outline-offset: -1px;
+}
+.counter {
+  grid-template-columns: minmax(44px, 1fr) minmax(24px, auto) minmax(44px, 1fr);
+}
+.zone {
+  grid-template-columns: minmax(58px, 1fr) minmax(112px, 1.4fr) 44px 44px;
+  gap: 4px;
+}
+.attribute {
+  grid-template-columns: minmax(67px, 1fr) repeat(2, minmax(114px, 1.25fr));
+}
+.single .attribute {
+  grid-template-columns: 1fr 1.25fr;
+}
+.injury {
+  display: flex;
+  flex-wrap: wrap;
+  padding-block: 4px;
+  gap: 2px;
+}
+.injury .pips {
+  grid-auto-columns: 44px;
+}
+.injury .pips button {
+  width: 44px;
+}
+.input input,
+.input textarea {
+  font-size: 16px;
+}
+.editor-sheet .actions {
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+@media (max-width: 1023px) and (max-height: 882px) {
+  :root {
+    --gutter: 5px;
+    --row-height: 45px;
+  }
+  .strip {
+    padding-block: 3px;
+    gap: 2px;
+  }
+  .roster .reminders {
+    height: 56px;
+  }
+  .roster .cue {
+    padding-block: 1px;
+  }
+}
+@media (max-width: 370px) {
+  .top h1 {
+    gap: 3px;
+    font-size: 19px;
+  }
+  .top h1 .kd {
+    font-size: 24px;
+  }
+  .top .round {
+    padding-inline: 2px;
+    gap: 4px;
+  }
+  .strip {
+    padding-inline: 4px;
+  }
+  .person {
+    padding-inline: 2px;
+  }
+  .person strong {
+    font-size: 16px;
+  }
+  .person > small {
+    gap: 2px;
+    font-size: 11px;
+  }
+  .person .tokens {
+    min-width: 14px;
+    min-height: 14px;
+    font-size: 10px;
+  }
+  .spend {
+    font-size: 17px;
+  }
+  .dialog-content {
+    padding-inline: 9px;
+  }
+  .attributes:not(.single) .attribute {
+    grid-template-columns: repeat(2, minmax(112px, 1fr));
+    padding-bottom: 5px;
+    gap: 3px;
+  }
+  .attributes:not(.single) .attribute > span:first-child {
+    display: flex;
+    grid-column: 1/-1;
+    align-items: center;
+    gap: 6px;
+  }
+  .attributes:not(.single) .attribute.headings > span:first-child {
+    display: none;
+  }
+  .actions {
+    gap: 2px;
+  }
+  .actions button {
+    padding-inline: 0;
+  }
+  .vital-buttons button {
+    padding-inline: 3px;
+    gap: 3px;
+  }
+  .dock {
+    gap: 5px;
+  }
+}
+@media (min-width: 560px) {
+  .roster .reminders {
+    height: 50px;
+  }
+  .roster .cue {
+    grid-template-rows: auto;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 12px;
+  }
+  .roster .cue .kd {
+    grid-row: auto;
+  }
+  .roster .tag {
+    flex-direction: row;
+    align-items: center;
+    max-width: 185px;
+  }
+  .roster .message {
+    -webkit-line-clamp: 2;
+    font-size: 14px;
+  }
+  .summary {
+    grid-template-columns: 55px minmax(0, 1fr) repeat(2, 13%) 30%;
+  }
+  .moves button,
+  .acted {
+    flex-direction: row;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .rolls .legend {
+    font-size: 12px;
+  }
+}
+@media (min-width: 600px) and (max-width: 710px) {
+  .dock .size {
+    display: none;
+  }
+  .dock .wound,
+  .dock .primary {
+    flex: 1;
+  }
+}
+@media (min-width: 820px) {
+  .beast {
+    padding: 8px 16px;
+    gap: 18px;
+  }
+  .beast img {
+    width: 70px;
+    height: 70px;
+  }
+  .beast .metrics {
+    min-height: 60px;
+  }
+  .life b {
+    order: 0;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --top: clamp(54px, 6.3svh, 66px);
+    --hero: clamp(86px, 10svh, 112px);
+    --row-height: clamp(46px, 5.2svh, 60px);
+    --gutter: clamp(6px, 0.8svh, 12px);
+    --dock: calc(74px + env(safe-area-inset-bottom));
+  }
+  .beast img {
+    width: calc(var(--hero) - 16px);
+    height: calc(var(--hero) - 16px);
+  }
+  main {
+    grid-template-rows: auto;
+    grid-template-columns: minmax(0, 1fr) clamp(330px, 32%, 455px);
+    min-height: 0;
+    margin-top: 8px;
+    gap: var(--pad);
+  }
+  .roster {
+    min-width: 0;
+  }
+  .turn {
+    height: clamp(46px, 5.5svh, 58px);
+    font-size: 18px;
+  }
+  .roster .cue {
+    padding-inline: 15px;
+  }
+  .roster .message {
+    font-size: clamp(14px, 1.2vw, 18px);
+  }
+  .roster .tag {
+    gap: 10px;
+    font-size: 18px;
+  }
+  .roster .tag small {
+    font-size: 15px;
+  }
+  .strip {
+    grid-template-columns:
+      clamp(52px, 5.5vw, 84px) minmax(122px, 1fr) repeat(2, clamp(50px, 5vw, 76px)) minmax(152px, 1.3fr) clamp(72px, 6.3vw, 96px)
+      clamp(88px, 8.2vw, 124px);
+    padding: 4px 8px;
+    gap: 3px;
+  }
+  .strip.chosen {
+    outline: 1px solid var(--ink);
+    outline-offset: -1px;
+  }
+  .summary,
+  .offense {
+    display: contents;
+  }
+  .crest {
+    grid-area: 1/1/3/2;
+  }
+  .crest .icon:first-child {
+    font-size: clamp(48px, 5vw, 77px);
+  }
+  .person {
+    grid-area: 1/2;
+    align-self: end;
+    padding-inline: 6px;
+  }
+  .person strong {
+    font-size: clamp(19px, 1.65vw, 25px);
+  }
+  .exchange {
+    grid-area: 2/2;
+    padding: 0 5px;
+    font-size: clamp(14px, 1.14vw, 17px);
+  }
+  .spend {
+    font-size: 22px;
+  }
+  .spend.survival {
+    grid-area: 1/3;
+  }
+  .spend.insanity {
+    grid-area: 1/4;
+  }
+  .rolls {
+    display: grid;
+    grid-area: 1/5;
+    align-content: center;
+  }
+  .strip .armor {
+    grid-area: 2/3/3/7;
+    gap: 5px;
+    border: 0;
+  }
+  .strip .armor button {
+    display: flex;
+    flex-direction: row;
+    gap: clamp(3px, 0.5vw, 8px);
+  }
+  .strip .marks {
+    flex-direction: column;
+  }
+  .strip .armor .kd {
+    font-size: clamp(17px, 1.6vw, 24px);
+  }
+  .moves {
+    grid-template-rows: repeat(2, 1fr);
+    grid-template-columns: 1fr;
+    grid-area: 1/7/3/8;
+  }
+  .incoming {
+    flex-direction: row;
+    gap: 5px;
+  }
+  .acted {
+    grid-area: 1/6;
+  }
+  aside {
+    display: grid;
+    position: sticky;
+    top: 6px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-self: start;
+    height: max(340px, calc(100dvh - var(--dock) - var(--hero) - var(--top) - 16px));
+    padding-inline: 12px;
+    border-radius: 9px;
+    background: var(--panel);
+  }
+  aside .sheet-content {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  aside .record-heading {
+    padding-block: 4px;
+  }
+  aside .actions {
+    padding: 8px 0;
+    gap: 3px;
+    border-top: var(--fine);
+  }
+  aside .actions button {
+    min-height: 50px;
+    font-size: clamp(11px, 0.93vw, 13px);
+  }
+}

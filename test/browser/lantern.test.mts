@@ -5,13 +5,13 @@ await runBrowser(
   async ({ base, send, viewport, frames, waitFor, evaluate, assert, activate, activateMenuButton }) => {
     const waitForDemo = async () => {
       await waitFor(
-        `location.pathname.endsWith('/kdm/showdown5/') && document.querySelector('[data-do=resolve]:enabled') && document.querySelector('.crest img')?.naturalWidth > 0`,
+        `location.pathname.endsWith('/kdm/previews/showdown5/') && document.querySelector('[data-do=resolve]:enabled') && document.querySelector('.crest img')?.naturalWidth > 0`,
       );
       await evaluate("document.fonts.ready");
     };
 
     await viewport(320, 640);
-    await send("Page.navigate", { url: new URL("/kdm/showdown5", base).href });
+    await send("Page.navigate", { url: new URL("/kdm/previews/showdown5", base).href });
     await waitForDemo();
     assert(
       await evaluate(`document.fonts.check('20px "KD Icons"')`),
@@ -55,7 +55,7 @@ await runBrowser(
     assert(true, "Quick Start opens the interactive demo directly");
 
     await viewport(1440, 900);
-    await send("Page.navigate", { url: new URL("/kdm/showdown4/", base).href });
+    await send("Page.navigate", { url: new URL("/kdm/previews/showdown4/", base).href });
     await waitFor("document.querySelector('main.showdown') && document.documentElement.hasAttribute('data-glass')");
     await activate("Open menu");
     await activateMenuButton("Settings");

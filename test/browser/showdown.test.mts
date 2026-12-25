@@ -13,7 +13,7 @@ await runBrowser(
       await frames();
     };
     await viewport(390, 844);
-    await send("Page.navigate", { url: new URL("/kdm/showdown4/", base).href });
+    await send("Page.navigate", { url: new URL("/kdm/previews/showdown4/", base).href });
     await waitFor("document.querySelector('.advance') && document.documentElement.hasAttribute('data-glass')");
     const survivor = ".roster-button:nth-child(2)";
     await tap(survivor);
@@ -95,7 +95,7 @@ await runBrowser(
       };
     })`);
 
-    await send("Page.navigate", { url: new URL("/kdm/showdown2/", base).href });
+    await send("Page.navigate", { url: new URL("/kdm/previews/showdown2/", base).href });
     await waitFor(`(() => {
       const showdown = document.querySelector('main.showdown.folio');
       return showdown?.dataset.density === 'compact' && document.documentElement.dataset.density === 'compact' &&
