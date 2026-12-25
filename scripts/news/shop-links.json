@@ -1,8 +1,8 @@
 {
   "source": "https://kingdomdeath.com/news",
-  "startedAt": "2026-12-07T04:41:34.377Z",
-  "complete": true,
-  "discoveredPosts": 138,
+  "startedAt": "2026-12-25T10:29:45.801Z",
+  "complete": false,
+  "discoveredPosts": 0,
   "posts": [
     {
       "date": "2026-08-31",
@@ -3977,6 +3977,13 @@
     },
     {
       "date": "2023-06-12",
+      "title": "Possessed Twilight Knight Shipping Confirmation Form",
+      "postUrl": "https://kingdomdeath.com/news/mc-9ff556542a",
+      "itemName": "kingdom death monster 1 5",
+      "shopUrl": "https://shop.kingdomdeath.com/collections/in-stock/products/kingdom-death-monster-1-5"
+    },
+    {
+      "date": "2023-06-12",
       "title": "Kingdom Death News! Murderer's Madness",
       "postUrl": "https://kingdomdeath.com/news/mc-d0879a647d",
       "itemName": "Summer Death Dice",
@@ -4037,13 +4044,6 @@
       "postUrl": "https://kingdomdeath.com/news/mc-d0879a647d",
       "itemName": "Monster 1.6 Core Game",
       "shopUrl": "https://shop.kingdomdeath.com/products/kingdom-death-monster-1-5"
-    },
-    {
-      "date": "2023-06-12",
-      "title": "Possessed Twilight Knight Shipping Confirmation Form",
-      "postUrl": "https://kingdomdeath.com/news/mc-9ff556542a",
-      "itemName": "kingdom death monster 1 5",
-      "shopUrl": "https://shop.kingdomdeath.com/collections/in-stock/products/kingdom-death-monster-1-5"
     },
     {
       "date": "2023-07-11",
@@ -8682,10 +8682,9 @@
   ],
   "errors": [],
   "requestsThisRun": 0,
-  "skippedPostsThisRun": 138,
+  "skippedPostsThisRun": 0,
   "processedPostsThisRun": 0,
   "removedLinksThisRun": 0,
   "linkHistoryVersion": 3,
-  "historyRecovery": { "postsRecovered": 133, "postsMissingCache": 0 },
-  "finishedAt": "2026-12-07T04:41:34.678Z"
+  "historyRecovery": { "postsRecovered": 133, "postsMissingCache": 0 }
 }
