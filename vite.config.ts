@@ -12,6 +12,23 @@ import { schemaTypes } from "./scripts/schema-types.ts";
 const base = (process.env.BASE_PATH ?? "") as "" | `/${string}`;
 
 export default defineConfig({
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [
+                // Kit must set the page payload before layout dependencies read the version and base path.
+                { name: "bootstrap", test: /runtime[\\/]client[\\/]payload\.js$|vite[\\/]preload-helper/ },
+                { name: "layout", test: /src[\\/]routes[\\/]\+layout\.svelte$/ },
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
   test: {
     environment: "node",
     setupFiles: ["./test/setup.mts"],

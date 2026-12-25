@@ -1,7 +1,12 @@
-import { closeSync, openSync, readSync } from "node:fs";
+import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-import { cards, tracksBack } from "#lib/kdm/tracks/cards.ts";
+import { cards, decks, tracksBack } from "#lib/kdm/tracks/cards.ts";
+
+it("keeps the three settlement backgrounds under 800 KiB combined", () => {
+  const bytes = Object.values(decks).reduce((sum, deck) => sum + statSync(resolve("static", deck.art)).size, 0);
+  expect(bytes).toBeLessThan(800 * 1024);
+});
 
 it("keeps Tracks of Death PNGs at their original pixel dimensions", () => {
   function checkImage(path: string, width: number, height: number) {

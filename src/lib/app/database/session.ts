@@ -83,11 +83,10 @@ export class DatabaseSession {
   });
 
   private async connect(previous?: Disconnected) {
-    const { Database } = await import("./schema.ts");
+    const [{ Database }, { clearIncompatibleTestData }] = await Promise.all([import("./schema.ts"), import("./recovery.ts")]);
     const db = new Database(this.name);
     try {
       if (!previous) {
-        const { clearIncompatibleTestData } = await import("./recovery.ts");
         await clearIncompatibleTestData(db);
       } else {
         // A retry must never run development cleanup or recreate deleted data.

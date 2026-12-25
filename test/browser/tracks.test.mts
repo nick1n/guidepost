@@ -1,3 +1,4 @@
+import events from "#lib/kdm/tracks/data/cards.json" with { type: "json" };
 import catalog from "#static/kdm/catalog/data.json" with { type: "json" };
 import { runBrowser } from "./support/harness.mts";
 
@@ -244,7 +245,13 @@ await runBrowser(
     await key("b", "KeyB", 66);
     await waitFor(`${search}?.value === "lantern" && ${search}.checkVisibility()`);
     assert(await evaluate(`document.activeElement === ${search}`), "Back restores focus to search");
-    await activate("Clear search text");
+    const results = "document.querySelectorAll('dialog[open] [aria-label=\"Matching cards\"] button')";
+    const firstFrame = await evaluate<number>(`new Promise(resolve => {
+      document.querySelector('dialog[open] [aria-label="Clear search text"]').click();
+      requestAnimationFrame(() => resolve(${results}.length));
+    })`);
+    assert(firstFrame > 0 && firstFrame < events.cards.length, "Clearing search shows results before mounting the whole index");
+    await waitFor(`${results}.length === ${events.cards.length}`);
     await waitFor(`${search}.value === "" && document.activeElement === ${search}`);
     assert(
       !(await evaluate(`document.querySelector('dialog[open] [aria-label="Clear search text"]')`)),
@@ -358,10 +365,12 @@ await runBrowser(
     await evaluate(`${confirmReset}.click()`);
     const pathDeck = "document.querySelector('button.deck[data-track=path]:enabled')";
     await waitFor(`location.hash === '' && ${pathDeck}`);
+    const beforeReload = await evaluate<number>("performance.timeOrigin");
     await send("Page.reload");
-    await waitFor(pathDeck);
+    await waitFor(`performance.timeOrigin !== ${beforeReload} && ${pathDeck}`);
     assert(await evaluate("!document.querySelector('.deck .discarded')"), "Reset clears discards across reload");
-    await openMenu();
+    // A reload can restore the menu's persisted history entry.
+    if (!(await evaluate(`${drawer}.open`))) await openMenu();
     await activateMenuButton("Tracks of Death settings");
     await waitFor(`${pack(1)} && !${pack(1)}.disabled`);
     assert(

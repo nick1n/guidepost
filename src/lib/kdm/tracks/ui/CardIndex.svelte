@@ -108,6 +108,28 @@
   const rowsByCard = $derived(catalog.map(({ card, text }) => ({ ...entry(card), text })));
   const matches = $derived(rowsByCard.filter((row) => (filter === "All" || row.status === filter) && row.text.includes(term)));
 
+  // Fill the dialog first, then mount the remaining results between paints.
+  const batchSize = 16;
+  let visibleMatches = $derived(matches.slice(0, batchSize));
+
+  function renderMatches() {
+    const rows = matches;
+    if (rows.length <= batchSize) return;
+    let count = batchSize;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(append);
+    });
+    function append() {
+      count += batchSize;
+      visibleMatches = rows.slice(0, count);
+      if (count < rows.length) frame = requestAnimationFrame(append);
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      if (rows === matches) visibleMatches = rows.slice(0, batchSize);
+    };
+  }
+
   function onkeydown(event: KeyboardEvent) {
     if (event.key !== "Enter" || event.isComposing || event.repeat || event.defaultPrevented) return;
     const first = matches[0];
@@ -189,9 +211,13 @@
           <h3>Recent draws</h3>
         {/if}
         {#if value !== "guide"}
-          {const rows = $derived(value === "cards" ? matches : recent)}
+          {const rows = $derived(value === "cards" ? visibleMatches : recent)}
           {#if rows.length}
-            <ul class="cards" aria-label={value === "cards" ? "Matching cards" : "Recent draws"}>
+            <ul
+              class="cards"
+              aria-label={value === "cards" ? "Matching cards" : "Recent draws"}
+              {@attach value === "cards" ? renderMatches : undefined}
+            >
               {#each rows as { card, track, status, key } (key)}
                 <li class="entry">
                   <button type="button" class="card full-width" onclick={(event) => edit(card, track ?? null, event.currentTarget)}>
@@ -388,6 +414,7 @@
     }
     .card:enabled:hover {
       background: var(--control-hover-background);
+      transition-duration: 0s;
     }
   }
 

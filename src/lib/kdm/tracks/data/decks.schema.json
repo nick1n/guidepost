@@ -30,7 +30,7 @@
         },
         "art": {
           "type": "string",
-          "pattern": "^kdm/img/[a-z0-9-]+\\.png$"
+          "pattern": "^kdm/img/[a-z0-9-]+\\.webp$"
         },
         "icon": {
           "enum": ["lantern", "swords", "eye"]
