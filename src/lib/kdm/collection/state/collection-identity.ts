@@ -1,5 +1,4 @@
-import { Schema } from "effect";
-import { collectionKey, CollectionSnapshotSchema, type CollectionSnapshot } from "#lib/types/collection.ts";
+import { collectionKey, type CollectionSnapshot } from "#lib/types/collection.ts";
 
 const dwellingKey = collectionKey("kingdom-death-simulator", "dwelling-key");
 export const coreSimKey = collectionKey("core", "sim");
@@ -7,12 +6,6 @@ export const coreSimKey = collectionKey("core", "sim");
 export function acquisitionKey(key: string) {
   return key === dwellingKey ? coreSimKey : key;
 }
-
-export const SavedCollectionSchema = CollectionSnapshotSchema.check(
-  Schema.makeFilter((entries) => Object.keys(entries).every((key) => acquisitionKey(key) === key), {
-    message: "Saved entries must use acquisition keys.",
-  }),
-);
 
 export function mergeSharedAcquisitions(snapshot: CollectionSnapshot): CollectionSnapshot {
   const dwelling = snapshot[dwellingKey];

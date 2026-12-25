@@ -26,20 +26,47 @@ try {
   const armorAtlas = new URL(ARMOR_BANNER_ARTWORK_PATH, base).href;
   const cached = `caches.match(${JSON.stringify(recipeAtlas)}).then(Boolean)`;
   const retryAssets = "document.querySelector('button[aria-label=\"Retry preview assets\"]')";
+  const retryDraft = '[...document.querySelectorAll(".status button")].find(button => button.textContent.trim() === "Retry loading")';
   const retryButton = "document.querySelector('button[aria-label=\"Retry recipe backgrounds\"]')";
   const ready = `${saveButton}?.disabled === false`;
   const previewHasPixels = "document.querySelector('canvas').getContext('2d').getImageData(336, 336, 1, 1).data[3] > 0";
 
   await runBrowser(
     { name: "reference-card-artwork", diagnostics: "document.body.innerText", base },
-    async ({ base, send, waitFor, evaluate, assert }) => {
+    async ({ base, send, waitFor, evaluate, assert, activate, menuButton, settle }) => {
       await send("Network.enable");
       await send("Network.setBypassServiceWorker", { bypass: true });
       await send("Network.setBlockedURLs", { urls: [new URL("kdm/edit/template-layers.png", base).href, recipeAtlas] });
+      await send("Page.addScriptToEvaluateOnNewDocument", {
+        source: `
+          const read = IDBObjectStore.prototype.get;
+          let failed = false;
+          IDBObjectStore.prototype.get = function(key) {
+            if (this.name === "referenceCardDrafts" && !failed) {
+              failed = true;
+              throw new Error("Test draft read failure");
+            }
+            return read.call(this, key);
+          };
+        `,
+      });
       await send("Page.navigate", { url: new URL("kdm/edit/", base).href });
-      await waitFor(retryAssets);
+      await waitFor(`Boolean(${retryDraft}) && Boolean(${retryAssets})`);
+      assert(
+        await evaluate(`
+          document.querySelector(".status").textContent.includes("Could not open the saved card draft.") &&
+            document.querySelector(".status").textContent.includes("Could not load the card preview.")
+        `),
+        "Draft loading and preview artwork failures show both messages and retry actions",
+      );
+      await activate("Open menu");
+      assert(await evaluate(`${menuButton("Export card")}?.disabled === false`), "Editable export remains available with both failures");
+      await activate("Close menu");
+      await settle("dialog[data-swipe-ignore]");
+      await evaluate(`${retryDraft}.click()`);
       await evaluate(controls);
-      await waitFor('field("Title")?.matches(":enabled")');
+      await waitFor(`!${retryDraft} && field("Title")?.matches(":enabled")`);
+      assert(await evaluate(`Boolean(${retryAssets})`), "Draft recovery leaves the artwork recovery action available");
       await evaluate('setValue(field("Title"), "Edited while preview unavailable")');
       assert(
         await evaluate(`${saveButton}.disabled && !(${previewHasPixels})`),

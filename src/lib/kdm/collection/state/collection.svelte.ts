@@ -107,7 +107,7 @@ export class Collection {
   private userId?: string;
   private store?: CollectionStore;
   private writer?: OptimisticStore;
-  private generation = 0;
+  private generation = $state(0);
   private changeVersion = 0;
   private observationFailed = false;
 
@@ -137,6 +137,10 @@ export class Collection {
 
   get canWrite() {
     return this.loadStatus === "ready" && !this.needsRefresh;
+  }
+
+  get sessionGeneration() {
+    return this.generation;
   }
 
   get hasStore() {
@@ -411,13 +415,13 @@ export class Collection {
     const generation = this.generation;
     const writer = yield* this.requireWriter("save", []);
     return yield* this.guardGeneration(
-      writer.snapshot().pipe(Effect.flatMap((snapshot) => encodeBackup(snapshot, this.catalogData))),
+      writer.snapshot().pipe(Effect.flatMap((snapshot) => encodeBackup(snapshot, this.catalog))),
       generation,
     );
   });
 
   restoreBackup = Effect.fn("Collection.restoreBackup")({ self: this }, function* (json: string) {
-    const snapshot = yield* this.guardGeneration(decodeBackup(json, this.catalogData));
+    const snapshot = yield* this.guardGeneration(decodeBackup(json, this.catalog));
     const keys = Object.keys(snapshot);
     const writer = yield* this.requireWriter("save", keys);
     return yield* this.reportSave(writer.replace(snapshot), keys);
@@ -426,7 +430,7 @@ export class Collection {
   previewWorkbook = Effect.fn("Collection.previewWorkbook")(
     { self: this },
     function* (rows: readonly WorkbookRow[], mapping?: WorkbookMap) {
-      const entries = mergeSharedAcquisitions(yield* this.guardGeneration(previewWorkbookRows(rows, this.catalogData, mapping)));
+      const entries = mergeSharedAcquisitions(yield* this.guardGeneration(previewWorkbookRows(rows, this.catalog, mapping)));
       const patch: CollectionPatch = {};
       for (const [key, entry] of Object.entries(entries)) {
         patch[key] = {
@@ -450,7 +454,7 @@ export class Collection {
     const generation = this.generation;
     const writer = yield* this.requireWriter("save", []);
     return yield* this.guardGeneration(
-      writer.snapshot().pipe(Effect.flatMap((snapshot) => exportCollectionRows(snapshot, this.catalogData))),
+      writer.snapshot().pipe(Effect.flatMap((snapshot) => exportCollectionRows(snapshot, this.catalog))),
       generation,
     );
   });
@@ -459,7 +463,7 @@ export class Collection {
     const generation = this.generation;
     const writer = yield* this.requireWriter("save", []);
     return yield* this.guardGeneration(
-      writer.snapshot().pipe(Effect.flatMap((snapshot) => exportWorkbookRows(snapshot, this.catalogData, mapping))),
+      writer.snapshot().pipe(Effect.flatMap((snapshot) => exportWorkbookRows(snapshot, this.catalog, mapping))),
       generation,
     );
   });

@@ -59,7 +59,7 @@ async function downloadedFile(path: string) {
 
 await runBrowser(
   { name: "workbook", diagnostics: "document.querySelector('dialog[data-swipe-ignore]')?.innerText" },
-  async ({ base, send, evaluate, waitFor, activate, assert, saveScreenshot, viewport, menuButton: button, activateMenuButton }) => {
+  async ({ base, send, evaluate, waitFor, activate, assert, saveScreenshot, viewport, key, menuButton: button, activateMenuButton }) => {
     await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: directory });
     await viewport(1280);
     await send("Page.setInterceptFileChooserDialog", { enabled: true });
@@ -71,8 +71,8 @@ await runBrowser(
     await activate("Open menu");
     await waitFor(`${button("Import workbook")} && !${button("Import workbook")}.disabled`);
     await saveScreenshot("desktop.png");
-    const upload = async (path: string) => {
-      await activateMenuButton("Import workbook");
+    const upload = async (path: string, label = "Import workbook") => {
+      await activateMenuButton(label);
       const document = await send("DOM.getDocument");
       const input = await send("DOM.querySelector", {
         nodeId: document.root.nodeId,
@@ -86,15 +86,64 @@ await runBrowser(
       await evaluate(`${button("Import selected editions")}.disabled`),
       "Ambiguous releases cannot be imported before choosing an edition",
     );
-    await evaluate(
-      `(()=>{
-        const select=document.querySelector('section[aria-label="Review workbook import"] select');
+    const review = "document.querySelector('section[aria-label=\"Review workbook import\"]')";
+    const select = `${review}?.querySelector('select')`;
+    const confirm = button(`Import ${expectedImports.size} editions`);
+    const selectEdition = () =>
+      evaluate(`(()=>{
+        const select=${select};
         select.value=[...select.options].find(option=>option.value && JSON.parse(option.value).editionId===${JSON.stringify(fixtures[1].target.editionId)}).value;
         select.dispatchEvent(new Event('change',{bubbles:true}));
-      })()`,
-    );
-    await waitFor(`${button(`Import ${expectedImports.size} editions`)} && !${button(`Import ${expectedImports.size} editions`)}.disabled`);
+      })()`);
+    await selectEdition();
+    await waitFor(`${confirm} && !${confirm}.disabled`);
     await saveScreenshot("preview.png");
+    const closeMenu = async () => {
+      await key("Escape");
+      await waitFor("!document.querySelector('dialog[data-swipe-ignore]').open");
+    };
+    await closeMenu();
+    await activate("Open menu");
+    await activateMenuButton("Import workbook");
+    assert(await evaluate(`${confirm} && !${confirm}.disabled`), "Closing the menu preserves the workbook review in the same session");
+    await closeMenu();
+
+    const otherCollection = "document.querySelector('#competing-collection').contentDocument";
+    await evaluate(`(() => {
+      const frame = document.createElement('iframe');
+      frame.id = 'competing-collection';
+      frame.hidden = true;
+      frame.src = ${JSON.stringify(new URL("/kdm/collection/", base).href)};
+      document.body.append(frame);
+    })()`);
+    const removeCore = `${otherCollection}?.querySelector('[aria-label="Remove ownership of Kingdom Death: Monster, 1.6"]')`;
+    await waitFor(`${removeCore} && !${removeCore}.disabled`);
+    await evaluate(`${removeCore}.click()`);
+    const refresh =
+      "[...document.querySelectorAll('.collection-status button')].find(button => button.textContent.trim() === 'Refresh collection')";
+    await waitFor(refresh);
+    await evaluate(`${refresh}.click()`);
+    const haveCore = "document.querySelector('[aria-label=\"Have Kingdom Death: Monster, 1.6\"]')";
+    await waitFor(`${haveCore} && !${haveCore}.disabled`);
+    await evaluate("document.querySelector('#competing-collection').remove()");
+    await activate("Open menu");
+    await activateMenuButton("Import workbook");
+    assert(
+      await evaluate(
+        `!${select} && !${confirm} && ${review}?.querySelector('[role=alert]')?.textContent.includes('Choose the workbook again')`,
+      ),
+      "Refreshing after a competing edit discards the old workbook review and explains how to restart",
+    );
+    await upload(source, "Choose workbook");
+    await waitFor(select);
+    assert(await evaluate(`${select}.value === ''`), "Choosing the workbook again starts a fresh edition review");
+    await selectEdition();
+    await waitFor(`${confirm} && !${confirm}.disabled`);
+    await closeMenu();
+    await activate("Have Kingdom Death: Monster, 1.6");
+    await activate("Open menu");
+    await activateMenuButton("Import workbook");
+    await waitFor(`${confirm} && !${confirm}.disabled`);
     await activateMenuButton(`Import ${expectedImports.size} editions`);
     await waitFor(`document.querySelector('dialog[data-swipe-ignore]').textContent.includes('Imported ${expectedImports.size} editions.')`);
     const saved = await evaluate<Array<Identity & { state: { owned?: boolean } }>>(

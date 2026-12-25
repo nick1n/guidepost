@@ -9,16 +9,42 @@ import {
   decodeBackup,
   encodeBackup,
   previewWorkbookRows,
+  exportCollectionRows,
   exportWorkbookRows,
   TransferError,
 } from "#lib/kdm/collection/state/collection-transfer.ts";
+import { reviewIndex } from "#lib/catalog-view.ts";
 import { collectionKey, type Catalog } from "#lib/types/index.ts";
 
 vi.mock("$app/paths", () => ({ asset: (path: string) => `https://guidepost.test/test-base/${path}` }));
 
-const data = catalogJson as Catalog;
+const data = reviewIndex(catalogJson as Catalog);
 const mapped = workbookMap.rows[0];
 const primaryKey = collectionKey(mapped.primary.contentId, mapped.primary.editionId);
+
+it.effect("workbook export validates even omitted entries and preserves zero and synthetic editions", () =>
+  Effect.gen(function* () {
+    const catalog = reviewIndex({
+      content: {},
+      accessories: {},
+      "included-only": {},
+      homebrew: {},
+      bundles: { box: { name: "Box", tags: [] } },
+    });
+    const key = collectionKey("box", "bundle");
+    const rows = yield* exportCollectionRows({ [key]: { owned: false, copyNumber: 0 } }, catalog);
+    assert.deepEqual(rows, [{ sheet: "Guidepost collection", row: 3, name: "Box", contentId: "box", editionId: "bundle", copyNumber: 0 }]);
+    assert.deepEqual(yield* exportCollectionRows({ [key]: { owned: false } }, catalog), []);
+    for (const badKey of ["invalid", '[ "box","bundle"]']) {
+      const error = yield* Effect.flip(exportCollectionRows({ [badKey]: {} }, catalog));
+      assert.equal(error.reason, "invalid-data");
+    }
+    const missing = yield* Effect.flip(exportCollectionRows({ [collectionKey("box", "other")]: {} }, catalog));
+    assert.equal(missing.reason, "unknown-reference");
+    const conflict = yield* Effect.flip(exportCollectionRows({ [key]: { owned: true, wished: true } }, catalog));
+    assert.equal(conflict.reason, "invalid-data");
+  }),
+);
 
 it.effect("exports and restores a versioned collection with stable edition IDs", () =>
   Effect.gen(function* () {
@@ -45,6 +71,7 @@ it.effect("rejects malformed, unsupported, and invalid backups as typed errors",
     for (const json of [
       "{",
       JSON.stringify({ formatVersion: 2, entries: {} }),
+      JSON.stringify({ formatVersion: 1, entries: { [` ${primaryKey}`]: {} } }),
       JSON.stringify({ formatVersion: 1, entries: { [collectionKey("kingdom-death-simulator", "dwelling-key")]: { owned: true } } }),
       JSON.stringify({ formatVersion: 1, entries: { [primaryKey]: { copyNumber: "42" } } }),
       JSON.stringify({ formatVersion: 1, entries: {}, extra: true }),
@@ -74,7 +101,7 @@ it.effect("workbook rows round trip collection fields without labels or personal
 
 it.effect("backups preserve zero and numbers above run size while workbook exports require a mapping", () =>
   Effect.gen(function* () {
-    const catalog = {
+    const catalog = reviewIndex({
       content: {
         limited: {
           name: "Limited",
@@ -86,7 +113,7 @@ it.effect("backups preserve zero and numbers above run size while workbook expor
       homebrew: {},
       accessories: {},
       "included-only": {},
-    };
+    });
     const key = collectionKey("limited", "limited-run");
     for (const copyNumber of [0, 5001, 9999]) {
       const entries = { [key]: { copyNumber } };
@@ -177,13 +204,13 @@ it.effect("rejects invalid workbook number cells", () =>
       assert.ok(Result.isFailure(result));
       assert.ok(result.failure instanceof TransferError && result.failure.reason === "invalid-data");
     }
-    assert.ok(data.content[mapped.primary.contentId]);
+    assert.ok(data.byId.has(mapped.primary.contentId));
   }),
 );
 
 it.effect("reports unrepresentable release alternatives as an export error", () =>
   Effect.gen(function* () {
-    const catalog = {
+    const catalog = reviewIndex({
       content: {
         model: {
           name: "Model",
@@ -195,7 +222,7 @@ it.effect("reports unrepresentable release alternatives as an export error", () 
       accessories: {},
       homebrew: {},
       "included-only": {},
-    };
+    });
     const target = (editionId: string) => ({ category: "content", contentId: "model", editionId });
     const mapping = {
       $schema: "./workbook-map.schema.json",

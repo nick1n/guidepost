@@ -1,12 +1,11 @@
 import { asset } from "$app/paths";
 import { Effect, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
-import { reviewEditions, reviewEntries } from "#lib/catalog-view.ts";
+import type { CatalogIndex } from "#lib/catalog-view.ts";
 import {
-  CollectionSnapshotSchema,
+  CollectionEntryStatesSchema,
   collectionKey,
   parseCollectionKey,
-  type Catalog,
   type CollectionSnapshot,
   type EntryState,
 } from "#lib/types/index.ts";
@@ -23,8 +22,8 @@ import {
   type MappedWorkbookRow,
   type CollectionWorkbookRow,
 } from "#lib/types/workbook.ts";
-import { normalizeSnapshot } from "#lib/types/collection.ts";
-import { acquisitionKey, mergeSharedAcquisitions, SavedCollectionSchema } from "./collection-identity.ts";
+import { normalizeEntry, normalizeSnapshot } from "#lib/types/collection.ts";
+import { acquisitionKey, mergeSharedAcquisitions } from "./collection-identity.ts";
 export type { WorkbookMap, WorkbookRow } from "#lib/types/workbook.ts";
 
 export class TransferError extends Schema.TaggedError<TransferError>()("TransferError", {
@@ -36,7 +35,7 @@ export class TransferError extends Schema.TaggedError<TransferError>()("Transfer
 
 const BackupSchema = Schema.Struct({
   formatVersion: Schema.Literal(1),
-  entries: SavedCollectionSchema,
+  entries: CollectionEntryStatesSchema,
 });
 const BackupJsonSchema = Schema.fromJsonString(BackupSchema);
 
@@ -75,58 +74,72 @@ const decodeMapping = Effect.fn("CollectionTransfer.decodeMapping")(function* (o
   return indexWorkbookMap(map);
 });
 
-function knownTarget(catalog: Catalog) {
-  const items = new Map(reviewEntries(catalog).map((item) => [item.id, item]));
-  return (contentId: string, editionId: string, category?: string) => {
-    const item = items.get(contentId);
-    return item !== undefined && (category === undefined || item.category === category)
-      ? reviewEditions(item).find((edition) => edition.id === editionId)
-      : undefined;
-  };
+function findItem(catalog: CatalogIndex, contentId: string, editionId: string, category?: string) {
+  const item = catalog.byId.get(contentId);
+  if (!item || (category !== undefined && item.category !== category)) return;
+  return item.editions?.some((edition) => edition.id === editionId) ? item : undefined;
 }
 
-const validateSnapshot = Effect.fn("CollectionTransfer.validateSnapshot")(function* (
-  snapshot: CollectionSnapshot,
-  catalog: Catalog,
+function conflictingOwnership(operation: TransferError["operation"], key: string) {
+  return invalid(operation, `Collection entry ${key} cannot be both owned and wished.`, key);
+}
+
+function unknownEntry(operation: TransferError["operation"], key: string) {
+  return new TransferError({
+    operation,
+    reason: "unknown-reference",
+    message: `Collection entry ${key} does not match the current catalog.`,
+    reference: key,
+  });
+}
+
+const validateEntry = Effect.fnUntraced(function* (
+  key: string,
+  entry: EntryState,
+  catalog: CatalogIndex,
   operation: TransferError["operation"],
 ) {
-  const hasTarget = knownTarget(catalog);
-  for (const [key, entry] of Object.entries(snapshot)) {
-    if (entry.owned && entry.wished) return yield* invalid(operation, `Collection entry ${key} cannot be both owned and wished.`, key);
-    const [contentId, editionId] = yield* Effect.fromResult(parseCollectionKey(key)).pipe(
-      Effect.mapError(() => invalid(operation, "Collection entry has an invalid key.", key)),
-    );
-    const edition = hasTarget(contentId, editionId);
-    if (!edition) {
-      return yield* new TransferError({
-        operation,
-        reason: "unknown-reference",
-        message: `Collection entry ${key} does not match the current catalog.`,
-        reference: key,
-      });
-    }
-  }
-  return snapshot;
-});
-
-export const encodeBackup = Effect.fn("CollectionTransfer.encodeBackup")(function* (snapshot: CollectionSnapshot, catalog: Catalog) {
-  const entries = yield* Schema.decodeUnknownEffect(SavedCollectionSchema, { onExcessProperty: "error" })(snapshot).pipe(
-    Effect.mapError(() => invalid("export", "Collection data is invalid.")),
+  if (entry.owned && entry.wished) return yield* conflictingOwnership(operation, key);
+  const [contentId, editionId] = yield* Effect.fromResult(parseCollectionKey(key)).pipe(
+    Effect.mapError(() => invalid(operation, "Collection entry has an invalid key.", key)),
   );
-  yield* validateSnapshot(entries, catalog, "export");
-  return JSON.stringify({ formatVersion: 1, entries: normalizeSnapshot(entries) });
+  const item = findItem(catalog, contentId, editionId);
+  if (!item) return yield* unknownEntry(operation, key);
+  return { contentId, editionId, name: item.name };
 });
 
-export const decodeBackup = Effect.fn("CollectionTransfer.decodeBackup")(function* (json: string, catalog: Catalog) {
+// Key validation happens in validateEntry so exports can reuse the parsed IDs.
+const decodeExport = Schema.decodeUnknownEffect(CollectionEntryStatesSchema, { onExcessProperty: "error" });
+const invalidExport = () => invalid("export", "Collection data is invalid.");
+
+const validateBackup = Effect.fn("CollectionTransfer.validateBackup")(function* (
+  snapshot: CollectionSnapshot,
+  catalog: CatalogIndex,
+  operation: "import" | "export",
+) {
+  for (const [key, entry] of Object.entries(snapshot)) {
+    if (acquisitionKey(key) !== key) return yield* invalid(operation, "Saved entries must use acquisition keys.", key);
+    yield* validateEntry(key, entry, catalog, operation);
+  }
+  return normalizeSnapshot(snapshot);
+});
+
+export const encodeBackup = Effect.fn("CollectionTransfer.encodeBackup")(function* (snapshot: CollectionSnapshot, catalog: CatalogIndex) {
+  const decoded = yield* decodeExport(snapshot).pipe(Effect.mapError(invalidExport));
+  const entries = yield* validateBackup(decoded, catalog, "export");
+  return JSON.stringify({ formatVersion: 1, entries });
+});
+
+export const decodeBackup = Effect.fn("CollectionTransfer.decodeBackup")(function* (json: string, catalog: CatalogIndex) {
   const backup = yield* Schema.decodeUnknownEffect(BackupJsonSchema, { onExcessProperty: "error" })(json).pipe(
     Effect.mapError(() => invalid("import", "Backup format or collection entries are invalid.")),
   );
-  return normalizeSnapshot(yield* validateSnapshot(backup.entries, catalog, "import"));
+  return yield* validateBackup(backup.entries, catalog, "import");
 });
 
 export const previewWorkbookRows = Effect.fn("CollectionTransfer.previewWorkbookRows")(function* (
   input: unknown,
-  catalog: Catalog,
+  catalog: CatalogIndex,
   mapping?: unknown,
 ) {
   const rows = yield* Schema.decodeUnknownEffect(WorkbookRowsSchema, { onExcessProperty: "error" })(input).pipe(
@@ -140,11 +153,10 @@ export const previewWorkbookRows = Effect.fn("CollectionTransfer.previewWorkbook
 // Inputs are decoded at the public boundary; exports reuse the same resolution rules without decoding them again.
 const resolveWorkbookRows = Effect.fn("CollectionTransfer.resolveWorkbookRows")(function* (
   rows: readonly WorkbookRow[],
-  catalog: Catalog,
+  catalog: CatalogIndex,
   byLocator: ReadonlyMap<string, MappingRow> | undefined,
   operation: "preview" | "export",
 ) {
-  const hasTarget = knownTarget(catalog);
   const entries: Record<string, EntryState> = {};
   const seenRows = new Set<string>();
   const directTargets = new Set<string>();
@@ -152,6 +164,7 @@ const resolveWorkbookRows = Effect.fn("CollectionTransfer.resolveWorkbookRows")(
     if (row.sheet === "Guidepost collection") {
       const key = collectionKey(row.contentId, row.editionId);
       if (entries[key]) return yield* invalid(operation, `Workbook repeats collection edition ${key}.`, key);
+      if (!findItem(catalog, row.contentId, row.editionId)) return yield* unknownEntry(operation, key);
       directTargets.add(key);
       entries[key] = {
         ...(row.owned === undefined ? {} : { owned: row.owned }),
@@ -206,7 +219,7 @@ const resolveWorkbookRows = Effect.fn("CollectionTransfer.resolveWorkbookRows")(
     for (const target of targets) {
       const key = collectionKey(target.contentId, target.editionId);
       if (directTargets.has(key)) return yield* invalid(operation, `Workbook repeats collection edition ${key}.`, key);
-      if (!hasTarget(target.contentId, target.editionId, target.category)) {
+      if (!findItem(catalog, target.contentId, target.editionId, target.category)) {
         return yield* new TransferError({
           operation,
           reason: "unknown-reference",
@@ -229,19 +242,20 @@ const resolveWorkbookRows = Effect.fn("CollectionTransfer.resolveWorkbookRows")(
       entries[key] = { ...previous, ...entry };
     }
   }
-  return yield* validateSnapshot(entries, catalog, operation);
+  for (const [key, entry] of Object.entries(entries)) {
+    if (entry.owned && entry.wished) return yield* conflictingOwnership(operation, key);
+  }
+  return entries;
 });
 
 // These rows contain only collection fields and product locators. The XLSX adapter owns cell handling.
 export const exportWorkbookRows = Effect.fn("CollectionTransfer.exportWorkbookRows")(function* (
   snapshot: CollectionSnapshot,
-  catalog: Catalog,
+  catalog: CatalogIndex,
   mapping?: unknown,
 ) {
-  const validated = yield* Schema.decodeUnknownEffect(CollectionSnapshotSchema, { onExcessProperty: "error" })(snapshot).pipe(
-    Effect.mapError(() => invalid("export", "Collection data is invalid.")),
-  );
-  yield* validateSnapshot(validated, catalog, "export");
+  const validated = yield* decodeExport(snapshot).pipe(Effect.mapError(invalidExport));
+  for (const [key, entry] of Object.entries(validated)) yield* validateEntry(key, entry, catalog, "export");
   const entries = normalizeSnapshot(mergeSharedAcquisitions(validated));
   const { map, byLocator } = yield* decodeMapping("export", mapping);
   const rows: MappedWorkbookRow[] = [];
@@ -316,26 +330,15 @@ export const exportWorkbookRows = Effect.fn("CollectionTransfer.exportWorkbookRo
 // Fresh workbooks use catalog identities directly, independent of the original spreadsheet's coverage and shared rows.
 export const exportCollectionRows = Effect.fn("CollectionTransfer.exportCollectionRows")(function* (
   snapshot: CollectionSnapshot,
-  catalog: Catalog,
+  catalog: CatalogIndex,
 ) {
-  const decoded = yield* Schema.decodeUnknownEffect(CollectionSnapshotSchema, { onExcessProperty: "error" })(snapshot).pipe(
-    Effect.mapError(() => invalid("export", "Collection data is invalid.")),
-  );
-  yield* validateSnapshot(decoded, catalog, "export");
-  const items = new Map(reviewEntries(catalog).map((item) => [item.id, item]));
+  const decoded = yield* decodeExport(snapshot).pipe(Effect.mapError(invalidExport));
   const rows: CollectionWorkbookRow[] = [];
-  for (const [key, entry] of Object.entries(normalizeSnapshot(decoded))) {
-    const [contentId, editionId] = yield* Effect.fromResult(parseCollectionKey(key)).pipe(
-      Effect.mapError(() => invalid("export", "Collection entry has an invalid key.", key)),
-    );
-    rows.push({
-      sheet: "Guidepost collection",
-      row: rows.length + 3,
-      name: items.get(contentId)?.name ?? contentId,
-      contentId,
-      editionId,
-      ...entry,
-    });
+  for (const [key, entry] of Object.entries(decoded)) {
+    const target = yield* validateEntry(key, entry, catalog, "export");
+    const fields = normalizeEntry(entry);
+    if (!Object.keys(fields).length) continue;
+    rows.push({ sheet: "Guidepost collection", row: rows.length + 3, ...target, ...fields });
   }
   return rows;
 });

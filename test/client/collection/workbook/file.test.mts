@@ -14,7 +14,7 @@ import { mergeSharedAcquisitions } from "#lib/kdm/collection/state/collection-id
 import { previewWorkbookRows, TransferError } from "#lib/kdm/collection/state/collection-transfer.ts";
 import { mapping, readWorkbook, writeWorkbook, resolveDrafts, type Draft } from "#lib/kdm/collection/workbook/file.ts";
 import { makeStore } from "../test-store.ts";
-import { reviewEntries, reviewEditions, type CatalogEntry } from "#lib/catalog-view.ts";
+import { reviewIndex, reviewEntries, reviewEditions, type CatalogEntry } from "#lib/catalog-view.ts";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { columnIndex, elements, parseXml, serializeXml, setCell } from "#lib/kdm/collection/workbook/xml.ts";
 import { templateBytes } from "#lib/kdm/collection/workbook/template.ts";
@@ -36,6 +36,7 @@ function resolvedRows(...args: Parameters<typeof resolveDrafts>) {
 }
 
 const data = catalogJson as Catalog;
+const catalogIndex = reviewIndex(data);
 const exportedSheets = [...sheets, simulatorSheet];
 const products = workbookProducts(reviewEntries(data), mapping);
 const first = mapping.rows[0];
@@ -974,7 +975,7 @@ it.effect("legacy ownership, wishes, copy numbers, shirts, and dice use the revi
     }
     const drafts = yield* readWorkbook(yield* legacyFile(workbook));
     const resolved = drafts.map((draft) => draft.row);
-    const patch = yield* previewWorkbookRows(resolved, data, mapping);
+    const patch = yield* previewWorkbookRows(resolved, catalogIndex, mapping);
     assert.equal(patch[key].owned, true);
     assert.equal(patch[collectionKey(wished.primary.contentId, wished.primary.editionId)].wished, true);
     const target = numbered.releaseEditions!.M![0];
@@ -1007,8 +1008,11 @@ it.effect("ambiguous releases require an explicit edition selection", () =>
     const [draft] = yield* readWorkbook(yield* legacyFile(workbook));
     assert.ok(draft.options.length > 1);
     assert.equal(draft.row.editionId, undefined);
-    assert.equal((yield* Effect.flip(previewWorkbookRows([{ ...draft.row, releaseColumn: column }], data, mapping))).reason, "ambiguous");
-    const entries = yield* previewWorkbookRows([{ ...draft.row, ...draft.options[0] }], data, mapping);
+    assert.equal(
+      (yield* Effect.flip(previewWorkbookRows([{ ...draft.row, releaseColumn: column }], catalogIndex, mapping))).reason,
+      "ambiguous",
+    );
+    const entries = yield* previewWorkbookRows([{ ...draft.row, ...draft.options[0] }], catalogIndex, mapping);
     assert.ok(Object.values(entries).some((entry) => entry.owned));
   }),
 );
@@ -1423,7 +1427,7 @@ it.effect("exports the core 1.6 edition selected in the app without a missing wo
     const drafts = yield* readWorkbook(file(bytes));
     const imported = yield* previewWorkbookRows(
       drafts.map((draft) => draft.row),
-      data,
+      catalogIndex,
       mapping,
     );
     assert.equal(imported[core].owned, true);
@@ -1491,11 +1495,11 @@ it.effect("native rows reject unknown editions and duplicate identities and reta
       wished: false,
       missing: false,
     };
-    const patch = yield* previewWorkbookRows([row], data);
+    const patch = yield* previewWorkbookRows([row], catalogIndex);
     assert.deepEqual(patch[collectionKey("core", "1-6")], { owned: false, wished: false, missing: false });
-    const duplicate = yield* Effect.flip(previewWorkbookRows([row, { ...row, row: 4 }], data));
+    const duplicate = yield* Effect.flip(previewWorkbookRows([row, { ...row, row: 4 }], catalogIndex));
     assert.match(duplicate.message, /repeats collection edition/u);
-    const unknown = yield* Effect.flip(previewWorkbookRows([{ ...row, editionId: "unknown-edition" }], data));
+    const unknown = yield* Effect.flip(previewWorkbookRows([{ ...row, editionId: "unknown-edition" }], catalogIndex));
     assert.equal(unknown.reason, "unknown-reference");
   }),
 );
@@ -1518,7 +1522,7 @@ if (existsSync(example)) {
       const drafts = yield* readWorkbook(file(new Uint8Array(bytes)));
       yield* previewWorkbookRows(
         drafts.map((draft) => draft.row),
-        data,
+        catalogIndex,
         mapping,
       );
       assert.ok(drafts.every((draft) => draft.row.copyNumber === undefined || typeof draft.row.copyNumber === "number"));

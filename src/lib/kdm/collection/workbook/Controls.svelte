@@ -26,7 +26,11 @@
   let status = $state("");
   let exporting = $state(false);
   let downloaded = $state(false);
+  let review = $state.raw<{ generation: number; drafts: Draft[] }>();
+  const reviewExpired = $derived(review !== undefined && review.generation !== collection.sessionGeneration);
+  const drafts = $derived(reviewExpired ? [] : (review?.drafts ?? []));
   const importStatus = $derived.by(() => {
+    if (reviewExpired) return "Workbook review expired";
     if (busy && !exporting) return status;
     if (status.startsWith("Imported ")) return status;
     return drafts.length ? "Review selected workbook" : "";
@@ -35,10 +39,9 @@
     if (exporting) return "Creating workbook…";
     return downloaded ? "Workbook downloaded." : "";
   });
-  let drafts = $state.raw<Draft[]>([]);
   let selected = $state<Record<string, string>>({});
   let adapter = $state.raw<typeof import("./file.ts")>();
-  const rows = $derived(adapter?.resolveDrafts(drafts, selected));
+  const rows = $derived(reviewExpired ? undefined : adapter?.resolveDrafts(drafts, selected));
   let validated = $state.raw<{ rows: WorkbookRow[]; patch: CollectionPatch }>();
   const patch = $derived(validated?.rows === rows ? validated?.patch : undefined);
   const count = $derived(Object.keys(patch ?? {}).length);
@@ -79,7 +82,7 @@
   }
 
   function clearReview() {
-    drafts = [];
+    review = undefined;
     selected = {};
     validated = undefined;
   }
@@ -96,13 +99,15 @@
   }
 
   function importFile() {
-    if (drafts.length) onreview();
+    if (drafts.length || reviewExpired) onreview();
     else chooseFile();
   }
 
   function selectFile(file: File) {
     if (busy) return;
     clearReview();
+    const generation = collection.sessionGeneration;
+    review = { generation, drafts: [] };
     status = "Reading workbook…";
     onreview();
     current = collection.forSession(Effect.void);
@@ -111,7 +116,7 @@
         adapter = yield* collection.forSession(loadAdapter);
         const result = yield* collection.forSession(adapter.readWorkbook(file));
         yield* current;
-        drafts = result;
+        review = { generation, drafts: result };
         status = result.length
           ? "Review the workbook before importing."
           : "No collection values were found. Blank and unchecked cells are left unchanged.";
@@ -136,7 +141,7 @@
   }
 
   function optionLabel(draft: Draft, editionId: string) {
-    const source = adapter?.mapping.rows.find((source) => source.sheet === draft.row.sheet && source.row === draft.row.row);
+    const source = adapter?.workbookSource(draft.row);
     const target = [source?.primary, ...Object.values(source?.releaseEditions ?? {}).flat()].find(
       (target) => target?.editionId === editionId,
     );
@@ -232,8 +237,12 @@
 {/if}
 {#if reviewing}
   <section aria-label="Review workbook import">
-    <p role="status">{error && errorInReview ? "" : status}</p>
-    {#if error && errorInReview}<p class="error" role="alert">{error}</p>{/if}
+    {#if reviewExpired}
+      <p class="error" role="alert">Your collection changed. Choose the workbook again before importing.</p>
+    {:else}
+      <p role="status">{error && errorInReview ? "" : status}</p>
+      {#if error && errorInReview}<p class="error" role="alert">{error}</p>{/if}
+    {/if}
     {#if drafts.length}
       <p>Import merges the listed fields. Other collection entries stay unchanged.</p>
       {#if choices.length}<p>Select an edition for each ambiguous release.</p>{/if}

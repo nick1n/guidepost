@@ -32,6 +32,10 @@ export { mapping };
 const decodeCopyNumber = Schema.decodeUnknownResult(CopyNumberSchema);
 const decodeMetadata = Schema.decodeUnknownSync(Schema.fromJsonString(MetadataSchema), { onExcessProperty: "error" });
 
+export function workbookSource(locator: Pick<WorkbookRow, "sheet" | "row">) {
+  return sources.get(workbookLocator(locator));
+}
+
 type Selection = Draft["options"][number];
 type Cell = { value: CellValue | null | undefined; address: string; sheet: string };
 
@@ -118,7 +122,7 @@ function readOriginalWorkbook(workbook: Sheet[]): Draft[] {
       const copy = miniatures ? copyNumber(getCell(layout.copyNumber)) : undefined;
       const releases = miniatures ? releaseColumns.filter((column) => checkbox(getCell(column))) : [];
       if (!owned && !materialOwned && !wished && copy === undefined && !releases.length) return;
-      const source = sources.get(workbookLocator({ sheet: name, row: number }));
+      const source = workbookSource({ sheet: name, row: number });
       if (!source || text(getCell(layout.name)) !== source.name)
         throw invalid("import", `Selected row ${name}, ${number} does not match the mapping. Use the original collection workbook layout.`);
       const add = (fields: Pick<WorkbookRow, "owned" | "wished" | "copyNumber">, column?: ReleaseColumn, hint = "") => {

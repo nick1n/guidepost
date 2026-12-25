@@ -21,12 +21,13 @@
     card: Card;
     preview: Pick<ReturnType<typeof createCardPreview>, "paint">;
     backgroundEditor: ReturnType<typeof createBackgroundEditor>;
-    status: PreviewStatus | undefined;
+    draftStatus: PreviewStatus | undefined;
+    previewStatus: PreviewStatus | undefined;
     notices: readonly PreviewNotice[];
     loading: boolean;
   }
 
-  let { card, preview, backgroundEditor, status, notices, loading }: Props = $props();
+  let { card, preview, backgroundEditor, draftStatus, previewStatus, notices, loading }: Props = $props();
 
   const hasCustomImage = $derived(card.background === "Custom" && !!card.backgroundImage);
   const bleedPercent = $derived(`${(typographyValue(card, "bleedMargin") / cardSize) * 100}%`);
@@ -39,6 +40,17 @@
   );
   let showBleed = $state(false);
 </script>
+
+{#snippet statusRow(status: PreviewStatus | undefined, stacked = false)}
+  <div class={["status-row", stacked && "stacked"]}>
+    <span class={[status?.warning && "status-warning"]} role="status">{status?.message ?? ""}</span>
+    {#if status?.action}
+      <Button aria-label={status.action.ariaLabel} onclick={status.action.onclick}>
+        {status.action.label}
+      </Button>
+    {/if}
+  </div>
+{/snippet}
 
 <figure>
   <div class="canvas-frame">
@@ -90,12 +102,8 @@
       <span class="preview-size">{cardSize} x {cardSize} px</span>
     </div>
     <div class="status">
-      <span class={[status?.warning && "status-warning"]} role="status">{status?.message ?? ""}</span>
-      {#if status?.action}
-        <Button aria-label={status.action.ariaLabel} onclick={status.action.onclick}>
-          {status.action.label}
-        </Button>
-      {/if}
+      {@render statusRow(draftStatus)}
+      {@render statusRow(previewStatus, !!draftStatus && !!previewStatus)}
       {#each notices as notice, index (index)}
         <p id={notice.id} class={[notice.error && "status-warning"]} role={notice.error ? "alert" : undefined}>{notice.message}</p>
       {/each}
@@ -196,6 +204,10 @@
   }
 
   .status {
+    overflow-wrap: anywhere;
+  }
+
+  .status-row {
     display: flex;
     column-gap: 0.5rem;
     flex-wrap: wrap;
@@ -203,12 +215,10 @@
 
     span {
       flex: 1 1 10rem;
-      overflow-wrap: anywhere;
     }
 
-    p {
-      flex-basis: 100%;
-      overflow-wrap: anywhere;
+    &.stacked {
+      margin-block-start: 0.375rem;
     }
   }
 

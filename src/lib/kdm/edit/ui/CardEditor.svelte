@@ -85,7 +85,7 @@
     return "";
   });
 
-  const status = $derived.by<PreviewStatus | undefined>(() => {
+  const draftStatus = $derived.by<PreviewStatus | undefined>(() => {
     if (draft.loadRecovery) {
       return {
         message: draft.error,
@@ -100,6 +100,9 @@
         action: draft.canRetry ? { label: "Retry", ariaLabel: "Retry draft save", onclick: draft.retry } : undefined,
       };
     }
+  });
+
+  const previewStatus = $derived.by<PreviewStatus | undefined>(() => {
     if (preview.assetError) {
       return {
         message: preview.assetError,
@@ -209,7 +212,7 @@
         Save PNG
       </Button>
     </header>
-    <CardPreview {card} {preview} {status} notices={previewNotices} {backgroundEditor} loading={!!loadingMessage} />
+    <CardPreview {card} {preview} {draftStatus} {previewStatus} notices={previewNotices} {backgroundEditor} loading={!!loadingMessage} />
   </div>
   <CardFields {draft} {backgroundEditor} preview={preview.metrics} />
 </div>
