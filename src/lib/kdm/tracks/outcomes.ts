@@ -1,5 +1,17 @@
 import { byId, included, decks, tracks, type Card, type Track } from "./cards.ts";
-import { active, archive, current, addEvent, drawCard, evolve, remove, reshufflePile, revealCard, type Decks } from "./decks.ts";
+import {
+  active,
+  archive,
+  current,
+  latestDrawIndex,
+  addEvent,
+  drawCard,
+  evolve,
+  remove,
+  reshufflePile,
+  revealCard,
+  type Decks,
+} from "./decks.ts";
 export function pendingEvent(s: Decks) {
   if (s.pending) return s.pending;
   const event = current(s);
@@ -15,9 +27,27 @@ export function draw(s: Decks) {
   return !pendingEvent(s) && !needsOutcome(s) && drawCard(s);
 }
 
-export function reveal(s: Decks) {
-  return !pendingEvent(s) && !needsOutcome(s) && revealCard(s);
+export function reveal(s: Decks, row?: Decks["recent"][number]) {
+  return !pendingEvent(s) && !needsOutcome(s) && revealCard(s, row);
 }
+
+export function turnCard(s: Decks, face: Decks["recent"][number]["face"]) {
+  const staged = s.selected && s.staged?.[s.selected];
+  const key = !staged && s.links.length ? "links" : "recent";
+  const rows = s[key];
+  const index = key === "links" ? rows.length - 1 : latestDrawIndex(rows, s.selected);
+  if (index < 0) return;
+  if (staged && face !== "front") return;
+  if (!staged && key === "recent" && rows[index].returned) return;
+  const event = { ...rows[index], face };
+  const next = { ...s, [key]: rows.with(index, event) };
+  if (staged) {
+    next.staged = { ...s.staged };
+    if (!reveal(next, event)) return;
+  } else if (face === "back" && next.pending === event.id) next.pending = "";
+  return next;
+}
+
 export function reshuffle(s: Decks, track: Track) {
   if (s.selected === track && (pendingEvent(s) || needsOutcome(s))) return false;
   return reshufflePile(s, track);

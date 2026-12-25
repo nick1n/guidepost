@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { emptyConfig, fresh, type Save } from "#lib/kdm/tracks/decks.ts";
+import { emptyConfig, fresh, withHuntPromos, type Save } from "#lib/kdm/tracks/decks.ts";
 import { remember, undoDeck, undoIndex } from "#lib/kdm/tracks/history.ts";
-import { draw, reveal, reshuffle } from "#lib/kdm/tracks/outcomes.ts";
+import { draw, reveal, reshuffle, turnCard } from "#lib/kdm/tracks/outcomes.ts";
 import { tracks, type Track } from "#lib/kdm/tracks/cards.ts";
 
 function start(): Save {
@@ -15,6 +15,58 @@ function deal(save: Save, track: Track) {
   save.undo = remember(save.undo, before, save.current);
   expect(reveal(save.current)).toBe(true);
 }
+
+it("restores a full Hunt log when the next draw is undone", () => {
+  const save = start();
+  for (let i = 0; i < 100; i++) {
+    const track = tracks[i % tracks.length];
+    if (!save.current.piles[track].length) reshuffle(save.current, track);
+    deal(save, track);
+  }
+  const before = structuredClone(save.current);
+  deal(save, "trail");
+  expect(Object.keys(save.undo.at(-1)!.piles)).toEqual(["trail"]);
+  expect(undoDeck(save)!.current.recent).toEqual(before.recent);
+  deal(save, "unknown");
+  save.current.selected = "trail";
+  const restored = undoDeck(save)!;
+  expect(restored.current.recent).toEqual([save.current.recent[0], ...before.recent.slice(0, 99)]);
+  restored.current.selected = "unknown";
+  expect(undoDeck(restored)!.current.recent).toEqual(before.recent);
+});
+
+it("copies only the affected event and staged selection on a flip", () => {
+  const save = start();
+  deal(save, "trail");
+  const state = save.current;
+  state.selected = "path";
+  expect(draw(state)).toBe(true);
+  const revealed = turnCard(state, "front")!;
+  expect(revealed.piles).toBe(state.piles);
+  expect(revealed.used).toBe(state.used);
+  expect(revealed.recent[1]).toBe(state.recent[1]);
+  expect(revealed.recent[0].face).toBe("front");
+  expect(state.recent[0].face).toBe("back");
+  expect(state.staged?.path).toBe(state.recent[0].id);
+  expect(revealed.staged?.path).toBeUndefined();
+  revealed.links = [{ ...revealed.recent[1] }];
+  revealed.pending = revealed.links[0].id;
+  const hidden = turnCard(revealed, "back")!;
+  expect(hidden.recent).toBe(revealed.recent);
+  expect(hidden.pending).toBe("");
+  expect(hidden.links[0].face).toBe("back");
+  expect(revealed.links[0].face).toBe("front");
+});
+
+it("undoes a draw using the current Hunt promo preference", () => {
+  const save = start();
+  save.current.piles.trail = ["38"];
+  deal(save, "trail");
+  save.current = withHuntPromos(save.current, ["38/ce"]);
+  const restored = undoDeck(save)!;
+  expect(restored.current.used).toEqual([]);
+  expect(restored.current.piles.trail).toEqual(["38/ce"]);
+});
 
 it("undoes interleaved draws in any deck order without resurrecting another deck's cards", () => {
   let save = start();
@@ -35,14 +87,39 @@ it("undoes interleaved draws in any deck order without resurrecting another deck
   expect(undoDeck(save)).toBeUndefined();
 });
 
+function shuffleDeck(save: Save, track: Track) {
+  const before = structuredClone(save.current);
+  expect(reshuffle(save.current, track)).toBe(true);
+  save.undo = remember(save.undo, before, save.current, track);
+}
+
+it("keeps discard order when undoing an earlier draw before a later shuffle", () => {
+  const save = start();
+  for (const track of tracks) deal(save, track);
+  const expected = save.current.used.slice(1);
+  shuffleDeck(save, tracks[1]);
+  save.current.selected = tracks[0];
+  const next = undoDeck(save)!;
+  next.current.selected = tracks[1];
+  expect(undoDeck(next)!.current.used).toEqual(expected);
+});
+
+it("restores interleaved discards when shuffles are undone out of order", () => {
+  let save = start();
+  for (let i = 0; i < 2; i++) for (const track of tracks) deal(save, track);
+  const expected = [...save.current.used];
+  for (const track of tracks) shuffleDeck(save, track);
+  for (const track of tracks) {
+    save.current.selected = track;
+    save = undoDeck(save)!;
+  }
+  expect(save.current.used).toEqual(expected);
+});
+
 it("keeps the shuffle limit local to the deck shuffled from the landing page", () => {
   const save = start();
   deal(save, "unknown");
-  for (let i = 0; i < 32; i++) {
-    const before = structuredClone(save.current);
-    expect(reshuffle(save.current, "path")).toBe(true);
-    save.undo = remember(save.undo, before, save.current, "path");
-  }
+  for (let i = 0; i < 32; i++) shuffleDeck(save, "path");
   expect(save.undo).toHaveLength(31);
   const result = undoDeck(save)!;
   expect(result.current.piles.path).toEqual(save.current.piles.path);
@@ -135,4 +212,21 @@ it("keeps a multi-deck outcome atomic until dependent draws have been undone", (
   const result = undoDeck(restored)!;
   expect(result.current.notes).toEqual({});
   expect(result.current.piles).toEqual(before.piles);
+});
+
+it("blocks independent deck undos that would overwrite a later shared record", () => {
+  const save = start();
+  for (const track of ["path", "trail"] as const) {
+    save.current.selected = track;
+    const before = structuredClone(save.current);
+    save.current.pickaxe = !before.pickaxe;
+    save.undo = remember(save.undo, before, save.current);
+  }
+  save.current.selected = "path";
+  expect(undoDeck(save)).toBeUndefined();
+  save.current.selected = "trail";
+  const next = undoDeck(save)!;
+  expect(next.current.pickaxe).toBe(true);
+  next.current.selected = "path";
+  expect(undoDeck(next)!.current.pickaxe).toBe(false);
 });

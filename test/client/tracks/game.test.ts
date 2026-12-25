@@ -1,3 +1,4 @@
+import { remember, undoDeck } from "#lib/kdm/tracks/history.ts";
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { expect, it } from "@effect/vitest";
@@ -524,8 +525,10 @@ it.effect("round trips draw order and undo history, and rejects another tab's st
     const state = fresh({ ...emptyConfig(), pack4: true, pack5: true, extras: ["arc", "scout"] });
     state.selected = "path";
     const previous = structuredClone(state);
-    expect(drawAndReveal(state)).toBe(true);
-    const save: Save = { version: 1, revision: 0, name: "Ashfall", current: state, undo: [previous] };
+    expect(draw(state)).toBe(true);
+    const undo = remember([], previous, state);
+    expect(reveal(state)).toBe(true);
+    const save: Save = { version: 1, revision: 0, name: "Ashfall", current: state, undo };
     const missing = yield* Effect.flip(settlement(otherTab, { ...save, revision: 3 }));
     expect(missing.message).toContain("another tab");
     expect(yield* settlement(session)).toBeUndefined();
@@ -534,7 +537,9 @@ it.effect("round trips draw order and undo history, and rejects another tab's st
     const first = yield* write;
     expect(first).toEqual({ ...save, revision: 1 });
     expect(save.revision).toBe(0);
-    expect(yield* settlement(otherTab)).toEqual(first);
+    const loaded = yield* settlement(otherTab);
+    expect(loaded).toEqual(first);
+    expect(undoDeck(loaded!)!.current.piles).toEqual(previous.piles);
 
     const next = { ...first, name: "Returning hunters" };
     expect(yield* settlement(session, next)).toEqual({ ...next, revision: 2 });

@@ -3,7 +3,6 @@ import { page } from "$app/state";
 import { createContext, tick, untrack } from "svelte";
 import { Effect } from "effect";
 import { getHashNavigation } from "#lib/app/navigation/hash-route.svelte.ts";
-import { readHash, formatHash } from "#lib/app/navigation/hash.ts";
 import { getActions } from "#lib/app/actions.ts";
 import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
 import { getHuntPreferences } from "#lib/kdm/hunt-cards/preferences.svelte.ts";
@@ -27,11 +26,12 @@ import {
   type Save,
 } from "./decks.ts";
 import { byId, cards, huntOptions, included, decks, type Track } from "./cards.ts";
+import { cardCode, cardLocation, cardMatches, isBaseGregalopeLocation } from "./card-location.ts";
 import { remember, undoDeck, undoIndex } from "./history.ts";
 import {
   draw,
   removeRecord,
-  reveal,
+  turnCard,
   saveRecord,
   finishOutcome,
   needsOutcome,
@@ -89,23 +89,15 @@ export class TracksGame {
     return counts;
   });
   readonly tracks = $derived(page.route.id === "/kdm/tracks");
-  readonly code = $derived(this.tracks ? (readHash(this.navigation.hash ?? "") ?? []).join("/") : "");
+  readonly code = $derived(this.tracks ? cardCode(this.navigation.hash ?? "") : "");
   readonly landing = $derived(!this.code && !this.blank);
   readonly frame = $derived(this.state && current(this.state));
   readonly staged = $derived(this.selected ? this.state?.staged?.[this.selected] : undefined);
 
   readonly live = $derived(this.staged ?? this.frame?.id);
-  readonly matches = $derived.by(() => {
-    const code = this.code.toLowerCase();
-    if (!code) return [];
-    if (code === "38" && this.preferences.expansions.gregalopeCE) return [byId.get("38/ce")!];
-    if (code === "38/base") return cards.filter((c) => c.id === "38");
-    const exact = cards.find((c) => c.id.toLowerCase() === code);
-    return exact ? [exact] : cards.filter((c) => c.code.toLowerCase() === code);
-  });
+  readonly matches = $derived(cardMatches(this.code, this.preferences.expansions.gregalopeCE));
   readonly reference = $derived(
-    !!this.code &&
-      (this.fromIndex || this.code.toLowerCase() === "38/base" || this.matches.length !== 1 || this.matches[0]?.id !== this.live),
+    !!this.code && (this.fromIndex || isBaseGregalopeLocation(this.code) || this.matches.length !== 1 || this.matches[0]?.id !== this.live),
   );
   readonly faceDown = $derived(!!this.code && !this.reference && !!this.staged);
   readonly card = $derived(this.reference ? this.matches[0] : byId.get(this.live ?? ""));
@@ -176,11 +168,13 @@ export class TracksGame {
     this.navigation.replace("");
   }
   view(id: string, fromIndex = false) {
-    this.fromIndex = fromIndex;
+    this.showCard(id, fromIndex ? "index" : "direct");
+  }
+  private showCard(id: string, source: Parameters<typeof cardLocation>[1]) {
+    this.fromIndex = source === "index";
     this.previewFace = "front";
     this.blank = false;
-    const code = fromIndex && id === "38" ? "38/base" : id;
-    this.navigation.replace(formatHash(code.split("/")));
+    this.navigation.replace(cardLocation(id, source));
   }
   returnToDeck() {
     if (this.fromIndex) {
@@ -188,7 +182,7 @@ export class TracksGame {
       this.panel = "Card index";
       return;
     }
-    if (this.live) this.view(this.live === "38/ce" ? "38" : this.live);
+    if (this.live) this.showCard(this.live, "deck");
     else if (this.selected) {
       this.blank = true;
       this.navigation.replace("");
@@ -243,15 +237,8 @@ export class TracksGame {
       return;
     }
     if (!this.snapshot || !this.state || this.busy || this.error) return;
-    const state = structuredClone(this.state);
-    if (this.faceDown && face === "front") {
-      if (!reveal(state)) return;
-    } else {
-      const frame = current(state);
-      if (!frame) return;
-      frame.face = face;
-      if (face === "back" && state.pending === frame.id) state.pending = "";
-    }
+    const state = turnCard(this.state, face);
+    if (!state) return;
     // Keep the face and event prompts in memory until the next gameplay save.
     this.snapshot = { ...this.snapshot, current: state };
   }

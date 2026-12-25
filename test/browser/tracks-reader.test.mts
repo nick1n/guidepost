@@ -68,9 +68,9 @@ await runBrowser(
     const previous = undo.at(-1)!.piles;
     assert(
       undo.length === 3 &&
-        String(previous.path) !== String(current.piles.path) &&
-        String(previous.trail) === String(current.piles.trail) &&
-        String(previous.unknown) === String(current.piles.unknown),
+        previous.path?.some((id, i) => id !== current.piles.path[i]) &&
+        previous.trail === undefined &&
+        previous.unknown === undefined,
       "Each gesture saves one shuffle of only the shaken deck",
     );
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...dragged, button: "left", clickCount: 1 });

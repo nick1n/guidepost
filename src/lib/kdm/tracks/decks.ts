@@ -48,10 +48,25 @@ const state = Schema.Struct({
 });
 export const sharedFields = ["config", "evolved", "archived", "notes", "pickaxe", "survivor", "resources"] as const;
 const historyEntry = Schema.Struct({
-  ...state.fields,
+  selected: state.fields.selected,
+  piles: Schema.Struct({ path: Schema.optionalKey(ids), trail: Schema.optionalKey(ids), unknown: Schema.optionalKey(ids) }),
+  staged: state.fields.staged,
+  added: Schema.optionalKey(ids),
+  removed: Schema.optionalKey(Schema.Array(Schema.Struct({ id: Schema.String, index: Schema.Int, source: Schema.optionalKey(track) }))),
+  recent: state.fields.recent,
+  evicted: Schema.optionalKey(Schema.Struct({ row: frame, index: Schema.Int })),
+  links: state.fields.links,
+  pending: state.fields.pending,
+  promos: Schema.optionalKey(ids),
+  config: Schema.optionalKey(config),
+  evolved: Schema.optionalKey(mapping),
+  archived: Schema.optionalKey(ids),
+  notes: Schema.optionalKey(mapping),
+  pickaxe: Schema.optionalKey(Schema.Boolean),
+  survivor: Schema.optionalKey(Schema.String),
+  resources: Schema.optionalKey(ids),
   draw: Schema.optionalKey(Schema.Boolean),
   affected: Schema.optionalKey(Schema.Array(track)),
-  fields: Schema.optionalKey(Schema.Array(Schema.Literals(sharedFields))),
 });
 export const saveSchema = Schema.Struct({
   version: Schema.Literal(1),
@@ -110,7 +125,7 @@ export function remove(s: Decks, id: string) {
   for (const track of tracks) {
     if (s.staged?.[track] !== id) continue;
     delete s.staged[track];
-    const latest = s.recent.find((row) => row.source === track);
+    const latest = latestDraw(s.recent, track);
     if (latest) latest.returned = true;
   }
   for (const list of [...tracks.map((t) => s.piles[t]), s.used]) {
@@ -125,16 +140,18 @@ export function destination(c: Card, s: Decks): Track | null {
 
 export function reshufflePile(s: Decks, track: Track) {
   const pile = s.piles[track];
-  const latest = s.recent.find((frame) => frame.source === track);
-  const returning = s.used.filter((id) => {
-    const card = byId.get(id);
-    return card && destination(card, s) === track;
-  });
-  if (!returning.length && pile.length < 2 && (!latest || latest.returned)) return false;
+  const latest = latestDraw(s.recent, track);
+  const returning = new Set(
+    s.used.filter((id) => {
+      const card = byId.get(id);
+      return card && destination(card, s) === track;
+    }),
+  );
+  if (!returning.size && pile.length < 2 && (!latest || latest.returned)) return false;
   if (latest) latest.returned = true;
   if (s.staged) delete s.staged[track];
   if (s.selected === track) s.links = [];
-  s.used = s.used.filter((id) => !returning.includes(id));
+  s.used = s.used.filter((id) => !returning.has(id));
   if (s.discardTracks) for (const id of returning) delete s.discardTracks[id];
   pile.push(...returning);
   shuffle(pile);
@@ -194,10 +211,23 @@ export function configure(s: Decks, next: Config) {
     if (target && !s.archived.includes(c.id)) insert(s.piles[target], c.id);
   }
 }
+
+const huntLogLimit = 100;
+
+export function latestDrawIndex(rows: Decks["recent"], track: Decks["selected"]) {
+  return rows.findIndex((row) => row.source === track);
+}
+
+export function latestDraw(rows: Decks["recent"], track: Decks["selected"]) {
+  const index = latestDrawIndex(rows, track);
+  return index < 0 ? undefined : rows[index];
+}
+
 export function current(s: Decks) {
   if (s.selected && s.staged?.[s.selected]) return undefined;
-  const latest = s.recent.find((frame) => frame.source === s.selected);
-  return s.links.at(-1) ?? (latest?.returned ? undefined : latest);
+  if (s.links.length) return s.links.at(-1);
+  const latest = latestDraw(s.recent, s.selected);
+  return latest?.returned ? undefined : latest;
 }
 export function drawCard(s: Decks) {
   if (!s.selected) return false;
@@ -205,21 +235,19 @@ export function drawCard(s: Decks) {
   if (!id || !discardCard(s, id)) return false;
   (s.staged ??= {})[s.selected] = id;
   s.recent.unshift({ id, source: s.selected, face: "back", drawnAt: Date.now() });
-  // The latest draw of each deck also backs its reader, even after 100 draws elsewhere.
-  if (s.recent.length > 100) {
-    const latest = new Set(tracks.map((t) => s.recent.find((row) => row.source === t)));
-    s.recent.splice(
-      s.recent.findLastIndex((row) => !latest.has(row)),
-      1,
-    );
-  }
+  if (s.recent.length > huntLogLimit) s.recent.splice(oldestRemovableDraw(s.recent), 1);
   s.links = [];
   return true;
 }
 
-export function revealCard(s: Decks) {
+// The latest draw of each deck also backs its reader.
+export function oldestRemovableDraw(rows: Decks["recent"]) {
+  const latest = new Set(tracks.map((t) => latestDraw(rows, t)));
+  return rows.findLastIndex((row) => !latest.has(row));
+}
+
+export function revealCard(s: Decks, row = latestDraw(s.recent, s.selected)) {
   if (!s.selected || !s.staged) return false;
-  const row = s.recent.find((event) => event.source === s.selected);
   if (!row || row.id !== s.staged[s.selected]) return false;
   delete s.staged[s.selected];
   row.face = "front";
@@ -283,7 +311,7 @@ export function deckPromos(promos: string[]) {
 export function withHuntPromos(s: Decks, enabled: string[]) {
   if (huntOptions.every(({ card }) => s.config.promos.includes(card.id) === enabled.includes(card.id))) return s;
   const next = structuredClone(s);
-  next.config.promos = [...deckPromos(s.config.promos), ...enabled];
+  next.config.promos = [...deckPromos(s.config.promos), ...enabled.filter((id) => sharedPromos.has(id))];
   const before = desiredCards(s.config);
   const after = desiredCards(next.config);
   for (const { card } of huntOptions) {
