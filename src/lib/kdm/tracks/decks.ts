@@ -23,6 +23,7 @@ export const sameConfig = Schema.toEquivalence(config);
 const frame = Schema.Struct({
   id: Schema.String,
   source: track,
+  drawnAt: Schema.optionalKey(Schema.Int),
   face: Schema.Literals(["front", "back", "reverse"]),
   resolved: Schema.optionalKey(Schema.Boolean),
   returned: Schema.optionalKey(Schema.Boolean),
@@ -45,12 +46,19 @@ const state = Schema.Struct({
   survivor: Schema.String,
   resources: ids,
 });
+export const sharedFields = ["config", "evolved", "archived", "notes", "pickaxe", "survivor", "resources"] as const;
+const historyEntry = Schema.Struct({
+  ...state.fields,
+  draw: Schema.optionalKey(Schema.Boolean),
+  affected: Schema.optionalKey(Schema.Array(track)),
+  fields: Schema.optionalKey(Schema.Array(Schema.Literals(sharedFields))),
+});
 export const saveSchema = Schema.Struct({
   version: Schema.Literal(1),
   revision: Schema.Int,
   name: Schema.String,
   current: state,
-  undo: Schema.Array(state),
+  undo: Schema.Array(historyEntry),
 });
 type Writable<T> = { -readonly [K in keyof T]: Writable<T[K]> };
 export type Save = Writable<typeof saveSchema.Type>;
@@ -99,7 +107,12 @@ export function fresh(config: Config): Decks {
 }
 export function remove(s: Decks, id: string) {
   if (s.discardTracks) delete s.discardTracks[id];
-  for (const track of tracks) if (s.staged?.[track] === id) delete s.staged[track];
+  for (const track of tracks) {
+    if (s.staged?.[track] !== id) continue;
+    delete s.staged[track];
+    const latest = s.recent.find((row) => row.source === track);
+    if (latest) latest.returned = true;
+  }
   for (const list of [...tracks.map((t) => s.piles[t]), s.used]) {
     const index = list.indexOf(id);
     if (index >= 0) list.splice(index, 1);
@@ -188,23 +201,28 @@ export function current(s: Decks) {
 }
 export function drawCard(s: Decks) {
   if (!s.selected) return false;
-  const pile = s.piles[s.selected];
-  const previous = s.staged?.[s.selected];
-  if (previous && pile.length === 1) return false;
-  if (previous) discardCard(s, previous);
-  const id = pile[0];
-  if (!id) return false;
+  const id = s.piles[s.selected][0];
+  if (!id || !discardCard(s, id)) return false;
   (s.staged ??= {})[s.selected] = id;
+  s.recent.unshift({ id, source: s.selected, face: "back", drawnAt: Date.now() });
+  // The latest draw of each deck also backs its reader, even after 100 draws elsewhere.
+  if (s.recent.length > 100) {
+    const latest = new Set(tracks.map((t) => s.recent.find((row) => row.source === t)));
+    s.recent.splice(
+      s.recent.findLastIndex((row) => !latest.has(row)),
+      1,
+    );
+  }
   s.links = [];
   return true;
 }
 
 export function revealCard(s: Decks) {
-  if (!s.selected) return false;
-  const id = s.staged?.[s.selected];
-  if (!id || !s.piles[s.selected].includes(id) || !discardCard(s, id)) return false;
-  s.recent.unshift({ id, source: s.selected, face: "front" });
-  s.recent.length = Math.min(100, s.recent.length);
+  if (!s.selected || !s.staged) return false;
+  const row = s.recent.find((event) => event.source === s.selected);
+  if (!row || row.id !== s.staged[s.selected]) return false;
+  delete s.staged[s.selected];
+  row.face = "front";
   return true;
 }
 export function evolve(s: Decks, from: Card, to: Card) {

@@ -102,7 +102,7 @@
   function entry(card: Card, frame?: NonNullable<TracksGame["state"]>["recent"][number]) {
     const track = frame?.source ?? game.trackFor(card.id);
     const status = cardStatus(decks, card.id);
-    return { card, track, status, key: frame ?? card.id };
+    return { card, track, status, drawnAt: frame?.drawnAt, key: frame ?? card.id };
   }
 
   const rowsByCard = $derived(catalog.map(({ card, text }) => ({ ...entry(card), text })));
@@ -218,10 +218,10 @@
               aria-label={value === "cards" ? "Matching cards" : "Recent draws"}
               {@attach value === "cards" ? renderMatches : undefined}
             >
-              {#each rows as { card, track, status, key } (key)}
+              {#each rows as { card, track, status, drawnAt, key } (key)}
                 <li class="entry">
                   <button type="button" class="card full-width" onclick={(event) => edit(card, track ?? null, event.currentTarget)}>
-                    <CardSummary {card} {track} {status} index />
+                    <CardSummary {card} {track} {status} {drawnAt} index />
                   </button>
                 </li>
               {/each}

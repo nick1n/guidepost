@@ -105,7 +105,7 @@ it("builds one copy of each active event and draws from the selected track only"
   expect(drawAndReveal(state)).toBe(true);
   expect(state.piles).toEqual({ trail: remaining, path, unknown });
   expect(state.used).toEqual([top]);
-  expect(current(state)).toEqual({ id: top, source: "trail", face: "front" });
+  expect(current(state)).toMatchObject({ id: top, source: "trail", face: "front", drawnAt: expect.any(Number) });
 
   state.selected = "path";
   expect(current(state)).toBeUndefined();
@@ -116,7 +116,7 @@ it("builds one copy of each active event and draws from the selected track only"
   expect(state.recent).toHaveLength(2);
 });
 
-it("discards skipped cards without activating their events", () => {
+it("discards each card on draw and activates only the revealed event", () => {
   const state = fresh({ ...emptyConfig(), pack1: true });
   state.selected = "path";
   state.piles.path = ["24B", "01", "24A"];
@@ -126,19 +126,20 @@ it("discards skipped cards without activating their events", () => {
     expect(draw(state)).toBe(true);
     expect(state.staged?.path).toBe(id);
     expect(current(state)).toBeUndefined();
-    expect(state.piles.path).toContain(id);
-    expect(state.used).toEqual(original.slice(0, index));
-    expect(state.recent).toEqual([]);
+    expect(state.piles.path).toEqual(original.slice(index + 1));
+    expect(state.used).toEqual(original.slice(0, index + 1));
+    expect(state.recent.map((row) => row.id)).toEqual(original.slice(0, index + 1).reverse());
     expect(needsOutcome(state)).toBe(false);
     expect(pendingEvent(state)).toBe("");
   }
 
   expect(draw(state)).toBe(false);
   expect(reveal(state)).toBe(true);
+  expect(reveal(state)).toBe(false);
   expect(current(state)).toMatchObject({ id: "24A", source: "path", face: "front" });
   expect(state.piles.path).toEqual([]);
   expect(state.used).toEqual(original);
-  expect(state.recent).toHaveLength(1);
+  expect(state.recent).toHaveLength(3);
   expect(needsOutcome(state)).toBe(true);
   expect(draw(state)).toBe(false);
 });
@@ -736,12 +737,13 @@ it.each([false, true])("shares Bravado and Devil Satan without moving staged or 
   const original = fresh({ ...emptyConfig(), pack3, pack4: true, promos: ["dead-warrior"] });
   const hunter = pack3 ? "78A" : "78";
   original.selected = "unknown";
+  discardCard(original, hunter);
   original.staged = { unknown: hunter };
   discardCard(original, "85");
   const enabled = withHuntPromos(original, ["78/beta", "85A"]);
-  expect(enabled.piles.unknown).toEqual(original.piles.unknown.map((id) => (id === hunter ? "78/beta" : id)));
+  expect(enabled.piles.unknown).toEqual(original.piles.unknown);
   expect(enabled.staged?.unknown).toBe("78/beta");
-  expect(enabled.used).toEqual(["85A"]);
+  expect(enabled.used).toEqual(["78/beta", "85A"]);
   expect(enabled.config.promos).toContain("dead-warrior");
   expect(withHuntPromos(enabled, [])).toEqual(original);
 });

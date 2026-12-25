@@ -5,7 +5,6 @@ await runBrowser(
   async ({ base, send, reload, waitFor, activate, activateMenuButton, evaluate, assert, settle, saveScreenshot, viewport, key }) => {
     const primary = "document.querySelector('[data-tracks-primary]:enabled')";
     const reveal = async () => {
-      // Undo can leave another face-down card sliding out while the next one is dealt.
       const button = `document.querySelector('.drawn:not([inert]) button[aria-label="Face-down card. Flip card"]:enabled')`;
       await waitFor(button);
       await evaluate(button + ".click()");
@@ -56,9 +55,8 @@ await runBrowser(
           await activate("Undo");
           await waitFor(`location.hash==='#/000' && ${primary}?.textContent.includes('Resolve')`);
           await activate("Undo");
-          await waitFor(`location.hash==='#/000' && ${primary}?.textContent.includes('Draw')`);
-          await activate("Undo");
-          await waitFor(`location.hash==='#/76A' && ${primary}?.textContent.includes('Draw')`);
+          await waitFor(`${primary}?.textContent.includes('Draw')`);
+          assert(await evaluate("location.hash==='#/76A'"), "Undo skips the flip and reverses the Dream Spectre draw");
           await activate("Undo");
           await waitFor(`location.hash==='#/76A' && ${primary}?.textContent.includes('Resolve')`);
           await evaluate(primary + ".click()");
@@ -70,7 +68,9 @@ await runBrowser(
     await waitFor(`${primary}?.textContent.includes('Resolve')`);
     await settle(".stage");
     await reload();
-    await waitFor(`${primary}?.textContent.includes('Resolve') && document.querySelector('.stage button.card:enabled')`);
+    await waitFor(`${primary}?.textContent.includes('Draw')`);
+    await reveal();
+    await waitFor(`${primary}?.textContent.includes('Resolve')`);
     await settle(".stage");
     await saveScreenshot("time-lapse.png");
     const count = "Number(document.querySelector('.selection .count').textContent)";
@@ -131,6 +131,11 @@ await runBrowser(
     await evaluate("document.querySelector('dialog[open] input[value=recent]').click()");
     await waitFor(`document.querySelector('dialog[open] [aria-label="Recent draws"]')`);
     await settle("dialog[open]");
+    for (const width of [375, 1024]) {
+      await viewport(width, 760, width === 375);
+      await settle("dialog[open]");
+      await saveScreenshot(`hunt-log-${width}.png`);
+    }
     assert(
       await evaluate(`document.querySelector('dialog[open] h3')?.textContent === 'Recorded outcomes'
         && document.querySelector('dialog[open] h3 + ul')?.innerText.includes('Bone')`),
@@ -164,6 +169,8 @@ await runBrowser(
     await reveal();
     await waitFor(`location.hash==='#/86B' && ${primary}?.textContent.includes('Resolve')`);
     await reload();
+    await waitFor(`${primary}?.textContent.includes('Draw')`);
+    await reveal();
     await waitFor(`${primary}?.textContent.includes('Resolve')`);
     await evaluate(primary + ".click()");
     await waitFor("document.querySelector('dialog[open]')?.innerText.includes('Recorded resources: Bone')");

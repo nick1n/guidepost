@@ -144,8 +144,8 @@
         return online ? "Download interrupted. Try again." : "Reconnect to finish downloading.";
       case "idle":
         if (!online) return "Reconnect to download.";
-        if (!offlineDownloads.bytes) return "Save Guidepost resources for offline use.";
-        return `Save all Guidepost resources for offline use (~${Math.round(offlineDownloads.bytes / 1_000_000)} MB).`;
+        if (!offlineDownloads.bytes) return "Includes cards and the full catalog.";
+        return `Includes cards and the full catalog (~${Math.round(offlineDownloads.bytes / 1_000_000)} MB).`;
     }
   });
   const latest = $derived(log.notices[0]);
@@ -590,7 +590,7 @@
                       Delete saved data…
                     </Button>
                   {/snippet}
-                  {#snippet help()}Remove saved data with or without offline downloads.{/snippet}
+                  {#snippet help()}You can choose to keep offline downloads.{/snippet}
                 </Field>
               </div>
             {/if}

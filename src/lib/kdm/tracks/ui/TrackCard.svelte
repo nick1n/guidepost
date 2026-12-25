@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { cardAsset } from "#lib/kdm/hunt-cards/card-asset.ts";
   import type { HuntFace } from "#lib/kdm/hunt-cards/images.ts";
   import { deal } from "#lib/kdm/hunt-cards/card-slide.ts";
@@ -15,6 +16,8 @@
   }
 
   let { card, face, faceDown, controls }: Props = $props();
+  // The image can finish loading after the undo update.
+  const reverse = untrack(() => controls.game.reversing);
   let frontAttempt = $state(0);
   let hiddenAttempt = $state(0);
   let restoreFocus = false;
@@ -29,7 +32,6 @@
   let rotation = 0;
 
   function rotateCard(node: HTMLButtonElement) {
-    // Wait for the saved face to change before turning, including the first reveal.
     if (showingFront !== (rotation % 360 !== 0)) {
       const direction = controls.flipDirection ?? (showingFront ? "right" : "left");
       controls.flipDirection = undefined;
@@ -67,7 +69,7 @@
   {/key}
 </div>
 {#if hiddenStatus === "loaded" && !failed}
-  <div class="presentation" in:deal onintroend={() => (arrived = true)}>
+  <div class="presentation" in:deal={{ reverse }} onintroend={() => (arrived = true)}>
     <button
       class={["card hunt-card", showingFront && "front-facing"]}
       type="button"

@@ -19,6 +19,7 @@
   const menu = getSiteMenu();
   const controls = $derived(new TrackControls(game, menu));
   const selected = $derived(game.selected);
+  const loading = $derived(!game.ready && !game.error);
   let editing = $state(false);
   let name = $state("");
   let nameTrigger = $state<HTMLButtonElement>();
@@ -247,13 +248,12 @@
     </div>
   {/if}
 
-  {#if game.error}
-    {#if !game.landing || !game.requiresReload}{@render failureNotice()}{/if}
-  {:else if !game.ready}
-    <p class="notice" role="status">Loading settlement…</p>
+  {#if game.error && (!game.landing || !game.requiresReload)}
+    {@render failureNotice()}
   {/if}
 
   <footer>
+    <span class="visually-hidden" role="status">{loading ? "Loading settlement…" : ""}</span>
     {#if game.landing}
       <HuntSelection
         label="Card index"
@@ -266,9 +266,16 @@
       >
         <span class="control-icon i-material-symbols:search" aria-hidden="true"></span>
       </HuntSelection>
-      <Button class="settings" onclick={openSettings} disabled={!game.ready}>
-        <span class="control-icon i-material-symbols:settings-outline" aria-hidden="true"></span>
-        Settings
+      <Button class="settings" onclick={openSettings} disabled={!game.ready} aria-busy={loading}>
+        {#if loading}
+          <!-- Inline Lucide's loader-circle so it paints before the scoped icon CSS loads. -->
+          <svg class="spin" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M21 12a9 9 0 1 1-6.219-8.56" />
+          </svg>
+        {:else}
+          <span class="control-icon icon-change i-material-symbols:settings-outline" aria-hidden="true"></span>
+        {/if}
+        <span class="settings-label">{loading ? "Loading…" : "Settings"}</span>
       </Button>
     {:else}
       <HuntSelection
@@ -435,7 +442,7 @@
 
   h1,
   .settlement-form {
-    inline-size: min(100%, 36rem);
+    inline-size: min(100%, 27rem);
     min-inline-size: 0;
     text-align: center;
   }
@@ -573,6 +580,20 @@
     justify-content: center;
     padding-inline: clamp(0.5rem, 2vw, 1rem);
     gap: 0.375rem;
+  }
+
+  .tracks :global(.settings[aria-busy="true"]) {
+    color: var(--foreground);
+    font-family: Arial, Helvetica, sans-serif;
+  }
+
+  .spin {
+    inline-size: var(--size-icon-control);
+    block-size: var(--size-icon-control);
+  }
+
+  .settings-label {
+    min-inline-size: 4.875rem;
   }
 
   .tracks :global(.primary-action) {

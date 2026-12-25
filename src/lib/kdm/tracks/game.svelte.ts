@@ -1,6 +1,6 @@
 import { expansions, names } from "#lib/gen/hunt-names.json";
 import { page } from "$app/state";
-import { createContext, untrack } from "svelte";
+import { createContext, tick, untrack } from "svelte";
 import { Effect } from "effect";
 import { getHashNavigation } from "#lib/app/navigation/hash-route.svelte.ts";
 import { readHash, formatHash } from "#lib/app/navigation/hash.ts";
@@ -27,6 +27,7 @@ import {
   type Save,
 } from "./decks.ts";
 import { byId, cards, huntOptions, included, decks, type Track } from "./cards.ts";
+import { remember, undoDeck, undoIndex } from "./history.ts";
 import {
   draw,
   removeRecord,
@@ -50,24 +51,25 @@ export class TracksGame {
   private collection = getCollection();
   private preferences = getHuntPreferences();
   private run = getActions().run;
-  private saved = $state.raw<Save>();
+  private snapshot = $state.raw<Save>();
   private blank = $state(false);
   fromIndex = $state(false);
   private previewFace = $state<HuntFace>("front");
   busy = $state(false);
+  reversing = false;
   private failure = $state.raw<DatabaseInvalidated | TracksError>();
   readonly error = $derived(this.failure?.message ?? "");
   readonly requiresReload = $derived(this.failure instanceof DatabaseInvalidated);
   openSettings = () => {};
   panel = $state<Panel>();
   editing = $state<string>();
-  readonly ready = $derived(!!this.saved);
-  readonly name = $derived(this.saved?.name || defaultSettlementName);
+  readonly ready = $derived(!!this.snapshot);
+  readonly name = $derived(this.snapshot?.name || defaultSettlementName);
   private huntPromos = $derived.by(() => {
     const enabled = this.preferences.expansions;
     return huntOptions.filter(({ preference }) => enabled[preference]).map(({ card }) => card.id);
   });
-  readonly state = $derived(this.saved && withHuntPromos(this.saved.current, this.huntPromos));
+  readonly state = $derived(this.snapshot && withHuntPromos(this.snapshot.current, this.huntPromos));
   readonly config = $derived.by(() => {
     const config = this.state?.config ?? emptyConfig();
     return { ...config, promos: deckPromos(config.promos) };
@@ -110,7 +112,7 @@ export class TracksGame {
   readonly face = $derived(this.reference ? this.previewFace : (this.frame?.face ?? "back"));
   readonly prompt = $derived(this.state ? pendingEvent(this.state) : "");
   readonly pending = $derived(!!this.prompt || !!(this.state && needsOutcome(this.state)));
-  readonly canUndo = $derived(!this.reference && !!this.saved?.undo.length);
+  readonly canUndo = $derived(!this.reference && !!this.snapshot && undoIndex(this.snapshot) >= 0);
   readonly collectionReady = $derived(this.collection.loadStatus === "ready");
   owns(id: string) {
     return Object.entries(this.collection.state).some(([key, value]) => value.owned && key.startsWith("[" + JSON.stringify(id) + ","));
@@ -128,23 +130,11 @@ export class TracksGame {
       if (this.tracks && this.collection.loadStatus !== "pending") untrack(() => this.load());
     });
   }
-  private load() {
-    if (this.saved || this.busy || this.error) return;
+  private runSettlement<A>(operation: Effect.Effect<A, DatabaseInvalidated | TracksError>, onSuccess: (value: A) => void) {
     this.busy = true;
     this.run(
-      settlement(this.database).pipe(
-        Effect.tap((value) =>
-          Effect.sync(() => {
-            if (value) {
-              this.saved = value;
-              return;
-            }
-            const config = emptyConfig();
-            config.expansions = this.expansions.filter((e) => e.owned).map((e) => e.id);
-            config.pack2 = config.expansions.length > 0;
-            this.saved = { version: 1, revision: 0, name: "", current: fresh(config), undo: [] };
-          }),
-        ),
+      operation.pipe(
+        Effect.map(onSuccess),
         Effect.tapError((e) =>
           Effect.sync(() => {
             this.failure = e;
@@ -158,9 +148,22 @@ export class TracksGame {
       ),
     );
   }
+  private load() {
+    if (this.snapshot || this.busy || this.error) return;
+    this.runSettlement(settlement(this.database), (saved) => {
+      if (saved) {
+        this.snapshot = saved;
+        return;
+      }
+      const config = emptyConfig();
+      config.expansions = this.expansions.filter((e) => e.owned).map((e) => e.id);
+      config.pack2 = config.expansions.length > 0;
+      this.snapshot = { version: 1, revision: 0, name: "", current: fresh(config), undo: [] };
+    });
+  }
   retry() {
     if (this.busy || this.requiresReload) return;
-    this.saved = undefined;
+    this.snapshot = undefined;
     this.failure = undefined;
     this.load();
   }
@@ -191,45 +194,35 @@ export class TracksGame {
       this.navigation.replace("");
     } else this.home();
   }
-  private commit(change: (s: Decks) => boolean | void, history = true, navigate = false) {
-    return this.save((previous) => {
-      const current = structuredClone(this.state!);
-      if (change(current) === false) return;
-      const undo = history ? previous.undo.slice(-29) : previous.undo;
-      if (history) undo.push(previous.current);
-      return { ...previous, current, undo };
-    }, navigate);
-  }
-  private save(update: (previous: Save) => Save | undefined, navigate = false) {
-    if (!this.saved || this.busy || this.error) return;
-    const next = update(this.saved);
-    if (!next) return;
-    this.busy = true;
-    const hash = this.navigation.hash;
-    this.run(
-      settlement(this.database, next).pipe(
-        Effect.tap((saved) =>
-          Effect.sync(() => {
-            this.saved = saved;
-            if (navigate && this.tracks && this.navigation.hash === hash) this.returnToDeck();
-          }),
-        ),
-        Effect.tapError((e) =>
-          Effect.sync(() => {
-            this.failure = e;
-          }),
-        ),
-        Effect.ensuring(
-          Effect.sync(() => {
-            this.busy = false;
-          }),
-        ),
-      ),
+  private commit(change: (s: Decks) => boolean | void, { undoable = true, navigate = false, owner = this.selected } = {}) {
+    return this.save(
+      (previous, state) => {
+        const current = structuredClone(state);
+        if (change(current) === false) return;
+        const undo = undoable ? remember(previous.undo, state, current, owner) : previous.undo;
+        return { ...previous, current, undo };
+      },
+      { navigate },
     );
+  }
+  private save(update: (previous: Save, state: Decks) => Save | undefined, { navigate = false, reverse = false } = {}) {
+    if (!this.snapshot || !this.state || this.busy || this.error) return;
+    const next = update(this.snapshot, this.state);
+    if (!next) return;
+    const hash = this.navigation.hash;
+    this.runSettlement(settlement(this.database, next), (saved) => {
+      this.snapshot = saved;
+      if (reverse) {
+        // Only the cards leaving and entering in this render should slide backwards.
+        this.reversing = true;
+        void tick().then(() => (this.reversing = false));
+      }
+      if (navigate && this.tracks && this.navigation.hash === hash) this.returnToDeck();
+    });
     return true;
   }
   rename(name: string) {
-    this.save((save) => ({ ...save, current: this.state!, name: name.trim() }));
+    this.save((save, current) => ({ ...save, current, name: name.trim() }));
   }
   select(t: Track) {
     if (this.pending) {
@@ -241,8 +234,7 @@ export class TracksGame {
         if (s.selected !== t) s.links = [];
         s.selected = t;
       },
-      false,
-      true,
+      { undoable: false, navigate: true },
     );
   }
   setFace(face: HuntFace) {
@@ -250,16 +242,18 @@ export class TracksGame {
       this.previewFace = face;
       return;
     }
+    if (!this.snapshot || !this.state || this.busy || this.error) return;
+    const state = structuredClone(this.state);
     if (this.faceDown && face === "front") {
-      this.commit(reveal, true, true);
-      return;
+      if (!reveal(state)) return;
+    } else {
+      const frame = current(state);
+      if (!frame) return;
+      frame.face = face;
+      if (face === "back" && state.pending === frame.id) state.pending = "";
     }
-    this.commit((s) => {
-      const f = current(s);
-      if (!f) return false;
-      f.face = face;
-      if (face === "back" && s.pending === f.id) s.pending = "";
-    }, false);
+    // Keep the face and event prompts in memory until the next gameplay save.
+    this.snapshot = { ...this.snapshot, current: state };
   }
   draw() {
     if (this.pending || this.reference || !this.selected) return;
@@ -267,10 +261,10 @@ export class TracksGame {
       this.panel = "Reshuffle";
       return;
     }
-    this.commit(draw, true, true);
+    this.commit(draw, { navigate: true });
   }
   refill(track = this.selected) {
-    if (track) return this.commit((s) => reshuffle(s, track), true, !this.landing);
+    if (track) return this.commit((s) => reshuffle(s, track), { navigate: !this.landing, owner: track });
   }
   trackFor(id: string) {
     const c = byId.get(id);
@@ -278,7 +272,7 @@ export class TracksGame {
   }
   undo() {
     if (!this.canUndo) return;
-    this.save((save) => ({ ...save, current: save.undo.at(-1)!, undo: save.undo.slice(0, -1) }), true);
+    this.save(undoDeck, { navigate: true, reverse: true });
   }
   apply(config: Config) {
     if (this.pending) {
@@ -286,17 +280,20 @@ export class TracksGame {
       return;
     }
     if (sameConfig(config, this.config)) return;
-    this.commit((s) => {
-      const next = structuredClone($state.snapshot(config));
-      next.promos.push(...this.huntPromos);
-      configure(s, next);
-    });
+    this.commit(
+      (s) => {
+        const next = structuredClone($state.snapshot(config));
+        next.promos.push(...this.huntPromos);
+        configure(s, next);
+      },
+      { owner: null },
+    );
   }
   reset() {
     this.panel = "Reset decks";
   }
   confirmReset() {
-    this.save((save) => ({ ...save, current: fresh(structuredClone(this.state!.config)), undo: [] }), true);
+    this.save((save, state) => ({ ...save, current: fresh(structuredClone(state.config)), undo: [] }), { navigate: true });
   }
   actions(id: string) {
     this.editing = id;
@@ -313,8 +310,7 @@ export class TracksGame {
         if (change(s) === false) return false;
         if (event && event.id === this.editing) event.resolved = true;
       },
-      true,
-      navigate,
+      { navigate },
     );
   }
   noChange() {
@@ -338,9 +334,12 @@ export class TracksGame {
     this.commit((s) => removeRecord(s, id));
   }
   cancelRequirement() {
-    this.commit((s) => {
-      s.pending = "";
-    }, false);
+    this.commit(
+      (s) => {
+        s.pending = "";
+      },
+      { undoable: false },
+    );
   }
   choose(choice: Outcome) {
     this.outcome(choice.apply, choice.navigate);
@@ -362,8 +361,7 @@ export class TracksGame {
       (s) => {
         s.links.pop();
       },
-      false,
-      true,
+      { undoable: false, navigate: true },
     );
   }
   exportSheets() {

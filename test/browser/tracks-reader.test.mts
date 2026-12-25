@@ -1,3 +1,4 @@
+import type { Save } from "../../src/lib/kdm/tracks/decks.ts";
 import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
@@ -52,20 +53,26 @@ await runBrowser(
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...center, buttons: 1 });
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...dragged, buttons: 1 });
     await waitFor(moving);
-    const savedShuffle = await evaluate(`new Promise(resolve => {
+    const readSave = () =>
+      evaluate<Save>(`new Promise(resolve => {
       const open = indexedDB.open("guidepost");
       open.onsuccess = () => {
         const read = open.result.transaction("huntDecks").objectStore("huntDecks").get("settlement-v2");
         read.onsuccess = () => {
-          const {current, undo} = read.result;
-          const before = undo.at(-1).piles;
-          resolve(undo.length === 3 && String(before.path) !== String(current.piles.path)
-            && String(before.trail) === String(current.piles.trail) && String(before.unknown) === String(current.piles.unknown));
+          resolve(read.result);
           open.result.close();
         };
       };
     })`);
-    assert(savedShuffle, "Each gesture saves one shuffle of only the shaken deck");
+    const { current, undo } = await readSave();
+    const previous = undo.at(-1)!.piles;
+    assert(
+      undo.length === 3 &&
+        String(previous.path) !== String(current.piles.path) &&
+        String(previous.trail) === String(current.piles.trail) &&
+        String(previous.unknown) === String(current.piles.unknown),
+      "Each gesture saves one shuffle of only the shaken deck",
+    );
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", ...dragged, button: "left", clickCount: 1 });
     await waitFor(`!${moving}`);
     assert(await evaluate(`!!${path}`), "Shaking leaves the deck closed on release");
@@ -127,13 +134,26 @@ await runBrowser(
     }); ${draw}.click()`);
     const faceDown = ".stage button[aria-label='Face-down card. Flip card']";
     const hiddenCard = `document.querySelector(${JSON.stringify(faceDown + ":enabled")})`;
-    await waitFor(`location.hash.startsWith('#/') && ${hiddenCard} && Number(${count}) === ${before}`);
+    await waitFor(`location.hash.startsWith('#/') && ${hiddenCard}`);
+    assert(await evaluate(`Number(${count}) === ${before - 1}`), "Drawing removes the face-down card from the deck immediately");
     const hash = await evaluate("location.hash");
     await settle(".stage");
     assert(await evaluate("window.dealtBack || matchMedia('(prefers-reduced-motion: reduce)').matches"), "The card slides in face down");
     assert(await evaluate("!window.firstReveal"), "Drawing leaves the card face down");
-    await evaluate(`${hiddenCard}.click()`);
-    await waitFor(`${card} && Number(${count}) === ${before - 1}`);
+    const { revision } = await readSave();
+    await evaluate(`
+      ${draw}.focus();
+      window.footerChanges = new MutationObserver(() => window.footerFlashed = true);
+      window.footerChanges.observe(document.querySelector('footer'), { subtree: true, attributes: true, attributeFilter: ['disabled'] });
+      ${hiddenCard}.click();
+    `);
+    await waitFor(`${card}?.classList.contains('front-facing')`);
+    assert(await evaluate(`Number(${count}) === ${before - 1}`), "Revealing the card leaves the deck count unchanged");
+    await evaluate("window.footerChanges.disconnect()");
+    assert(
+      await evaluate(`!window.footerFlashed && document.activeElement === ${draw}`),
+      "Revealing a card keeps footer controls steady and focused",
+    );
     assert((await evaluate("location.hash")) === hash, "Flipping preserves the card URL");
     await settle(".stage");
     assert(await evaluate("window.firstReveal || matchMedia('(prefers-reduced-motion: reduce)').matches"), "The flip reveals the front");
@@ -142,6 +162,11 @@ await runBrowser(
       "The reader keeps the selected deck gradient",
     );
     await saveScreenshot("reader.png");
+    await key("ArrowLeft");
+    await waitFor(`${card} && !${card}.classList.contains('front-facing')`);
+    await key("ArrowRight");
+    await waitFor(`${card}?.classList.contains('front-facing')`);
+    assert((await readSave()).revision === revision, "The first reveal and subsequent flips leave the saved revision unchanged");
     await activate("Open menu");
     await waitFor("document.querySelector('dialog[open]')?.innerText.includes('Tracks of Death')");
     await settle("dialog[open]");
@@ -185,22 +210,77 @@ await runBrowser(
     await evaluate(`${trail}.click()`);
     await waitFor(`${trigger}?.getAttribute('aria-label').includes('Monster') && !${draw}.disabled`);
     assert(await evaluate(`location.hash === '' && ${summary} && !${card}`), "Switching decks hides the previous event");
+    const undoButton = `document.querySelector('button[aria-label="Undo"]')`;
+    assert(await evaluate(`${undoButton}.disabled`), "Path shuffles and draws do not enable Undo on a fresh Trail");
+    await evaluate(`${draw}.click()`);
+    await waitFor(`${hiddenCard} && !${undoButton}.disabled`);
+    const trailHash = await evaluate("location.hash");
 
     await key("ArrowUp", "ArrowUp", 38);
-    await waitFor(`${trail} && document.activeElement === ${trail}`);
+    await waitFor(`${trail} && document.activeElement === ${trail} && !document.querySelector('.reader')`);
     await evaluate(`${path}.click()`);
     await waitFor(`document.activeElement === ${draw} && !${draw}.disabled && ${summary}`);
     assert(await evaluate(`location.hash === '' && !${card}`), "The shuffled deck opens ready to draw without its previous event");
     await activate("Undo");
     await waitFor(`Number(${count}) === ${before - 1} && !${draw}.disabled`);
     assert((await evaluate("location.hash")) === hash, "Undoing the shuffle restores the discard and keeps the drawn event");
+    const checkUndoSlide = async (phase: "enter" | "exit") => {
+      if (await evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")) return;
+      const entering = phase === "enter";
+      const selector = entering ? ".drawn:not([inert]) .presentation" : ".drawn[inert]";
+      const frames = `document.querySelector('${selector}')?.getAnimations()
+        .map(animation => animation.effect.getKeyframes()).find(keys => keys.some(key => key.translate))`;
+      await waitFor(frames);
+      const offset = await evaluate<number>(`parseFloat(${frames}.at(${entering ? 0 : -1}).translate)`);
+      if (entering) assert(offset > 0, "Undo brings the previous card in from the right");
+      else assert(offset < 0, "Undo sends the current card out to the left");
+    };
+    await waitFor(card);
     await activate("Undo");
+    await waitFor(`${summary} && !${draw}.disabled`);
+    await checkUndoSlide("exit");
+    await settle(".stage");
+    assert(await evaluate(`location.hash === '' && Number(${count}) === ${before}`), "Undo reverses the draw and reveal together");
+    await evaluate(`${draw}.click()`);
     await waitFor(`location.hash === ${JSON.stringify(hash)} && ${hiddenCard}`);
-    await waitFor(`${trigger} && ${trigger}.getAttribute('aria-label').includes('Beaten') && Number(${count}) === ${before}`);
+    await waitFor(`${trigger} && ${trigger}.getAttribute('aria-label').includes('Beaten') && Number(${count}) === ${before - 1}`);
+    await evaluate(`${draw}.click()`);
+    await waitFor(`Number(${count}) === ${before - 2} && document.querySelector('.drawn:not([inert]) button.card:enabled')`);
+    await settle(".stage");
+    await activate("Undo");
+    await checkUndoSlide("exit");
+    await checkUndoSlide("enter");
+    await waitFor(`location.hash === ${JSON.stringify(hash)} && Number(${count}) === ${before - 1}`);
     await reload();
     await waitFor(`location.hash === ${JSON.stringify(hash)} && ${hiddenCard} && !${trigger}.disabled`);
+    await key("/", "Slash", 191);
+    const logTab = "document.querySelector('dialog[open] input[value=recent]')";
+    await waitFor(logTab);
+    await evaluate(`${logTab}.click()`);
+    const log = `document.querySelector('dialog[open] [aria-label="Recent draws"]')`;
+    await waitFor(log);
+    assert(
+      await evaluate(`(() => {
+        const rows = [...${log}.querySelectorAll('li')];
+        const times = rows.map(row => Date.parse(row.querySelector('time')?.dateTime));
+        return rows.length === 2 && rows[0].querySelector('[data-track=path]') &&
+          rows[1].querySelector('[data-track=trail]') && times[0] >= times[1];
+      })()`),
+      "The Hunt log restores both face-down draws newest first with their draw times",
+    );
+    await key("Escape");
+    await waitFor("!document.querySelector('dialog[open]')");
     await evaluate(`${trigger}.click()`);
-    await waitFor(`${path} && !${path}.disabled`);
+    await waitFor(`${path} && !${path}.disabled && !document.querySelector('.reader')`);
+    await evaluate(`${trail}.click()`);
+    await waitFor(`${hiddenCard} && !${undoButton}.disabled`);
+    assert((await evaluate("location.hash")) === trailHash, "Path undos preserve the Trail draw and its history across reload");
+    await activate("Undo");
+    await waitFor(`${summary} && ${undoButton}.disabled && !${draw}.disabled`);
+    assert(await evaluate(`${trigger}.getAttribute('aria-label').includes('Monster')`), "Undo stays on the selected Trail");
+    await settle(".stage");
+    await evaluate(`${trigger}.click()`);
+    await waitFor(`${path} && !${path}.disabled && !document.querySelector('.reader')`);
     assert(
       await evaluate("[...document.querySelectorAll('h1')].some(heading => heading.textContent.includes('Ashfall'))"),
       "Reload restores the settlement name",
@@ -210,10 +290,11 @@ await runBrowser(
       await evaluate(`(() => {
         const deck = ${path};
         const remaining = deck.querySelector('.remaining');
-        return remaining.innerText.trim() === '${before} cards left' &&
+        return remaining.innerText.trim() === '${before - 1} cards left' &&
+          deck.querySelector('.discarded')?.innerText === '1 discarded' &&
           remaining.getBoundingClientRect().top > deck.querySelector('.description').getBoundingClientRect().bottom;
       })()`),
-      "The wide settlement shows the restored card count below the deck description",
+      "The wide settlement restores the face-down discard and shows the remaining count below the deck description",
     );
     await saveScreenshot("settlement-wide.png");
 

@@ -217,19 +217,19 @@
   .decks {
     display: grid;
     place-self: center;
-    inline-size: min(100%, 27.25rem);
-    padding: 0.375rem 0.5rem 1rem;
-    gap: 1.25rem;
+    inline-size: min(100%, 27rem);
+    gap: 1rem;
   }
 
   .deck {
     --ripple-color: var(--crest-color);
-    --rim: color-mix(in oklab, var(--crest-color) 38%, var(--grey-8));
+    --rim: color-mix(in oklch, var(--crest-color) 38%, var(--grey-8));
     --focal-height: 2.625rem;
     --lift-transition: calc(2 * var(--duration-fast)) var(--ease-standard);
     display: flex;
     position: relative;
     border-radius: var(--radius-card);
+    background: var(--rim);
     box-shadow: 0 13px 14px transparent;
     isolation: isolate;
     text-align: center;
@@ -243,11 +243,11 @@
     &::after {
       z-index: -1;
       position: absolute;
-      inset: 0;
+      inset: 1px;
       transform-origin: 50% 85%;
-      border: 1px solid var(--rim);
+      border: 1px solid var(--hunt-event-border);
       border-radius: inherit;
-      background: var(--background);
+      background: var(--hunt-event-background);
       content: "";
       pointer-events: none;
       transition: rotate var(--lift-transition);
@@ -276,7 +276,7 @@
     overflow: hidden;
     border: var(--border-width) solid var(--face-border, var(--rim));
     border-radius: inherit;
-    background: color-mix(in oklab, var(--crest-color) 4%, var(--background));
+    background: color-mix(in oklch, var(--crest-color) 4%, var(--background));
     isolation: isolate;
     text-shadow: 0 1px 4px #000;
     transition: var(--transition-colors);

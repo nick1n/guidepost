@@ -13,19 +13,18 @@
 </script>
 
 <div class="stage">
-  {#if game.ready && game.card}
-    {#key game.card.image}
-      <div class="drawn" out:discard>
-        <TrackCard card={game.card} face={game.face} faceDown={game.faceDown} {controls} />
-      </div>
-    {/key}
-  {:else if game.ready && selected && !game.reference}
+  {#if game.ready && !game.card && selected && !game.reference}
     <div class="deck-summary">
       <span class="crest"><KdIcon i={decks[selected].icon} /></span>
       <strong>{decks[selected].name}</strong>
       <span class="description">{game.counts[selected]} {game.counts[selected] === 1 ? "card" : "cards"} left</span>
     </div>
   {/if}
+  {#each game.ready && game.card ? [game.card] : [] as card (card.image)}
+    <div class="drawn" out:discard={{ reverse: game.reversing }}>
+      <TrackCard {card} face={game.face} faceDown={game.faceDown} {controls} />
+    </div>
+  {/each}
 </div>
 {#if linked}
   <Button class="return-event" disabled={!controls.enabled || game.pending} onclick={() => controls.available && game.back()}>
@@ -49,6 +48,7 @@
 
   .deck-summary {
     display: grid;
+    grid-area: 1 / 1;
     justify-items: center;
     gap: 0.5rem;
     text-align: center;

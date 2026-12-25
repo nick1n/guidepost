@@ -86,7 +86,7 @@ h1 .kd,
   height: 60px;
   margin: 0 0 var(--gutter);
   border-radius: 7px;
-  background: color-mix(in oklab, var(--seed-yellow) 25%, var(--background));
+  background: color-mix(in oklch, var(--seed-yellow) 25%, var(--background));
 }
 .roster .reminders > div {
   display: block;
@@ -107,23 +107,23 @@ h1 .kd,
 
 .butterfly {
   --ink: var(--red-2);
-  --paper: color-mix(in oklab, var(--seed-red) 47%, var(--red-9));
+  --paper: color-mix(in oklch, var(--seed-red) 47%, var(--red-9));
 }
 .wolf-head {
   --ink: var(--blue-2);
-  --paper: color-mix(in oklab, var(--blue-7) 80%, var(--background));
+  --paper: color-mix(in oklch, var(--blue-7) 80%, var(--background));
 }
 .ram-profile {
   --ink: var(--innovation-action);
-  --paper: color-mix(in oklab, var(--seed-background) 48%, var(--background));
+  --paper: color-mix(in oklch, var(--seed-background) 48%, var(--background));
 }
 .stag-head {
-  --ink: color-mix(in oklab, var(--green-2), var(--innovation-foreground) 36%);
-  --paper: color-mix(in oklab, var(--green-7), var(--blue-7) 44%);
+  --ink: color-mix(in oklch, var(--green-2), var(--innovation-foreground) 36%);
+  --paper: color-mix(in oklch, var(--green-7), var(--blue-7) 44%);
 }
 .raven {
-  --ink: color-mix(in oklab, var(--accent-purple) 46%, var(--red-0));
-  --paper: color-mix(in oklab, var(--accent-purple) 38%, var(--red-10));
+  --ink: color-mix(in oklch, var(--accent-purple) 46%, var(--red-0));
+  --paper: color-mix(in oklch, var(--accent-purple) 38%, var(--red-10));
 }
 .scarab-beetle {
   --ink: var(--green-2);
@@ -134,8 +134,8 @@ h1 .kd,
   gap: var(--gutter);
 }
 .strip {
-  --rule: 1px solid color-mix(in oklab, var(--ink) 25%, transparent);
-  --tint: color-mix(in oklab, var(--ink) 9%, transparent);
+  --rule: 1px solid color-mix(in oklch, var(--ink) 25%, transparent);
+  --tint: color-mix(in oklch, var(--ink) 9%, transparent);
   display: grid;
   grid-template-rows: repeat(2, var(--row-height));
   padding: 4px 6px;
@@ -246,7 +246,7 @@ h1 .kd,
   font-size: 12px;
 }
 .moves button {
-  border: 1px solid color-mix(in oklab, var(--ink) 55%, transparent);
+  border: 1px solid color-mix(in oklch, var(--ink) 55%, transparent);
   background: var(--tint);
 }
 .moves button[aria-pressed="true"] {

@@ -35,7 +35,7 @@ await runBrowser(
       await evaluate(`!!${menuButton("Hunt event settings")} && !${drawer}.innerText.includes("Tracks of Death")`),
       "Hunt Events offers only its own settings shortcut",
     );
-    await activateMenuButton("Settings");
+    await activateMenuButton("Site settings");
     await waitFor(`${drawer}.querySelector('.preferences')`);
     assert(await evaluate(`!${drawer}.querySelector('select[id$="-option"]')`), "General settings omit hunt artwork controls");
     await activate("Back to menu");
@@ -344,6 +344,7 @@ await runBrowser(
     await send("Page.navigate", { url: "about:blank" });
     await waitFor("location.href === 'about:blank'");
     await send("Page.navigate", { url: drawUrl });
+    await activate("Face-down card. Flip card");
     await waitFor(`${cardLabel} && ${deckLabel}`);
     assert((await evaluate("location.hash")) === drawHash, "Reload preserves the drawn event link");
     assert((await evaluate(cardLabel)) === drawnCard, "Reload restores the same drawn card");
