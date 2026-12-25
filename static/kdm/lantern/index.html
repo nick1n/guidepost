@@ -2199,7 +2199,10 @@
             break;
         }
         panel.innerHTML = `<header class="between"><h2 id="panel-title">${title}</h2><button class="square" aria-label="Close" data-do="close">${icon("close")}</button></header><div class="sheet-rows">${body}</div>`;
-        if (!panel.open) panel.showModal();
+        if (!panel.open) {
+          panel.showModal();
+          return;
+        }
         const same = Array.from(panel.querySelectorAll("button")).find(
           (b) => b.dataset.key && b.dataset.key === focus?.key && b.dataset.n === focus?.n && !b.disabled,
         );
@@ -2209,7 +2212,7 @@
       function dismiss() {
         if (panel.open) {
           panel.close();
-          origin?.focus({ preventScroll: true });
+          if (document.activeElement !== origin) origin?.focus({ preventScroll: true });
         }
       }
       function advance() {

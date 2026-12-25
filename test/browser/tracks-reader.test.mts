@@ -93,12 +93,12 @@ await runBrowser(
     await saveScreenshot("optional-events.png");
     await key("Escape", "Escape", 27);
     await waitFor("!document.querySelector('dialog[open]')");
-    await activate("Edit settlement name, Unnamed Settlement 1");
+    await activate("Edit settlement name, Unnamed Settlement");
     await waitFor("document.activeElement.matches('.settlement-form input')");
     await send("Input.insertText", { text: "Temporary" });
     await key("Escape", "Escape", 27);
-    await waitFor("document.activeElement.getAttribute('aria-label') === 'Edit settlement name, Unnamed Settlement 1'");
-    await activate("Edit settlement name, Unnamed Settlement 1");
+    await waitFor("document.activeElement.getAttribute('aria-label') === 'Edit settlement name, Unnamed Settlement'");
+    await activate("Edit settlement name, Unnamed Settlement");
     await send("Input.insertText", { text: "Lantern" });
     await evaluate("document.activeElement.blur()");
     await waitFor("document.querySelector('h1')?.textContent.includes('Lantern') && !document.querySelector('button.deck').disabled");

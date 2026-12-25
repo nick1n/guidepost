@@ -482,7 +482,7 @@ let editor;
 function show(title, html, tabs = "", reset = false) {
   if (!sheet.open) opener = document.activeElement;
   const active = sheet.contains(document.activeElement) ? document.activeElement : null;
-  const scrollTop = sheet.querySelector(".sheet-body")?.scrollTop ?? 0;
+  const scrollTop = sheet.open && !reset ? sheet.querySelector(".sheet-body")?.scrollTop : 0;
   sheet.classList.toggle("editor", Boolean(tabs));
   const undo = tabs
     ? button("undo", "Undo last edit", icon("undo"), undefined, !history.length || editor.openedAfter === history.at(-1))
@@ -494,7 +494,7 @@ function show(title, html, tabs = "", reset = false) {
   } else {
     const next = active ? matchButton(sheet, active) : null;
     (next && !next.disabled ? next : sheet.querySelector('[data-do="close"]')).focus({ preventScroll: true });
-    if (!reset) sheet.querySelector(".sheet-body").scrollTop = scrollTop;
+    if (scrollTop) sheet.querySelector(".sheet-body").scrollTop = scrollTop;
   }
 }
 function openEditor(id, tab) {

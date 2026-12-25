@@ -187,12 +187,25 @@ await runBrowser(
     await waitFor(`${cardLabel} && ${deckLabel}`);
     const drawnCard = await evaluate<string>(cardLabel);
     const deckCount = await evaluate<string>(deckLabel);
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
     await key("?", "Slash", 191);
     await waitFor("document.querySelector('dialog[open] input[value=guide]:checked')");
     await settle("dialog[open]");
     assert(await evaluate("document.activeElement.matches('input[value=guide]')"), "Question mark focuses the Guide tab");
+    await evaluate(`(() => {
+      const sheet = document.querySelector('dialog[open] .sheet');
+      const { width, height } = sheet.getBoundingClientRect();
+      window.guideExit = new Promise(resolve => {
+        sheet.addEventListener("transitionrun", () => {
+          const rect = sheet.getBoundingClientRect();
+          resolve(Math.abs(rect.width - width) < 1 && Math.abs(rect.height - height) < 1 &&
+            !!sheet.querySelector('input[value=guide]:checked'));
+        }, { once: true });
+      });
+    })()`);
     await key("Escape", "Escape", 27);
     await waitFor("!document.querySelector('dialog[open]')");
+    assert(await evaluate("window.guideExit"), "The guide keeps its contents and size while sliding out");
     await key("/", "Slash", 191);
     const recent = "document.querySelector('dialog[open] input[value=recent]')";
     await waitFor(recent);

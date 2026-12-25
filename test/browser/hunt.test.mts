@@ -65,12 +65,21 @@ await runBrowser(
     const state = (event: number, face: string) => `${card}?.getAttribute('aria-label')==='Flip hunt event ${event}, showing ${face}'`;
     const announced = (event: number, face: string) => `${live}?.textContent.trim()==='Hunt event ${event}, ${face}.'`;
     const openPicker = async () => {
+      assert(
+        await evaluate(`${picker}.inert && ${picker}.offsetHeight > 0`),
+        "The closed picker is already measured and its controls are inert",
+      );
       await evaluate("document.querySelector('.selection').focus();document.querySelector('.selection').click()");
       await waitFor(`${picker}.open`);
       await settle("dialog:has(.dice)");
+      assert(
+        await evaluate(`${picker}.matches(':modal') && ${picker}.contains(document.activeElement)`),
+        "The picker takes native modal focus",
+      );
     };
     const closedPicker = async () => {
-      await waitFor(`!${picker}.open && getComputedStyle(${picker}).display==='none'`);
+      await waitFor(`!${picker}.open && ${picker}.inert`);
+      await settle("dialog:has(.dice)");
       assert(await evaluate("document.activeElement.matches('.selection')"), "Picker dismissal restores selection focus");
     };
     const settings = async () => {
@@ -83,7 +92,8 @@ await runBrowser(
       await waitFor(`${menu}.querySelector('.navigation')`);
       await frames();
       await activate("Close menu");
-      await waitFor(`!${menu}.open && getComputedStyle(${menu}).display==='none'`);
+      await waitFor(`!${menu}.open && ${menu}.inert`);
+      await settle("dialog[data-swipe-ignore]");
     };
     const artwork = (value: string) =>
       evaluate(

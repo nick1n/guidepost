@@ -86,6 +86,7 @@
   let view = $state<keyof typeof titles>("main");
   let tracksSettingsRequested = false;
   let content: HTMLDivElement;
+  let contentScrolled = false;
   let fullscreen = $state(false);
   let fullscreenAvailable = $state(false);
   let fullscreenPending = $state(false);
@@ -133,15 +134,14 @@
       menu.open = open;
       menu.onback = undefined;
       if (open) {
+        // Leave the outgoing view at its scroll position throughout dismissal.
+        if (contentScrolled) content.scrollTop = 0;
         view = "main";
         if (tracksSettingsRequested) {
           tracksSettingsRequested = false;
           void showView("tracks");
         }
-      } else {
-        if (content) content.scrollTop = 0;
-        dismissal.reset();
-      }
+      } else dismissal.reset();
     },
     report: (message) => record(message, "error"),
   });
@@ -269,6 +269,7 @@
   <div class="anchor">
     <dialog
       aria-labelledby={`${id}-heading`}
+      inert={!menu.open}
       data-swipe-ignore
       {@attach (dialog) => untrack(() => session.attach(dialog, dialog.closest<HTMLElement>(".placement")!))}
       {@attach dismissal.attach}
@@ -290,7 +291,7 @@
             {/if}
           </h2>
         </header>
-        <div class="body" bind:this={content}>
+        <div class="body" bind:this={content} onscroll={(event) => (contentScrolled = event.currentTarget.scrollTop !== 0)}>
           <div class="content">
             {#if view === "main"}
               <button
@@ -617,6 +618,8 @@
     --toggle-size: 100cqw;
     --toggle-padding-inline: calc(var(--width-menu-end) - var(--toggle-size));
 
+    /* Keep the drawer measured so opening it doesn't lay out every row synchronously. */
+    display: flex;
     position: absolute;
     inline-size: min(24rem, var(--viewport-width, 100vw));
     max-inline-size: none;
@@ -629,12 +632,6 @@
     background: transparent;
     color: var(--foreground);
     pointer-events: auto;
-    transition: display var(--duration-fast);
-    transition-behavior: allow-discrete;
-
-    &[open] {
-      display: flex;
-    }
   }
   .sheet {
     container-type: inline-size;
@@ -645,7 +642,7 @@
     min-block-size: 0;
     max-block-size: inherit;
     overflow: clip;
-    translate: 0 calc(100% + var(--inset-floating-control));
+    translate: 0 1rem;
     border: var(--border-width) solid var(--grey-7);
     border-inline-end: 0;
     border-block-end: 0;
@@ -667,10 +664,11 @@
   .sheet[data-dragging="true"] {
     transition: none;
   }
-  @starting-style {
-    dialog[open] .sheet {
-      translate: 0 1rem;
-      opacity: 0;
+  @media (prefers-reduced-motion: no-preference) {
+    /* Add the remaining travel only on exit. Opening keeps the short 1rem rise. */
+    dialog:not([open]) {
+      translate: 0 calc(100% + var(--inset-floating-control) - 1rem);
+      transition: translate var(--duration-fast) var(--ease-standard);
     }
   }
   .toggle-space {

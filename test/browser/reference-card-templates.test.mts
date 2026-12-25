@@ -214,7 +214,7 @@ await runBrowser(
       await evaluate(`${template}.value === "c" && ${title}.value === "Dragon Slayer"
         && ${template}.selectedOptions[0].text === "Crafting recipe (Dragon Slayer)"
         && field("Body typeface", "select").value === "Amplitude"
-        && field("Subtitle").value === ":require: Paint required"
+        && field("Subtitle", "textarea").value === ":require:  Paint required"
         && field("Body", "textarea").value === "3x organ\\n5x iron"
         && field("Body background", "select").value === "Beacon Shield"
         && ${fits}`),
@@ -273,14 +273,14 @@ await runBrowser(
         subtitleBadges.push(this.fillStyle);
         return arc.apply(this, args);
       };
-      setValue(field("Subtitle"), ":require: :activation: Blacksmith");
+      setValue(field("Subtitle", "textarea"), ":require: :activation: Blacksmith");
     `);
     await frames();
     assert(
       await evaluate(`headerLines.some(line => line.text === ${JSON.stringify(KD_ICONS.require)})
         && headerLines.some(line => line.text === " Blacksmith")
         && headerLines.some(line => line.text === ${JSON.stringify(KD_ICONS.activation)})
-        && field("Subtitle").value === ":require: :activation: Blacksmith"
+        && field("Subtitle", "textarea").value === ":require: :activation: Blacksmith"
         && subtitleBadges.length >= 2
         && subtitleBadges.every(color => color === "#000000")`),
       "The recipe subtitle paints black circles behind both icons and keeps the editable Markdown",
@@ -298,7 +298,6 @@ await runBrowser(
         type: "Generic",
         background: "Beacon Shield",
         band: [61, 61, 61],
-        border: [43, 43, 43],
       },
       {
         title: "Cat Eye Circlet",
@@ -307,7 +306,6 @@ await runBrowser(
         type: "Generic",
         background: "White Lion",
         band: [61, 61, 61],
-        border: [43, 43, 43],
       },
       {
         title: "Oxidized Beacon Shield",
@@ -315,8 +313,7 @@ await runBrowser(
         body: "1x beacon shield\n2x iron\n1x hide",
         type: "Other",
         background: "Beacon Shield",
-        band: [43, 71, 163],
-        border: [34, 57, 136],
+        band: [210, 181, 43],
       },
     ]) {
       await evaluate(`(() => {
@@ -324,32 +321,34 @@ await runBrowser(
         setSelect("Card type", example.type);
         setSelect("Body background", example.background);
         setValue(field("Title"), example.title);
-        setValue(field("Subtitle"), example.subtitle);
+        setValue(field("Subtitle", "textarea"), example.subtitle);
         setValue(field("Body", "textarea"), example.body);
       })()`);
       await frames();
       assert(
         await evaluate(`${fits}
           && Array.from(ctx.getImageData(10, 145, 1, 1).data).slice(0, 3).join() === "${example.band.join()}"
-          && Array.from(ctx.getImageData(10, 175, 1, 1).data).slice(0, 3).join() === "${example.border.join()}"`),
-        `${example.title} fits with the original subtitle band and border colors`,
+          && Array.from(ctx.getImageData(10, 173, 1, 1).data).slice(0, 3).join() === "${example.band.join()}"
+          && Array.from(ctx.getImageData(10, 174, 1, 1).data).slice(0, 3).join() !== "${example.band.join()}"`),
+        `${example.title} fits with the selected subtitle band and a borderless transition to the body`,
       );
-      assert(
-        await evaluate(`(() => {
-          function inkCenter(x, width) {
+      const centers = await evaluate<number[]>(`(() => {
+          function inkCenter(x, width, darkInk = false) {
             const { data } = ctx.getImageData(x, 127, width, 46);
             const rows = Array.from({ length: 46 }, (_, row) => row).filter(row => {
               for (let offset = row * width * 4; offset < (row + 1) * width * 4; offset += 4) {
-                if (data[offset] > 200 && data[offset + 1] > 200 && data[offset + 2] > 200) return true;
+                if (darkInk ? data[offset] < 80 : data[offset] > 200 && data[offset + 1] > 200 && data[offset + 2] > 200) return true;
               }
               return false;
             });
             return (rows[0] + rows.at(-1)) / 2 + 127;
           }
-          const left = field("Bleed margin (px)").valueAsNumber;
-          return Math.abs(inkCenter(left, 35) - 149.5) <= 1.5 && Math.abs(inkCenter(left + 45, 400) - 151.5) <= 1.5;
-        })()`),
-        `${example.title} centers the icon and places the subtitle ink two pixels lower`,
+          const left = field("Bleed margin (px)").valueAsNumber + 26;
+          return [inkCenter(left, 35), inkCenter(left + 45, 400, ${example.type === "Other"})];
+        })()`);
+      assert(
+        centers.every((center) => Math.abs(center - 150.5) <= 1.5),
+        `${example.title} centers the icon and subtitle ink in the band (${centers.join(", ")})`,
       );
       await saveScreenshot(`${example.title.toLowerCase().replaceAll(" ", "-")}.png`);
     }

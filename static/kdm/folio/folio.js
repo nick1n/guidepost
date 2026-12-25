@@ -648,13 +648,15 @@ function render(reset = false) {
   let cmd = focused?.dataset.cmd;
   if (layers.length && !modal.open) opener = cmd;
   if (!layers.length && modal.open) cmd = opener;
-  const panelScroll = board.querySelector(".sheet-content")?.scrollTop ?? 0;
-  const dialogScroll = scrollArea()?.scrollTop ?? 0;
   const returning = layers.length < dialogDepth;
+  const panelScroll = !reset || layers.length ? board.querySelector(".sheet-content")?.scrollTop : 0;
+  const dialogScroll = layers.length && !reset && !returning && modal.open ? scrollArea()?.scrollTop : 0;
   dialogDepth = layers.length;
   board.innerHTML = layout.board ? layout.board() : boardView();
-  const panel = board.querySelector(".sheet-content");
-  if (panel && (!reset || layers.length)) panel.scrollTop = panelScroll;
+  if (panelScroll) {
+    const panel = board.querySelector(".sheet-content");
+    if (panel) panel.scrollTop = panelScroll;
+  }
   if (layers.length) {
     const [page, mode] = layers.at(-1).split(":");
     const [heading, body] = content(page, mode, current());
@@ -664,8 +666,8 @@ function render(reset = false) {
     ${btn("undo", icon("undo-2"), "", "Undo", undefined, !snapshot.length)}
     ${btn("close", icon("x"), "", "Close")}</div><div class="dialog-content">${body}</div>`;
     if (!modal.open) modal.showModal();
-    if (returning) scrollArea().scrollTop = scrollPositions[layers.length - 1] ?? 0;
-    else if (!reset) scrollArea().scrollTop = dialogScroll;
+    const top = returning ? scrollPositions[layers.length - 1] : dialogScroll;
+    if (top) scrollArea().scrollTop = top;
   } else if (modal.open) modal.close();
   if (cmd) {
     const next = (modal.open ? modal : board).querySelector(`[data-cmd="${cmd}"]`);

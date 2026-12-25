@@ -20,9 +20,18 @@
   let second = $state("");
   let destination = $state<Track>("path");
   let indexEdit = $state.raw<{ track: Track | null; trigger: HTMLElement }>();
-  const decks = $derived(game.state);
   const invalid = $derived(game.ready && game.tracks && game.reference && game.matches.length !== 1);
-  const panel = $derived(game.panel ?? (invalid ? "Select event" : undefined));
+  const requestedPanel = $derived(game.panel ?? (invalid ? "Select event" : undefined));
+  const current = $derived({
+    panel: requestedPanel,
+    decks: game.state,
+    pending: game.pending,
+    prompt: game.prompt,
+    matches: game.matches,
+    canRefill: game.selected && game.discarded[game.selected] > 0,
+  });
+  let outgoing = $state.raw<typeof current>();
+  const { panel, decks, pending, prompt, matches, canRefill } = $derived(outgoing ?? current);
   const browsingIndex = $derived(panel === "Card index" || panel === "Guide");
   let chosenSection = $state<IndexSection>();
   const indexSection = $derived(chosenSection ?? (panel === "Guide" ? "guide" : "cards"));
@@ -31,31 +40,28 @@
   const title = $derived.by(() => {
     if (browsingIndex) return "Card index";
     if (editingIndex) return "Edit card";
-    if (panel === "Current event" && game.pending) return "Resolve";
+    if (panel === "Current event" && pending) return "Resolve";
     return panel ?? "Hunt events";
   });
   const restorable = $derived(card && decks && canRestore(decks, card));
   const status = $derived(card && cardStatus(decks, card.id));
-  const readOnlyIndex = $derived(editingIndex && (game.pending || (!restorable && status !== "In deck" && status !== "Discarded")));
+  const readOnlyIndex = $derived(editingIndex && (pending || (!restorable && status !== "In deck" && status !== "Discarded")));
   const restoreTrack = $derived(card && (game.trackFor(card.id) ?? decks?.recent.find((frame) => frame.id === card.id)?.source));
   const displayTrack = $derived(indexEdit?.track ?? restoreTrack);
   const live = $derived(decks ? active(decks) : []);
   const actions = $derived(decks && card ? outcomes(decks, card) : undefined);
-  const prompt = $derived(game.prompt);
   const promptCard = $derived(byId.get(prompt ?? ""));
   const record = $derived(promptCard?.record);
-  const canRefill = $derived(game.selected && game.discarded[game.selected] > 0);
   const destinyKnown = $derived(live.includes(destiny.id) || decks?.archived.includes(destiny.id));
   function close() {
+    // A choice can update the decks immediately. Keep the outgoing panel's data
+    // and controls in place until the sheet finishes fading.
+    outgoing = current;
     modal.close();
-    chosenSection = undefined;
-    indexEdit = undefined;
     game.panel = undefined;
   }
   function dismiss() {
-    chosenSection = undefined;
-    indexEdit = undefined;
-    game.panel = undefined;
+    close();
     if (invalid) game.returnToDeck();
   }
   function edit(card: Card, track: Track | null, trigger: HTMLElement) {
@@ -99,32 +105,33 @@
     if (!event.repeat) void index?.focusSearch();
   }
   function showPanel() {
-    if (!modal.show()) return false;
+    if (!modal.show()) return;
     if (panel === "Card index") void index?.focusSearch();
     if (panel === "Guide") dialog?.querySelector<HTMLInputElement>("input[value=guide]")?.focus();
-    return true;
   }
   // Synchronize menu commands and incoming ambiguous links with the native dialog.
   $effect(() => {
-    const next = panel;
+    const next = requestedPanel;
     const signal = getAbortSignal();
     // Modal flushes pending DOM changes for focus and transitions once this update has finished.
-    queueMicrotask(() => {
-      if (signal.aborted || panel !== next) return;
-      if (!next) {
-        modal.close();
-        return;
+    queueMicrotask(async () => {
+      if (signal.aborted || requestedPanel !== next) return;
+      if (!next) modal.close();
+      // Keep the outgoing content mounted until it is invisible, even on a quick reopen.
+      if (outgoing) {
+        const fade = modal.closingTransition();
+        if (fade) await Promise.allSettled([fade.finished]);
+        if (signal.aborted || requestedPanel !== next) return;
+        chosenSection = undefined;
+        indexEdit = undefined;
+        outgoing = undefined;
       }
+      if (!next) return;
       value = "";
       first = "Bone";
       second = "";
       destination = game.selected ?? "path";
-      if (dialog && !dialog.open && !showPanel()) {
-        // A quick reopen can arrive before the shared sheet's closing transition ends.
-        void Promise.allSettled(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished)).then(() => {
-          if (!signal.aborted && panel === next && dialog?.isConnected && !dialog.open) showPanel();
-        });
-      }
+      if (dialog && !dialog.open) showPanel();
     });
   });
 </script>
@@ -137,7 +144,7 @@
       </div>
     {/if}
     {#if panel === "Select event"}
-      {#each game.matches as c (c.id)}<Button onclick={() => lookup(c)}>{label(c)}</Button>
+      {#each matches as c (c.id)}<Button onclick={() => lookup(c)}>{label(c)}</Button>
       {:else}<p>That event is unavailable.</p>{/each}
     {:else if panel === "Reset decks"}
       <p class="question">Rebuild all three decks?</p>
@@ -195,7 +202,7 @@
       {/if}
     {:else if panel === "Current event" && decks && card}
       <CardSummary {card} track={displayTrack} {status} />
-      {#if restorable && !game.pending && !readOnlyIndex}
+      {#if restorable && !pending && !readOnlyIndex}
         {#if !restoreTrack}
           <label>
             Deck<Select bind:value={destination}>
@@ -207,7 +214,7 @@
         {#if decks.survivor && card.family === "50"}<p>Recorded survivor: {decks.survivor}</p>{/if}
         {#if decks.pickaxe && card.family === "20"}<p>Pickaxe archived</p>{/if}
         {#if card.id === "19B" && decks.notes["19A"]}<p>Hanging gear: {decks.notes["19A"]}</p>{/if}
-        {#if game.pending}
+        {#if pending}
           {#if card.id === "79A"}<p>Record the Portcullis Key in the settlement notes.</p>{/if}
           {#if card.id === "24A"}<p>On a 10+, replace this event. Otherwise, select No change.</p>
           {:else if card.id === "36A"}<p>Follow 141 if the survivors ambush their quarry. Otherwise, follow 142.</p>
@@ -258,7 +265,7 @@
           {#if editingIndex}
             <ModalAction label="View card" onclick={() => lookup(card)} />
           {/if}
-          {#if !readOnlyIndex && game.pending}
+          {#if !readOnlyIndex && pending}
             {#if !card.mandatory}<ModalAction
                 label="No change"
                 variant="primary"

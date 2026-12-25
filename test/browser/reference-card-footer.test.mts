@@ -217,7 +217,6 @@ await runBrowser(
     await frames();
     await evaluate(`
       window.recipeBody = ctx.getImageData(0, 599, 672, 73).data;
-      window.recipeInset = ctx.getImageData(612, 517, 60, 82).data;
       setFooter(":craft: 1");
     `);
     await frames();
@@ -228,9 +227,9 @@ await runBrowser(
           return red > 180 && green > 150 && blue < 90;
         };
         const hasInk = (x, width) => ctx.getImageData(x, 563, width, 26).data.some((red, i) => i % 4 === 0 && red < 115);
-        return gold(611, 554) && gold(611, 598) && gold(532, 576)
-          && !gold(532, 554) && !gold(531, 576) && !gold(611, 599)
-          && hasInk(554, 24) && hasInk(587, 14);
+        return gold(671, 554) && gold(671, 598) && gold(506, 576)
+          && !gold(506, 554) && !gold(505, 576) && !gold(671, 599)
+          && hasInk(528, 24) && hasInk(561, 14);
       })()`),
       "A crafting footer draws the gold right-edge banner with the craft icon and number",
     );
@@ -259,10 +258,11 @@ await runBrowser(
       await evaluate(`(() => {
         const first = cardTextRuns.find(run => run.text === "First line");
         const second = cardTextRuns.find(run => run.text === "Second longer line");
-        const rightPadding = ctx.getImageData(612, 517, 60, 82).data;
-        return second?.y > first?.y && rightPadding.every((value, i) => value === recipeInset[i]);
+        const gold = [210, 181, 43, 255];
+        const rightPadding = ctx.getImageData(586, 517, 86, 82).data;
+        return second?.y > first?.y && rightPadding.every((value, i) => value === gold[i % 4]);
       })()`),
-      "Recipe footer line breaks grow the banner upward and leave a 60 px right inset",
+      "Recipe footer line breaks grow the banner upward and leave 86 px of gold to the right of the text area",
     );
     await evaluate('cardTextRuns.length = 0; setFooter("W".repeat(60))');
     await frames();

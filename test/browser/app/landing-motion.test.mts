@@ -9,34 +9,40 @@ await runBrowser(
     await waitFor("document.querySelector('.landing.is-ready .glow')");
     await settle(".landing header", false);
     await settle(".landing nav", false);
+    await waitFor("document.querySelector('.glow .map')");
 
     const tilt = (beta: number, gamma: number) =>
       evaluate<number[]>(`new Promise(resolve => {
         window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { beta: ${beta}, gamma: ${gamma} }));
-        requestAnimationFrame(() => resolve(["header", ".glow"].flatMap(selector => {
-          const { style } = document.querySelector(".landing " + selector);
-          return ["x", "y"].map(axis => parseFloat(style.getPropertyValue("--lighting-" + axis)));
+        requestAnimationFrame(() => resolve([...document.querySelectorAll(".landing > header, .glow .lantern, .glow .map")].flatMap(element => {
+          const { x, y } = element.getBoundingClientRect();
+          return [x, y];
         })));
       })`);
 
+    const rest = await tilt(45, 0);
     const side = await tilt(45, 25);
+    const [titleX, , ambientX, , mapX, mapY, lanternX] = side.map((value, i) => value - rest[i]);
+    assert(titleX < -1 && ambientX > 1 && lanternX === ambientX, "Tilt moves both lantern layers opposite the title");
+    assert(mapX === 0 && mapY === 0, "The map stays still during tilt");
     const before = await tilt(89, 80);
     const after = await tilt(91, -80);
     await saveScreenshot("portrait.png");
     await viewport(1280);
     await settle(".landing header", false);
     await saveScreenshot("wide.png");
-    assert(side[0] > 1 && side[2] > 1, "Sideways tilt moves the title and glow");
     assert(
       after.every((value, i) => Math.abs(value - before[i]) < 0.5),
       "Crossing upright moves the title and glow by less than half a pixel",
     );
+    const wideRest = await tilt(45, 0);
+    await tilt(45, 25);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await waitFor("matchMedia('(prefers-reduced-motion: reduce)').matches");
     const reduced = await tilt(45, -25);
     assert(
-      reduced.every((value, i) => value === after[i]),
-      "Reduced motion ignores further tilt",
+      reduced.every((value, i) => value === wideRest[i]),
+      "Reduced motion restores the resting position and ignores further tilt",
     );
   },
 );

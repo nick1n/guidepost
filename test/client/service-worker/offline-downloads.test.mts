@@ -26,13 +26,13 @@ function fixture() {
       markers.set(String(url), response);
       saved.set(String(url), new Request(url));
     },
-    keys: async () => [...saved.values()],
+    keys: vi.fn(async () => [...saved.values()]),
     delete: deleteEntry,
     add: (input: RequestInfo | URL) => add(input instanceof Request ? input : new Request(input)),
   };
   const library = (revision = "a", peers?: Parameters<typeof createOfflineLibrary>[3]) =>
     createOfflineLibrary(scope, { bytes: 42, revisions: { [hunt]: revision, [tracks]: "b" } }, { open: async () => cache }, peers);
-  return { library, add, saved, deleteEntry };
+  return { library, add, saved, deleteEntry, keys: cache.keys, markers };
 }
 
 it("keeps ordinary visits light, shares concurrent downloads and reuses unchanged assets on updates", async () => {
@@ -105,6 +105,19 @@ it("cancels active requests, stays paused on an installed launch and resumes onl
   expect(report).toHaveBeenLastCalledWith({ state: "ready", completed: 2, total: 2, bytes: 42 });
 });
 
+it("stays ready when cancellation arrives with the final saved file", async () => {
+  const { library } = fixture();
+  const worker = library();
+  const report = vi.fn();
+  await worker.subscribe("download", (progress) => {
+    report(progress);
+    if (progress.state === "downloading" && progress.completed === progress.total) void worker.subscribe("cancel", report);
+  });
+  expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ state: "ready" }));
+  await library().subscribe("automatic", report);
+  expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ state: "ready" }));
+});
+
 it("cancels during initialization before any files start downloading", async () => {
   const { library, add } = fixture();
   const worker = library();
@@ -151,6 +164,29 @@ it("cancels downloads queued behind a passive check", async () => {
   await Promise.all([worker.subscribe("check", report), worker.subscribe("automatic", report), worker.subscribe("cancel", report)]);
   expect(add).not.toHaveBeenCalled();
   expect(report).toHaveBeenLastCalledWith(expect.objectContaining({ state: "idle" }));
+});
+
+it("uses one activation snapshot and records only unresolved replacements", async () => {
+  const { library, saved, keys, markers } = fixture();
+  const old = library().resources.get("/guidepost/" + hunt)!;
+  const obsolete = new Request(scope + "obsolete.png");
+  saved.set(old.url, old);
+  saved.set(obsolete.url, obsolete);
+  await Effect.runPromise(library("new").activate());
+  expect(keys).toHaveBeenCalledTimes(1);
+  expect(saved.has(obsolete.url)).toBe(false);
+  expect(await markers.get(scope + ".offline-cleanup")?.text()).toBe(old.url);
+});
+
+it("retries an unsuccessful activation deletion on the next check", async () => {
+  const { library, saved, deleteEntry } = fixture();
+  const obsolete = new Request(scope + "obsolete.png");
+  saved.set(obsolete.url, obsolete);
+  deleteEntry.mockRejectedValueOnce(new Error("busy"));
+  await Effect.runPromise(library().activate());
+  expect(saved.has(obsolete.url)).toBe(true);
+  await library().subscribe("check", vi.fn());
+  expect(saved.size).toBe(0);
 });
 
 it("retires old revisions after ordinary browsing caches the replacement", async () => {

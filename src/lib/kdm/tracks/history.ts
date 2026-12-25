@@ -127,8 +127,9 @@ export function undoIndex({ current, undo }: Save) {
 }
 
 export function undoDeck(save: Save, index = undoIndex(save)): Save | undefined {
-  if (index < 0) return;
-  const { current, entry } = structuredClone({ current: save.current, entry: save.undo[index] });
+  const step = save.undo[index];
+  if (!step) return;
+  const { current, entry } = structuredClone({ current: save.current, entry: step });
   const undo = save.undo.toSpliced(index, 1);
   applyHuntPromos(current, entry.config?.promos ?? entry.promos ?? []);
   const restored = tracks.filter((t) => touches(entry, t));

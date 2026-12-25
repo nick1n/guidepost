@@ -46,19 +46,21 @@
   const describedBy = $derived(descriptionId ?? (description ? `${id}-description` : undefined));
   let open = $state(false);
   let showShortcuts = $state(false);
+  let sheet: HTMLDivElement;
   let footerElement: HTMLElement;
   const dismissal = createSwipeDismiss(dismiss);
 
+  export function closingTransition() {
+    // Resizing a closed sheet can animate its position. Only the fade signals dismissal.
+    if (element?.open) return;
+    return sheet.getAnimations().find((animation) => animation instanceof CSSTransition && animation.transitionProperty === "opacity");
+  }
+
   export function show() {
-    // Apply pending options before native focus and guard the sheet's full closing transition.
     flushSync();
-    if (
-      !element?.isConnected ||
-      element.open ||
-      element.getAnimations({ subtree: true }).some((animation) => animation.playState !== "finished")
-    )
-      return false;
+    if (!element?.isConnected || element.open || closingTransition()) return false;
     dismissal.reset();
+    element.inert = false;
     element.showModal();
     open = true;
     return true;
@@ -67,8 +69,9 @@
   export function close() {
     if (!element?.open) return false;
     // Restore transitions before removing the native open state after a drag.
-    flushSync(() => dismissal.reset());
+    if (dismissal.distance !== undefined) flushSync(() => dismissal.reset());
     element.close();
+    element.inert = true;
     open = false;
     showShortcuts = false;
     return true;
@@ -124,10 +127,9 @@
 <div class={["scrim", open && "is-open"]} aria-hidden="true"></div>
 <dialog
   bind:this={element}
+  inert
   aria-labelledby={id}
   aria-describedby={describedBy}
-  data-dragging={dismissal.distance !== undefined}
-  style:--drag={`${dismissal.distance ?? 0}px`}
   style:--color-modal-accent={variant === "destructive" ? "var(--destructive)" : "var(--accent)"}
   {onclick}
   {oncancel}
@@ -135,7 +137,12 @@
   {onfocusin}
   {@attach dismissal.attach}
 >
-  <div class="sheet">
+  <div
+    class="sheet"
+    bind:this={sheet}
+    data-dragging={dismissal.distance !== undefined}
+    style:translate={dismissal.distance !== undefined ? `0 ${dismissal.distance}px` : undefined}
+  >
     <header data-drag-handle>
       <DragHandle />
       <h2 {id} class={hideTitle ? "visually-hidden" : undefined} style:justify-self={description || icon ? "stretch" : "center"}>
@@ -186,22 +193,21 @@
     }
   }
   dialog {
+    /* Measure the inert sheet before native focus runs, without affecting page flow. */
+    display: grid;
+    position: fixed;
     inline-size: 100%;
     max-inline-size: 100%;
     max-block-size: calc(var(--viewport-height) - 2rem);
     margin: auto;
+    inset: 0;
     padding: 0;
     overflow: visible;
     border: 0;
     background: transparent;
     color: var(--foreground);
-    transition:
-      display var(--duration-fast),
-      overlay var(--duration-fast);
+    transition: overlay var(--duration-fast);
     transition-behavior: allow-discrete;
-    &[open] {
-      display: grid;
-    }
     &::backdrop {
       background: transparent;
     }
@@ -225,10 +231,10 @@
       translate var(--duration-fast) var(--ease-standard);
   }
   dialog[open] .sheet {
-    translate: 0 var(--drag);
+    translate: 0 0;
     opacity: 1;
   }
-  dialog[data-dragging="true"] .sheet {
+  .sheet[data-dragging="true"] {
     transition: none;
   }
   header {
@@ -293,16 +299,10 @@
     gap: 0.5rem;
   }
 
-  @starting-style {
-    dialog[open] .sheet {
-      translate: 0 calc(50dvh + 50%);
-      opacity: 0;
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
     .sheet,
     dialog[open] .sheet {
-      translate: 0 var(--drag);
+      translate: none;
     }
   }
 </style>

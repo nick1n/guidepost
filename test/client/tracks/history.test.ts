@@ -18,6 +18,12 @@ function deal(save: Save, track: Track) {
   expect(reveal(save.current)).toBe(true);
 }
 
+it("returns no result for an out-of-range undo index", () => {
+  const save = start();
+  deal(save, "trail");
+  expect(undoDeck(save, save.undo.length)).toBeUndefined();
+});
+
 it("restores a full Hunt log when the next draw is undone", () => {
   const save = start();
   for (let i = 0; i < 100; i++) {

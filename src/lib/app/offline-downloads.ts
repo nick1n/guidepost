@@ -20,7 +20,7 @@ const requestDownloads = Effect.fn("OfflineDownloads.request")(function* (
   action: DownloadAction,
   publish?: (progress: OfflineProgress) => void,
 ) {
-  yield* Effect.callback<void, OfflineDownloadsError>((resume) => {
+  return yield* Effect.callback<OfflineProgress, OfflineDownloadsError>((resume) => {
     const { port1, port2 } = new MessageChannel();
     let timer: ReturnType<typeof setTimeout>;
 
@@ -47,9 +47,8 @@ const requestDownloads = Effect.fn("OfflineDownloads.request")(function* (
         waitForProgress();
         return;
       }
-      if (action === "remove" && progress.value.state !== "idle") return fail(progress.value.state);
       cleanup();
-      resume(Effect.void);
+      resume(Effect.succeed(progress.value));
     };
     port1.onmessageerror = () => fail("Could not read the service worker reply.");
     try {
@@ -66,7 +65,9 @@ const requestDownloads = Effect.fn("OfflineDownloads.request")(function* (
 export const removeOfflineDownloads = Effect.fn("OfflineDownloads.remove")(function* () {
   const worker = navigator.serviceWorker?.controller;
   if (!worker) return yield* new OfflineDownloadsError({ message: "Offline storage is unavailable.", cause: "No active worker" });
-  yield* requestDownloads(worker, "remove");
+  const result = yield* requestDownloads(worker, "remove");
+  if (result.state !== "idle")
+    return yield* new OfflineDownloadsError({ message: "Could not remove offline downloads.", cause: result.state });
 });
 
 export function createOfflineDownloadsSession(publish: (status: OfflineDownloadsStatus) => void) {

@@ -357,7 +357,7 @@ function slide(dir) {
 }
 function show(kind, id = focus, idx = 0) {
   if (!panel) lastOpener = document.activeElement;
-  const existingTop = get(".dialog")?.scrollTop || 0;
+  const existingTop = panel ? get(".dialog")?.scrollTop : 0;
   base.inert = true;
   notify("");
   panel = { kind, id, idx };
@@ -446,7 +446,7 @@ function show(kind, id = focus, idx = 0) {
       break;
   }
   layer.innerHTML = `<div class="veil"><section class="dialog scroll" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><header class="spread"><h2 id="dialog-title">${title}</h2>${btn("close", symbol("x"), "", "Close")}</header>${html}</section></div>`;
-  get(".dialog").scrollTop = existingTop;
+  if (existingTop) get(".dialog").scrollTop = existingTop;
   get('[data-event="close"]').focus({ preventScroll: true });
 }
 function change(key, step, p) {

@@ -175,7 +175,6 @@
 
   let landing: HTMLElement;
   let heading: HTMLElement;
-  let glow: HTMLDivElement;
   let ownershipDialog: Modal;
   let quickStartTrigger: HTMLAnchorElement | undefined;
   let selectedCoreVersion = $state<string | undefined>(latestCoreVersion);
@@ -187,7 +186,13 @@
   let relightTimer: Timeout;
 
   onMount(() => {
-    const stopTracking = trackViewportMotion(moveLighting);
+    const lanterns = landing.querySelectorAll<HTMLElement>(".lantern");
+    const stopTracking = trackViewportMotion((x, y) => {
+      // Move whole layers without invalidating inherited styles on the map and SVG paths.
+      heading.style.translate = `${-x * 4}px ${-y * 3}px`;
+      const offset = `${x * 4}px ${y * 3}px`;
+      for (const lantern of lanterns) lantern.style.translate = offset;
+    });
     let active = true;
     // Decode the rendered SVG's source through the browser image cache before revealing it.
     const logo = new Image();
@@ -232,14 +237,6 @@
   }
 
   onDestroy(() => clearTimeout(relightTimer));
-
-  function moveLighting(x: number, y: number) {
-    // Keep sensor and pointer updates out of the navigation's inherited styles.
-    for (const element of [heading, glow]) {
-      element.style.setProperty("--lighting-x", `${x * 4}px`);
-      element.style.setProperty("--lighting-y", `${y * 3}px`);
-    }
-  }
 
   function openQuickStart(event: MouseEvent) {
     if (coreVersions.some((edition) => collection.get(collectionKey(coreId, edition.id)).owned)) return;
@@ -377,7 +374,7 @@
     />
   </Modal>
 
-  <div class="glow" bind:this={glow}>
+  <div class="glow">
     <div class="lantern">
       <div class="light-field light-output" aria-hidden="true">
         <span class="glow-source ambient"></span>
@@ -493,11 +490,6 @@
     }
   }
 
-  :is(header, .glow) {
-    --shift-x: var(--lighting-x, 0px);
-    --shift-y: var(--lighting-y, 0px);
-  }
-
   header {
     --color-shadow-edge: color-mix(var(--background) 90%, transparent);
     --shadow-title:
@@ -510,7 +502,6 @@
     margin-inline-start: auto;
     padding-inline: var(--space-page);
     padding-block-start: var(--space-page);
-    translate: calc(-1 * var(--shift-x)) calc(-1 * var(--shift-y));
     line-height: var(--line-height-none);
     text-align: right;
     text-shadow: var(--shadow-title);
@@ -740,7 +731,7 @@
 
     inline-size: var(--size-guidepost);
     transform-origin: var(--position-guidepost-orb-x) var(--position-guidepost-orb-y);
-    translate: calc(0% - var(--position-guidepost-orb-x) + var(--shift-x)) calc(100% - var(--position-guidepost-orb-y) + var(--shift-y));
+    translate: calc(0% - var(--position-guidepost-orb-x)) calc(100% - var(--position-guidepost-orb-y));
     rotate: -9deg;
     pointer-events: auto;
   }
@@ -756,8 +747,9 @@
     inset: 0;
   }
 
-  .light-output {
-    filter: brightness(1);
+  .light-field {
+    /* Blend the glows together without filtering the entire viewport on every frame. */
+    isolation: isolate;
   }
 
   .is-brighter .light-output {
@@ -863,7 +855,7 @@
 
   .glow-source {
     aspect-ratio: 1;
-    translate: calc(-50% + var(--shift-x)) calc(50% + var(--shift-y));
+    translate: -50% 50%;
     mix-blend-mode: screen;
 
     &.ambient {
@@ -1076,9 +1068,9 @@
     .is-relighting :is(image, header) {
       animation-name: guidepost-dim-reduced;
     }
-    :is(header, .glow) {
-      --shift-x: 0px;
-      --shift-y: 0px;
+    :is(header, .lantern) {
+      /* Override the last pointer or tilt position when motion is turned off. */
+      translate: none !important;
     }
 
     :is(.glow-source.ambient, .glow-source.pulse, .glow-source.flicker, .glow-source.candle, .lantern-glass, .lantern-core) {

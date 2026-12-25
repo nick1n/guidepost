@@ -129,13 +129,12 @@ export function createWorker(platform: Platform, options: Options) {
 
   // This transport forwards browser Requests unchanged, preserving modes, credentials, redirects, and streaming responses.
   // Cache.add above also stays a native Cache API adapter, rather than reconstructing downloaded responses.
-  const fetchRequest = (request: Request, cache?: RequestCache) =>
-    Effect.tryPromise({
-      try: (signal) => platform.fetch(request, { cache, signal: AbortSignal.any([request.signal, signal]) }),
-      catch: (cause) => new RequestError({ cause }),
-    });
-
   const respond = Effect.fn("ServiceWorker.respond")(function* (request: Request): Effect.fn.Return<Fetched> {
+    const fetchRequest = (resource: Request, cache?: RequestCache) =>
+      Effect.tryPromise({
+        try: (signal) => platform.fetch(resource, { cache, signal: AbortSignal.any([request.signal, signal]) }),
+        catch: (cause) => new RequestError({ cause }),
+      });
     const url = new URL(request.url);
     const revision = library.resources.get(url.pathname);
     const resource = revision ?? request;

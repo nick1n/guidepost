@@ -46,7 +46,7 @@ import type { DatabaseSession } from "#lib/app/database/session.ts";
 import { DatabaseInvalidated } from "#lib/app/database/errors.ts";
 import { settlement, TracksError } from "./dexie-store.ts";
 export type { Track } from "./cards.ts";
-export const defaultSettlementName = "Unnamed Settlement 1";
+export const defaultSettlementName = "Unnamed Settlement";
 export type Panel = "Current event" | "Card index" | "Guide" | "Resolve" | "Reset decks" | "Reshuffle";
 
 export class TracksGame {

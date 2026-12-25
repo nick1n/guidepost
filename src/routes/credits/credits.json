@@ -1,0 +1,198 @@
+[
+  {
+    "id": "kingdom-death",
+    "title": "Kingdom Death: Monster",
+    "list": [
+      {
+        "name": "Adam Poots Games",
+        "href": "https://kingdomdeath.com/"
+      },
+      {
+        "name": "Fen",
+        "href": "https://www.patreon.com/cw/FenPaints"
+      },
+      {
+        "name": "Bra Mithra",
+        "href": "https://www.youtube.com/@BraMithra"
+      },
+      {
+        "name": "BigDeno",
+        "href": "https://www.youtube.com/@bigdenopaints"
+      },
+      {
+        "name": "Quackalope",
+        "href": "https://www.youtube.com/@Quackalope"
+      },
+      {
+        "name": "BoardGameGeek",
+        "href": "https://boardgamegeek.com/"
+      },
+      {
+        "name": "CCG Team",
+        "href": "https://docs.google.com/spreadsheets/d/1hBB4sGEFVuzstsZvY0nyNlw1ocXa7y5wZNzCXJdAAwY/edit"
+      },
+      {
+        "name": "Kekasi",
+        "href": "https://boardgamegeek.com/filepage/255740/kdm-15-hunt-event-reference-cards"
+      },
+      "Dan @smeghead",
+      {
+        "name": "RevampedGame",
+        "href": "https://ko-fi.com/revampedgame"
+      },
+      {
+        "name": "Craft of Death",
+        "href": "https://ko-fi.com/craftofdeath"
+      },
+      {
+        "name": "Scribe for KD:M @taboobat",
+        "href": "https://gitlab.com/taboobat/kdm-app"
+      }
+    ]
+  },
+  {
+    "id": "tracks-of-death",
+    "title": "Tracks of Death",
+    "list": [
+      {
+        "name": "CCG Team",
+        "href": "https://docs.google.com/spreadsheets/d/1hBB4sGEFVuzstsZvY0nyNlw1ocXa7y5wZNzCXJdAAwY/edit?gid=1415263086#gid=1415263086&range=A27"
+      },
+      "Maximo1984 (creator, lead)",
+      "Venim (creator, editor)",
+      "Revel911 (book design, editor)",
+      "WayForger (editor)",
+      "ChaosFarseer (editor)",
+      "Likeyama (editor)",
+      "Cheshire12134 (editor)",
+      "The_Aluminum_Man (Pack 4)",
+      "JayRicktor (editor)",
+      "Rokahef (editor)"
+    ]
+  },
+  {
+    "id": "heat",
+    "title": "Heat: Pedal to the Metal",
+    "list": [
+      {
+        "name": "Days of Wonder",
+        "href": "https://www.daysofwonder.com/"
+      },
+      {
+        "name": "Andras Madarasz @valiante",
+        "href": "https://boardgamegeek.com/filepage/254401/funmade-legends-cards-for-10-ai-cars"
+      }
+    ]
+  },
+  {
+    "id": "kings-dilemma",
+    "title": "The King's Dilemma",
+    "list": [
+      {
+        "name": "Horrible Guild",
+        "href": "https://horribleguild.com/"
+      }
+    ]
+  },
+  {
+    "id": "imperial-assault",
+    "title": "Star Wars: Imperial Assault",
+    "list": [
+      {
+        "name": "Fantasy Flight Games",
+        "href": "https://www.fantasyflightgames.com/en/index/"
+      },
+      {
+        "name": "Dave Zokvic @zokvicds",
+        "href": "https://boardgamegeek.com/user/zokvicds"
+      },
+      {
+        "name": "Lazaro Borges @Prequarius",
+        "href": "https://boardgamegeek.com/user/Prequarius"
+      },
+      {
+        "name": "Riccardo Simoni @sabbione",
+        "href": "https://boardgamegeek.com/user/sabbione"
+      },
+      {
+        "name": "Jeff Wain @hightouch",
+        "href": "https://boardgamegeek.com/user/hightouch"
+      },
+      {
+        "name": "Kush Gulati @Bunnystyle",
+        "href": "https://boardgamegeek.com/user/Bunnystyle"
+      },
+      {
+        "name": "Josh Vidro @CCRunner524",
+        "href": "https://boardgamegeek.com/user/CCRunner524"
+      },
+      {
+        "name": "Peter Baker @Digimortal",
+        "href": "https://boardgamegeek.com/user/Digimortal"
+      },
+      {
+        "name": "Billy Chan @bhchan",
+        "href": "https://boardgamegeek.com/user/bhchan"
+      }
+    ]
+  },
+  {
+    "id": "icons",
+    "title": "Art & icons",
+    "list": [
+      "Guidepost logo by my mom 😊",
+      {
+        "name": "Adam Poots Games",
+        "href": "https://kingdomdeath.com/"
+      },
+      {
+        "name": "Game-icons.net",
+        "href": "https://game-icons.net/"
+      },
+      {
+        "name": "Material Design icons",
+        "href": "https://github.com/google/material-design-icons"
+      },
+      {
+        "name": "Lucide icons",
+        "href": "https://lucide.dev/"
+      },
+      {
+        "name": "Google Fonts",
+        "href": "https://fonts.google.com/"
+      }
+    ]
+  },
+  {
+    "id": "design-tools",
+    "title": "Design tools",
+    "list": [
+      {
+        "name": "Open Props",
+        "href": "https://open-props.style/"
+      }
+    ]
+  },
+  {
+    "id": "ai-tools",
+    "title": "AI tools",
+    "list": [
+      {
+        "name": "T3 Code",
+        "href": "https://t3.codes/"
+      },
+      {
+        "name": "ChatGPT",
+        "href": "https://chatgpt.com/"
+      },
+      {
+        "name": "Gemini",
+        "href": "https://gemini.google.com/"
+      },
+      {
+        "name": "Claude",
+        "href": "https://claude.com/"
+      }
+    ]
+  }
+]

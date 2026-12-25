@@ -38,38 +38,32 @@ export function createOfflineLibrary(
   }
 
   // Only activation can identify older revisions. A later check may see a waiting worker's files.
-  const prune = Effect.fn("OfflineLibrary.prune")(function* (cache: DownloadCache) {
-    const pending = yield* cacheOperation("match", async () => (await cache.match(cleanup))?.text());
-    if (!pending) return;
-    const superseded = new Set(pending.split("\n"));
+  const prune = Effect.fn("OfflineLibrary.prune")(function* (cache: DownloadCache, activating = false) {
+    const pending = activating ? undefined : yield* cacheOperation("match", async () => (await cache.match(cleanup))?.text());
+    if (!activating && !pending) return;
+    const superseded = pending ? new Set(pending.split("\n")) : undefined;
     const keys = yield* cacheOperation("keys", () => cache.keys());
     const saved = new Set(keys.map((key) => key.url));
-    let incomplete = false;
+    const remaining: string[] = [];
     for (const key of keys) {
-      if (key.url === marker || key.url === cleanup || !superseded.has(key.url)) continue;
+      if (key.url === marker || key.url === cleanup || (superseded && !superseded.has(key.url))) continue;
       const replacement = resources.get(new URL(key.url).pathname);
       if (replacement?.url === key.url) continue;
       if (replacement && !saved.has(replacement.url)) {
-        incomplete = true;
+        remaining.push(key.url);
         continue;
       }
-      yield* cacheOperation("delete", () => cache.delete(key));
+      const deleted = yield* cacheOperation("delete", () => cache.delete(key)).pipe(Effect.orElseSucceed(() => false));
+      if (!deleted) remaining.push(key.url);
     }
-    if (!incomplete) yield* cacheOperation("delete", () => cache.delete(cleanup));
+    const next = remaining.join("\n");
+    if (next && next !== pending) yield* cacheOperation("put", () => cache.put(cleanup, new Response(next)));
+    if (!next && saved.has(cleanup)) yield* cacheOperation("delete", () => cache.delete(cleanup));
   });
 
   const activate = Effect.fn("OfflineLibrary.activate")(function* () {
     const cache = yield* cacheOperation("open", () => storage.open(name));
-    const keys = yield* cacheOperation("keys", () => cache.keys());
-    const superseded = keys.filter(
-      (key) => key.url !== marker && key.url !== cleanup && resources.get(new URL(key.url).pathname)?.url !== key.url,
-    );
-    if (!superseded.length) {
-      if (keys.some((key) => key.url === cleanup)) yield* cacheOperation("delete", () => cache.delete(cleanup));
-      return;
-    }
-    yield* cacheOperation("put", () => cache.put(cleanup, new Response(superseded.map((key) => key.url).join("\n"))));
-    yield* prune(cache);
+    yield* prune(cache, true);
   });
 
   const sync = Effect.fn("OfflineDownloads.sync")(function* (action: DownloadAction, controller: AbortController) {
@@ -116,7 +110,8 @@ export function createOfflineLibrary(
       if (resources.get(path)?.url === key.url) missing.delete(path);
     }
     const completed = resources.size - missing.size;
-    if (paused) return publish("paused", completed);
+    if (paused && missing.size) return publish("paused", completed);
+    if (paused) yield* cacheOperation("put", () => cache.put(marker, new Response("download")));
     const { signal } = controller;
     if (missing.size && !signal.aborted) {
       publish("downloading", completed);
@@ -134,7 +129,7 @@ export function createOfflineLibrary(
         Effect.onError(() => Effect.sync(() => controller.abort())),
       );
     }
-    if (signal.aborted && missing.size) {
+    if (signal.aborted && missing.size && progress.completed < resources.size) {
       yield* cacheOperation("put", () => cache.put(marker, new Response("paused")));
       return publish("paused", Math.max(completed, progress.completed));
     }

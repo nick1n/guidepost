@@ -32,9 +32,11 @@ await runBrowser(
     }
     const chooseDataOnly = `[...document.querySelectorAll('${deleteDialog} button')].find(button => button.textContent.trim() === 'Delete saved data only')`;
     await viewport(375, 740, true);
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
     await send("Page.navigate", { url: base.href });
-    await waitFor("document.querySelector('[data-menu-trigger]') && document.readyState === 'complete'");
+    await waitFor("document.querySelector('[data-menu-trigger]') && document.documentElement.hasAttribute('data-glass')");
     await activate("Open menu");
+    await waitFor("document.querySelector('dialog[data-swipe-ignore]').open");
     await activateMenuButton("Site settings");
     await waitFor(`document.querySelector('${deleteButton}')?.textContent.trim() === 'Delete saved data…'`);
     await evaluate(`document.querySelector('${deleteButton}').focus()`);
@@ -51,7 +53,20 @@ await runBrowser(
       "The confirmation offers both deletion choices and Cancel",
     );
     assert(await evaluate("document.activeElement.textContent.trim() === 'Cancel'"), "Cancel has initial keyboard focus");
+    await evaluate(`(() => {
+      const dialog = document.querySelector('${deleteDialog}');
+      const sheet = dialog.querySelector('.sheet');
+      const text = sheet.innerText;
+      const { width, height } = sheet.getBoundingClientRect();
+      window.confirmExit = new Promise(resolve => {
+        sheet.addEventListener('transitionrun', () => {
+          const rect = sheet.getBoundingClientRect();
+          resolve(sheet.innerText === text && Math.abs(rect.width - width) < 1 && Math.abs(rect.height - height) < 1);
+        }, { once: true });
+      });
+    })()`);
     await key("Enter");
+    assert(await evaluate("window.confirmExit"), "The confirmation keeps its contents and dimensions while closing");
     assert(
       await evaluate(`!document.querySelector('${deleteDialog}') && document.activeElement.matches('${deleteButton}')`),
       "Cancel returns keyboard focus to the deletion button",

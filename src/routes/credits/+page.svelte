@@ -1,99 +1,6 @@
-<script module lang="ts">
-  const credits = [
-    {
-      id: "kingdom-death",
-      title: "Kingdom Death: Monster",
-      list: [
-        { name: "Adam Poots Games", href: "https://kingdomdeath.com/" },
-        { name: "Fen", href: "https://www.patreon.com/cw/FenPaints" },
-        { name: "Bra Mithra", href: "https://www.youtube.com/@BraMithra" },
-        { name: "BigDeno", href: "https://www.youtube.com/@bigdenopaints" },
-        { name: "Quackalope", href: "https://www.youtube.com/@Quackalope" },
-        { name: "BoardGameGeek", href: "https://boardgamegeek.com/" },
-        { name: "CCG Team", href: "https://www.patreon.com/ccgteam" },
-        { name: "Kekasi", href: "https://boardgamegeek.com/filepage/255740/kdm-15-hunt-event-reference-cards" },
-        { name: "Dan @smeghead", href: false },
-        { name: "RevampedGame", href: "https://ko-fi.com/revampedgame" },
-        { name: "Craft of Death", href: "https://ko-fi.com/craftofdeath" },
-        { name: "Scribe for KD:M @taboobat", href: "https://gitlab.com/taboobat/kdm-app" },
-      ],
-    },
-    {
-      id: "tracks-of-death",
-      title: "Tracks of Death",
-      list: [
-        { name: "Maximo1984 (creator, playtester)", href: false },
-        { name: "Venim (creator, editor, playtester)", href: false },
-        { name: "Revel911 (book design, editor)", href: false },
-        { name: "WayForger (editor)", href: false },
-        { name: "ChaosFarseer (editor)", href: false },
-        { name: "Likeyama (editor)", href: false },
-        { name: "Cheshire12134 (editor)", href: false },
-      ],
-    },
-    {
-      id: "heat",
-      title: "Heat: Pedal to the Metal",
-      list: [
-        { name: "Days of Wonder", href: "https://www.daysofwonder.com/" },
-        {
-          name: "Andras Madarasz @valiante",
-          href: "https://boardgamegeek.com/filepage/254401/funmade-legends-cards-for-10-ai-cars",
-        },
-      ],
-    },
-    {
-      id: "kings-dilemma",
-      title: "The King's Dilemma",
-      list: [{ name: "Horrible Guild", href: "https://horribleguild.com/" }],
-    },
-    {
-      id: "imperial-assault",
-      title: "Star Wars: Imperial Assault",
-      list: [
-        { name: "Fantasy Flight Games", href: "https://www.fantasyflightgames.com/en/index/" },
-        { name: "Dave Zokvic @zokvicds", href: "https://boardgamegeek.com/user/zokvicds" },
-        { name: "Lazaro Borges @Prequarius", href: "https://boardgamegeek.com/user/Prequarius" },
-        { name: "Riccardo Simoni @sabbione", href: "https://boardgamegeek.com/user/sabbione" },
-        { name: "Jeff Wain @hightouch", href: "https://boardgamegeek.com/user/hightouch" },
-        { name: "Kush Gulati @Bunnystyle", href: "https://boardgamegeek.com/user/Bunnystyle" },
-        { name: "Josh Vidro @CCRunner524", href: "https://boardgamegeek.com/user/CCRunner524" },
-        { name: "Peter Baker @Digimortal", href: "https://boardgamegeek.com/user/Digimortal" },
-        { name: "Billy Chan @bhchan", href: "https://boardgamegeek.com/user/bhchan" },
-      ],
-    },
-    {
-      id: "icons",
-      title: "Art & icons",
-      list: [
-        { name: "Guidepost logo by my mom 😊", href: false },
-        { name: "Adam Poots Games", href: "https://kingdomdeath.com/" },
-        { name: "Game-icons.net", href: "https://game-icons.net/" },
-        { name: "Material Design icons", href: "https://github.com/google/material-design-icons" },
-        { name: "Lucide icons", href: "https://lucide.dev/" },
-        { name: "Google Fonts", href: "https://fonts.google.com/" },
-      ],
-    },
-    {
-      id: "design-tools",
-      title: "Design tools",
-      list: [{ name: "Open Props", href: "https://open-props.style/" }],
-    },
-    {
-      id: "ai-tools",
-      title: "AI tools",
-      list: [
-        { name: "T3 Code", href: "https://t3.codes/" },
-        { name: "ChatGPT", href: "https://chatgpt.com/" },
-        { name: "Gemini", href: "https://gemini.google.com/" },
-        { name: "Claude", href: "https://claude.com/" },
-      ],
-    },
-  ] as const;
-</script>
-
 <script lang="ts">
   import Header from "#lib/app/Header.svelte";
+  import credits from "./credits.json";
 </script>
 
 <svelte:head>
@@ -111,14 +18,14 @@
       <section aria-labelledby={id}>
         <h2 {id}>{title}</h2>
         <ul>
-          {#each list as { name, href } (name)}
+          {#each list as credit (credit)}
             <li>
-              {#if href}
-                <a class="credit" {href} target="_blank" aria-describedby="new-tab-description">
-                  {name}<span class="external-icon i-material-symbols:arrow-outward" aria-hidden="true"></span>
+              {#if typeof credit !== "string"}
+                <a class="credit" href={credit.href} target="_blank" aria-describedby="new-tab-description">
+                  {credit.name}<span class="external-icon i-material-symbols:arrow-outward" aria-hidden="true"></span>
                 </a>
               {:else}
-                <span class="credit">{name}</span>
+                <span class="credit">{credit}</span>
               {/if}
             </li>
           {/each}

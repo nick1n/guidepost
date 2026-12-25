@@ -76,6 +76,16 @@ await runBrowser(
       await send("Page.navigate", { url: new URL(path, base).href });
       await waitFor("Boolean(document.querySelector('[data-menu-trigger]') && document.querySelector('dialog[data-swipe-ignore]'))");
       await waitFor("document.documentElement.hasAttribute('data-glass')");
+      if (path === "/") {
+        assert(
+          await evaluate(`(() => {
+            const dialog = document.querySelector('dialog[data-swipe-ignore]');
+            dialog.querySelector("button").focus();
+            return dialog.offsetHeight > 0 && !dialog.contains(document.activeElement) && !dialog.open;
+          })()`),
+          "The homepage drawer is measured before first use and its hidden controls cannot take focus",
+        );
+      }
       if (!keyboardRoutes.has(path)) {
         await activate("Open menu");
         await waitFor("document.querySelector('dialog[data-swipe-ignore]').open");
@@ -299,7 +309,15 @@ await runBrowser(
     const handleDrag = await gesture("dialog[data-swipe-ignore] [data-drag-handle]", 240, "touch");
     await closed();
     assert(Math.abs(handleDrag.at(-1)! - 240) < 1, "Touch handle swipe stays with the finger beyond 180px and dismisses");
+    assert(
+      await evaluate("document.querySelector('dialog[data-swipe-ignore] .body').scrollTop > 0"),
+      "The closing drawer keeps the settings scroll position",
+    );
     await open();
+    assert(
+      await evaluate("document.querySelector('dialog[data-swipe-ignore] .body').scrollTop === 0"),
+      "Reopening after scrolled settings starts at the top",
+    );
     await gesture("dialog[data-swipe-ignore] header", 110, "touch");
     await closed();
     assert(true, "Touch header swipe dismisses the menu");

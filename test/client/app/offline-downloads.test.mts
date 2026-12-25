@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Latch } from "effect";
 import { TestClock } from "effect/testing";
 import { afterEach, vi } from "vitest";
-import { createOfflineDownloadsSession, type OfflineDownloadsStatus } from "#lib/app/offline-downloads.ts";
+import { createOfflineDownloadsSession, removeOfflineDownloads, type OfflineDownloadsStatus } from "#lib/app/offline-downloads.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -33,8 +33,25 @@ const fixture = Effect.gen(function* () {
     workers.dispatchEvent(new Event("controllerchange"));
   }
 
-  return { connectWorker, postMessage: worker.postMessage, publish, ready };
+  return { connectWorker, postMessage: worker.postMessage, publish, ready, session };
 });
+
+it.effect("reports a removal error once with its metadata and fails removal during reset", () =>
+  Effect.gen(function* () {
+    const { connectWorker, postMessage, publish, ready, session } = yield* fixture;
+    connectWorker();
+    yield* ready.await;
+    const failure = { state: "remove-error", completed: 0, total: 1, bytes: 42 };
+    postMessage.mockImplementation((_, [reply]) => {
+      reply.postMessage(failure);
+      reply.close();
+    });
+    session.request("remove");
+    yield* Effect.promise(() => vi.waitFor(() => expect(publish).toHaveBeenCalledWith(failure)));
+    expect(publish.mock.calls.filter(([status]) => status.state === "remove-error")).toEqual([[failure]]);
+    expect(yield* Effect.flip(removeOfflineDownloads())).toMatchObject({ _tag: "OfflineDownloadsError" });
+  }).pipe(Effect.scoped),
+);
 
 it.effect("reports a download error after waiting 15 seconds for a controller", () =>
   Effect.gen(function* () {

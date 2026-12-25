@@ -438,6 +438,18 @@ it.effect("interrupting a request aborts the transport and does not turn interru
   }),
 );
 
+it.effect("propagates browser cancellation to a revisioned card fetch without cancelling the shared request", () =>
+  Effect.gen(function* () {
+    const { worker, platform } = fixture();
+    platform.fetch.mockResolvedValue(new Response("art"));
+    const controller = new AbortController();
+    yield* worker.respond(request(cardPath, "cors", { signal: controller.signal }));
+    controller.abort();
+    expect(platform.fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(card.signal.aborted).toBe(false);
+  }),
+);
+
 it.effect("keeps the browser's cancellation signal connected to the forwarded request", () =>
   Effect.gen(function* () {
     const { worker, platform } = fixture();
