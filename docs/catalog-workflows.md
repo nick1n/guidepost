@@ -42,7 +42,7 @@ Applying publishes the reviewed `after` records, updates stock, and archives cha
 Commands use local files and caches by default. `--fetch` permits downloads; `--offline` cannot accompany it.
 See [news scraping](scrape-news-shop-links.md) for processing new, failed, or historical posts. Requests, including link-check redirects, share a persisted 61-second minimum interval in `.cache/kdm-shop/`. Cached reads require no wait. Shop responses cache for 24 hours. Shop downloads stop on HTTP errors, with no automatic retry on 429. The reported `Retry-After` cooldown also applies to later explicit runs using that cache.
 
-The shared shop client sends a Chrome User-Agent and a random `cart` value. If the shop rejects requests, it can use a browser's `cart` value from the invoking environment's `KDM_SHOP_CART_COOKIE`, without the `cart=` prefix. The client sends the cookie only to `https://shop.kingdomdeath.com` and keeps it out of reports and caches. Use `--help` for command options.
+The shared shop client sends a Chrome User-Agent, a fresh random `cart` value for each shop request, and a fixed `__blockify::first-access-url` cookie for the core game listing. The client sends these cookies only to the exact origin `https://shop.kingdomdeath.com` and keeps them out of reports and caches. Run `pnpm catalog:update --shop-request-headers` to print fresh shop request headers as JSON and exit without fetching or staging. Use `--help` for command options.
 
 If applying a review stops partway through, run the `pnpm catalog:apply --review …` command printed in the error. It points to the
 approved review saved beside the publication plan under `temp/kdm-catalog/reports/review-publications/`. You can still use that

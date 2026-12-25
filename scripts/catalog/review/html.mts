@@ -147,17 +147,30 @@ export function renderReviewHtml(review: Review, proposals: readonly ReviewPropo
     stock.length ? `${pluralize(stock.length, "item")} with stock or availability changes only` : "",
     ordering.length ? `${pluralize(ordering.length, "item")} with ordering changes only` : "",
   ].filter(Boolean);
-  const proposalsHtml = proposals
-    .map(
-      ({ item, proposal, evidence }) =>
-        `<article class="proposal"><h3>${escapeHtml(item)}</h3><p>${escapeHtml(proposal)}</p><p class="copy">${escapeHtml(evidence)}</p></article>`,
-    )
-    .join("");
-  const unresolved = review.unresolved
-    .map(
-      ({ handle, reason, candidates, listing }) =>
-        `<article class="proposal"><h3>${escapeHtml(handle)}</h3><p>${escapeHtml(reason)}</p>${candidates?.length ? `<p>Possible matches <strong>${escapeHtml(candidates.join(", "))}</strong></p>` : ""}${listing ? `<ul class="evidence">${renderListing(listing)}</ul>` : ""}</article>`,
-    )
+  const issues = Map.groupBy(review.unresolved, (issue) => issue.handle);
+  const suggestions = Map.groupBy(proposals, (proposal) => proposal.item);
+
+  function renderDecision(handle: string) {
+    const findings = issues.get(handle) ?? [];
+    const reasons = findings
+      .map(
+        ({ reason, candidates }) =>
+          `<p><strong>Issue</strong> ${escapeHtml(reason)}</p>${candidates?.length ? `<p>Possible matches <strong>${escapeHtml(candidates.join(", "))}</strong></p>` : ""}`,
+      )
+      .join("");
+    const solutions = (suggestions.get(handle) ?? [])
+      .map(
+        ({ proposal, evidence }) => `<p><strong>Proposal</strong> ${escapeHtml(proposal)}</p><p class="copy">${escapeHtml(evidence)}</p>`,
+      )
+      .join("");
+    const listings = findings.map(({ listing }) => (listing ? renderListing(listing) : "")).join("");
+    return `<article class="proposal"><h3>${escapeHtml(handle)}</h3>${reasons}${solutions}${listings ? `<ul class="evidence">${listings}</ul>` : ""}</article>`;
+  }
+
+  const proposalsHtml = [...suggestions.keys()].map(renderDecision).join("");
+  const unresolved = [...issues.keys()]
+    .filter((handle) => !suggestions.has(handle))
+    .map(renderDecision)
     .join("");
 
   return `<!doctype html>
@@ -166,8 +179,8 @@ export function renderReviewHtml(review: Review, proposals: readonly ReviewPropo
 <body><main>
   <header><p class="date">${review.monthly ? "Shop snapshot" : "Tag review"} from ${date}</p><h1>Kingdom Death catalog review</h1></header>
   ${warnings.length ? `<section aria-labelledby="warnings"><h2 id="warnings">Review warnings</h2><ul>${warnings.map((warning) => `<li>${escapeHtml(warning)}</li>`).join("")}</ul></section>` : ""}
-  ${proposals.length ? `<section aria-labelledby="proposals"><h2 id="proposals">Double-check</h2>${proposalsHtml}</section>` : ""}
-  ${review.unresolved.length ? `<section aria-labelledby="unresolved"><h2 id="unresolved">Unresolved listings</h2>${unresolved}</section>` : ""}
+  ${proposals.length ? `<section aria-labelledby="proposals"><h2 id="proposals">Proposed resolutions</h2>${proposalsHtml}</section>` : ""}
+  ${unresolved ? `<section aria-labelledby="unresolved"><h2 id="unresolved">Unresolved listings</h2>${unresolved}</section>` : ""}
   ${descriptions.length ? `<section aria-labelledby="descriptions"><h2 id="descriptions">Shop description changes</h2>${descriptions.map(renderDescriptionChange).join("")}</section>` : ""}
   ${other.length ? `<section aria-labelledby="changes"><h2 id="changes">Other changes for approval</h2>${other.map(renderChange).join("")}</section>` : ""}
   ${!other.length && !descriptions.length && !proposals.length && !review.unresolved.length && !warnings.length ? "<section><p>No individual decisions need review.</p></section>" : ""}

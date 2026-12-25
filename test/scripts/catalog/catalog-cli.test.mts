@@ -137,6 +137,28 @@ it.effect("HTTP adapters preserve method, redirects, headers and non-success sta
   }).pipe(Effect.scoped),
 );
 
+it.effect("prints shop headers without reading or writing catalog files", () =>
+  Effect.gen(function* () {
+    const cwd = yield* requestCache;
+    const entry = resolve("scripts/catalog/commands/update-catalog.mts");
+    const { stdout } = yield* Effect.tryPromise(() =>
+      promisify(execFile)(process.execPath, [entry, "--shop-request-headers"], { cwd, encoding: "utf8" }),
+    );
+    const headers = JSON.parse(stdout);
+    expect(headers).toEqual({
+      "User-Agent": expect.stringContaining("Chrome/"),
+      Accept: "application/json",
+      Cookie: expect.any(String),
+    });
+    expect(
+      headers.Cookie.split("; ")
+        .map((cookie: string) => cookie.split("=")[0])
+        .sort(),
+    ).toEqual(["__blockify::first-access-url", "_shopify_essential", "cart"]);
+    expect(yield* Effect.promise(() => readdir(cwd))).toEqual([]);
+  }).pipe(Effect.scoped),
+);
+
 it.effect(
   "all entry points render help without loading or writing catalog data",
   () =>

@@ -1,8 +1,8 @@
 {
   "source": "https://kingdomdeath.com/news",
-  "startedAt": "2026-12-25T10:29:45.801Z",
-  "complete": false,
-  "discoveredPosts": 0,
+  "startedAt": "2026-12-25T11:37:24.503Z",
+  "complete": true,
+  "discoveredPosts": 139,
   "posts": [
     {
       "date": "2026-08-31",
@@ -969,6 +969,13 @@
       "postUrl": "https://kingdomdeath.com/news/mc-84786d81a5",
       "status": "read",
       "linkCount": 1
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "status": "read",
+      "linkCount": 17
     }
   ],
   "links": [
@@ -3977,13 +3984,6 @@
     },
     {
       "date": "2023-06-12",
-      "title": "Possessed Twilight Knight Shipping Confirmation Form",
-      "postUrl": "https://kingdomdeath.com/news/mc-9ff556542a",
-      "itemName": "kingdom death monster 1 5",
-      "shopUrl": "https://shop.kingdomdeath.com/collections/in-stock/products/kingdom-death-monster-1-5"
-    },
-    {
-      "date": "2023-06-12",
       "title": "Kingdom Death News! Murderer's Madness",
       "postUrl": "https://kingdomdeath.com/news/mc-d0879a647d",
       "itemName": "Summer Death Dice",
@@ -4044,6 +4044,13 @@
       "postUrl": "https://kingdomdeath.com/news/mc-d0879a647d",
       "itemName": "Monster 1.6 Core Game",
       "shopUrl": "https://shop.kingdomdeath.com/products/kingdom-death-monster-1-5"
+    },
+    {
+      "date": "2023-06-12",
+      "title": "Possessed Twilight Knight Shipping Confirmation Form",
+      "postUrl": "https://kingdomdeath.com/news/mc-9ff556542a",
+      "itemName": "kingdom death monster 1 5",
+      "shopUrl": "https://shop.kingdomdeath.com/collections/in-stock/products/kingdom-death-monster-1-5"
     },
     {
       "date": "2023-07-11",
@@ -8678,13 +8685,133 @@
       "postUrl": "https://kingdomdeath.com/news/mc-84786d81a5",
       "itemName": "Simulator's gallery",
       "shopUrl": "https://shop.kingdomdeath.com/collections/kingdom-death-simulator/products/kingdom-death-simulator-1"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Deathmas Erza - Painters Scale",
+      "shopUrl": "https://shop.kingdomdeath.com/products/deathmas-erza-painters-scale"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Deathmas Ashbloom",
+      "shopUrl": "https://shop.kingdomdeath.com/products/deathmas-ashbloom"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Monday - Bust",
+      "shopUrl": "https://shop.kingdomdeath.com/products/monday-bust"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Deathmas Gunborg",
+      "shopUrl": "https://shop.kingdomdeath.com/products/deathmas-gunborg-plastic"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Santa Satan",
+      "shopUrl": "https://shop.kingdomdeath.com/products/santa-satan"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Elgnirk the Choas Elf",
+      "shopUrl": "https://shop.kingdomdeath.com/products/elgnirk-the-chaos-elf"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Winter Solstice Lucy",
+      "shopUrl": "https://shop.kingdomdeath.com/products/winter-solstice-lucy"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Deathmas Nico - Painters Scale",
+      "shopUrl": "https://shop.kingdomdeath.com/products/holiday-white-speaker-nico-painters-scale"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Deathmas Cockroach Queen",
+      "shopUrl": "https://shop.kingdomdeath.com/products/deathmas-cockroach-queen-1"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Deathmas Percival",
+      "shopUrl": "https://shop.kingdomdeath.com/products/deathmas-percival"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Wendy, the Frozen Star - Painters Scale",
+      "shopUrl": "https://shop.kingdomdeath.com/products/wendy-the-frozen-star-painters-scale"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Holiday Death Dice",
+      "shopUrl": "https://shop.kingdomdeath.com/products/holiday-death-dice"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Winter Death Dice",
+      "shopUrl": "https://shop.kingdomdeath.com/products/winter-death-dice"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Deathmas Art Prints",
+      "shopUrl": "https://shop.kingdomdeath.com/products/8-5-x-11-deathmas-2026-art-prints"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Kingdom Death: Monster",
+      "shopUrl": "https://shop.kingdomdeath.com/products/kingdom-death-monster-1-5"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Slenderman Expansion 1.7",
+      "shopUrl": "https://shop.kingdomdeath.com/products/slenderman-expansion-1-7"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "KDU#125 - Deathmas Sale 2026",
+      "postUrl": "https://kingdomdeath.com/news/mc-61e2f920b0",
+      "itemName": "Dung Beetle Knight Expansion 1.7",
+      "shopUrl": "https://shop.kingdomdeath.com/products/dung-beetle-knight-expansion-1-7"
     }
   ],
   "errors": [],
   "requestsThisRun": 0,
-  "skippedPostsThisRun": 0,
+  "skippedPostsThisRun": 139,
   "processedPostsThisRun": 0,
   "removedLinksThisRun": 0,
   "linkHistoryVersion": 3,
-  "historyRecovery": { "postsRecovered": 133, "postsMissingCache": 0 }
+  "historyRecovery": { "postsRecovered": 133, "postsMissingCache": 0 },
+  "finishedAt": "2026-12-25T11:37:24.717Z"
 }

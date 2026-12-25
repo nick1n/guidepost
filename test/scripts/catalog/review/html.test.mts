@@ -67,6 +67,60 @@ it("shows decisions and exceptional changes while summarizing routine records", 
   expect(html).not.toContain('href="javascript:');
 });
 
+it("groups exact listing proposals with their evidence and leaves other issues unresolved", () => {
+  const hash = "a".repeat(64);
+  const matchedIssue = {
+    handle: "example",
+    reason: "Listing could match multiple releases",
+    candidates: ["content/example/first", "content/example/encore"],
+    listing: {
+      checkedAt: "2026-12-06T00:00:00Z",
+      url: "https://shop.example.com/products/example",
+      product: { title: "Example shop listing" },
+    },
+  };
+  const review: Review = {
+    date: "tags-only",
+    preparedAt: "2026-12-06T00:00:00Z",
+    baselineHash: hash,
+    schemaHash: hash,
+    tagsHash: hash,
+    tagSchemaHash: hash,
+    mappingsHash: hash,
+    excluded: 0,
+    warnings: [],
+    validation: { items: 0, editions: 0, importRows: 0, schemas: "passed", references: "passed", cycles: "none" },
+    unresolved: [matchedIssue, { handle: "new-release", reason: "No matching release found" }],
+    changes: [],
+  };
+  const proposals = [
+    { item: "example", proposal: "Map to the Encore release", evidence: "Packaging identifies the release" },
+    { item: "New-release", proposal: "Review the title", evidence: "Source uses alternate wording" },
+  ];
+
+  const html = renderReviewHtml(review, proposals);
+  const resolutions = html.match(/<h2[^>]*>Proposed resolutions<\/h2>([\s\S]*?)<\/section>/)?.[1];
+  const unresolved = html.match(/<h2[^>]*>Unresolved listings<\/h2>([\s\S]*?)<\/section>/)?.[1];
+  const cards = resolutions?.match(/<article\b[\s\S]*?<\/article>/g);
+  expect(cards).toHaveLength(2);
+  const matchedCard = cards?.find((card) => card.includes("Map to the Encore release"));
+  expect(matchedCard).toContain("Packaging identifies the release");
+  expect(matchedCard).toContain(matchedIssue.reason);
+  expect(matchedCard).toContain("content/example/first");
+  expect(matchedCard).toContain("content/example/encore");
+  expect(matchedCard).toContain(`href="${matchedIssue.listing.url}"`);
+  expect(matchedCard).toContain(matchedIssue.listing.product.title);
+  expect(resolutions).toContain("Review the title");
+  expect(resolutions).not.toContain("No matching release found");
+  expect(unresolved).toContain("new-release");
+  expect(unresolved).toContain("No matching release found");
+  expect(unresolved).not.toContain(matchedIssue.reason);
+
+  const fullyProposed = renderReviewHtml({ ...review, unresolved: [matchedIssue] }, proposals);
+  expect(fullyProposed).not.toContain("Unresolved listings");
+  expect(fullyProposed).toContain("Proposed resolutions");
+});
+
 it("renders every dated history change, latest copy, and description links using escaped text", () => {
   const hash = "a".repeat(64);
   const review: Review = {

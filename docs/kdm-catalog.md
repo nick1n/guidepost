@@ -14,7 +14,7 @@ Reviewed fallback: undated Encore without a release window inherits First Run's 
 Known Encore dates stay unchanged.
 
 Use legible certificates matched to the product, sculpt, and release for run sizes; read the total after `of`.
-Deathgrey's `1st production run` is not the separate First Run edition. Do not infer Encore numbering from material.
+Deathgrey's `1st production run` is not the separate First Run edition. Mark Deathgrey editions `numbered: true` unless explicitly stated otherwise. Do not infer signing or run size from this default. Do not infer Encore numbering from material.
 Preserve release-specific owner confirmations and estimates, including uncertainty notes. Leave Black Friday Ninja - Variant's
 2021 Deathgrey and Apotheosis's Deathmas run sizes unknown.
 

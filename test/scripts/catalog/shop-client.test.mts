@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Cause, Clock, ConfigProvider, Deferred, Duration, Effect, Exit, Fiber, Logger, Queue } from "effect";
+import { Cause, Clock, Deferred, Duration, Effect, Exit, Fiber, Logger, Queue } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
 import { createHash } from "node:crypto";
@@ -11,39 +11,39 @@ import { ShopClient, ShopError, shopRequestHeaders } from "#scripts/catalog/shop
 const url = "https://shop.kingdomdeath.com/products/test.js";
 const otherUrl = "https://shop.kingdomdeath.com/products/other.js";
 
-it.effect("sends only the configured cart cookie to the exact HTTPS shop origin", () =>
-  Effect.gen(function* () {
-    const headers = yield* shopRequestHeaders(url);
-    expect(headers.Cookie).toBe("cart=test-cart%3Fkey%3Dtest-key");
-    expect(headers["User-Agent"]).toContain("Chrome/157.0.0.0");
-    for (const target of ["https://kingdomdeath.com/news", "https://example.com", "http://shop.kingdomdeath.com/products/test.js"])
-      expect((yield* shopRequestHeaders(target)).Cookie).toBeUndefined();
-  }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ KDM_SHOP_CART_COOKIE: "test-cart%3Fkey%3Dtest-key" })))),
-);
-
-it.effect("generates a random cart cookie without configuration and rejects a full cookie header", () =>
-  Effect.gen(function* () {
-    const generated = shopRequestHeaders(url).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))));
-    const first = (yield* generated).Cookie;
-    expect(first).toMatch(/^cart=[A-Za-z0-9_-]{32}$/);
-    expect((yield* generated).Cookie).not.toBe(first);
-    const failure = yield* Effect.flip(
-      shopRequestHeaders(url).pipe(
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ KDM_SHOP_CART_COOKIE: "cart=value; jwt=secret" }))),
-      ),
+it("sends a fresh cart and fixed first-access URL only to the exact HTTPS shop origin", () => {
+  const headers = shopRequestHeaders(url);
+  expect(headers["User-Agent"]).toMatch(/Chrome\/\d+\.\d+\.\d+\.\d+/);
+  const first = headers.Cookie?.split("; ") ?? [];
+  const next = shopRequestHeaders(url).Cookie?.split("; ") ?? [];
+  for (const cookies of [first, next]) {
+    expect(cookies).toHaveLength(3);
+    expect(cookies).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^cart=[a-f0-9]{24}%3Fkey%3D[a-f0-9]{32}$/),
+        expect.stringMatching(/^_shopify_essential=:[A-Za-z0-9_-]{91}:$/),
+        "__blockify::first-access-url=%7B%22url%22%3A%22https%3A%2F%2Fshop.kingdomdeath.com%2Fcollections%2Fin-stock%2Fproducts%2Fkingdom-death-monster-1-5%22%7D",
+      ]),
     );
-    expect(failure.message).not.toContain("secret");
-    expect(failure.message).toContain("only the cart cookie value");
-  }),
-);
-
-it("explains how to supply a valid cart cookie after a shop error", () => {
-  for (const status of [403, 404, 429, 500]) {
-    expect(new ShopError(status, url).message).toContain("Set KDM_SHOP_CART_COOKIE to a valid cart cookie value from your browser");
-    expect(new ShopError(status, "https://example.com/product").message).not.toContain("KDM_SHOP_CART_COOKIE");
   }
-  expect(new ShopError(429, url, true).message).toContain("--fetch");
+  for (const name of ["cart=", "_shopify_essential="]) {
+    expect(next).not.toContain(first.find((cookie) => cookie.startsWith(name)));
+  }
+  for (const target of [
+    "https://kingdomdeath.com/news",
+    "https://example.com",
+    "http://shop.kingdomdeath.com/products/test.js",
+    "https://shop.kingdomdeath.com:8443",
+  ])
+    expect(shopRequestHeaders(target).Cookie).toBeUndefined();
 });
+
+it("reports the shop cooldown and cached status", () => {
+  expect(new ShopError(429, url, true, now).message).toBe(
+    `Shop HTTP 429: ${url}. Stopped without retrying. Retry-After indicates ${new Date(now).toISOString()}. Cached response.`,
+  );
+});
+
 const now = Date.parse("2026-10-10T00:00:00.000Z");
 const cacheFile = (cache: string, key = url) => join(cache, createHash("sha256").update(key).digest("hex") + ".json");
 const directory = Effect.acquireRelease(
@@ -303,7 +303,7 @@ it.effect("sends fixed headers and refuses redirects, then preserves disk HTTP n
     expect(requests[0].redirect).toBe("error");
     const headers = new Headers(requests[0].headers);
     expect(headers.get("accept")).toBe("application/json");
-    expect(headers.get("user-agent")).toContain("Chrome/157.0.0.0");
+    expect(headers.get("user-agent")).toBe(shopRequestHeaders(url)["User-Agent"]);
     yield* missingLock(cache);
   }).pipe(Effect.scoped),
 );

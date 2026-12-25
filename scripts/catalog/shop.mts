@@ -2,7 +2,7 @@ import { formatLockConflict } from "./locks.mts";
 import { createHash, randomBytes } from "node:crypto";
 import { access, mkdir, open, readFile, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { Cache, Clock, Config, Effect, Exit, Redacted, Schema, Semaphore } from "effect";
+import { Cache, Clock, Effect, Exit, Schema, Semaphore } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { decodeShopCache, decodeShopProduct, ShopFailure, ShopResponse } from "./shop-schema.mts";
 import type { Edition, Item } from "./types.mts";
@@ -24,9 +24,6 @@ export class ShopError extends Schema.TaggedError<ShopError>()("ShopError", {
       message:
         `Shop HTTP ${status}: ${url}.` +
         (status === 429 ? " Stopped without retrying." : "") +
-        (status >= 400 && new URL(url).origin === "https://shop.kingdomdeath.com"
-          ? " Set KDM_SHOP_CART_COOKIE to a valid cart cookie value from your browser (the value only, without cart=), then rerun with --fetch."
-          : "") +
         (retryAt === undefined ? "" : ` Retry-After indicates ${new Date(retryAt).toISOString()}.`) +
         (cached ? " Cached response." : ""),
     });
@@ -74,19 +71,19 @@ export function productUrl(value: string) {
 
 export const shopProduct = decodeShopProduct;
 
-export const shopRequestHeaders = Effect.fn("Shop.requestHeaders")(function* (url: string) {
+export function shopRequestHeaders(url: string) {
   const headers: Record<string, string> = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
     Accept: "application/json",
   };
+
   if (new URL(url).origin !== "https://shop.kingdomdeath.com") return headers;
-  const configured = yield* Config.Redacted("KDM_SHOP_CART_COOKIE").pipe(Config.withDefault(Redacted.make("")));
-  const cart = Redacted.value(configured) || randomBytes(24).toString("base64url");
-  if (!/^[\x21-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/.test(cart))
-    return yield* new ShopRequestError({ url, message: "KDM_SHOP_CART_COOKIE must contain only the cart cookie value." });
-  headers.Cookie = "cart=" + cart;
+  const cart = randomBytes(12).toString("hex") + "%3Fkey%3D" + randomBytes(16).toString("hex");
+  const shopify = randomBytes(91).toString("base64url").slice(0, 91);
+  const firstAccess = JSON.stringify({ url: "https://shop.kingdomdeath.com/collections/in-stock/products/kingdom-death-monster-1-5" });
+  headers.Cookie = `_shopify_essential=:${shopify}:; __blockify::first-access-url=${encodeURIComponent(firstAccess)}; cart=${cart}`;
   return headers;
-});
+}
 
 const cacheFile = (cache: string, url: string) => join(cache, createHash("sha256").update(url).digest("hex") + ".json");
 const gates = new Map<string, { semaphore: Semaphore.Semaphore; users: number }>();
@@ -259,7 +256,7 @@ export class ShopClient {
             return yield* withProgress(
               `Fetching ${url}`,
               Effect.gen({ self: this }, function* () {
-                const headers = yield* shopRequestHeaders(url);
+                const headers = shopRequestHeaders(url);
                 const response = yield* HttpClient.get(url, { headers });
                 request.status = response.status;
                 const now = yield* Clock.currentTimeMillis;
