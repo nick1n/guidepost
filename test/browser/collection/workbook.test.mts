@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import ExcelJS from "exceljs";
 import { runBrowser } from "../support/harness.mts";
 import { setTimeout } from "node:timers/promises";
-import { decodeWorkbookMap, type WorkbookTarget } from "#lib/types/workbook.ts";
+import { decodeWorkbookMap, templateMarker, type WorkbookTarget } from "#lib/types/workbook.ts";
 import mappingJson from "#static/kdm/catalog/workbook-map.json" with { type: "json" };
 
 type Identity = Pick<WorkbookTarget, "contentId" | "editionId">;
@@ -46,6 +46,20 @@ for (const { row } of fixtures) {
 const source = resolve(directory, "import.xlsx");
 await workbook.xlsx.writeFile(source);
 
+const wishlist = new ExcelJS.Workbook();
+const wishlistSheet = wishlist.addWorksheet("KDM Miniatures");
+const coreName = "Kingdom Death: Monster";
+wishlistSheet.getCell("AZ1").value = templateMarker;
+wishlistSheet.getCell("B2").value = coreName;
+wishlistSheet.getCell("J2").value = "Plastic";
+wishlistSheet.getCell("AZ2").value = JSON.stringify({
+  name: coreName,
+  entries: [{ ...core, label: "1.6", material: "Plastic", state: {} }],
+  baseline: {},
+});
+const wishlistSource = resolve(directory, "wishlist.xlsx");
+await wishlist.xlsx.writeFile(wishlistSource);
+
 async function downloadedFile(path: string) {
   for (let attempt = 0; attempt < 100; attempt++) {
     const bytes = await readFile(path).catch((error: NodeJS.ErrnoException) => {
@@ -80,13 +94,32 @@ await runBrowser(
       });
       await send("DOM.setFileInputFiles", { nodeId: input.nodeId, files: [path] });
     };
+    const closeMenu = async () => {
+      await key("Escape");
+      await waitFor("!document.querySelector('dialog[data-swipe-ignore]').open");
+    };
+    const review = "document.querySelector('section[aria-label=\"Review workbook import\"]')";
+    const haveCore = "document.querySelector('[aria-label=\"Have Kingdom Death: Monster, 1.6\"]')";
+    const wishlistChange = `${review}?.querySelector('li')?.textContent`;
+    await upload(wishlistSource);
+    await waitFor(`${wishlistChange}?.endsWith(': not wanted')`);
+    await closeMenu();
+    await activate("Remove ownership of Kingdom Death: Monster, 1.6");
+    await waitFor(`${haveCore} && !${haveCore}.disabled`);
+    await activate("Open menu");
+    await activateMenuButton("Import workbook");
+    assert(await evaluate(`${wishlistChange}?.endsWith(': wanted')`), "Reopened workbook review uses current local ownership");
+    await activateMenuButton("Cancel");
+    await closeMenu();
+    await activate("Have Kingdom Death: Monster, 1.6");
+    await waitFor("document.querySelector('[aria-label=\"Remove ownership of Kingdom Death: Monster, 1.6\"]')?.checked");
+    await activate("Open menu");
     await upload(source);
     await waitFor("document.querySelector('section[aria-label=\"Review workbook import\"] select')");
     assert(
       await evaluate(`${button("Import selected editions")}.disabled`),
       "Ambiguous releases cannot be imported before choosing an edition",
     );
-    const review = "document.querySelector('section[aria-label=\"Review workbook import\"]')";
     const select = `${review}?.querySelector('select')`;
     const confirm = button(`Import ${expectedImports.size} editions`);
     const selectEdition = () =>
@@ -98,10 +131,6 @@ await runBrowser(
     await selectEdition();
     await waitFor(`${confirm} && !${confirm}.disabled`);
     await saveScreenshot("preview.png");
-    const closeMenu = async () => {
-      await key("Escape");
-      await waitFor("!document.querySelector('dialog[data-swipe-ignore]').open");
-    };
     await closeMenu();
     await activate("Open menu");
     await activateMenuButton("Import workbook");
@@ -123,7 +152,6 @@ await runBrowser(
       "[...document.querySelectorAll('.collection-status button')].find(button => button.textContent.trim() === 'Refresh collection')";
     await waitFor(refresh);
     await evaluate(`${refresh}.click()`);
-    const haveCore = "document.querySelector('[aria-label=\"Have Kingdom Death: Monster, 1.6\"]')";
     await waitFor(`${haveCore} && !${haveCore}.disabled`);
     await evaluate("document.querySelector('#competing-collection').remove()");
     await activate("Open menu");

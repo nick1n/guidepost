@@ -7,12 +7,16 @@ import { assets, immutable, prerendered } from "$app/manifest";
 import { resolve } from "$app/paths";
 import { self } from "$app/service-worker";
 import { Effect } from "effect";
+import manifest from "virtual:offline-card-revisions";
 import { isDeferredAsset } from "./cache-policy";
+import { createCardLibrary, isCardMessage } from "./offline-cards";
 import { createWorker, runWorker } from "./worker";
 
 // Manifest paths are generated at build time, so they are not represented by resolve's static route-path union.
 const resolveManifestPath = resolve as (path: string) => string;
 const manifestAssets = [...immutable, ...assets, ...prerendered];
+const scope = self.registration.scope;
+const library = createCardLibrary(scope, manifest, caches);
 const worker = createWorker(
   {
     caches,
@@ -23,7 +27,9 @@ const worker = createWorker(
   },
   {
     dev,
-    cacheName: `cache-${version}`,
+    shellPrefix: `guidepost-shell:${scope}:`,
+    version,
+    library,
     appAssets: manifestAssets.filter(({ path }) => !isDeferredAsset(path)).map(({ path }) => resolveManifestPath(path)),
     deferredAssets: new Set(manifestAssets.filter(({ path }) => isDeferredAsset(path)).map(({ path }) => resolveManifestPath(path))),
     networkFirstAssets: new Set(
@@ -43,6 +49,11 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
+  const port = event.ports[0];
+  if (port && isCardMessage(event.data)) {
+    event.waitUntil(library.subscribe(event.data.action, (progress) => port.postMessage(progress)).finally(() => port.close()));
+    return;
+  }
   event.waitUntil(runWorker(worker.message(event.data)));
 });
 

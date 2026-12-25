@@ -5,7 +5,14 @@ import { CollectionError } from "./collection-errors.ts";
 import { StoreError, type CollectionStore } from "./collection-store.ts";
 import { OptimisticStore } from "./optimistic-store.ts";
 import { acquisitionKey, mergeSharedAcquisitions } from "./collection-identity.ts";
-import { decodeBackup, encodeBackup, previewWorkbookRows, exportWorkbookRows, exportCollectionRows } from "./collection-transfer.ts";
+import {
+  decodeBackup,
+  encodeBackup,
+  previewWorkbookRows,
+  exportWorkbookRows,
+  exportCollectionRows,
+  type TransferError,
+} from "./collection-transfer.ts";
 import { ownershipPatch, planOwnership } from "./ownership.ts";
 import type { WorkbookMap, WorkbookRow } from "#lib/types/workbook.ts";
 import type { Catalog, CollectionPatch, CollectionSnapshot, EntryState } from "#lib/types/index.ts";
@@ -13,6 +20,9 @@ import { collectionKey, copyNumberMaximum, CopyNumberSchema, parseCollectionKey 
 import { reviewIndex, reviewEditions, type EditionSelection } from "#lib/catalog-view.ts";
 
 type LoadStatus = "pending" | "ready" | "error";
+
+type WorkbookPreview = { readonly patch: CollectionPatch; readonly commit: Effect.Effect<boolean, CollectionError> };
+export type PreparedWorkbook = { preview: () => WorkbookPreview | undefined };
 
 function persistenceError(itemIds: readonly string[] = []) {
   return (error: StoreError) => {
@@ -335,10 +345,12 @@ export class Collection {
   }
 
   private commitMany = Effect.fn("Collection.commitMany")({ self: this }, function* (patch: CollectionPatch) {
+    const generation = this.generation;
     const keys = Object.keys(patch);
     if (!keys.length) return false;
     for (const key of keys) yield* decodeKey(key);
     const writer = yield* this.requireWriter("save", keys);
+    if (!this.isCurrent(generation)) return yield* Effect.interrupt;
     return yield* this.reportSave(
       writer.saveMany(patch, (acquired) => {
         if (this.writer === writer) this.onAcquired?.(acquired);
@@ -427,27 +439,39 @@ export class Collection {
     return yield* this.reportSave(writer.replace(snapshot), keys);
   });
 
+  prepareWorkbook = Effect.fn("Collection.prepareWorkbook")(
+    { self: this },
+    function* (rows: readonly WorkbookRow[], mapping?: WorkbookMap): Effect.fn.Return<PreparedWorkbook, TransferError> {
+      const generation = this.generation;
+      const entries = mergeSharedAcquisitions(yield* this.guardGeneration(previewWorkbookRows(rows, this.catalog, mapping), generation));
+      return {
+        preview: () => {
+          if (!this.isCurrent(generation)) return;
+          const patch: CollectionPatch = {};
+          for (const [key, entry] of Object.entries(entries)) {
+            patch[key] = {
+              ...(entry.owned === undefined ? {} : ownershipPatch(entry.owned)),
+              ...entry,
+              ...((entry.owned ?? this.get(key).owned) ? { wished: false } : {}),
+            };
+          }
+          return { patch, commit: this.forSession(this.commitMany(patch)) };
+        },
+      };
+    },
+  );
+
   previewWorkbook = Effect.fn("Collection.previewWorkbook")(
     { self: this },
     function* (rows: readonly WorkbookRow[], mapping?: WorkbookMap) {
-      const entries = mergeSharedAcquisitions(yield* this.guardGeneration(previewWorkbookRows(rows, this.catalog, mapping)));
-      const patch: CollectionPatch = {};
-      for (const [key, entry] of Object.entries(entries)) {
-        patch[key] = {
-          ...(entry.owned === undefined ? {} : ownershipPatch(entry.owned)),
-          ...entry,
-        };
-      }
-      for (const [key, entry] of Object.entries(patch)) {
-        if (entry.owned ?? this.get(key).owned) patch[key] = { ...entry, wished: false };
-      }
-      return patch;
+      const prepared = yield* this.prepareWorkbook(rows, mapping);
+      return prepared.preview()?.patch ?? (yield* Effect.interrupt);
     },
   );
 
   importWorkbook = Effect.fn("Collection.importWorkbook")({ self: this }, function* (rows: readonly WorkbookRow[], mapping?: WorkbookMap) {
-    const entries = yield* this.previewWorkbook(rows, mapping);
-    return yield* this.commitMany(entries);
+    const prepared = yield* this.prepareWorkbook(rows, mapping);
+    return yield* prepared.preview()?.commit ?? Effect.interrupt;
   });
 
   exportWorkbook = Effect.fn("Collection.exportWorkbook")({ self: this }, function* () {

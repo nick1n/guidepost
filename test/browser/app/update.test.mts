@@ -17,7 +17,7 @@ await runBrowser(
       }`,
     });
     await send("Page.navigate", { url: new URL("/", base).href });
-    await waitFor("document.documentElement.hasAttribute('data-glass')");
+    await waitFor("document.documentElement?.hasAttribute('data-glass')");
     await activate("Open menu");
     await waitFor("document.querySelector('dialog[open] .brand')");
     await waitFor("document.querySelector('.brand').innerText.includes('Checking for updates')");

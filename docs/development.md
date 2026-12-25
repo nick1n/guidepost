@@ -106,6 +106,12 @@ Use SvelteKit 3 APIs.
 
 Precache assets individually so one missing asset cannot reject installation. The worker caches the app shell and assets, and Dexie owns collection persistence.
 
-The editor loads the recipe background and armor banner atlases only when the current card uses them. The worker caches both atlases on demand.
+Keep the optional library out of the shell. The [cache policy](../src/service-worker/cache-policy.ts) lists the Hunt and Tracks artwork, Tracks PDF, catalog and shop snapshots, editor atlases and prerendered Collection and KD Icons pages. Ordinary browser sessions cache these resources on demand. Installed launches and the Settings download action opt into the full library. A marker in the download cache lets subsequent launches resume missing files after a worker replacement.
+
+Vite fingerprints each file and totals its bytes for the Settings estimate. Use the same final JSON representation for fingerprinting, preview and deployment. The worker shares revision-specific cache keys between individual views and full downloads. Development omits prerendered HTML.
+
+Use **Settings** and **Download for offline use** on localhost with `pnpm dev` to test downloads without building. Development page navigation still needs the server. Use a production preview for offline reloads and installed launch checks. Each port has its own browser storage.
+
+Scope shell and card cache names to the service worker registration. Activation removes only older Guidepost shell caches for that scope. Leave other caches intact. Removing offline downloads clears the library files and keeps an opt-out marker in the card cache. Only a manual download overrides that choice.
 
 The app checks for updates every five minutes while online and visible. A replacement worker precaches the shell and waits for the menu's **New version available** action or for all controlled tabs to close. The menu checks the [pending write coordinator](../src/lib/app/pending-writes.ts) before activation and again before reloading its tab. The unload guard uses the same check. Register queued edits with a flush callback and expose pending or blocked changes. Session tracking covers writes that outlive their route, including draft autosaves.

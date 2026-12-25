@@ -4,6 +4,18 @@
 
 Use **Check for updates** in the menu to check manually. When Guidepost marks the menu and logs an update notification, choose the row showing **New version available** to reload.
 
+### Offline downloads
+
+Open the installed app while online to start the offline download. In a browser tab, choose **Settings** and **Download for offline use** to start the same download. Settings shows the estimated size of the full library. Otherwise, Guidepost saves resources as you use them.
+
+The download includes Hunt Events and Tracks of Death cards, the Tracks PDF, the Collection page and catalog, saved shop descriptions, recipe backgrounds, armor banners and the KD Icons reference. Live shop links still require a connection.
+
+The button fills as files are saved. Choose **Cancel download** to stop and keep the files already saved. Guidepost waits until you choose **Resume download**, even if you reopen the installed app.
+
+Wait for **Ready for offline use** before disconnecting. If the connection drops, reopen Guidepost online or choose **Retry download**. Guidepost reuses saved files and downloads missing or changed ones. Clearing site data or running low on device storage can remove saved files.
+
+Choose **Remove offline downloads** in Settings to delete the offline library, even while offline. Guidepost still opens offline and keeps your saved games. The installed app won't download the full library again until you choose **Download for offline use**. Individual resources are still saved as you use them.
+
 ### Reference card editor
 
 The editor saves one draft on this device, including its custom background image. Reopen the editor to resume it. If the preview fails to load, use **Retry** to load it again while keeping your edits. If a custom image can’t be restored, use **Retry** or choose a replacement. You can keep editing the card over its solid body color while the original image is unavailable.

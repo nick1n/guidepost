@@ -495,6 +495,56 @@ it.effect("workbook preview is read-only and a validated import merges one batch
   }).pipe(Effect.provideService(FetchHttpClient.Fetch, workbookFetch)),
 );
 
+it.effect("a prepared workbook previews against live ownership and commits the reviewed patch", () =>
+  Effect.gen(function* () {
+    const collection = new Collection(data);
+    const mapped = workbookMap.rows.find((row) => row.ownershipScope !== "source-row")!;
+    const key = collectionKey(mapped.primary.contentId, mapped.primary.editionId);
+    const store = makeStore({ [key]: { owned: true, copyNumber: 7 } });
+    yield* collection.setStore(store);
+    const fetch = vi.fn(workbookFetch);
+    const prepare = collection.prepareWorkbook([{ sheet: mapped.sheet, row: mapped.row, name: mapped.name, wished: true }]);
+    expect(fetch).not.toHaveBeenCalled();
+    const prepared = yield* prepare.pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+    expect(prepared.preview()?.patch).toEqual({ [key]: { wished: false } });
+    expect(store.writes).toBe(0);
+
+    yield* collection.setOwned(key, false);
+    const reviewed = prepared.preview()!;
+    expect(reviewed.patch).toEqual({ [key]: { wished: true } });
+    expect(store.writes).toBe(1);
+    yield* reviewed.commit;
+    expect(store.state).toEqual({ [key]: { wished: true, copyNumber: 7 } });
+    expect(store.writes).toBe(2);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  }),
+);
+
+it.effect.each(["refresh", "owner change"])("a reviewed workbook expires on %s", (invalidation) =>
+  Effect.gen(function* () {
+    const collection = new Collection(data);
+    collection.setUser("first-owner");
+    const first = makeStore();
+    yield* collection.setStore(first);
+    const row = workbookMap.rows[0];
+    const prepared = yield* collection.prepareWorkbook([{ sheet: row.sheet, row: row.row, name: row.name, owned: true }], workbookMap);
+    const reviewed = prepared.preview()!;
+    const second = makeStore();
+    if (invalidation === "refresh") yield* collection.refresh();
+    else {
+      collection.setUser("second-owner");
+      yield* collection.setStore(second);
+    }
+
+    expect(prepared.preview()).toBeUndefined();
+    const result = yield* Effect.exit(reviewed.commit);
+    expect(Exit.isFailure(result) && Cause.hasInterrupts(result.cause)).toBe(true);
+    expect(first.writes).toBe(0);
+    expect(second.writes).toBe(0);
+    expect(collection.state).toEqual({});
+  }),
+);
+
 it.effect("collection instances stay isolated and copy numbers accept zero through 9999 regardless of run size", () =>
   Effect.gen(function* () {
     const catalog = bundleCatalog();

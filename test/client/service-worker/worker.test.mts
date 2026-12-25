@@ -7,6 +7,8 @@ import { rateCacheName } from "#lib/app/currency/model.ts";
 const origin = "http://localhost:5173";
 const collectionPath = "/kdm/collection/";
 const catalogPath = "/kdm/catalog/data.json";
+const cardPath = "/kdm/tracks/000.png";
+const card = new Request(origin + cardPath + "?revision=abc");
 
 function fixture(dev = false) {
   const cache = {
@@ -17,7 +19,7 @@ function fixture(dev = false) {
   const platform = {
     caches: {
       open: vi.fn<Platform["caches"]["open"]>().mockResolvedValue(cache),
-      keys: vi.fn<Platform["caches"]["keys"]>().mockResolvedValue(["cache-old", "cache-test"]),
+      keys: vi.fn<Platform["caches"]["keys"]>().mockResolvedValue(["guidepost-shell:/app/:old", "guidepost-shell:/app/:test"]),
       delete: vi.fn<Platform["caches"]["delete"]>().mockResolvedValue(true),
     },
     clients: {
@@ -30,9 +32,11 @@ function fixture(dev = false) {
   };
   const worker = createWorker(platform, {
     dev,
-    cacheName: "cache-test",
+    shellPrefix: "guidepost-shell:/app/:",
+    version: "test",
+    library: { name: "guidepost-cards:/app/", cards: new Map([[cardPath, card]]) },
     appAssets: ["/", "/shell.js", "/missing.png"],
-    deferredAssets: new Set([collectionPath, catalogPath, "/kdm/icons/"]),
+    deferredAssets: new Set([collectionPath, catalogPath, "/kdm/icons/", cardPath]),
     networkFirstAssets: new Set(["/guidepost/test/drawn-innovations/", "/guidepost/test/drawn-innovations/__data.json"]),
     collectionPath,
     catalogPath,
@@ -81,12 +85,35 @@ it.effect("refreshes innovation HTML and navigation data online and uses the sav
   }),
 );
 
-it.effect("preserves saved exchange rates across service worker updates", () =>
+it.effect("individual card views use the same versioned cache entries as full downloads", () =>
+  Effect.gen(function* () {
+    const { worker, platform, cache } = fixture();
+    platform.fetch.mockResolvedValueOnce(new Response("art"));
+    const first = yield* worker.respond(request(cardPath, "cors"));
+    yield* first.retain!;
+    expect(platform.caches.open).toHaveBeenCalledWith("guidepost-cards:/app/");
+    expect(cache.put).toHaveBeenCalledWith(card, expect.any(Response));
+    cache.match.mockResolvedValueOnce(new Response("saved"));
+    const offline = yield* worker.respond(request(cardPath, "cors"));
+    expect(cache.match).toHaveBeenLastCalledWith(card, { ignoreSearch: false });
+    expect(yield* Effect.promise(() => offline.response.text())).toBe("saved");
+    expect(platform.fetch).toHaveBeenCalledTimes(1);
+  }),
+);
+
+it.effect("only deletes outdated shell caches belonging to this registration", () =>
   Effect.gen(function* () {
     const { worker, platform } = fixture();
-    platform.caches.keys.mockResolvedValue(["cache-old", "cache-test", rateCacheName]);
+    platform.caches.keys.mockResolvedValue([
+      "guidepost-shell:/app/:old",
+      "guidepost-shell:/app/:test",
+      rateCacheName,
+      "cache-old",
+      "guidepost-shell:/other/:old",
+      "guidepost-cards:/app/",
+    ]);
     yield* worker.activate();
-    expect(platform.caches.delete).toHaveBeenCalledExactlyOnceWith("cache-old");
+    expect(platform.caches.delete).toHaveBeenCalledExactlyOnceWith("guidepost-shell:/app/:old");
   }),
 );
 
@@ -292,7 +319,7 @@ it.effect("removes old caches and retains visited deferred pages plus their cata
     ]);
     cache.add.mockRejectedValue(new Error("Offline"));
     yield* worker.activate();
-    expect(platform.caches.delete.mock.calls).toEqual([["cache-old"]]);
+    expect(platform.caches.delete.mock.calls).toEqual([["guidepost-shell:/app/:old"]]);
     expect(platform.clients.matchAll).toHaveBeenCalledWith({ type: "window", includeUncontrolled: true });
     expect(cachedPaths(cache.add)).toEqual([catalogPath, collectionPath, "/kdm/icons/"].sort());
     expect(platform.clients.claim).toHaveBeenCalledOnce();

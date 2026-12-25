@@ -384,7 +384,7 @@ try {
       await waitFor(`(async () => {
       for (const name of await caches.keys()) {
         const cache = await caches.open(name);
-        if (await cache.match(${JSON.stringify(`${prefix}/kdm/collection/`)}) && await cache.match(${JSON.stringify(`${prefix}/kdm/catalog/data.json`)})) return true;
+        if (await cache.match(${JSON.stringify(`${prefix}/kdm/collection/`)}, {ignoreSearch:true}) && await cache.match(${JSON.stringify(`${prefix}/kdm/catalog/data.json`)}, {ignoreSearch:true})) return true;
       }
       return false;
     })()`);

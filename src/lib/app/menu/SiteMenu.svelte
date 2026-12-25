@@ -39,6 +39,7 @@
   import { onMount, tick, untrack } from "svelte";
   import { Effect, Fiber } from "effect";
   import type { createUpdateSession, UpdateError } from "#lib/app/update-session.ts";
+  import { createOfflineCardsSession, type OfflineCardsStatus } from "#lib/app/offline-cards.ts";
   import { getActions } from "#lib/app/actions.ts";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -104,6 +105,46 @@
     return menu.updateAvailable ? "New version available" : "Check for updates";
   });
   let online = $state(true);
+  let offlineCards = $state.raw<OfflineCardsStatus>({ state: "idle", completed: 0, total: 0, bytes: 0 });
+  const offlineSession = createOfflineCardsSession((status) => (offlineCards = status));
+  const canRemove = $derived(offlineCards.state === "ready" || offlineCards.state === "remove-error");
+  const downloading = $derived(offlineCards.state === "downloading");
+  const progress = $derived(
+    offlineCards.state === "downloading" && offlineCards.total ? (100 * offlineCards.completed) / offlineCards.total : 0,
+  );
+  const downloadDisabled = $derived(!canRemove && !downloading && (!online || !["idle", "error", "paused"].includes(offlineCards.state)));
+  const downloadLabel = $derived.by(() => {
+    if (downloading) return "Cancel download";
+    if (offlineCards.state === "paused") return "Resume download";
+    if (canRemove || offlineCards.state === "removing") return "Remove offline downloads";
+    return offlineCards.state === "error" ? "Retry download" : "Download for offline use";
+  });
+  const downloadStatus = $derived.by(() => {
+    switch (offlineCards.state) {
+      case "ready":
+        return "Ready for offline use.";
+      case "removing":
+        return "Removing offline downloads…";
+      case "remove-error":
+        return "Could not remove downloads. Try again.";
+      case "unavailable":
+        return "Offline downloads are unavailable.";
+      case "waiting":
+        return "Waiting for Guidepost to start…";
+      case "checking":
+        return "Checking saved files…";
+      case "downloading":
+        return "Downloading…";
+      case "paused":
+        return online ? "Download paused." : "Reconnect to resume.";
+      case "error":
+        return online ? "Download interrupted. Try again." : "Reconnect to finish downloading.";
+      case "idle":
+        if (!online) return "Reconnect to download.";
+        if (!offlineCards.bytes) return "Save Guidepost resources for offline use.";
+        return `Save all Guidepost resources for offline use (~${Math.round(offlineCards.bytes / 1_000_000)} MB).`;
+    }
+  });
   const latest = $derived(log.notices[0]);
   const notificationKind = $derived(log.unreadKind);
   const inShowdown = $derived(page.route.id?.startsWith("/kdm/previews/showdown"));
@@ -164,8 +205,10 @@
     fullscreenAvailable = Boolean(document.fullscreenEnabled);
     fullscreen = Boolean(document.fullscreenElement);
     online = navigator.onLine;
+    const offline = actions.run(offlineSession.run());
     return () => {
       unregister();
+      Effect.runFork(Fiber.interrupt(offline));
       if (updateAction) Effect.runFork(Fiber.interrupt(updateAction));
     };
   });
@@ -186,6 +229,12 @@
 
   function closeImport() {
     if (view === "workbook") back();
+  }
+
+  function manageOfflineDownloads() {
+    if (downloadDisabled) return;
+    if (downloading) offlineSession.request("cancel");
+    else offlineSession.request(canRemove ? "remove" : "download");
   }
 
   function onfullscreenchange() {
@@ -493,6 +542,28 @@
                 <ToggleButton pressed={glass.enabled} onclick={() => glass.setEnabled(!glass.enabled)}>Glass effects</ToggleButton>
               </div>
               {#if inShowdown}<ShowdownSettings {onnavigate} />{/if}
+              <div class={["offline-settings", { downloading }]} style:--progress={`${progress}%`}>
+                <Field>
+                  {#snippet children({ describedBy })}
+                    <Button aria-describedby={describedBy} aria-disabled={downloadDisabled} onclick={manageOfflineDownloads}>
+                      {downloadLabel}
+                    </Button>
+                  {/snippet}
+                  {#snippet help()}
+                    <span role="status">{downloadStatus}</span>
+                    {#if offlineCards.state === "downloading" || offlineCards.state === "paused"}
+                      <span
+                        role="progressbar"
+                        aria-label="Offline files saved"
+                        aria-valuenow={offlineCards.completed}
+                        aria-valuemax={offlineCards.total}
+                      >
+                        {offlineCards.completed} of {offlineCards.total} files
+                      </span>
+                    {/if}
+                  {/snippet}
+                </Field>
+              </div>
               <div class="reset-settings">
                 <Field>
                   {#snippet children({ describedBy })}
@@ -691,16 +762,24 @@
       justify-self: start;
     }
   }
-  .reset-settings {
+  .reset-settings,
+  .offline-settings {
     display: grid;
     margin-block-start: 1rem;
     padding-block-start: 1rem;
-    gap: 0.75rem;
     border-block-start: var(--border-width) solid var(--grey-7);
 
     & :global(.help) {
       text-align: center;
       text-wrap-style: balance;
+    }
+  }
+  .offline-settings {
+    --control-disabled-foreground: var(--muted-foreground);
+    &.downloading {
+      --button-background: linear-gradient(to right, var(--blue-7) var(--progress), var(--panel) var(--progress));
+      --button-hover-background: var(--button-background);
+      --button-hover-border: var(--control-selected-border);
     }
   }
   .rate-note {

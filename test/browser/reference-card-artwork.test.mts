@@ -24,7 +24,7 @@ try {
   if (!base) throw new Error("The production preview server has no local URL.");
   const recipeAtlas = new URL(RECIPE_ARTWORK_PATH, base).href;
   const armorAtlas = new URL(ARMOR_BANNER_ARTWORK_PATH, base).href;
-  const cached = `caches.match(${JSON.stringify(recipeAtlas)}).then(Boolean)`;
+  const cached = `caches.match(${JSON.stringify(recipeAtlas)}, {ignoreSearch:true}).then(Boolean)`;
   const retryAssets = "document.querySelector('button[aria-label=\"Retry preview assets\"]')";
   const retryDraft = '[...document.querySelectorAll(".status button")].find(button => button.textContent.trim() === "Retry loading")';
   const retryButton = "document.querySelector('button[aria-label=\"Retry recipe backgrounds\"]')";
@@ -159,7 +159,7 @@ try {
       await frames();
       assert((await evaluate(requests)) === 1, "Changing recipe backgrounds reuses the loaded atlas");
 
-      const armorCached = `caches.match(${JSON.stringify(armorAtlas)}).then(Boolean)`;
+      const armorCached = `caches.match(${JSON.stringify(armorAtlas)}, {ignoreSearch:true}).then(Boolean)`;
       const retryArmor = "document.querySelector('button[aria-label=\"Retry armor banners\"]')";
       assert(!(await evaluate(armorCached)), "The service worker leaves armor artwork out of the installed shell");
       serveArmorArtwork = false;

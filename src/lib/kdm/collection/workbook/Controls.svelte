@@ -3,13 +3,12 @@
   import FilePicker from "#lib/components/ui/FilePicker.svelte";
   import { onDestroy } from "svelte";
   import { Effect, Fiber, Result } from "effect";
-  import { getCollection } from "../state/collection.svelte.ts";
+  import { getCollection, type PreparedWorkbook } from "../state/collection.svelte.ts";
   import { getActions } from "#lib/app/actions.ts";
   import { TransferError } from "../state/collection-transfer.ts";
   import type { CollectionError } from "../state/collection-errors.ts";
-  import { parseCollectionKey, type CollectionPatch, type EntryState } from "#lib/types/collection.ts";
+  import { parseCollectionKey, type EntryState } from "#lib/types/collection.ts";
   import { reviewEditions } from "#lib/catalog-view.ts";
-  import type { WorkbookRow } from "#lib/types/workbook.ts";
   import type { Draft } from "./file.ts";
   import Select from "#lib/components/ui/Select.svelte";
   import Button from "#lib/components/ui/Button.svelte";
@@ -26,7 +25,7 @@
   let status = $state("");
   let exporting = $state(false);
   let downloaded = $state(false);
-  let review = $state.raw<{ generation: number; drafts: Draft[] }>();
+  let review = $state.raw<{ generation: number; drafts: Draft[]; prepared?: PreparedWorkbook }>();
   const reviewExpired = $derived(review !== undefined && review.generation !== collection.sessionGeneration);
   const drafts = $derived(reviewExpired ? [] : (review?.drafts ?? []));
   const importStatus = $derived.by(() => {
@@ -41,12 +40,10 @@
   });
   let selected = $state<Record<string, string>>({});
   let adapter = $state.raw<typeof import("./file.ts")>();
-  const rows = $derived(reviewExpired ? undefined : adapter?.resolveDrafts(drafts, selected));
-  let validated = $state.raw<{ rows: WorkbookRow[]; patch: CollectionPatch }>();
-  const patch = $derived(validated?.rows === rows ? validated?.patch : undefined);
+  const preview = $derived(reviewing && !reviewExpired ? review?.prepared?.preview() : undefined);
+  const patch = $derived(preview?.patch);
   const count = $derived(Object.keys(patch ?? {}).length);
   const choices = $derived(drafts.filter((draft) => draft.options.length));
-  let current = Effect.void;
   let active: Fiber.Fiber<void, TransferError | CollectionError> | undefined;
 
   const loadAdapter = Effect.tryPromise({
@@ -84,7 +81,6 @@
   function clearReview() {
     review = undefined;
     selected = {};
-    validated = undefined;
   }
 
   function cancel() {
@@ -110,34 +106,32 @@
     review = { generation, drafts: [] };
     status = "Reading workbook…";
     onreview();
-    current = collection.forSession(Effect.void);
     run(
       Effect.gen(function* () {
         adapter = yield* collection.forSession(loadAdapter);
         const result = yield* collection.forSession(adapter.readWorkbook(file));
-        yield* current;
         review = { generation, drafts: result };
         status = result.length
           ? "Review the workbook before importing."
           : "No collection values were found. Blank and unchecked cells are left unchanged.";
-        if (!result.some((draft) => draft.options.length)) yield* validatePreview();
+        if (!result.some((draft) => draft.options.length)) yield* prepareReview();
       }),
     );
   }
 
-  const validatePreview = Effect.fn("WorkbookControls.preview")(function* () {
-    yield* current;
-    validated = undefined;
-    const resolved = rows;
-    if (!adapter || !resolved) return;
-    const result = yield* collection.previewWorkbook(resolved, adapter.mapping);
-    yield* current;
-    validated = { rows: resolved, patch: result };
+  const prepareReview = Effect.fn("WorkbookControls.prepare")(function* () {
+    if (!review || reviewExpired || !adapter) return;
+    const { generation, drafts } = review;
+    review = { generation, drafts };
+    const rows = adapter.resolveDrafts(drafts, selected);
+    if (!rows?.length) return;
+    const prepared = yield* collection.prepareWorkbook(rows, adapter.mapping);
+    review = { generation, drafts, prepared };
   });
 
   function selectEdition(draftId: string, selection: string) {
     selected[draftId] = selection;
-    run(validatePreview());
+    run(prepareReview());
   }
 
   function optionLabel(draft: Draft, editionId: string) {
@@ -169,19 +163,18 @@
   }
 
   function confirmImport() {
-    if (!validated || validated.rows !== rows || !adapter || !count || busy) return;
-    const imported = validated.rows;
-    const mapping = adapter.mapping;
+    const reviewed = preview;
+    const editions = count;
+    if (!reviewed || !editions || busy || !ready) return;
     collection.flushPendingEdits();
     run(
       Effect.gen(function* () {
-        yield* current;
-        yield* collection.importWorkbook(imported, mapping);
-        status = `Imported ${count} editions.`;
+        yield* reviewed.commit;
+        status = `Imported ${editions} editions.`;
         clearReview();
         onclose();
       }),
-      `Imported ${count} editions from the workbook.`,
+      `Imported ${editions} editions from the workbook.`,
     );
   }
 
@@ -277,7 +270,7 @@
     <div class="actions">
       <Button onclick={cancel} disabled={busy}>Cancel</Button>
       {#if drafts.length}
-        <Button variant="primary" onclick={confirmImport} disabled={busy || !rows || !count || !ready}>
+        <Button variant="primary" onclick={confirmImport} disabled={busy || !count || !ready}>
           Import {count || "selected"} editions
         </Button>
       {:else}

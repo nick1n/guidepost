@@ -9,6 +9,7 @@ test("build verification checks root and subpath sites and rejects broken artifa
   const root = await mkdtemp(join(tmpdir(), "guidepost-build-"));
   try {
     await mkdir(join(root, "assets"));
+    await mkdir(join(root, "preview"));
     const css = "assets/unocss-svelte-scoped-global.test.css";
     await writeFile(join(root, css), ".icon { display: inline-block; }", "utf8");
     await writeFile(join(root, "service-worker.js"), "self.addEventListener('fetch', () => {});", "utf8");
@@ -16,6 +17,13 @@ test("build verification checks root and subpath sites and rejects broken artifa
       const html = `<link rel="stylesheet" href="${base}/${css}">`;
       await writeFile(join(root, "index.html"), html, "utf8");
       await writeFile(join(root, "404.html"), html, "utf8");
+      await writeFile(
+        join(root, "preview", "index.html"),
+        `<base target="_self"><base href="../"><base href="./">
+         <link rel="stylesheet" href="${css}?preview">
+         <script type="module" src="${base}/_app/immutable/start.js"></script>`,
+        "utf8",
+      );
       await checkBuild(root, base);
       await writeFile(join(root, "index.html"), `${html}%unocss-svelte-scoped.global%`, "utf8");
       await assert.rejects(checkBuild(root, base), /Unresolved UnoCSS/);
@@ -25,6 +33,8 @@ test("build verification checks root and subpath sites and rejects broken artifa
       await assert.rejects(checkBuild(root, base), /ENOENT/);
       if (base) {
         await writeFile(join(root, "index.html"), `<link rel="stylesheet" href="/${css}">`, "utf8");
+        await assert.rejects(checkBuild(root, base), /outside base path/);
+        await writeFile(join(root, "index.html"), `${html}<base href="/"><link rel="stylesheet" href="${css}">`, "utf8");
         await assert.rejects(checkBuild(root, base), /outside base path/);
       }
       await writeFile(join(root, "index.html"), html, "utf8");
