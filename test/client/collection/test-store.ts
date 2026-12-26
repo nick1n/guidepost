@@ -1,5 +1,5 @@
-import { Context, Effect, Layer } from "effect";
-import { CollectionStorage, StoreError, type CollectionStore } from "#lib/kdm/collection/state/collection-store.ts";
+import { Effect } from "effect";
+import { StoreError, type CollectionStore } from "#lib/kdm/collection/state/collection-store.ts";
 import type { CollectionSnapshot } from "#lib/types/index.ts";
 
 export interface TestStore extends CollectionStore {
@@ -15,8 +15,6 @@ export interface TestStore extends CollectionStore {
   waitForSave(effect: Effect.Effect<void>): void;
 }
 
-export class TestCollectionStore extends Context.Service<TestCollectionStore, TestStore>()("guidepost/test/CollectionStore") {}
-
 export function makeStore(initial: CollectionSnapshot = {}): TestStore {
   let state = structuredClone(initial);
   let failLoad = false;
@@ -27,7 +25,7 @@ export function makeStore(initial: CollectionSnapshot = {}): TestStore {
   let beforeSave = () => Effect.void;
   let waitForSave: Effect.Effect<void> = Effect.void;
 
-  return TestCollectionStore.of({
+  return {
     load: Effect.fn("TestCollectionStore.load")(function* () {
       yield* beforeLoad();
       yield* waitForLoad;
@@ -81,14 +79,5 @@ export function makeStore(initial: CollectionSnapshot = {}): TestStore {
     waitForSave: (effect) => {
       waitForSave = effect;
     },
-  });
-}
-
-export function testStoreLayer(initial: CollectionSnapshot = {}) {
-  return Layer.effectContext(
-    Effect.sync(() => {
-      const service = makeStore(initial);
-      return Context.make(CollectionStorage, service).pipe(Context.add(TestCollectionStore, service));
-    }),
-  );
+  };
 }

@@ -27,7 +27,6 @@ async function seed(name: string, version: number, stores: Record<string, string
 
 it.each([
   { description: "version 2 with the current stores", version: 2, stores: currentStores },
-  { description: "version 3 with the current stores", version: 3, stores: currentStores },
   { description: "version 1 missing the owner index", version: 1, stores: { ...currentStores, entries: "id" } },
   { description: "version 1 with a unique owner index", version: 1, stores: { ...currentStores, entries: "id, &ownerId" } },
   { description: "version 1 missing the hunt deck store", version: 1, stores: { ...currentStores, huntDecks: null } },

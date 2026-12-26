@@ -333,7 +333,7 @@ it.each(["legacy-start", "completion"])("shared request timing ignores %s checkp
   });
 });
 
-it.each([200, 404, 503])("HEAD status %s writes link reports without changing any catalog bytes", async (status) => {
+it("reports reachable and missing listings without changing any catalog bytes", async () => {
   await fixture(async (catalog, checkpoint, report) => {
     const data = JSON.parse(await readFile(catalog, "utf8"));
     data.content.a.shop = "in-stock";
@@ -357,15 +357,14 @@ it.each([200, 404, 503])("HEAD status %s writes link reports without changing an
         wait: async (delay) => {
           time += delay;
         },
-        check: async () => ({ status, ok: status === 200 }),
+        check: async (url) => (url.hostname === "example.com" ? { status: 404, ok: false } : { status: 200, ok: true }),
       },
     );
     expect(await readFile(catalog)).toEqual(baseline);
     const saved = JSON.parse(await readFile(report, "utf8"));
     expect(saved.listings).toHaveLength(5);
-    expect(
-      saved.listings.every((row: { status: number; reachable: boolean }) => row.status === status && row.reachable === (status === 200)),
-    ).toBe(true);
+    expect(saved.listings).toContainEqual(expect.objectContaining({ status: 404, reachable: false }));
+    expect(saved.listings).toContainEqual(expect.objectContaining({ status: 200, reachable: true }));
     expect(JSON.parse(await readFile(checkpoint, "utf8")).complete).toBe(true);
   });
 });

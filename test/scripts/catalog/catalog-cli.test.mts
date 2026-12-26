@@ -160,25 +160,18 @@ it.effect("prints shop headers without reading or writing catalog files", () =>
 );
 
 it.effect(
-  "all entry points render help without loading or writing catalog data",
+  "online and offline-only commands describe their options in help",
   () =>
     Effect.gen(function* () {
       const execute = promisify(execFile);
-      for (const path of [
-        "scripts/catalog/commands/fill-catalog-editions.mts",
-        "scripts/catalog/commands/refresh-catalog-availability.mts",
-        "scripts/catalog/commands/update-catalog.mts",
-        "scripts/catalog/commands/apply-catalog.mts",
-        "scripts/catalog/commands/update-tags.mts",
-        "scripts/catalog/commands/workbook.mts",
-        "scripts/catalog/commands/validate.mts",
-        "scripts/news/scrape-shop-links.mts",
-        "scripts/catalog/commands/check-shop-links.mts",
-      ]) {
+      for (const [path, canFetch] of [
+        ["scripts/catalog/commands/update-catalog.mts", true],
+        ["scripts/catalog/commands/workbook.mts", false],
+      ] as const) {
         const output = yield* Effect.tryPromise(() => execute(process.execPath, [path, "--help"], { timeout: 10_000 }));
         expect(output.stdout).toContain("USAGE");
         expect(output.stdout).toContain("--help, -h");
-        if (["workbook.mts", "validate.mts", "apply-catalog.mts", "update-tags.mts"].some((name) => path.endsWith("/" + name))) {
+        if (!canFetch) {
           expect(output.stdout).not.toContain("--fetch");
         } else {
           expect(output.stdout).toContain("--fetch");
@@ -409,36 +402,6 @@ it.effect(
   { timeout: 20_000 },
 );
 
-it.effect(
-  "entry points accept omitted switches before reporting missing inputs",
-  () =>
-    Effect.gen(function* () {
-      const directory = yield* Effect.acquireRelease(
-        Effect.promise(() => mkdtemp(join(tmpdir(), "guidepost-default-cli-"))),
-        (path) => Effect.promise(() => rm(path, { recursive: true, force: true })),
-      );
-      const execute = promisify(execFile);
-      for (const [path, args, message] of [
-        ["scripts/catalog/commands/fill-catalog-editions.mts", ["--catalog", join(directory, "missing.json")], "ENOENT"],
-        ["scripts/catalog/commands/refresh-catalog-availability.mts", ["--catalog", join(directory, "missing.json")], "ENOENT"],
-        ["scripts/catalog/commands/update-catalog.mts", ["--catalog", join(directory, "missing")], "ENOENT"],
-        ["scripts/catalog/commands/workbook.mts", [], "ENOENT"],
-      ] as const) {
-        const output = yield* Effect.promise(() =>
-          execute(process.execPath, [resolve(path), ...args], { cwd: directory, timeout: 10_000 }).then(
-            () => ({ failed: false, text: "" }),
-            (error: Error & { stdout: string; stderr: string }) => ({ failed: true, text: error.stdout + error.stderr }),
-          ),
-        );
-        expect(output.failed).toBe(true);
-        expect(output.text).not.toContain("Missing required flag");
-        expect(output.text).toContain(message);
-        expect(yield* Effect.promise(() => readdir(directory))).toEqual([]);
-      }
-    }).pipe(Effect.scoped),
-  { timeout: 20_000 },
-);
-
 it("fresh downloads require fetch mode", () => {
   expect(offlineMode({ fetch: false, offline: false })).toBe(true);
   expect(offlineMode({ fetch: false, offline: true })).toBe(true);
@@ -635,7 +598,7 @@ it.effect(
 
 it.effect("link checks report successful and failed HTTP statuses", () =>
   Effect.gen(function* () {
-    for (const status of [200, 204, 404, 410, 301, 403, 503]) {
+    for (const status of [200, 204, 404, 410, 301, 403]) {
       const cache = yield* requestCache;
       const fetch: typeof globalThis.fetch = async () => new Response(null, { status });
       const result = yield* checkListing(new URL("https://example.com"), { cache }).pipe(

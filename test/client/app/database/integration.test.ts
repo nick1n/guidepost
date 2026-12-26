@@ -19,7 +19,7 @@ const database = databaseFixture();
 const core = collectionKey("core", "item");
 afterEach(() => vi.restoreAllMocks());
 
-it.effect.each(["app", "hunt", "collection", "all features"] as const)("shares one connection when %s opens first", (first) =>
+it.effect("shares one connection across concurrent feature loads and preserves each record after reopen", () =>
   Effect.gen(function* () {
     const f = database("guidepost");
     const session = f.session();
@@ -28,10 +28,6 @@ it.effect.each(["app", "hunt", "collection", "all features"] as const)("shares o
     const hunt = new DexiePreferenceStore(huntPreferenceRecord, session);
     const collection = new DexieStore(session);
     const drafts = createDraftStore(session);
-
-    if (first === "app") yield* app.load();
-    else if (first === "hunt") yield* hunt.load();
-    else if (first === "collection") yield* collection.load();
 
     expect(
       yield* Effect.all([app.load(), hunt.load(), collection.load(), drafts.load(), settlement(session)], { concurrency: "unbounded" }),

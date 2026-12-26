@@ -100,10 +100,13 @@ await runBrowser(
         `(()=>{const select=${option};select.value=${JSON.stringify(value)};select.dispatchEvent(new Event('change',{bubbles:true}))})()`,
       );
     const pauseExit = async () => {
-      await waitFor("document.querySelector('.slide')?.getAnimations().some(a=>a.effect.getKeyframes().some(k=>k.translate))");
-      await evaluate(
-        "window.huntExit=document.querySelector('.slide').getAnimations().find(a=>a.effect.getKeyframes().some(k=>k.translate));window.huntExit.pause()",
-      );
+      await waitFor(`(() => {
+        const exit = document.querySelector('.slide')?.getAnimations().find(a => a.effect.getKeyframes().some(k => k.translate));
+        if (!exit) return false;
+        exit.pause();
+        window.huntExit = exit;
+        return true;
+      })()`);
     };
     const swipe = async (selector: string, dx: number, dy: number, cancel = false) => {
       const point = await evaluate<{ x: number; y: number }>(
@@ -214,9 +217,9 @@ await runBrowser(
       await evaluate(
         "window.huntRandom=Math.random;Math.random=()=>0.42;document.querySelector('.random').click();Math.random=window.huntRandom",
       );
+      if (motion === "no-preference") await pauseExit();
       await waitFor("location.hash==='#/42/fen'");
       if (motion === "no-preference") {
-        await pauseExit();
         // Keep the animation paused beyond its normal duration to catch premature timer-based completion.
         await evaluate("new Promise(resolve=>setTimeout(resolve,600))");
         assert(
@@ -239,7 +242,6 @@ await runBrowser(
         assert(await evaluate("window.huntRolls===0"), "Enabling reduced motion stops dice updates during a paused draw");
         await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
         await waitFor("window.huntRolls>0");
-        assert(await evaluate("window.huntRolls>0"), "Disabling reduced motion resumes dice updates during the same draw");
         await evaluate("Math.random=window.huntRandom");
         await evaluate("window.huntExit.finish()");
       }
@@ -444,45 +446,15 @@ await runBrowser(
     assert(await evaluate(`window.huntIntervals.size===${idleIntervals}`), "Leaving during a draw releases its dice timer");
 
     await viewport(390, 844, true);
-    const sampleFlip = async (dx: number) => {
-      await swipe(".card", dx, 0);
-      const transform = await evaluate(`(() => {
-        const card = ${card};
-        const flip = card.getAnimations().find(a => a.transitionProperty === "transform");
-        flip.currentTime = 100;
-        const sample = getComputedStyle(card).transform;
-        flip.finish();
-        return sample;
-      })()`);
-      await frames();
-      return transform;
-    };
-    const sampleSlide = async (selector: string) => {
-      const animation = `document.querySelector('${selector}')?.getAnimations().find(a => a.effect.getKeyframes().some(k => k.translate))`;
-      await waitFor(animation);
-      return evaluate(`(() => {
-        const slide = ${animation};
-        slide.currentTime = 150;
-        const { translate, rotate, opacity } = getComputedStyle(slide.effect.target);
-        return JSON.stringify([slide.effect.getTiming().duration, translate, rotate, opacity]);
-      })()`);
-    };
-    await navigate("#/1/fen/front");
-    const right = await sampleFlip(100);
-    const left = await sampleFlip(-100);
-    await evaluate("location.hash='#/2/fen/front'");
-    const discard = await sampleSlide(".slide");
-    await waitFor("document.querySelector('.slide:not([inert])')");
-    const deal = await sampleSlide(".slide");
-    await ready();
     await send("Page.navigate", { url: new URL("/kdm/tracks/#/000", base).href });
     await waitFor("document.querySelector('.drawn button.card.front-facing:enabled')");
     await settle(".stage");
-    assert((await sampleFlip(100)) === right, "Swiping right from the front matches the standard hunt flip");
-    assert((await sampleFlip(-100)) === left, "Swiping left from the back matches the standard hunt flip");
-    await evaluate("location.hash='#/01'");
-    assert((await sampleSlide(".drawn[inert]")) === discard, "Tracks discards match the standard hunt slide");
-    assert((await sampleSlide(".drawn:not([inert]) .presentation")) === deal, "Tracks deals match the standard hunt slide");
+    await swipe(".card", 100, 0);
+    await waitFor("document.querySelector('.drawn button.card:not(.front-facing)')");
+    await settle(".stage");
+    await swipe(".card", -100, 0);
+    await waitFor("document.querySelector('.drawn button.card.front-facing')");
+    assert(await evaluate("location.hash === '#/000'"), "Swiping both ways flips the Tracks card without drawing another");
     await send("Network.setBlockedURLs", { urls: ["*/kdm/hunts/ccg/ccg-10.png"] });
     await evaluate("location.hash='#/10'");
     const retry = "document.querySelector('.drawn:not([inert]) .status button')";

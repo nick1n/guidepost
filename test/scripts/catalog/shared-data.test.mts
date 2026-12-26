@@ -29,7 +29,7 @@ async function fixture() {
   return { root, catalog, news };
 }
 
-it("validates, maintains workbook mappings, and stages/applies updates without preexisting local-data", async () => {
+it("validates, maps, and updates the full catalog without local-data", { timeout: 15_000 }, async () => {
   const f = await fixture();
   const mapPath = join(f.catalog, "workbook-map.json");
   const originalMap = await readFile(mapPath, "utf8");

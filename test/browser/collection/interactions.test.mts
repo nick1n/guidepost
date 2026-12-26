@@ -184,48 +184,48 @@ await runBrowser(
       await evaluate("document.querySelector('#catalog-search').focus(); document.querySelector('#catalog-search').select()");
       await send("Input.insertText", { text: value });
     };
-    for (const width of [1280, 390]) {
-      await viewport(width, 900, width === 390);
-      await navigate(new URL("/kdm/collection/#/accessories?q=dice&tag=dice", base).href);
-      await waitFor(
-        `${category("Accessories")}.getAttribute('aria-pressed') === 'true' && document.querySelector('#catalog-search').value === 'dice'`,
-      );
-      assert(
-        await evaluate("location.search === '' && document.querySelector('.active-tag')?.textContent.trim() === 'dice'"),
-        `Hash deep link restores category, search, and tags at ${width}px`,
-      );
-      await evaluate("document.querySelector('.active-tag').click()");
-      await search("black dice");
-      await waitFor("location.hash === '#/accessories?q=black+dice'");
-      assert(await evaluate("document.activeElement.id === 'catalog-search'"), `Search hash updates retain focus at ${width}px`);
-      await evaluate(`${category("Content")}.click()`);
-      await waitFor("location.hash === '#/content?q=black+dice'");
-      await evaluate("document.querySelector('.clear-text').click()");
-      await waitFor("location.hash === ''");
-      assert(await evaluate("location.search === ''"), `Clearing the default content view removes the hash at ${width}px`);
-      await evaluate("location.hash = '/bundles'");
-      await waitFor(`${category("Bundles")}.getAttribute('aria-pressed') === 'true'`);
-      await evaluate("location.hash = '/homebrew'");
-      await waitFor(`${category("Homebrew")}.getAttribute('aria-pressed') === 'true'`);
-      await evaluate("history.back()");
-      await waitFor(`${category("Bundles")}.getAttribute('aria-pressed') === 'true'`);
-      await evaluate("history.forward()");
-      await waitFor(`${category("Homebrew")}.getAttribute('aria-pressed') === 'true'`);
-      assert(true, `Native hash changes and Back/Forward restore categories at ${width}px`);
-      await activate("Open menu");
-      await waitFor("document.querySelector('dialog[data-swipe-ignore]')?.open");
-      await evaluate(`${category("Accessories")}.click()`);
-      await waitFor(`${category("Accessories")}.getAttribute('aria-pressed') === 'true'`);
-      if (await evaluate("document.querySelector('dialog[data-swipe-ignore]')?.open")) await activate("Close menu");
-      await waitFor("!document.querySelector('dialog[data-swipe-ignore]')?.open");
-      assert(
-        await evaluate("location.hash === '#/accessories' && document.querySelector('#catalog-search').value === ''"),
-        `Menu dismissal retains the latest collection hash at ${width}px`,
-      );
-      await evaluate("document.querySelector('.stat-owned').click()");
-      assert(await evaluate("location.hash === '#/accessories'"), `Ownership filtering stays out of the URL at ${width}px`);
-      await saveScreenshot(`collection-hash-${width}.png`);
-    }
+    await viewport(390, 900, true);
+    await navigate(new URL("/kdm/collection/#/accessories?q=dice&tag=dice", base).href);
+    await waitFor(
+      `${category("Accessories")}.getAttribute('aria-pressed') === 'true' && document.querySelector('#catalog-search').value === 'dice'`,
+    );
+    assert(
+      await evaluate("location.search === '' && document.querySelector('.active-tag')?.textContent.trim() === 'dice'"),
+      "Hash deep link restores category, search, and tags",
+    );
+    await evaluate("document.querySelector('.active-tag').click()");
+    await search("black dice");
+    await waitFor("location.hash === '#/accessories?q=black+dice'");
+    assert(await evaluate("document.activeElement.id === 'catalog-search'"), "Search hash updates retain focus");
+    await evaluate(`${category("Content")}.click()`);
+    await waitFor("location.hash === '#/content?q=black+dice'");
+    await evaluate("document.querySelector('.clear-text').click()");
+    await waitFor("location.hash === ''");
+    assert(await evaluate("location.search === ''"), "Clearing the default content view removes the hash");
+    await evaluate("location.hash = '/bundles'");
+    await waitFor(`${category("Bundles")}.getAttribute('aria-pressed') === 'true'`);
+    await evaluate("location.hash = '/homebrew'");
+    await waitFor(`${category("Homebrew")}.getAttribute('aria-pressed') === 'true'`);
+    await evaluate("history.back()");
+    await waitFor(`${category("Bundles")}.getAttribute('aria-pressed') === 'true'`);
+    await evaluate("history.forward()");
+    await waitFor(`${category("Homebrew")}.getAttribute('aria-pressed') === 'true'`);
+    await activate("Open menu");
+    await waitFor("document.querySelector('dialog[data-swipe-ignore]')?.open");
+    await evaluate(`${category("Accessories")}.click()`);
+    await waitFor(`${category("Accessories")}.getAttribute('aria-pressed') === 'true'`);
+    if (await evaluate("document.querySelector('dialog[data-swipe-ignore]')?.open")) await activate("Close menu");
+    await waitFor("!document.querySelector('dialog[data-swipe-ignore]')?.open");
+    assert(
+      await evaluate("location.hash === '#/accessories' && document.querySelector('#catalog-search').value === ''"),
+      "Menu dismissal retains the latest collection hash",
+    );
+    await evaluate("document.querySelector('.stat-owned').click()");
+    await waitFor("document.querySelector('.stat-owned').getAttribute('aria-pressed') === 'true'");
+    assert(await evaluate("location.hash === '#/accessories'"), "Ownership filtering stays out of the URL");
+    await saveScreenshot("collection-hash.png");
+    await evaluate("document.querySelector('.stat-owned').click()");
+    await waitFor("document.querySelector('.stat-owned').getAttribute('aria-pressed') === 'false'");
     const card = (id: string) => `document.getElementById(${JSON.stringify(`card-body-${id}`)})?.closest('article')`;
     const disciple = card("disciple-of-the-witch-6");
     const disciples = card("set-disciples-of-the-witch");

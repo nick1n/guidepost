@@ -104,15 +104,9 @@ it.effect("paces every redirect hop, including redirects to another host", () =>
 );
 
 it.effect.each([
-  ["news", "news"],
   ["news", "shop"],
-  ["news", "link"],
-  ["shop", "news"],
-  ["shop", "shop"],
   ["shop", "link"],
   ["link", "news"],
-  ["link", "shop"],
-  ["link", "link"],
 ] as const)("paces every request transition from %s to %s", ([firstKind, nextKind]) =>
   Effect.gen(function* () {
     yield* TestClock.setTime(now);

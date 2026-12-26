@@ -13,7 +13,6 @@ import {
   type AppValues,
 } from "#lib/app/preferences/preference-store.ts";
 
-import { huntDefaults, huntPreferenceRecord } from "#lib/kdm/hunt-cards/preference-store.ts";
 import { databaseFixture } from "../fixtures/database.ts";
 
 const database = databaseFixture();
@@ -26,24 +25,10 @@ function fixture() {
   return { ...f, first, second };
 }
 
-it.effect("loads defaults without writing and persists both preferences independently of the hunt record", () =>
-  Effect.gen(function* () {
-    const f = fixture();
-    const hunts = new DexiePreferenceStore(huntPreferenceRecord, f.session());
-    yield* hunts.save({ option: "ccg" });
-    expect(yield* f.first.load()).toEqual(appDefaults);
-    const db = yield* f.inspect;
-    expect(yield* Effect.promise(() => db.preferences.get("app"))).toBeUndefined();
-    yield* f.first.save({ dateFormat: "written", glass: false });
-    expect(yield* f.second.load()).toEqual({ ...appDefaults, dateFormat: "written", glass: false });
-    expect(yield* hunts.load()).toEqual({ ...huntDefaults, option: "ccg" });
-  }),
-);
-
 it.effect("merges currency and other preference writes across connections and persists the cleared glass override", () =>
   Effect.gen(function* () {
     const f = fixture();
-    yield* f.first.load();
+    expect(yield* f.first.load()).toEqual(appDefaults);
     yield* Effect.all([f.first.save({ dateFormat: "month-first", currency: "GBP" }), f.second.save({ glass: false })], {
       concurrency: "unbounded",
     });

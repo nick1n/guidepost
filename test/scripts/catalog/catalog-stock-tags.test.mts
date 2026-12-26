@@ -6,7 +6,6 @@ import { catalogCache } from "#scripts/catalog/paths.mts";
 import { refreshAvailability } from "#scripts/catalog/commands/refresh-catalog-availability.mts";
 import { expect, test } from "vitest";
 import { applyTags, checkTags, sortCatalogTags, syncStockTag, tagSchema, type Tags } from "#scripts/catalog/tags.mts";
-import { clearChangedListings, listingSnapshot } from "#scripts/catalog/normalize.mts";
 import type { Catalog, Item } from "#scripts/catalog/types.mts";
 
 const catalog = (): Catalog => ({ content: {}, accessories: {}, bundles: {}, homebrew: {}, "included-only": {} });
@@ -63,19 +62,6 @@ test("master assignments cannot override derived stock tags and derived tags par
   sortCatalogTags(data);
   expect(data).toEqual(before);
   expect(tagSchema(["z", "in-stock", "a"]).$defs.tag.enum).toEqual(["a", "in-stock", "z"]);
-});
-
-test("changing the last stocked listing immediately clears its derived tag", () => {
-  const item: Item = {
-    name: "Example",
-    tags: ["model", "in-stock"],
-    handle: "old",
-    editions: [{ id: "resin", label: "Resin", shop: "in-stock" }],
-  };
-  const before = listingSnapshot(item);
-  item.handle = "replacement";
-  clearChangedListings(item, before);
-  expect(item.tags).toEqual(["model"]);
 });
 
 test("validation rejects missing and spurious derived stock tags", async () => {

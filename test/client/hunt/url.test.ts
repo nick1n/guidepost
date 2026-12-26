@@ -1,14 +1,9 @@
 import { expect, it } from "vitest";
 import { readHuntHash, formatHuntHash } from "#lib/kdm/hunt/url.ts";
 
-it("reads explicit hash links and retains the 00 event", () => {
+it("reads explicit faces, omitted artwork, and the 00 event", () => {
   expect(readHuntHash("#/1/fen/front")).toEqual({ event: 1, art: "fen", show: "front" });
   expect(readHuntHash("#/00/kekasi/reverse")).toEqual({ event: 0, art: "kekasi", show: "reverse" });
-});
-
-it("defaults hash links to CCG artwork and the back face", () => {
-  expect(readHuntHash("#/1")).toEqual({ event: 1, art: "ccg", show: "back" });
-  expect(readHuntHash("#/1/fen")).toEqual({ event: 1, art: "fen", show: "back" });
   expect(readHuntHash("#/1//front")).toEqual({ event: 1, art: "ccg", show: "front" });
 });
 

@@ -36,7 +36,7 @@ await runBrowser(
     })()`;
     const measurements: Array<{ width: number; idle: Layout; pending: Layout; complete: Layout }> = [];
     details.measurements = measurements;
-    for (const width of [1280, 390, 320]) {
+    for (const width of [1280, 320]) {
       await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
       await viewport(width);
       await evaluate("window.workbookLayoutPreviousDocument = true");

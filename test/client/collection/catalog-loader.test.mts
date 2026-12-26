@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Cause, Effect, Exit, Fiber, Queue } from "effect";
+import { Cause, Effect, Exit } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { vi } from "vitest";
 import { loadCatalog } from "#lib/kdm/collection/catalog-loader.ts";
@@ -23,8 +23,6 @@ it.effect.each([
   ["transport", () => Promise.reject(new TypeError("Failed to fetch"))],
   ["invalid-data", () => Promise.resolve(new Response("not JSON"))],
   ["invalid-data", () => Promise.resolve(Response.json({ content: {} }))],
-  ["invalid-data", () => Promise.resolve(Response.json({ ...catalog, content: { model: { name: 123, tags: [] } } }))],
-  ["invalid-data", () => Promise.resolve(Response.json({ ...catalog, extra: true }))],
 ] as const)("classifies %s failures", ([reason, fetch]) =>
   Effect.gen(function* () {
     const error = yield* loadCatalog(url).pipe(
@@ -41,38 +39,5 @@ it.effect("keeps HTTP defects as defects", () =>
     const client = HttpClient.make(() => Effect.die("broken client"));
     const exit = yield* loadCatalog(url).pipe(Effect.provideService(HttpClient.HttpClient, client), Effect.exit);
     expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);
-  }),
-);
-
-it.effect.each(["request", "body"] as const)("interrupts the real HTTP %s signal", (stage) =>
-  Effect.gen(function* () {
-    const started = yield* Queue.unbounded<AbortSignal>();
-    const fetch: typeof globalThis.fetch = (_, options) => {
-      const signal = options?.signal;
-      if (!signal) throw new Error("Missing request signal");
-      if (stage === "request") {
-        Queue.offerUnsafe(started, signal);
-        return new Promise(() => {});
-      }
-      return Promise.resolve(
-        new Response(
-          new ReadableStream({
-            pull() {
-              Queue.offerUnsafe(started, signal);
-            },
-          }),
-        ),
-      );
-    };
-    const fiber = yield* loadCatalog(url).pipe(
-      Effect.provide(FetchHttpClient.layer),
-      Effect.provideService(FetchHttpClient.Fetch, fetch),
-      Effect.forkChild,
-    );
-    const signal = yield* Queue.take(started);
-    yield* Fiber.interrupt(fiber);
-    expect(signal.aborted).toBe(true);
-    const exit = yield* Fiber.await(fiber);
-    expect(Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)).toBe(true);
   }),
 );

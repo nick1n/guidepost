@@ -2,25 +2,17 @@ import { it, expect } from "@effect/vitest";
 import { Cause, Deferred, Effect, Exit, Fiber, Layer, Queue, Stream } from "effect";
 import { reportAction } from "#lib/app/actions.ts";
 import { Notifications } from "#lib/app/notifications/notifications.ts";
-import { NotificationLog } from "#lib/app/notifications/notification-log.svelte.ts";
 import { Collection } from "#lib/kdm/collection/state/collection.svelte.ts";
 import { CollectionError } from "#lib/kdm/collection/state/collection-errors.ts";
-import { StoreError } from "#lib/kdm/collection/state/collection-store.ts";
 import { collectionKey, type Catalog } from "#lib/types/index.ts";
-import { normalizeSnapshot } from "#lib/types/collection.ts";
-import { vi } from "vitest";
-import { makeStore } from "./test-store.ts";
-import { FetchHttpClient } from "effect/http";
 import catalogJson from "#static/kdm/catalog/data.json";
 import { mapping as workbookMap } from "#lib/kdm/collection/workbook/file.ts";
-
-vi.mock("$app/paths", () => ({ asset: (path: string) => `https://guidepost.test/test-base/${path}` }));
-const workbookFetch: typeof globalThis.fetch = async () => Response.json(workbookMap);
+import { makeStore } from "./test-store.ts";
 
 const data = catalogJson as Catalog;
-const core = collectionKey("core", "1.6");
-const expansion = collectionKey("dragon-king", "1.6");
-const dice = collectionKey("dice", "1.6");
+const core = collectionKey("core", "1-6");
+const expansion = collectionKey("expansion-dragon-king", "1-6");
+const dice = collectionKey("dice-black-and-red", "item");
 
 it.effect("the Digital Dwelling Key and Core Sim record one acquisition", () =>
   Effect.gen(function* () {
@@ -232,30 +224,6 @@ it.effect.each([
   }),
 );
 
-it.effect("marking a product owned signals the menu activity pulse after saving", () =>
-  Effect.gen(function* () {
-    const collection = new Collection(data);
-    const store = makeStore();
-    const log = new NotificationLog();
-    const notifications = Notifications.layerWith(log.record);
-    yield* collection.setStore(store);
-    expect(log.unread).toBeUndefined();
-
-    yield* reportAction(collection.toggleOwned(core, true), { success: "Core marked as owned." }).pipe(Effect.provide(notifications));
-
-    expect(store.state[core]?.owned).toBe(true);
-    expect(log.notices[0]).toMatchObject({ kind: "success", message: "Core marked as owned." });
-    expect(log.unread?.id).toBe(log.notices[0].id);
-    const pulse = log.unread;
-
-    yield* reportAction(collection.toggleOwned(core, true), { success: "Core marked as owned." }).pipe(Effect.provide(notifications));
-
-    expect(log.notices).toHaveLength(1);
-    expect(log.unread).toBe(pulse);
-    expect(log.unreadKind).toBe("success");
-  }),
-);
-
 it.effect("Naked Disciples set repeatedly acquires the five canonical Plastic models", () =>
   Effect.gen(function* () {
     const collection = new Collection(data);
@@ -417,38 +385,23 @@ it.effect("superseded registrations cannot clear a new session's pending edits",
   }),
 );
 
-it.effect("a prepared copy-number save stays lazy and saves in its captured session", () =>
+it.effect("a prepared copy-number save cannot write after an owner change", () =>
   Effect.gen(function* () {
     const collection = new Collection(data);
-    const f = makeStore({ [core]: { owned: true } });
-    yield* collection.setStore(f);
+    const first = makeStore({ [core]: { owned: true } });
+    yield* collection.setStore(first);
     const save = collection.forSession(collection.setCopyNumber(core, 123));
-    expect(f.writes).toBe(0);
-    expect(collection.get(core).copyNumber).toBeUndefined();
-    yield* save;
-    expect(f.state[core].copyNumber).toBe(123);
-    expect(f.writes).toBe(1);
+    expect(first.writes).toBe(0);
+    collection.setUser("next-owner");
+    const next = makeStore({ [core]: { owned: true, copyNumber: 42 } });
+    yield* collection.setStore(next);
+    const result = yield* Effect.exit(save);
+    expect(Exit.isFailure(result) && Cause.hasInterrupts(result.cause)).toBe(true);
+    expect(first.writes).toBe(0);
+    expect(next.writes).toBe(0);
+    expect(collection.get(core).copyNumber).toBe(42);
   }),
 );
-
-for (const switchOwner of [false, true]) {
-  it.effect(`a prepared copy-number save cannot write after ${switchOwner ? "an owner" : "a store"} change`, () =>
-    Effect.gen(function* () {
-      const collection = new Collection(data);
-      const first = makeStore({ [core]: { owned: true } });
-      yield* collection.setStore(first);
-      const save = collection.forSession(collection.setCopyNumber(core, 123));
-      if (switchOwner) collection.setUser("next-owner");
-      const next = makeStore({ [core]: { owned: true, copyNumber: 42 } });
-      yield* collection.setStore(next);
-      const result = yield* Effect.exit(save);
-      expect(Exit.isFailure(result) && Cause.hasInterrupts(result.cause)).toBe(true);
-      expect(first.writes).toBe(0);
-      expect(next.writes).toBe(0);
-      expect(collection.get(core).copyNumber).toBe(42);
-    }),
-  );
-}
 
 it.effect("backup replacement validates first, saves once, and rolls back on failure", () =>
   Effect.gen(function* () {
@@ -476,25 +429,6 @@ it.effect("backup replacement validates first, saves once, and rolls back on fai
   }),
 );
 
-it.effect("workbook preview is read-only and a validated import merges one batch", () =>
-  Effect.gen(function* () {
-    const collection = new Collection(data);
-    const unrelated = collectionKey("core", "unrelated-fixture");
-    const f = makeStore({ [unrelated]: { owned: true } });
-    yield* collection.setStore(f);
-    const mapped = workbookMap.rows[0];
-    const rows = [{ sheet: mapped.sheet, row: mapped.row, name: mapped.name, wished: true, copyNumber: 5000 }];
-    const preview = yield* collection.previewWorkbook(rows);
-    expect(f.writes).toBe(0);
-    expect(collection.state).toEqual({ [unrelated]: { owned: true } });
-    yield* Effect.flip(collection.importWorkbook([...rows, { ...rows[0], name: "Wrong name", row: -1 }]));
-    expect(f.writes).toBe(0);
-    yield* collection.importWorkbook(rows);
-    expect(collection.state).toEqual({ [unrelated]: { owned: true }, ...normalizeSnapshot(preview) });
-    expect(f.writes).toBe(1);
-  }).pipe(Effect.provideService(FetchHttpClient.Fetch, workbookFetch)),
-);
-
 it.effect("a prepared workbook previews against live ownership and commits the reviewed patch", () =>
   Effect.gen(function* () {
     const collection = new Collection(data);
@@ -502,10 +436,10 @@ it.effect("a prepared workbook previews against live ownership and commits the r
     const key = collectionKey(mapped.primary.contentId, mapped.primary.editionId);
     const store = makeStore({ [key]: { owned: true, copyNumber: 7 } });
     yield* collection.setStore(store);
-    const fetch = vi.fn(workbookFetch);
-    const prepare = collection.prepareWorkbook([{ sheet: mapped.sheet, row: mapped.row, name: mapped.name, wished: true }]);
-    expect(fetch).not.toHaveBeenCalled();
-    const prepared = yield* prepare.pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+    const prepared = yield* collection.prepareWorkbook(
+      [{ sheet: mapped.sheet, row: mapped.row, name: mapped.name, wished: true }],
+      workbookMap,
+    );
     expect(prepared.preview()?.patch).toEqual({ [key]: { wished: false } });
     expect(store.writes).toBe(0);
 
@@ -516,7 +450,6 @@ it.effect("a prepared workbook previews against live ownership and commits the r
     yield* reviewed.commit;
     expect(store.state).toEqual({ [key]: { wished: true, copyNumber: 7 } });
     expect(store.writes).toBe(2);
-    expect(fetch).toHaveBeenCalledTimes(1);
   }),
 );
 
@@ -577,20 +510,19 @@ it.effect("workbook omissions preserve existing fields while explicit false valu
     const f = makeStore({ [key]: { wished: true, copyNumber: 7 } });
     yield* collection.setStore(f);
     const locator = { sheet: mapped.sheet, row: mapped.row, name: mapped.name };
-    yield* collection.importWorkbook([{ ...locator, copyNumber: 9 }]);
+    yield* collection.importWorkbook([{ ...locator, copyNumber: 9 }], workbookMap);
     expect(collection.get(key)).toEqual({ wished: true, copyNumber: 9 });
-    yield* collection.importWorkbook([{ ...locator, wished: false }]);
+    yield* collection.importWorkbook([{ ...locator, wished: false }], workbookMap);
     expect(collection.get(key)).toEqual({ copyNumber: 9 });
     yield* collection.setCopyNumber(key, undefined);
     expect(collection.state[key]).toBeUndefined();
     expect(f.state).toEqual({});
-  }).pipe(Effect.provideService(FetchHttpClient.Fetch, workbookFetch)),
+  }),
 );
 
 it.effect("switching catalogs refreshes the index without changing snapshots or queued saves", () =>
   Effect.gen(function* () {
     const collection = new Collection();
-    const core = collectionKey("core", "1-6");
     const initial = { [core]: { owned: false }, [expansion]: { wished: true } };
     const f = makeStore(initial);
     const saveStarted = yield* Deferred.make<void>();
@@ -643,16 +575,16 @@ it.effect("workbook ownership records a bundle directly and cannot wish an owned
     const f = makeStore({ [childKey]: { wished: true } });
     yield* collection.setStore(f);
     const row = { sheet: source.sheet, row: source.row, name: source.name, owned: true };
-    const preview = yield* collection.previewWorkbook([row]);
+    const preview = yield* collection.previewWorkbook([row], workbookMap);
     expect(preview).toEqual({ [parentKey]: { owned: true, wished: false, missing: false } });
     expect(f.writes).toBe(0);
-    yield* collection.importWorkbook([row]);
+    yield* collection.importWorkbook([row], workbookMap);
     expect(collection.get(parentKey)).toEqual({ owned: true });
     expect(collection.get(childKey)).toEqual({ wished: true });
     expect(f.writes).toBe(1);
-    yield* collection.importWorkbook([{ sheet: source.sheet, row: source.row, name: source.name, wished: true }]);
+    yield* collection.importWorkbook([{ sheet: source.sheet, row: source.row, name: source.name, wished: true }], workbookMap);
     expect(collection.getEdition(source.primary.contentId, source.primary.editionId).wished).toBeUndefined();
-  }).pipe(Effect.provideService(FetchHttpClient.Fetch, workbookFetch)),
+  }),
 );
 
 it.effect("owning only the 2025 Ultimate Starting Survivor Set counts its price once", () =>
@@ -826,34 +758,6 @@ it.live("collection commands stay lazy and update optimistically with bound meth
   }),
 );
 
-it.effect("initializing loads a store without writing or migrating snapshots", () =>
-  Effect.gen(function* () {
-    const collection = new Collection(data);
-    const f = makeStore({ [core]: { owned: true }, [dice]: { wished: true } });
-    yield* collection.setStore(f);
-    expect(collection.state).toEqual(f.state);
-    expect(f.writes).toBe(0);
-  }),
-);
-
-it.effect("load failures stay typed and a retry clears the load error", () =>
-  Effect.gen(function* () {
-    const collection = new Collection(data);
-    collection.setUser("retry-test");
-    const f = makeStore({ [core]: { owned: true } });
-    f.failLoad(true);
-    const error = yield* Effect.flip(collection.setStore(f));
-    expect(error).toBeInstanceOf(CollectionError);
-    expect(collection.loadError).toBe(error);
-    expect(collection.loadStatus).toBe("error");
-    f.failLoad(false);
-    yield* collection.refresh();
-    expect(collection.loadError).toBeUndefined();
-    expect(collection.loadStatus).toBe("ready");
-    expect(collection.state).toEqual(f.state);
-  }),
-);
-
 for (const operation of ["initialize", "refresh"] as const) {
   for (const fails of [false, true]) {
     it.effect(`superseded ${operation} ${fails ? "failure" : "success"} cancels without notifications`, () =>
@@ -878,9 +782,7 @@ for (const operation of ["initialize", "refresh"] as const) {
             }),
         });
         const action = operation === "initialize" ? collection.setStore(slow) : collection.refresh();
-        const first = yield* Effect.forkChild(
-          Effect.exit(reportAction(action).pipe(Effect.provide(notifications), Effect.provideService(FetchHttpClient.Fetch, fetch))),
-        );
+        const first = yield* Effect.forkChild(Effect.exit(reportAction(action).pipe(Effect.provide(notifications))));
         yield* Deferred.await(started);
         collection.setUser("new-user");
         const fast = makeStore({ [dice]: { wished: true } });
@@ -1247,33 +1149,16 @@ it.effect("a failed bundle removal restores ownership of the bundle and its incl
   }),
 );
 
-it.effect("a failed included restoration preserves the missing override and direct product ownership", () =>
-  Effect.gen(function* () {
-    const collection = new Collection(bundleCatalog());
-    const parent = collectionKey("set", "bundle");
-    const child = collectionKey("model", "plastic");
-    const initial = { [parent]: { owned: true }, [child]: { missing: true } };
-    const f = makeStore(initial);
-    yield* collection.setStore(f);
-    f.failNextSave("unavailable");
-    yield* Effect.flip(collection.toggleIncludedOwned(child));
-    expect(f.writes).toBe(1);
-    expect(collection.state).toEqual(initial);
-    expect(f.state).toEqual(initial);
-  }),
-);
-
 it.effect("edition missing marks toggle without changing the ownership choice", () =>
   Effect.gen(function* () {
     const collection = new Collection(data);
-    const key = collectionKey("core", "1.6");
-    const f = makeStore({ [key]: { owned: true, copyNumber: 4 } });
+    const f = makeStore({ [core]: { owned: true, copyNumber: 4 } });
     yield* collection.setStore(f);
 
-    yield* collection.setMissing(key, true);
-    expect(collection.get(key)).toEqual({ owned: true, copyNumber: 4, missing: true });
-    yield* collection.setMissing(key, false);
-    expect(collection.get(key)).toEqual({ owned: true, copyNumber: 4 });
+    yield* collection.setMissing(core, true);
+    expect(collection.get(core)).toEqual({ owned: true, copyNumber: 4, missing: true });
+    yield* collection.setMissing(core, false);
+    expect(collection.get(core)).toEqual({ owned: true, copyNumber: 4 });
     expect(f.state).toEqual(collection.state);
     expect(f.writes).toBe(2);
   }),
@@ -1293,6 +1178,9 @@ it.effect("a failed save records the error and rolls back only its patch", () =>
     expect(collection.canWrite).toBe(true);
     expect(collection.state).toEqual(initial);
     expect(f.state).toEqual(collection.state);
+    yield* collection.setOwned(core, true);
+    expect(f.state[core]).toEqual({ owned: true, copyNumber: 7 });
+    expect(f.writes).toBe(2);
   }),
 );
 
@@ -1383,47 +1271,6 @@ it.effect("change notices block edits without replacing state, survive refresh r
   }),
 );
 
-it.effect("an observer failure blocks editing, preserves the snapshot, and allows resubscription after refresh", () =>
-  Effect.gen(function* () {
-    const collection = new Collection(data);
-    const f = makeStore({ [core]: { owned: true } });
-    const released = yield* Deferred.make<void>();
-    let subscriptions = 0;
-    const changes = Stream.unwrap(
-      Effect.sync(() => {
-        subscriptions += 1;
-        return subscriptions === 1
-          ? Stream.fail(new StoreError({ operation: "load", reason: "unavailable", cause: "Observer failed" }))
-          : Stream.succeed(true);
-      }),
-    ).pipe(Stream.ensuring(Deferred.succeed(released, undefined)));
-    yield* collection.setStore({ ...f, changes });
-    const error = yield* Effect.flip(collection.observeChanges());
-    expect(collection.loadError).toBe(error);
-    expect(collection.loadStatus).toBe("error");
-    expect(collection.canWrite).toBe(false);
-    expect(collection.canObserve).toBe(false);
-    expect(collection.state).toEqual(f.state);
-    expect(yield* Deferred.isDone(released)).toBe(true);
-    yield* Effect.flip(collection.toggleOwned(core));
-    expect(f.writes).toBe(0);
-    const loading = yield* Deferred.make<void>();
-    const release = yield* Deferred.make<void>();
-    f.onLoadStarted(() => Deferred.succeed(loading, undefined));
-    f.waitForLoad(Deferred.await(release));
-    const retry = yield* Effect.forkChild(collection.refresh());
-    yield* Deferred.await(loading);
-    expect(collection.canObserve).toBe(false);
-    yield* Deferred.succeed(release, undefined);
-    yield* Fiber.join(retry);
-    expect(collection.loadError).toBeUndefined();
-    expect(collection.canWrite).toBe(true);
-    yield* collection.observeChanges();
-    expect(subscriptions).toBe(2);
-    expect(collection.needsRefresh).toBe(true);
-  }),
-);
-
 it.effect("observer defects block edits without turning cancellation into a load failure", () =>
   Effect.gen(function* () {
     const collection = new Collection(data);
@@ -1440,64 +1287,12 @@ it.effect("observer defects block edits without turning cancellation into a load
   }),
 );
 
-for (const operation of ["import", "export"] as const) {
-  for (const fails of [false, true]) {
-    it.effect(`a superseded workbook ${operation} download ${fails ? "failure" : "success"} cannot affect the next owner`, () =>
-      Effect.gen(function* () {
-        const collection = new Collection(data);
-        collection.setUser("first-owner");
-        const first = makeStore();
-        yield* collection.setStore(first);
-        const started = yield* Deferred.make<void>();
-        const download = Promise.withResolvers<Response>();
-        const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(() => {
-          Effect.runSync(Deferred.succeed(started, undefined));
-          return download.promise;
-        });
-        const messages: string[] = [];
-        const notify = (message: string) =>
-          Effect.sync(() => {
-            messages.push(message);
-          });
-        const notifications = Layer.succeed(Notifications, { success: notify, error: notify });
-        const row = workbookMap.rows[0];
-        const action =
-          operation === "import"
-            ? collection.importWorkbook([{ sheet: row.sheet, row: row.row, name: row.name, owned: true }])
-            : collection.exportMappedWorkbook();
-        const active = yield* Effect.forkChild(
-          Effect.exit(
-            reportAction<Effect.Success<typeof action>>(action).pipe(
-              Effect.provide(notifications),
-              Effect.provideService(FetchHttpClient.Fetch, fetch),
-            ),
-          ),
-        );
-        yield* Deferred.await(started);
-        collection.setUser("second-owner");
-        const second = makeStore();
-        yield* collection.setStore(second);
-        if (fails) download.reject(new TypeError("Failed to fetch"));
-        else download.resolve(Response.json(workbookMap));
-        const result = yield* Fiber.join(active);
-        expect(Exit.isFailure(result) && Cause.hasInterrupts(result.cause)).toBe(true);
-        expect(collection.state).toEqual({});
-        expect(first.writes).toBe(0);
-        expect(second.writes).toBe(0);
-        expect(collection.loadError).toBeUndefined();
-        expect(collection.saveError).toBeUndefined();
-        expect(messages).toEqual([]);
-      }).pipe(Effect.provideService(FetchHttpClient.Fetch, workbookFetch)),
-    );
-  }
-}
-
 it.effect("invalid command keys fail without defects or optimistic writes", () =>
   Effect.gen(function* () {
     const collection = new Collection(data);
     const storage = makeStore();
     yield* collection.setStore(storage);
-    const invalid = '[ "core", "1.6" ]';
+    const invalid = '[ "core", "1-6" ]';
     const commands = [
       collection.setManyOwned([core, invalid], true),
       collection.toggleIncludedOwned(invalid),

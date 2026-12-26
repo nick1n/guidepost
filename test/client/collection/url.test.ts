@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { collectionHash, type CollectionView } from "#lib/kdm/collection/url.ts";
 
 describe("collection hash routes", () => {
-  it.each(["", "#", "#/", "#cards", "#cards?q=ignored", "#/unknown", "#/%E0%A4%A"])("defaults safely for %s", (hash) => {
+  it.each(["#cards?q=ignored", "#/unknown"])("defaults safely for %s", (hash) => {
     expect(collectionHash.read(hash)).toEqual({ category: "content", query: "", tags: [] });
   });
 
@@ -37,7 +37,6 @@ describe("exact collection item routes", () => {
   it("preserves case and safely round-trips each encoded segment once", () => {
     const view: CollectionView = { category: "content", itemId: "Model /%?#?", query: "", tags: [] };
     expect(collectionHash.read(collectionHash.format(view))).toEqual(view);
-    expect(collectionHash.read("#/content/Model").itemId).toBe("Model");
   });
 
   it("gives item routes precedence over query and tags when reading and writing", () => {

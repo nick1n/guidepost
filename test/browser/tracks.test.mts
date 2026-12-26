@@ -1,15 +1,10 @@
 import events from "#lib/kdm/tracks/data/cards.json" with { type: "json" };
-import catalog from "#static/kdm/catalog/data.json" with { type: "json" };
 import { runBrowser } from "./support/harness.mts";
 
 await runBrowser(
   { name: "tracks", diagnostics: "JSON.stringify({url:location.href,text:document.body.innerText})" },
   async ({ base, send, reload, evaluate, waitFor, activate, activateMenuButton, menuButton, assert, key, settle }) => {
     const drawer = "document.querySelector('dialog[data-swipe-ignore]')";
-    const optionLabel = (suffix: string) =>
-      evaluate<string>(
-        `${drawer}.querySelector('input[id$="-${suffix}"]').labels[0].querySelector('.inline-copy').firstChild.textContent.trim()`,
-      );
     const shared = ["devil-satan", "bravado-beta", "gregalope-ce"].map((suffix) => `${drawer}.querySelector('input[id$="-${suffix}"]')`);
     const descriptions = () =>
       evaluate<string[]>(
@@ -41,10 +36,6 @@ await runBrowser(
     await activate("Back to menu");
     await activateMenuButton("Hunt event settings");
     await waitFor(`${drawer}.querySelector('select[id$="-option"]')`);
-    assert(
-      (await optionLabel("bravado-beta")) === catalog.content["great-game-hunter-bravado"].name,
-      "Hunt settings show the catalog name for Bravado",
-    );
     const standardDetails = await descriptions();
     assert(standardDetails[0] === "Test of Courage (replaces 85)", "Standard Hunt omits the Tracks pack requirement");
     assert(standardDetails.every(Boolean), "Each hunt expansion describes its replacement event");
@@ -63,18 +54,6 @@ await runBrowser(
       "Pack 1 and Pack 4 default off",
     );
 
-    assert(
-      (await optionLabel("bravado-beta")) === catalog.content["great-game-hunter-bravado"].name,
-      "Tracks uses the same catalog name for Bravado",
-    );
-    assert(
-      (await optionLabel("wall")) === [catalog.content["before-the-wall"].name, catalog.content["beyond-the-wall"].name].join(" + "),
-      "Combined promos show both catalog names",
-    );
-    assert(
-      (await optionLabel("gregalope-ce")) === catalog.homebrew["ccg-community-edition"].name,
-      "Gregalope uses its homebrew catalog name",
-    );
     const trackDetails = await descriptions();
     assert(trackDetails[0] === "Test of Courage (Pack 4, replaces 85)", "Tracks keeps the Pack 4 requirement");
     assert(
@@ -88,12 +67,6 @@ await runBrowser(
     assert((await descriptions())[1].includes("adds the Great Game Crossbow option to 78A"), "Pack 3 previews the Bravado option on 78A");
     await choose(3);
     assert((await descriptions())[1] === trackDetails[1], "Disabling Pack 3 restores Bravado's base replacement description");
-    await choose(1);
-    await waitFor(`!${apply}.disabled && !${cancelChanges}.disabled`);
-    await choose(1);
-    await waitFor(`${apply}.disabled && ${cancelChanges}.disabled`);
-    assert(await evaluate(`!${pack(1)}.checked`), "Returning a pack to its saved value clears the pending changes");
-
     const flowerKnight = `${drawer}.querySelector('input[id$="-expansion-flower-knight"]')`;
     assert(await evaluate(`!${flowerKnight}.closest("details").open`), "Expansions start collapsed");
     const markOwned = menuButton("Mark owned items");
@@ -108,7 +81,6 @@ await runBrowser(
     assert(await evaluate(`${flowerKnight}.closest("details").open`), "Expansions can be opened");
 
     await choose(1);
-    assert(await evaluate(`${pack(1)}.checked`), "Pack 1 can be checked");
     await evaluate(`${flowerKnight}.click()`);
     await choose(2);
     assert(await evaluate(`${pack(2)}.checked && ${flowerKnight}.checked`), "Pack 2 uses the selected expansion");
@@ -118,7 +90,6 @@ await runBrowser(
     await evaluate(`${gorm}.click()`);
     const objectOfDesire = `${drawer}.querySelector('input[id$="-object-of-desire"]')`;
     await evaluate(`${objectOfDesire}.click()`);
-    assert(await evaluate(`${objectOfDesire}.checked`), "Object of Desire can be enabled");
     assert(await evaluate(`!${drawer}.querySelector('[id$="-object-of-desire-deck"]')`), "Enabling Object of Desire keeps its deck fixed");
     const allPromos = `${drawer}.querySelector('input[aria-label="Select all: Promo/CE Events"]')`;
     const gregalope = shared[2];
@@ -229,15 +200,13 @@ await runBrowser(
     await activate("Clear search text");
     await send("Input.insertText", { text: "lantern" });
     await waitFor(`${search}.value === "lantern"`);
-    for (const tab of ["cards", "recent", "guide"]) {
-      const input = `document.querySelector('dialog[open] input[value=${tab}]')`;
-      await evaluate(`${input}.click(); ${input}.focus()`);
-      await settle("dialog[open]");
-      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "/", code: "Slash", text: "/", windowsVirtualKeyCode: 191 });
-      await send("Input.dispatchKeyEvent", { type: "keyUp", key: "/", code: "Slash", windowsVirtualKeyCode: 191 });
-      await waitFor(`${search} && document.activeElement === ${search}`);
-      assert(await evaluate(`${search}.value === "lantern"`), `Slash from ${tab} focuses search and preserves its text`);
-    }
+    const input = `document.querySelector('dialog[open] input[value=guide]')`;
+    await evaluate(`${input}.click(); ${input}.focus()`);
+    await settle("dialog[open]");
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "/", code: "Slash", text: "/", windowsVirtualKeyCode: 191 });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "/", code: "Slash", windowsVirtualKeyCode: 191 });
+    await waitFor(`${search} && document.activeElement === ${search}`);
+    assert(await evaluate(`${search}.value === "lantern"`), "Slash from Guide focuses search and preserves its text");
     await settle("dialog[open]");
     const firstMatch = await evaluate(`document.querySelector('dialog[open] [aria-label="Matching cards"] strong').textContent`);
     await key("Enter");

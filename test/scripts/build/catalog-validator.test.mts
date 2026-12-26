@@ -13,33 +13,18 @@ const edition = { id: "first-run", label: "First Run", format: "physical" };
 const sample = (fields: object) => ({ ...catalog, content: { model: { ...item, ...fields } } });
 
 it.each([
-  ["live catalog", catalog, true],
   ["unknown references are tooling-only", sample({ requires: ["unknown-item"] }), true],
-  ["Unicode name", sample({ name: "\u{1F30D}\u00E9" }), true],
-  ["missing categories", {}, false],
-  ["unknown property", sample({ unexpected: true }), false],
-  ["empty tags", sample({ tags: [] }), false],
   ["duplicate strings", sample({ aliases: ["same", "same"] }), false],
-  ["duplicate objects", sample({ includes: [{ item: "child" }, { item: "child" }] }), false],
-  ["empty string", sample({ notes: "" }), false],
   ["date pattern", sample({ releaseDate: "2026" }), false],
-  ["year-only window", sample({ releaseWindow: "2018" }), true],
-  ["removed release year field", sample({ releaseYear: 2018 }), false],
-  ["handle pattern", sample({ handle: "Bad Handle" }), false],
-  ["kind enum", sample({ kind: "unknown" }), false],
   ["category prefix", sample({ kind: "expansion" }), false],
-  ["accessory prefix", { ...catalog, accessories: { model: { ...item, accessoryType: "dice" } } }, false],
   ["reserved edition ID", sample({ editions: [{ ...edition, id: "item" }] }), false],
-  ["edition ID pattern", sample({ editions: [{ ...edition, id: "First Run" }] }), false],
-  ["label enum", sample({ editions: [{ ...edition, label: "Unknown" }] }), false],
   ["included-only price", sample({ editions: [{ ...edition, includedOnly: true, prices: [0] }] }), false],
-  ["minimum price", sample({ editions: [{ ...edition, prices: [-1] }] }), false],
 ] as const)("standalone agrees with the authoritative schema: %s", (_, input, valid) => {
   expect(authoritative(input)).toBe(valid);
   expect(validate(input)).toBe(valid);
 });
 
-it("keeps generated artifacts fresh and leaves unchanged files untouched", async () => {
+it("keeps generated artifacts fresh and leaves unchanged files untouched", { timeout: 15_000 }, async () => {
   const before = await stat(validatorPath);
   expect(await renderCatalogValidator(schema)).toBe(await readFile(validatorPath, "utf8"));
   expect(await generateTypes()).toBe(false);

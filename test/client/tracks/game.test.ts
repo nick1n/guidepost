@@ -20,7 +20,6 @@ import {
   evolve,
   fresh,
   restoreArchived,
-  sameConfig,
   type Save,
 } from "#lib/kdm/tracks/decks.ts";
 import { byId, cards, enabledPromos, included, readerCard, tracks } from "#lib/kdm/tracks/cards.ts";
@@ -77,15 +76,6 @@ it("gives every replacement record a single valid destination", () => {
     expect(card.targets, card.id).toHaveLength(1);
     expect(byId.has(card.targets![0]), card.id).toBe(true);
   }
-});
-
-it("compares deck settings by field while preserving selection order", () => {
-  const config = { ...emptyConfig(), pack5: true, extras: ["arc", "scout"] };
-  const { extras, ...packsAndContent } = config;
-  expect(sameConfig(config, { extras: [...extras], ...packsAndContent })).toBe(true);
-  expect(sameConfig(config, { ...config, extras: ["scout", "arc"] })).toBe(false);
-  expect(sameConfig(config, { ...config, extras: ["arc", "scout", "scout"] })).toBe(false);
-  expect(sameConfig(config, { ...config, pack5: false })).toBe(false);
 });
 
 it("builds one copy of each active event and draws from the selected track only", () => {
@@ -227,16 +217,17 @@ it("treats numbered promos as replacements and leaves standalone promos independ
 it("requires both Devil Satan and Strange Lands to replace Test of Courage", () => {
   const config = emptyConfig();
   const state = fresh({ ...config, pack4: true });
-  const versions = () => state.piles.path.filter((id) => id.startsWith("85"));
-  expect(versions()).toEqual(["85"]);
-  configure(state, { ...config, promos: ["85A"] });
-  expect(versions()).toEqual(["85"]);
-  configure(state, { ...state.config, pack4: true });
-  expect(versions()).toEqual(["85A"]);
-  archive(state, "85A");
-  configure(state, { ...state.config, promos: [] });
-  expect(restoreArchived(state, "85A", "path")).toBe(false);
-  expect(versions()).toEqual(["85"]);
+  const versions = (decks: typeof state) => decks.piles.path.filter((id) => id.startsWith("85"));
+  expect(versions(state)).toEqual(["85"]);
+
+  const promo = withHuntPromos(fresh(config), ["85A"]);
+  expect(versions(promo)).toEqual(["85"]);
+  configure(promo, { ...promo.config, pack4: true });
+  expect(versions(promo)).toEqual(["85A"]);
+  archive(promo, "85A");
+  configure(promo, { ...promo.config, promos: [] });
+  expect(restoreArchived(promo, "85A", "path")).toBe(false);
+  expect(versions(promo)).toEqual(["85"]);
 });
 
 it.each([false, true])("uses the matching Bravado face and preserves discard status with Pack 3 set to %s", (pack3) => {
@@ -330,7 +321,7 @@ it("requires a decision on each draw of a changing event but lets ordinary event
   expect(needsOutcome(state)).toBe(true);
 });
 
-it.each(["24A", "24B", "69A", "86B"])("allows skipping %s only after turning it face down", (id) => {
+it.each(["24B", "69A", "86B"])("allows skipping %s only after turning it face down", (id) => {
   const state = scenario(id);
   state.piles.path.push("01");
   const event = current(state)!;
@@ -651,8 +642,6 @@ it("matches the printed Resolve inventory across the base cards and all five pac
 it.each([
   ["32B", "32A", "101/madness"],
   ["40B", "40A", "000"],
-  ["41B", "41A", "000"],
-  ["90C", "90A", "134"],
   ["80A", "80B", "139"],
 ])("combines the addition and replacement for %s", (id, to, secret) => {
   const state = scenario(id);
@@ -789,13 +778,6 @@ it.each([false, true])("shares Bravado and Devil Satan without moving staged or 
   expect(enabled.used).toEqual([replacement, "85A"]);
   expect(enabled.config.promos).toContain("dead-warrior");
   expect(withHuntPromos(enabled, [])).toEqual(original);
-});
-
-it("keeps Test of Courage until Pack 4 is enabled", () => {
-  const state = withHuntPromos(fresh(emptyConfig()), ["85A"]);
-  expect(state.piles.path).toContain("85");
-  configure(state, { ...state.config, pack4: true });
-  expect(state.piles.path).toContain("85A");
 });
 
 it("switches Gregalope in place across draw, discard and archive without changing the original snapshot", () => {

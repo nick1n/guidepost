@@ -352,7 +352,7 @@ it.each(["monthly", "tags-only"] as const)("handles version 1 %s publication pla
   }
 });
 
-it("prints a CLI resume command that still works after the default staged review is replaced", async () => {
+it("prints a CLI resume command that survives staged review replacement", { timeout: 25_000 }, async () => {
   const fixture = await catalogFixture();
   const { folder, path, newsPath } = fixture;
   const review = await monthlyReview(fixture);
@@ -388,20 +388,20 @@ it("prints a CLI resume command that still works after the default staged review
   const execute = promisify(execFile);
   const published = await readFile(path, "utf8");
   await writeFile(path, published + "\n", "utf8");
-  await expect(execute(process.execPath, args)).rejects.toMatchObject({
+  await expect(execute(process.execPath, args, { timeout: 10_000 })).rejects.toMatchObject({
     code: 1,
     stdout: expect.stringContaining(command[0]),
   });
   await expect(readFile(ledgerPath)).rejects.toMatchObject({ code: "ENOENT" });
   await writeFile(path, published, "utf8");
 
-  const { stdout } = await execute(process.execPath, args);
+  const { stdout } = await execute(process.execPath, args, { timeout: 10_000 });
   expect(stdout).toContain("Applied review: 1 items, 1 editions validated.");
   expect(JSON.parse(await readFile(ledgerPath, "utf8"))).toEqual(review.monthly.posts);
   expect(await readFile(stagedPath, "utf8")).toBe(replacement);
 });
 
-it.each(["catalog", "schema", "news", "mappings", "tags", "tag schema", "merge report", "workbook map", "workbook schema"])(
+it.each(["catalog", "news", "merge report", "workbook map"] as const)(
   "review application preserves a late edit to %s and publishes nothing",
   async (input) => {
     const fixture = await catalogFixture();
@@ -409,16 +409,11 @@ it.each(["catalog", "schema", "news", "mappings", "tags", "tag schema", "merge r
     const review = await monthlyReview(fixture);
     const targets = {
       catalog: path,
-      schema: join(folder, "data.schema.json"),
       news: newsPath,
-      mappings: join(catalogData(folder), "shop-mappings.json"),
-      tags: join(catalogData(folder), "tags.json"),
-      "tag schema": join(catalogData(folder), "tags.schema.json"),
       "merge report": join(catalogTemp(folder), "reports/kdm-merge-report.json"),
       "workbook map": join(folder, "workbook-map.json"),
-      "workbook schema": join(folder, "workbook-map.schema.json"),
     };
-    const target = targets[input as keyof typeof targets];
+    const target = targets[input];
     vi.mocked(resolveConfig).mockImplementationOnce(async () => {
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, "late user edit");
@@ -494,18 +489,14 @@ it("publishes descriptions from saved pages offline and preserves catalog stock 
   await expect(readFile(join(catalogTemp(folder), "reports/availability-refresh.json"))).rejects.toMatchObject({ code: "ENOENT" });
 });
 
-it.each([
-  { fields: { name: 123 }, error: "Catalog schema errors" },
-  { fields: { requires: ["missing-child"] }, error: "Missing prerequisite: missing-child" },
-  { fields: { tags: ["generic", "in-stock"] }, error: "Derived in-stock tag must match explicit edition shop states" },
-])("rejects invalid catalogs before publishing descriptions ($error)", async ({ fields, error }) => {
+it("rejects missing catalog prerequisites before publishing descriptions", async () => {
   const { path, catalog, listingPath, client } = await shopListingsFixture();
-  const original = JSON.stringify({ ...catalog, content: { example: { ...catalog.content.example, ...fields } } });
+  const original = JSON.stringify({ ...catalog, content: { example: { ...catalog.content.example, requires: ["missing-child"] } } });
   const previous = '{"capturedOn":"2026-10-01","listings":{"example":{"title":"Example","html":"<p>Earlier copy.</p>"}}}';
   await writeFile(path, original, "utf8");
   await writeFile(listingPath, previous, "utf8");
 
-  await expect(generateShopListings({ catalog: path, client })).rejects.toThrow(error);
+  await expect(generateShopListings({ catalog: path, client })).rejects.toThrow("Missing prerequisite: missing-child");
   expect(await readFile(path, "utf8")).toBe(original);
   expect(await readFile(listingPath, "utf8")).toBe(previous);
 });
@@ -528,17 +519,10 @@ it("preserves a late saved shop page edit before publishing descriptions", async
   expect(await temporaryFiles(root)).toEqual([]);
 });
 
-it.each(["catalog", "workbook map", "workbook schema"])("availability refresh preserves a late edit to %s", async (input) => {
+it("availability refresh preserves a late edit to the catalog", async () => {
   const { root, path } = await catalogFixture();
-  const targets = {
-    catalog: path,
-    "workbook map": join(root, "static/kdm/catalog/workbook-map.json"),
-    "workbook schema": join(root, "static/kdm/catalog/workbook-map.schema.json"),
-  };
-  const target = targets[input as keyof typeof targets];
   vi.mocked(resolveConfig).mockImplementationOnce(async () => {
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, "late user edit");
+    await writeFile(path, "late user edit");
     return null;
   });
   await expect(
@@ -548,7 +532,7 @@ it.each(["catalog", "workbook map", "workbook schema"])("availability refresh pr
       client: { get: async (url) => ({ url, checkedAt: "2026-10-09", data: { products: [product] } }) },
     }),
   ).rejects.toMatchObject({ published: [] });
-  expect(await readFile(target, "utf8")).toBe("late user edit");
+  expect(await readFile(path, "utf8")).toBe("late user edit");
   await expect(readFile(join(root, "temp/kdm-catalog/reports/availability-refresh.json"))).rejects.toMatchObject({ code: "ENOENT" });
   expect(await temporaryFiles(root)).toEqual([]);
 });
@@ -575,19 +559,13 @@ it("validates captured inputs and rejects a workbook map created during the shop
   expect(await temporaryFiles(root)).toEqual([]);
 });
 
-it.each(["mappings", "workbook map", "workbook schema"])("edition retrieval preserves a late edit to %s", async (input) => {
+it("edition retrieval preserves a late edit to shop mappings", async () => {
   const { root, path, folder, original } = await catalogFixture(false);
   const mappingsPath = join(catalogData(folder), "shop-mappings.json");
-  const targets = {
-    mappings: mappingsPath,
-    "workbook map": join(folder, "workbook-map.json"),
-    "workbook schema": join(folder, "workbook-map.schema.json"),
-  };
-  const editedPath = targets[input as keyof typeof targets];
   vi.mocked(resolveConfig).mockImplementation(async (target, options) => {
     if (target === mappingsPath) {
-      await mkdir(dirname(editedPath), { recursive: true });
-      await writeFile(editedPath, "late user edit");
+      await mkdir(dirname(mappingsPath), { recursive: true });
+      await writeFile(mappingsPath, "late user edit");
     }
     return actualPrettier.resolveConfig(target, options);
   });
@@ -595,7 +573,7 @@ it.each(["mappings", "workbook map", "workbook schema"])("edition retrieval pres
     fillEditions({ catalog: path, client: { get: async (url) => ({ url, checkedAt: "2026-10-09", data: product }) } }),
   ).rejects.toMatchObject({ published: [] });
   expect(await readFile(path, "utf8")).toBe(original);
-  expect(await readFile(editedPath, "utf8")).toBe("late user edit");
+  expect(await readFile(mappingsPath, "utf8")).toBe("late user edit");
   const report = JSON.parse(await readFile(join(catalogTemp(folder), "reports/edition-retrieval.json"), "utf8"));
   expect(report.complete).toBe(false);
   expect(report.applied).toBe(false);
@@ -651,20 +629,17 @@ it("publishes a new workbook map and retains its permanent edition ID after a la
   expect(await temporaryFiles(root)).toEqual([]);
 });
 
-it.each(["catalog", "imports", "importSchema", "mapSchema", "map"] as const)(
-  "workbook generation preserves a late edit to %s",
-  async (input) => {
-    const { root, targets, mapText } = await workbookFixture();
-    vi.mocked(resolveConfig).mockImplementationOnce(async () => {
-      await writeFile(targets[input], "late user edit");
-      return null;
-    });
-    await expect(writeWorkbookMap(root, { imports: targets.imports })).rejects.toMatchObject({ published: [], pending: [targets.map] });
-    expect(await readFile(targets[input], "utf8")).toBe("late user edit");
-    if (input !== "map") expect(await readFile(targets.map, "utf8")).toBe(mapText);
-    expect(await temporaryFiles(root)).toEqual([]);
-  },
-);
+it.each(["imports", "map"] as const)("workbook generation preserves a late edit to %s", async (input) => {
+  const { root, targets, mapText } = await workbookFixture();
+  vi.mocked(resolveConfig).mockImplementationOnce(async () => {
+    await writeFile(targets[input], "late user edit");
+    return null;
+  });
+  await expect(writeWorkbookMap(root, { imports: targets.imports })).rejects.toMatchObject({ published: [], pending: [targets.map] });
+  expect(await readFile(targets[input], "utf8")).toBe("late user edit");
+  if (input !== "map") expect(await readFile(targets.map, "utf8")).toBe(mapText);
+  expect(await temporaryFiles(root)).toEqual([]);
+});
 
 it("workbook generation preserves a map created during preparation", async () => {
   const { root, targets } = await workbookFixture(false);

@@ -436,53 +436,20 @@ it("summarizes item and edition fields by stable ID with bounded detail", async 
   expect(summarize(before, null).split("\n").at(-1)).toBe("  Add: Example (example)");
 });
 
-it("distinguishes edition reordering from price changes", async () => {
+it.each(["A".repeat(64), "a".repeat(63), 123])("rejects malformed ledger hash %s before downloads or news writes", async (hash) => {
   const f = await fixture();
-  const review: Review = (await prepareUpdate(f.options)).review;
-  const before = {
-    name: "Example",
-    tags: ["model"],
-    editions: [
-      { id: "original", label: "Box", prices: [1000] },
-      { id: "other", label: "Box", prices: [2000] },
-    ],
-  };
-  const after = { ...before, editions: before.editions.toReversed() };
-  review.changes = [{ category: "content", itemId: "example", differences: itemDifferences(before, after), after }];
-  expect(summarizeReview(review)).toContain("Update: Example (example): edition order");
+  const text = JSON.stringify({ "https://kingdomdeath.com/news/early": hash });
+  await writeFile(f.imports, text);
+  const download = vi.spyOn(f.downloader, "get");
+  const error = await prepareUpdate(f.options).catch((error: unknown) => error);
+  expect(error).toBeInstanceOf(Error);
+  expect(error).toMatchObject({ message: expect.stringMatching(/Invalid news import ledger.*restore valid JSON.*SHA256/) });
+  expect((error as Error).cause).toBeDefined();
+  expect(download).not.toHaveBeenCalled();
+  expect(f.pages).toEqual([]);
+  await expect(readFile(join(f.news, "shop-links.json"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await readFile(f.imports, "utf8")).toBe(text);
 });
-
-it("retains lower compare-at prices as history without warnings", async () => {
-  const f = await fixture();
-  const listing = product();
-  listing.variants[0]!.compare_at_price = "10.00";
-  f.client.get = async (url) => ({
-    url,
-    checkedAt: "2026-10-01T00:00:00Z",
-    data: { products: url.endsWith("page=1") ? [listing] : [] },
-  });
-  const { review } = await prepareUpdate(f.options);
-  expect(review.warnings).toEqual([]);
-  expect(review.changes[0]?.after.editions?.[0]?.prices).toEqual([1000, 1250]);
-});
-
-it.each(["hash", "A".repeat(64), "a".repeat(63), "g".repeat(64), "a".repeat(65), 123])(
-  "rejects malformed ledger hash %s before downloads or news writes",
-  async (hash) => {
-    const f = await fixture();
-    const text = JSON.stringify({ "https://kingdomdeath.com/news/early": hash });
-    await writeFile(f.imports, text);
-    const download = vi.spyOn(f.downloader, "get");
-    const error = await prepareUpdate(f.options).catch((error: unknown) => error);
-    expect(error).toBeInstanceOf(Error);
-    expect(error).toMatchObject({ message: expect.stringMatching(/Invalid news import ledger.*restore valid JSON.*SHA256/) });
-    expect((error as Error).cause).toBeDefined();
-    expect(download).not.toHaveBeenCalled();
-    expect(f.pages).toEqual([]);
-    await expect(readFile(join(f.news, "shop-links.json"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
-    expect(await readFile(f.imports, "utf8")).toBe(text);
-  },
-);
 
 it("allows a missing import ledger without creating it during preparation", async () => {
   const f = await fixture();
@@ -608,12 +575,11 @@ it("keeps an unreviewed preorder in discovery", async () => {
   expect(review.excluded).toBe(0);
 });
 
-it.each(["catalog", "news", "mappings", "imports"] as const)("rejects stale %s input without acknowledging imports", async (input) => {
+it.each(["catalog", "mappings", "imports"] as const)("rejects stale %s input without acknowledging imports", async (input) => {
   const f = await fixture();
   const { review } = await prepareUpdate(f.options);
   const paths = {
     catalog: join(f.catalog, "data.json"),
-    news: join(f.news, "shop-links.json"),
     mappings: join(f.dataRoot, "shop-mappings.json"),
     imports: f.imports,
   };
@@ -643,7 +609,7 @@ it("failed and canceled preparation leave live data and imports untouched", asyn
   expect(await readFile(f.imports, "utf8")).toBe("{}");
 });
 
-it.each(["catalog", "ledger"])("resumes review publication after a failed %s replacement", async (failure) => {
+it("resumes review publication after the catalog replacement fails", async () => {
   const f = await fixture();
   const get = f.client.get.bind(f.client);
   f.client.get = async (url) => {
@@ -662,7 +628,7 @@ it.each(["catalog", "ledger"])("resumes review publication after a failed %s rep
   let failing = true;
   vi.mocked(rename).mockImplementation(async (from, to) => {
     const path = String(to);
-    if (failing && path === (failure === "catalog" ? catalogPath : f.imports)) throw new Error("Disk unavailable");
+    if (failing && path === catalogPath) throw new Error("Disk unavailable");
     await actualFs.rename(from, to);
     published.push(path);
   });

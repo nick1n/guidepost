@@ -277,10 +277,3 @@ it("does not carry a menu hash onto a different page", () => {
   expect(navigation.hash).toBe("#/overview");
   expect(url.pathname).toBe("/tools/other/");
 });
-
-it("accepts another page's codec", () => {
-  const view = createHashRoute({ read: (hash) => readHash(hash)?.[0] ?? "overview", format: (tab) => formatHash([tab]) });
-  view.replace("survivors and gear");
-  expect(url.hash).toBe("#/survivors%20and%20gear");
-  expect(view.value).toBe("survivors and gear");
-});

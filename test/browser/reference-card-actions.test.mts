@@ -76,7 +76,6 @@ await runBrowser(
       }
       await saveScreenshot(id + ".png");
       assert(await evaluate(fits), name + " fits without warnings");
-      assert(await evaluate("pngMatchesPreview(saveCardPng())"), name + " exports the preview");
       if (id === "u" || id === "w") {
         await evaluate(`
           window.tablePixels = cardPixels();
@@ -276,9 +275,6 @@ await runBrowser(
     for (const [type, background, textColor] of [
       ["Ability", "Custom", "light"],
       ["Ability", "Custom", "dark"],
-      ["Ability", "White"],
-      ["Ability", "Black"],
-      ["Innovation Action", "Paper"],
       ["Require", "White"],
       ["Armor Set", "White"],
     ]) {

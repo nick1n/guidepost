@@ -250,20 +250,16 @@ describe("collection browsing", () => {
     expect(browsing.status).toBe("all");
   });
 
-  it("targets a standalone edition when a later edition is included-only", () => {
-    const { browsing, states } = fixture(0, "#/content?q=included");
-    expect(browsing.latestUnowned.map(({ item, edition }) => [item.id, edition.id])).toEqual([["included", "old"]]);
-    states.set("included/old", { owned: true });
-    expect(browsing.latestUnowned).toEqual([]);
-  });
-
   it("targets latest standalone unowned editions across all results, using stable and synthetic IDs", () => {
     const { browsing, states } = fixture(205);
     expect(browsing.latestUnowned).toHaveLength(208);
-    expect(browsing.latestUnowned.slice(0, 2).map(({ item, edition }) => [item.id, edition.id])).toEqual([
+    expect(browsing.latestUnowned.slice(0, 3).map(({ item, edition }) => [item.id, edition.id])).toEqual([
       ["core", "item"],
       ["model", "new"],
+      ["included", "old"],
     ]);
+    states.set("included/old", { owned: true });
+    expect(browsing.latestUnowned.some(({ item }) => item.id === "included")).toBe(false);
     states.set("model/old", { owned: true });
     expect(browsing.latestUnowned.some(({ item }) => item.id === "model")).toBe(true);
     states.set("model/new", { owned: true });
@@ -421,27 +417,21 @@ describe("initial and exact item browsing", () => {
     expect(browsing.latestUnowned).toEqual([]);
   });
 
-  it.each([
-    "#/content/Model",
-    "#/content/missing",
-    "#/accessories/model",
-    "#/content/hidden",
-    "#/included-only/hidden",
-    "#/content/",
-    "#/content/model/extra",
-    "#/content/%E0%A4%A",
-  ])("keeps invalid or missing item %s empty", (hash) => {
-    const { browsing } = fixture(205, hash);
-    expect(browsing.isItemView).toBe(true);
-    expect(browsing.missingItem).toBe(true);
-    expect(browsing.filtered).toEqual([]);
-    expect(browsing.latestUnowned).toEqual([]);
-    expect(browsing.nextCount).toBe(0);
-    expect(browsing.panels.flatMap(({ items }) => items)).toEqual([]);
-    browsing.changeCategory(browsing.category);
-    expect(browsing.isItemView).toBe(false);
-    expect(browsing.visible.length).toBeGreaterThan(0);
-  });
+  it.each(["#/content/Model", "#/accessories/model", "#/content/hidden", "#/content/"])(
+    "keeps invalid or missing item %s empty",
+    (hash) => {
+      const { browsing } = fixture(205, hash);
+      expect(browsing.isItemView).toBe(true);
+      expect(browsing.missingItem).toBe(true);
+      expect(browsing.filtered).toEqual([]);
+      expect(browsing.latestUnowned).toEqual([]);
+      expect(browsing.nextCount).toBe(0);
+      expect(browsing.panels.flatMap(({ items }) => items)).toEqual([]);
+      browsing.changeCategory(browsing.category);
+      expect(browsing.isItemView).toBe(false);
+      expect(browsing.visible.length).toBeGreaterThan(0);
+    },
+  );
 
   it("cancels pending search and clears local filters on entering an item", () => {
     vi.useFakeTimers();

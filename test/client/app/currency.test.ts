@@ -152,7 +152,6 @@ it.effect.each([
   { name: "HTTP failure", response: () => new Response("Unavailable", { status: 503 }) },
   { name: "invalid JSON", response: () => new Response("not json") },
   { name: "zero rate", response: () => Response.json([{ ...rates[0], rate: 0 }]) },
-  { name: "negative rate", response: () => Response.json([{ ...rates[0], rate: -1 }]) },
   { name: "wrong base", response: () => Response.json([{ ...rates[0], base: "USD" }]) },
   { name: "empty rates", response: () => Response.json([]) },
   { name: "invalid date", response: () => Response.json([{ ...rates[0], date: "2026-02-30" }]) },

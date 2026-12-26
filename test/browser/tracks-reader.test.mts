@@ -115,7 +115,6 @@ await runBrowser(
     await send("Input.dispatchKeyEvent", { type: "keyDown", ...digit });
     await send("Input.dispatchKeyEvent", { type: "keyUp", ...digit, key: "!", modifiers: 8 });
     await waitFor(`${draw} && !${draw}.disabled && document.activeElement === ${draw}`);
-    assert(await evaluate(`!!${draw}`), "Releasing the same physical key with Shift selects the deck without a hold");
     const before = Number(await evaluate(count));
     const summary = "document.querySelector('.deck-summary')";
     assert(

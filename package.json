@@ -33,8 +33,8 @@
     "check:build": "node scripts/check-build.mts",
     "lint": "oxlint src scripts test uno.config.ts vite.config.ts",
     "lint:fix": "pnpm lint --fix",
-    "format": "prettier --write --ignore-unknown \"**/*\" \"!.cache/**\" \"!local-data/**\"",
-    "format:check": "prettier --check --ignore-unknown \"**/*\" \"!.cache/**\" \"!local-data/**\""
+    "format": "prettier --write --ignore-unknown \"**/*\" \"!.cache/**\" \"!local-data/**\" \"!temp/**\"",
+    "format:check": "prettier --check --ignore-unknown \"**/*\" \"!.cache/**\" \"!local-data/**\" \"!temp/**\""
   },
   "dependencies": {
     "@unocss/reset": "^66.14.0",

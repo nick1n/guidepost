@@ -115,22 +115,6 @@ it.effect("serves the original URL after a stale integrity check without caching
   }),
 );
 
-it.effect("only deletes outdated shell caches belonging to this registration", () =>
-  Effect.gen(function* () {
-    const { worker, platform } = fixture();
-    platform.caches.keys.mockResolvedValue([
-      "guidepost-shell:/app/:old",
-      "guidepost-shell:/app/:test",
-      rateCacheName,
-      "cache-old",
-      "guidepost-shell:/other/:old",
-      "guidepost-cards:/app/",
-    ]);
-    yield* worker.activate();
-    expect(platform.caches.delete).toHaveBeenCalledExactlyOnceWith("guidepost-shell:/app/:old");
-  }),
-);
-
 it("resolves the browser promise with a non-cacheable 503 after a failed uncached navigation", async () => {
   const { worker, cache } = fixture();
   const { response, retain } = await runWorker(worker.respond(request()));
@@ -326,6 +310,14 @@ it.effect("stages visited pages before asking a waiting worker to activate", () 
 it.effect("removes old caches and retains visited deferred pages plus their catalog before claiming clients", () =>
   Effect.gen(function* () {
     const { platform, cache, worker } = fixture();
+    platform.caches.keys.mockResolvedValue([
+      "guidepost-shell:/app/:old",
+      "guidepost-shell:/app/:test",
+      rateCacheName,
+      "cache-old",
+      "guidepost-shell:/other/:old",
+      "guidepost-cards:/app/",
+    ]);
     platform.clients.matchAll.mockResolvedValue([
       { url: `${origin}${collectionPath}?cat=accessories` },
       { url: `${origin}/` },

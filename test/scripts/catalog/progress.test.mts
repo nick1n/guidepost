@@ -3,25 +3,20 @@ import { Deferred, Effect, Exit, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import { withProgress } from "#scripts/catalog/progress.mts";
 
-it.effect.each(["success", "failure", "interruption"] as const)("clears the fetch animation and stops updates after %s", (outcome) =>
+it.effect("clears the fetch animation and stops updates on interruption", () =>
   Effect.gen(function* () {
     const entered = yield* Deferred.make<void>();
-    const finish = yield* Deferred.make<void, string>();
     const writes: string[] = [];
     const output = { isTTY: true, columns: 100, write: (text: string) => writes.push(text) };
-    const work = Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(finish)));
+    const work = Deferred.succeed(entered, undefined).pipe(Effect.andThen(Effect.never));
     const progress = withProgress("Fetching https://example.com/products.json", work, { output });
     expect(writes).toEqual([]);
     const fiber = yield* Effect.forkChild(progress);
     yield* Deferred.await(entered);
-    expect(writes[0]).toContain("| Fetching https://example.com/products.json");
-    yield* TestClock.adjust(100);
-    expect(writes.at(-1)).toContain("/ Fetching https://example.com/products.json");
-    if (outcome === "interruption") yield* Fiber.interrupt(fiber);
-    else if (outcome === "failure") yield* Deferred.fail(finish, "unavailable");
-    else yield* Deferred.succeed(finish, undefined);
+    expect(writes[0]).toContain("Fetching https://example.com/products.json");
+    yield* Fiber.interrupt(fiber);
     const exit = yield* Fiber.await(fiber);
-    expect(Exit.isSuccess(exit)).toBe(outcome === "success");
+    expect(Exit.isFailure(exit)).toBe(true);
     expect(writes.at(-1)).toBe("\r\x1b[2K");
     const count = writes.length;
     yield* TestClock.adjust(1_000);

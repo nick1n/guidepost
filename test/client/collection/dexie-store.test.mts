@@ -337,37 +337,25 @@ it.effect("aborts entry replacement and revision changes together when metadata 
   }),
 );
 
-it.effect("fails invalid snapshots before replacing persisted entries", () =>
+it.effect("rejects malformed keys and copy numbers without changing rows or revision", () =>
   Effect.gen(function* () {
     const f = fixture();
     const store = f.make();
     yield* store.load();
-    const snapshot = { [collectionKey('item:"id', "First Run:2")]: { copyNumber: 0 } };
+    const snapshot = { [collectionKey('item:"id', "First Run:2")]: { copyNumber: 0 }, [core]: { owned: true, copyNumber: 42 } };
     yield* store.save(snapshot);
-    const error = yield* Effect.flip(store.save({ "old-item-key": { owned: false } }));
-    expect(error.reason).toBe("invalid-data");
-    const noncanonical = yield* Effect.flip(store.save({ '[ "core", "sim" ]': { owned: true } }));
-    expect(noncanonical.reason).toBe("invalid-data");
-    expect(yield* store.load()).toEqual(snapshot);
-  }),
-);
-
-it.effect("rejects invalid copy numbers before changing rows or revision", () =>
-  Effect.gen(function* () {
-    const f = fixture();
-    const store = f.make();
-    yield* store.load();
-    yield* store.save({ [core]: { owned: true, copyNumber: 42 } });
     const db = yield* f.inspect;
     const before = yield* Effect.promise(() => db.table("metadata").get("guest"));
-    for (const invalid of ["42", -1, 1.5, 10000, Number.NaN]) {
-      const entry = { owned: false, copyNumber: 42 };
-      Object.assign(entry, { copyNumber: invalid });
-      const error = yield* Effect.flip(store.save({ [core]: entry }));
+    for (const [key, entry] of [
+      ["old-item-key", { owned: false }],
+      ['[ "core", "sim" ]', { owned: true }],
+      [core, { owned: false, copyNumber: 10000 }],
+    ] as const) {
+      const error = yield* Effect.flip(store.save({ [key]: entry }));
       expect(error.reason).toBe("invalid-data");
     }
     expect(yield* Effect.promise(() => db.table("metadata").get("guest"))).toEqual(before);
-    expect(yield* store.load()).toEqual({ [core]: { owned: true, copyNumber: 42 } });
+    expect(yield* store.load()).toEqual(snapshot);
     yield* store.save({ [core]: { owned: true } });
     expect(yield* store.load()).toEqual({ [core]: { owned: true } });
   }),

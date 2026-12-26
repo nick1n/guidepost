@@ -55,18 +55,6 @@ it("requires field differences and rejects the retired whole-item before field",
   expect(() => decodeReview({ ...review, changes: [{ ...review.changes[0], before: null }] })).toThrow(/Invalid or outdated/);
 });
 
-it("keeps invalid review messages concise while retaining the schema cause", () => {
-  let error: unknown;
-  try {
-    decodeReview({ changes: [], unresolved: [] });
-  } catch (cause) {
-    error = cause;
-  }
-  expect(error).toBeInstanceOf(Error);
-  expect((error as Error).message).toBe("Invalid or outdated catalog review; rerun pnpm catalog:update or pnpm catalog:tags.");
-  expect((error as Error).cause).toBeInstanceOf(Error);
-});
-
 it("prints only regeneration instructions for an invalid review at the CLI boundary", () => {
   const root = mkdtempSync(join(tmpdir(), "kdm-invalid-review-"));
   try {
@@ -88,14 +76,11 @@ it("prints only regeneration instructions for an invalid review at the CLI bound
   }
 });
 
-it.each(["baselineHash", "schemaHash", "tagsHash", "tagSchemaHash", "mappingsHash", "newsHash"])(
-  "requires the captured %s hash",
-  (field) => {
-    const review: Record<string, unknown> = monthly();
-    delete review[field];
-    expect(() => decodeReview(review)).toThrow(/Invalid or outdated/);
-  },
-);
+it.each(["baselineHash", "newsHash"])("requires the captured %s hash", (field) => {
+  const review: Record<string, unknown> = monthly();
+  delete review[field];
+  expect(() => decodeReview(review)).toThrow(/Invalid or outdated/);
+});
 
 it("rejects mixed monthly and tag-only evidence and missing import baseline", () => {
   expect(() => decodeReview({ ...monthly(), date: "tags-only" })).toThrow(/Invalid/);

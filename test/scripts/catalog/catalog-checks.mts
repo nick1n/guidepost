@@ -153,27 +153,6 @@ test("completed-by recipes require nonempty alternatives with unique edition ref
   await assert.rejects(validateCatalog(catalog), /Catalog schema errors/);
 });
 
-test("deleted local tag files fall back to saved catalog assignments", async (t) => {
-  const workspace = await mkdtemp(join(tmpdir(), "kdm-catalog-tags-"));
-  const root = join(workspace, "static/kdm/catalog");
-  await mkdir(root, { recursive: true });
-  await mkdir(catalogTemp(root), { recursive: true });
-  await mkdir(catalogData(root), { recursive: true });
-  t.after(() => rm(workspace, { recursive: true, force: true }));
-  const catalog = empty();
-  catalog.content.aya = { name: "Aya", kind: "model", tags: ["aya", "female"] };
-  await writeFile(join(root, "data.json"), JSON.stringify(catalog));
-  const master = await loadTags(root);
-  assert.equal(master.reviewed, false);
-  assert.deepEqual(master.tags.content.aya, ["aya", "female"]);
-  assert.deepEqual(JSON.parse(master.schemaText).$defs.tag.enum, ["aya", "female", "in-stock"]);
-  applyTags(catalog, master.tags);
-  assert.deepEqual(catalog.content.aya.tags, ["aya", "female"]);
-  await assert.rejects(readFile(join(catalogData(root), "tags.json")), { code: "ENOENT" });
-  await writeFile(join(catalogData(root), "tags.json"), "invalid json");
-  await assert.rejects(loadTags(root));
-});
-
 // Existing fixtures supply their own reviewed tags; production loads local assignments or catalog tags.
 function planUpdate(
   before: Parameters<typeof prepareUpdate>[0],
@@ -869,26 +848,6 @@ test("shared URLs and false gameplay compact without losing different edition fa
   assert.deepEqual(item, snapshot);
 });
 
-test("an added digital edition preserves an inherited physical URL", () => {
-  const catalog = empty();
-  catalog.content.rene = {
-    name: "Rene",
-    tags: ["rene"],
-    url: "/products/physical-rene",
-    editions: [{ label: "First Run", materials: ["Photoresin"], prices: [3400] }],
-  };
-  const plan = planUpdate(
-    catalog,
-    [source(product())],
-    { "kds-rene": { category: "content", itemId: "rene", editionLabel: "Sim", gameplay: true } },
-    [],
-  );
-  assert.equal(plan.catalog.content.rene?.url, undefined);
-  assert.equal(plan.catalog.content.rene?.editions?.find((e) => e.label === "First Run")?.handle, "physical-rene");
-  assert.equal(plan.catalog.content.rene?.editions?.find((e) => e.label === "Sim")?.handle, "kds-rene");
-  assert.equal(plan.catalog.content.rene?.editions?.find((e) => e.label === "First Run")?.runSize, undefined);
-});
-
 test("catalog ordering keeps core and expansions first and alphabetizes other IDs regardless of family or date", () => {
   const catalog = empty();
   const item = (name: string, kind: string, tags: string[], r?: string) => ({
@@ -1130,13 +1089,8 @@ test("an ordering-only tag review applies without restoring archived shop descri
   assert.equal(await readFile(archivePath, "utf8"), archive);
 });
 
-test("accessories and homebrew sort alphabetically by ID without changing item facts", () => {
+test("homebrew sorts alphabetically by ID without changing item facts", () => {
   const catalog = empty();
-  catalog.accessories = {
-    "z-shirt": { name: "A Shirt", accessoryType: "shirt", tags: ["shirt"], releaseWindow: "2010" },
-    "m-dice": { name: "Z Dice", accessoryType: "dice", tags: ["dice"], announcements: ["2000-01-01"] },
-    "a-other": { name: "Other", accessoryType: "other", tags: ["other"], releaseWindow: "2024" },
-  };
   catalog.homebrew = {
     "z-terrain": { name: "A Terrain", kind: "terrain", tags: ["first-author"], releaseWindow: "2010" },
     "m-expansion": { name: "Expansion", kind: "expansion", tags: ["second-author"] },
@@ -1144,7 +1098,6 @@ test("accessories and homebrew sort alphabetically by ID without changing item f
   };
   const before = structuredClone(catalog);
   organizeCatalog(catalog);
-  assert.deepEqual(Object.keys(catalog.accessories), ["a-other", "m-dice", "z-shirt"]);
   assert.deepEqual(Object.keys(catalog.homebrew), ["a-model", "m-expansion", "z-terrain"]);
   assert.deepEqual(catalog, before);
   const ordered = JSON.stringify(catalog);

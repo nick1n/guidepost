@@ -119,12 +119,15 @@ it.effect("a failed load keeps storage alive for retry and starts monitoring onl
     yield* Queue.take(f.reported);
     f.session.monitor(f.collection.canObserve);
     expect(f.collection.hasStore).toBe(true);
+    expect(f.collection.loadError).toBeInstanceOf(CollectionError);
     expect(f.collection.loadStatus).toBe("error");
     expect(f.events).toEqual(["open:guest"]);
     f.failLoad(false);
     yield* f.collection.refresh();
     f.session.monitor(f.collection.canObserve);
     yield* Queue.take(f.started);
+    expect(f.collection.loadError).toBeUndefined();
+    expect(f.collection.state).toEqual({ [key]: { owned: true } });
     expect(f.collection.canWrite).toBe(true);
     yield* Fiber.interrupt(active);
     expect(f.events.slice(-2)).toEqual(["unsubscribe", "close"]);
@@ -194,6 +197,8 @@ it.effect("observer failure preserves the snapshot and resubscribes only after a
     f.session.monitor(f.collection.canObserve);
     expect(f.collection.canWrite).toBe(false);
     expect(f.collection.requiresReload).toBe(false);
+    expect(f.collection.canObserve).toBe(false);
+    yield* Effect.flip(f.collection.toggleOwned(key));
     expect(f.collection.state).toEqual({ [key]: { owned: true } });
     f.failLoad(true);
     yield* Effect.exit(f.collection.refresh());

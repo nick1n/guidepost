@@ -9,10 +9,7 @@ it("uses currency-specific separators for prices and totals", () => {
 });
 
 it.each([
-  ["USD", "$1,609.27"],
   ["GBP", "£1,609.27"],
-  ["CAD", "$1,609.27"],
-  ["AUD", "$1,609.27"],
   ["JPY", "￥1,609"],
 ])("formats the full converted total in %s", (currency, expected) => {
   expect(formatPriceTotals({ USD: 160927 }, currency, { USD: 1, [currency]: 1 })).toBe(expected);

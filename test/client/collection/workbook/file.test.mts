@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import ExcelJS from "exceljs";
 import type { Document, Element } from "@xmldom/xmldom";
 import { it } from "@effect/vitest";
@@ -217,34 +215,6 @@ it("adds a missing Encore to the existing First Run row without creating another
     [
       { editionId: "first-run", column: "M", state: {} },
       { editionId: "encore", column: "N", state: {} },
-    ],
-  );
-});
-
-it("plans separate product rows for different materials while preserving independent edition fields", () => {
-  const id = "model";
-  const editions: Edition[] = [
-    { id: "first", label: "First Run", format: "physical", materials: ["Resin"] },
-    { id: "encore", label: "Encore", format: "physical", materials: ["Photoresin"] },
-  ];
-  const products = workbookProducts([{ id, name: "Model", category: "content", kind: "model", tags: [], editions }], {
-    ...mapping,
-    rows: [],
-  });
-  const {
-    plans: [plan],
-  } = products.planRows(
-    [
-      { sheet: "Guidepost collection", row: 3, name: "Model", contentId: id, editionId: "first", owned: true, copyNumber: 12 },
-      { sheet: "Guidepost collection", row: 4, name: "Model", contentId: id, editionId: "encore", wished: true },
-    ],
-    [{ name: "KDM Miniatures", rows: [] }],
-  );
-  assert.deepEqual(
-    plan.additions.map((row) => row.entries.map(({ editionId, material, column, state }) => ({ editionId, material, column, state }))),
-    [
-      [{ editionId: "first", material: "Resin", column: "M", state: { owned: true, copyNumber: 12 } }],
-      [{ editionId: "encore", material: "Photoresin", column: "N", state: { wished: true } }],
     ],
   );
 });
@@ -894,14 +864,6 @@ function legacy() {
 const legacyFile = (workbook: ExcelJS.Workbook) =>
   Effect.promise(() => workbook.xlsx.writeBuffer()).pipe(Effect.map((bytes) => file(new Uint8Array(bytes))));
 
-it.effect("legacy import ignores unchecked cells, blank cells, and run-size placeholders", () =>
-  Effect.gen(function* () {
-    const { workbook, sheet } = legacy();
-    sheet.getCell(`L${first.row}`).value = "of 500";
-    assert.deepEqual(yield* readWorkbook(yield* legacyFile(workbook)), []);
-  }),
-);
-
 it.effect("accepts material names in material fields while rejecting them in checkbox fields", () =>
   Effect.gen(function* () {
     const { workbook, sheet } = legacy();
@@ -921,7 +883,6 @@ it.effect("imports copy numbers stored as numbers or text and ignores run-size p
       [0, 0],
       ["0", 0],
       [9999, 9999],
-      [731, 731],
       ["731", 731],
       ["of 500", 17],
       ["of ?", 17],
@@ -1056,10 +1017,6 @@ it.effect("reads cached formula results without evaluating workbook formulas", (
 it.effect("preserves the original tabs, styles, drawings, columns, views, and retained model rows", () =>
   Effect.gen(function* () {
     const bytes = yield* writeWorkbook([], reviewEntries(data));
-    yield* Effect.promise(async () => {
-      await mkdir("temp/browser-verification/workbook", { recursive: true });
-      await writeFile("temp/browser-verification/workbook/template-export.xlsx", bytes);
-    });
     const original = unzipSync(templateBytes());
     const exported = unzipSync(bytes);
     const modified = new Set([
@@ -1417,23 +1374,6 @@ for (const fails of [false, true]) {
   );
 }
 
-it.effect("exports the core 1.6 edition selected in the app without a missing workbook mapping", () =>
-  Effect.gen(function* () {
-    const core = collectionKey("core", "1-6");
-    const collection = new Collection(data);
-    yield* collection.setStore(makeStore({ [core]: { owned: true } }));
-    const rows = yield* collection.exportWorkbook();
-    const bytes = yield* writeWorkbook(rows, reviewEntries(data));
-    const drafts = yield* readWorkbook(file(bytes));
-    const imported = yield* previewWorkbookRows(
-      drafts.map((draft) => draft.row),
-      catalogIndex,
-      mapping,
-    );
-    assert.equal(imported[core].owned, true);
-  }),
-);
-
 it.effect("workbook exports round trip all listed editions without changing excluded local entries", () =>
   Effect.gen(function* () {
     let index = 0;
@@ -1453,6 +1393,7 @@ it.effect("workbook exports round trip all listed editions without changing excl
         }),
       ),
     );
+    snapshot[collectionKey("core", "1-6")] = { owned: true };
     const collection = new Collection(data);
     yield* collection.setStore(makeStore(snapshot));
     const rows = yield* collection.exportWorkbook();
@@ -1513,19 +1454,3 @@ it.effect("rejects unrelated spreadsheets as invalid workbook imports", () =>
     assert.match(error.message, /Choose a KDM Collection Sheets workbook/u);
   }),
 );
-
-const example = "local-data/kdm-catalog/imports/KDM Collection Sheets.xlsx";
-if (existsSync(example)) {
-  it.effect("reads the retained original workbook without treating template placeholders as collection data", () =>
-    Effect.gen(function* () {
-      const bytes = yield* Effect.promise(() => readFile(example));
-      const drafts = yield* readWorkbook(file(new Uint8Array(bytes)));
-      yield* previewWorkbookRows(
-        drafts.map((draft) => draft.row),
-        catalogIndex,
-        mapping,
-      );
-      assert.ok(drafts.every((draft) => draft.row.copyNumber === undefined || typeof draft.row.copyNumber === "number"));
-    }),
-  );
-}

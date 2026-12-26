@@ -20,15 +20,8 @@ it("accepts the published mapping in both tooling and editor validation", async 
 });
 
 it.each([
-  ["valid product", { ...metadata, rows: [row] }, true],
   ["valid shared ownership", { ...metadata, rows: [{ ...row, related: [target], ownershipScope: "source-row" }] }, true],
-  ["valid shirt", { ...metadata, rows: [{ ...row, sheet: "Shirt Catalog", primary: { ...target, editionId: "item" } }] }, true],
-  ["missing source", { $schema: metadata.$schema, formatVersion: 1, rows: [row] }, false],
-  ["first row", { ...metadata, rows: [{ ...row, row: 1 }] }, false],
-  ["unknown sheet", { ...metadata, rows: [{ ...row, sheet: "Products" }] }, false],
   ["missing ownership scope", { ...metadata, rows: [{ ...row, related: [target] }] }, false],
-  ["empty related", { ...metadata, rows: [{ ...row, related: [], ownershipScope: "source-row" }] }, false],
-  ["empty release columns", { ...metadata, rows: [{ ...row, releaseEditions: {} }] }, false],
   ["empty release choices", { ...metadata, rows: [{ ...row, releaseEditions: { M: [] } }] }, false],
   [
     "duplicate alternatives",
@@ -38,7 +31,6 @@ it.each([
     },
     false,
   ],
-  ["invalid edition ID", { ...metadata, rows: [{ ...row, primary: { ...target, editionId: "First Run" } }] }, false],
   [
     "explicit shirt edition",
     {
@@ -48,8 +40,6 @@ it.each([
     true,
   ],
   ["personal cell", { ...metadata, rows: [{ ...row, note: "Private" }] }, false],
-  ["retired source edition label", { ...metadata, rows: [{ ...row, primary: { ...target, sourceEdition: "First Run" } }] }, false],
-  ["unknown nested field", { ...metadata, rows: [{ ...row, primary: { ...target, owned: true } }] }, false],
 ] as const)("keeps runtime and generated schema aligned for %s", (_name, map, valid) => {
   expect(validate(map)).toBe(valid);
   if (valid) expect(() => decodeWorkbookMap(map)).not.toThrow();

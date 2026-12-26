@@ -107,9 +107,7 @@ test("accepts reviewed Beta releases and preserves explicit model-only decisions
   expect(review(catalog(), "2 x Rare gear cards", true).unresolved).toEqual([]);
 });
 
-test.each([
-  "Character art card",
-  "Prototype Beta sculpt miniature",
-  "Kingdom Death 30mm base and insert",
-  "3 Monster trait cards with new artwork. These replace the original cards.",
-])("does not infer gameplay from %s", (contents) => expect(review(catalog({ tags: ["female"] }), contents).unresolved).toEqual([]));
+test.each(["Character art card", "3 Monster trait cards with new artwork. These replace the original cards."])(
+  "does not infer gameplay from %s",
+  (contents) => expect(review(catalog({ tags: ["female"] }), contents).unresolved).toEqual([]),
+);

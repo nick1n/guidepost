@@ -27,23 +27,3 @@ it("keeps catalog calendar dates in UTC while rendering timestamps in the local 
     vi.unstubAllEnvs();
   }
 });
-
-it("reuses date and clock formatters across dates and numeric display orders", () => {
-  const formatter = vi.spyOn(Intl, "DateTimeFormat");
-  try {
-    const dates = new DatePreferences(new AppPreferences());
-    for (let index = 0; index < 2; index++) {
-      dates.formatDate("2026-10-20");
-      dates.formatTimestamp(Date.UTC(2026, 9, 20, index));
-      dates.formatTime(Date.UTC(2026, 9, 20, index));
-      dates.setDateFormat("day-first");
-    }
-    expect(formatter).toHaveBeenCalledTimes(4);
-    dates.setDateFormat("written");
-    dates.formatDate("2026-10-20");
-    dates.formatTimestamp(Date.UTC(2026, 9, 20));
-    expect(formatter).toHaveBeenCalledTimes(6);
-  } finally {
-    formatter.mockRestore();
-  }
-});

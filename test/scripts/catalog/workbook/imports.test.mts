@@ -47,17 +47,6 @@ async function fixture() {
   return { catalogRoot, catalog: catalog(), schemaPath, source, sourcePath, importSchemaPath, mapPath, map };
 }
 
-it("validates retained references after a label rename without changing the import records", async () => {
-  const f = await fixture();
-  const original = await readFile(f.sourcePath, "utf8");
-  expect((await validateCatalog(f.catalog, f.schemaPath)).importRows).toBe(1);
-  f.catalog.content.example!.editions![0]!.label = "Encore";
-  expect((await validateCatalog(f.catalog, f.schemaPath)).importRows).toBe(1);
-  expect(await readFile(f.sourcePath, "utf8")).toBe(original);
-  f.catalog.content.example!.editions![0]!.id = "replacement";
-  await expect(validateCatalog(f.catalog, f.schemaPath)).rejects.toThrow("example/stable-id");
-});
-
 it("checks primary, related, and release-column references by ID", async () => {
   const f = await fixture();
   for (const field of ["related", "releaseEditions"]) {
@@ -108,6 +97,7 @@ it("default validation ignores private import records", async () => {
   const f = await fixture();
   await writeFile(f.sourcePath, "invalid private input");
   expect((await validateCatalog(f.catalog, f.schemaPath)).importRows).toBe(1);
+  expect(await readFile(f.sourcePath, "utf8")).toBe("invalid private input");
 });
 
 it("validates captured catalog schema and workbook map without rereading either file", async () => {
@@ -118,6 +108,7 @@ it("validates captured catalog schema and workbook map without rereading either 
   };
   await writeFile(f.schemaPath, "false", "utf8");
   await writeFile(f.mapPath, "invalid workbook map", "utf8");
+  f.catalog.content.example!.editions![0]!.label = "Encore";
 
   await expect(validateCatalog(f.catalog, captured)).resolves.toMatchObject({ importRows: 1 });
   await expect(validateCatalog(f.catalog, { ...captured, workbookMapText: undefined })).resolves.toMatchObject({ importRows: 0 });

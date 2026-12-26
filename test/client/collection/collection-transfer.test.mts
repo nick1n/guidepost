@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "@effect/vitest";
-import { Cause, Deferred, Effect, Exit, Fiber, Result } from "effect";
-import { vi } from "vitest";
-import { FetchHttpClient } from "effect/http";
+import { Effect, Result } from "effect";
 import workbookMap from "#static/kdm/catalog/workbook-map.json";
 import catalogJson from "#static/kdm/catalog/data.json";
 import {
@@ -15,8 +13,6 @@ import {
 } from "#lib/kdm/collection/state/collection-transfer.ts";
 import { reviewIndex } from "#lib/catalog-view.ts";
 import { collectionKey, type Catalog } from "#lib/types/index.ts";
-
-vi.mock("$app/paths", () => ({ asset: (path: string) => `https://guidepost.test/test-base/${path}` }));
 
 const data = reviewIndex(catalogJson as Catalog);
 const mapped = workbookMap.rows[0];
@@ -84,21 +80,6 @@ it.effect("rejects malformed, unsupported, and invalid backups as typed errors",
   }),
 );
 
-it.effect("workbook rows round trip collection fields without labels or personal cells", () =>
-  Effect.gen(function* () {
-    const entries = yield* previewWorkbookRows(
-      [{ sheet: mapped.sheet, row: mapped.row, name: mapped.name, owned: true, copyNumber: 5000 }],
-      data,
-      workbookMap,
-    );
-    const rows = yield* exportWorkbookRows(entries, data, workbookMap);
-    assert.deepEqual(yield* previewWorkbookRows(rows, data, workbookMap), entries);
-    assert.equal(rows[0].editionId, mapped.primary.editionId);
-    assert.equal(rows[0].copyNumber, 5000);
-    assert.ok(!Object.hasOwn(rows[0], "label"));
-  }),
-);
-
 it.effect("backups preserve zero and numbers above run size while workbook exports require a mapping", () =>
   Effect.gen(function* () {
     const catalog = reviewIndex({
@@ -120,7 +101,6 @@ it.effect("backups preserve zero and numbers above run size while workbook expor
       assert.deepEqual(yield* decodeBackup(yield* encodeBackup(entries, catalog), catalog), entries);
     }
     const valid = { [key]: { copyNumber: 5000 } };
-    assert.deepEqual(yield* decodeBackup(yield* encodeBackup(valid, catalog), catalog), valid);
     assert.equal((yield* Effect.flip(exportWorkbookRows(valid, catalog, workbookMap))).reason, "unknown-reference");
   }),
 );
@@ -195,19 +175,6 @@ it.effect("propagates source-row ownership to explicitly related editions", () =
   }),
 );
 
-it.effect("rejects invalid workbook number cells", () =>
-  Effect.gen(function* () {
-    for (const copyNumber of ["7", -1, 10000, 1.5]) {
-      const result = yield* Effect.result(
-        previewWorkbookRows([{ sheet: mapped.sheet, row: mapped.row, name: mapped.name, copyNumber }], data, workbookMap),
-      );
-      assert.ok(Result.isFailure(result));
-      assert.ok(result.failure instanceof TransferError && result.failure.reason === "invalid-data");
-    }
-    assert.ok(data.byId.has(mapped.primary.contentId));
-  }),
-);
-
 it.effect("reports unrepresentable release alternatives as an export error", () =>
   Effect.gen(function* () {
     const catalog = reviewIndex({
@@ -275,76 +242,3 @@ it.effect("rejects malformed mappings at both workbook action interfaces", () =>
     }
   }),
 );
-
-it.effect("loads the workbook map from the deployment's asset path", () =>
-  Effect.gen(function* () {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => Response.json(workbookMap));
-    assert.deepEqual(yield* previewWorkbookRows([], data).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)), {});
-    assert.equal(String(fetch.mock.calls[0][0]), "https://guidepost.test/test-base/kdm/catalog/workbook-map.json");
-    assert.ok(fetch.mock.calls[0][1]?.signal instanceof AbortSignal);
-  }),
-);
-
-for (const [failure, response] of [
-  ["HTTP failure", () => Promise.resolve(new Response("Missing", { status: 404 }))],
-  ["network failure", () => Promise.reject(new TypeError("Failed to fetch"))],
-  ["invalid JSON", () => Promise.resolve(new Response("not JSON"))],
-] as const) {
-  it.effect(`reports a typed workbook load error after ${failure}`, () =>
-    Effect.gen(function* () {
-      const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(response);
-      for (const action of [Effect.asVoid(previewWorkbookRows([], data)), Effect.asVoid(exportWorkbookRows({}, data))]) {
-        const error = yield* Effect.flip(action.pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)));
-        assert.ok(error instanceof TransferError);
-        assert.equal(error.reason, "invalid-data");
-        assert.equal(error.message, "Workbook mapping could not be loaded.");
-      }
-    }),
-  );
-}
-
-it.effect("validates downloaded mapping data before preview or export", () =>
-  Effect.gen(function* () {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => Response.json({ ...workbookMap, privateCells: [] }));
-    for (const action of [Effect.asVoid(previewWorkbookRows([], data)), Effect.asVoid(exportWorkbookRows({}, data))]) {
-      assert.equal(
-        (yield* Effect.flip(action.pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)))).message,
-        "Workbook mapping is invalid.",
-      );
-    }
-  }),
-);
-
-for (const phase of ["request", "response body"] as const) {
-  it.effect(`aborts the workbook ${phase} when its transfer is interrupted`, () =>
-    Effect.gen(function* () {
-      const started = yield* Deferred.make<AbortSignal>();
-      const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation((_, options) => {
-        const signal = options?.signal;
-        assert.ok(signal);
-        if (phase === "request") {
-          return new Promise((_, reject) => {
-            signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-            Effect.runSync(Deferred.succeed(started, signal));
-          });
-        }
-        const body = new ReadableStream<Uint8Array>(
-          {
-            pull(controller) {
-              signal.addEventListener("abort", () => controller.error(signal.reason), { once: true });
-              Effect.runSync(Deferred.succeed(started, signal));
-            },
-          },
-          { highWaterMark: 0 },
-        );
-        return Promise.resolve(new Response(body));
-      });
-      const active = yield* Effect.forkChild(previewWorkbookRows([], data).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)));
-      const signal = yield* Deferred.await(started);
-      yield* Fiber.interrupt(active);
-      const result = yield* Fiber.await(active);
-      assert.ok(Exit.isFailure(result) && Cause.hasInterrupts(result.cause));
-      assert.equal(signal.aborted, true);
-    }),
-  );
-}

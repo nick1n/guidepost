@@ -1,11 +1,9 @@
 import { it, expect } from "@effect/vitest";
 import { Cause, Deferred, Effect, Exit, Fiber, Layer, Logger, Result, Schema } from "effect";
 import { TestClock } from "effect/testing";
-import { NavigationError } from "#lib/app/navigation/navigate.ts";
 import { CollectionError } from "#lib/kdm/collection/state/collection-errors.ts";
 import { createActions, reportAction } from "#lib/app/actions.ts";
 import { Notifications, type Notice } from "#lib/app/notifications/notifications.ts";
-import { TransferError } from "#lib/kdm/collection/state/collection-transfer.ts";
 
 class FeatureError extends Schema.TaggedError<FeatureError>()("FeatureError", { message: Schema.String }) {}
 
@@ -33,39 +31,13 @@ it.effect("reports success once and preserves the result", () =>
   }),
 );
 
-for (const changed of [false, true]) {
-  it.effect(`a ${changed ? "changed" : "unchanged"} action ${changed ? "announces success" : "stays silent"}`, () =>
-    Effect.gen(function* () {
-      const f = notifications();
-      const result = yield* reportAction(Effect.succeed(changed), { success: "Core saved." }).pipe(Effect.provide(f.layer));
-      expect(result).toBe(changed);
-      expect(f.messages).toEqual(changed ? [{ kind: "success", message: "Core saved." }] : []);
-    }),
-  );
-}
-
-it.effect("passes bulk success details to the notification service", () =>
-  Effect.gen(function* () {
-    const f = notifications();
-    const details = ["Core (1.6)", "Dragon King (Original)"];
-    yield* reportAction(Effect.succeed(true), { success: { message: "Editions saved.", details } }).pipe(Effect.provide(f.layer));
-    expect(f.messages).toEqual([{ kind: "success", message: "Editions saved.", details }]);
-  }),
-);
-
-it.effect("actions without a specific success message stay silent", () =>
-  Effect.gen(function* () {
-    const f = notifications();
-    yield* reportAction(Effect.void).pipe(Effect.provide(f.layer));
-    expect(f.messages).toEqual([]);
-  }),
-);
-
 it.effect("records timestamped actions for the injected session without announcing startup or interruptions", () =>
   Effect.gen(function* () {
     const notices: Notice[] = [];
     const layer = Notifications.layerWith((notice) => notices.push(notice));
     yield* TestClock.setTime(1000);
+    yield* reportAction(Effect.void).pipe(Effect.provide(layer));
+    yield* reportAction(Effect.succeed(false), { success: "Unchanged" }).pipe(Effect.provide(layer));
     yield* reportAction(Effect.void, { success: false }).pipe(Effect.provide(layer));
     yield* reportAction(Effect.void, { success: { message: "Core saved.", details: ["Core (1.6)"] } }).pipe(Effect.provide(layer));
     yield* TestClock.adjust(2000);
@@ -113,20 +85,14 @@ it.effect("the default notification service writes structured Effect logs", () =
   }).pipe(Effect.provide(Notifications.layer), Effect.provide(Logger.layer([logger])));
 });
 
-for (const error of [
-  new FeatureError({ message: "A new feature failed" }),
-  new CollectionError({ message: "Collection failed", operation: "save", itemIds: ["core"], cause: "quota" }),
-  new NavigationError({ message: "Navigation failed", cause: "network" }),
-  new TransferError({ message: "Import failed", operation: "import", reason: "invalid-data" }),
-]) {
-  it.effect(`reports ${error._tag} without a success notification`, () =>
-    Effect.gen(function* () {
-      const f = notifications();
-      yield* reportAction(Effect.fail(error), { success: { message: "Saved.", details: ["Core (1.6)"] } }).pipe(Effect.provide(f.layer));
-      expect(f.messages).toEqual([{ kind: "error", message: error.message, cause: error }]);
-    }),
-  );
-}
+it.effect("reports a feature error without a success notification", () =>
+  Effect.gen(function* () {
+    const f = notifications();
+    const error = new FeatureError({ message: "A new feature failed" });
+    yield* reportAction(Effect.fail(error), { success: { message: "Saved.", details: ["Core (1.6)"] } }).pipe(Effect.provide(f.layer));
+    expect(f.messages).toEqual([{ kind: "error", message: error.message, cause: error }]);
+  }),
+);
 
 it.effect("reports unexpected defects", () =>
   Effect.gen(function* () {

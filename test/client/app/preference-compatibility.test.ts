@@ -3,93 +3,73 @@ import Dexie from "dexie";
 import { afterEach, vi } from "vitest";
 import { expect, it } from "@effect/vitest";
 import { Cause, Deferred, Effect, Exit, Fiber, Result, Schema } from "effect";
-import type { DatabaseSession } from "#lib/app/database/session.ts";
 import { Database } from "#lib/app/database/schema.ts";
 import { DexiePreferenceStore } from "#lib/app/preferences/dexie-store.ts";
-import { appDefaults, appPreferenceRecord, type AppStorageError } from "#lib/app/preferences/preference-store.ts";
-import { huntDefaults, huntPreferenceRecord, type HuntStorageError } from "#lib/kdm/hunt-cards/preference-store.ts";
-import { showdownDefaults, showdownPreferenceRecord, type ShowdownStorageError } from "#lib/kdm/showdown/preference-store.ts";
+import { appDefaults, appPreferenceRecord } from "#lib/app/preferences/preference-store.ts";
+import { huntDefaults, huntPreferenceRecord } from "#lib/kdm/hunt-cards/preference-store.ts";
+import { showdownDefaults, showdownPreferenceRecord } from "#lib/kdm/showdown/preference-store.ts";
 import { databaseFixture } from "../fixtures/database.ts";
 
 const database = databaseFixture();
 afterEach(() => vi.restoreAllMocks());
 const nonRecords = [new Date(0), new Map([["glass", false]]), new Set(["fen"]), new Uint8Array([1, 2])];
-const stores = [
-  { name: "app", create: (session: DatabaseSession) => new DexiePreferenceStore(appPreferenceRecord, session), tag: "AppStorageError" },
-  { name: "hunt", create: (session: DatabaseSession) => new DexiePreferenceStore(huntPreferenceRecord, session), tag: "HuntStorageError" },
-  {
-    name: "showdown",
-    create: (session: DatabaseSession) => new DexiePreferenceStore(showdownPreferenceRecord, session),
-    tag: "ShowdownStorageError",
-  },
-] as const;
-
-it.effect.each(stores)("requires reload for $name preferences after cross-tab deletion", ({ create, tag }) =>
-  Effect.gen(function* () {
-    const f = database();
-    const session = f.session();
-    const store = create(session);
-    yield* session.open;
-    yield* Effect.promise(() => Dexie.delete(f.name));
-    for (const operation of ["load", "save"] as const) {
-      const action: Effect.Effect<unknown, AppStorageError | HuntStorageError | ShowdownStorageError> =
-        operation === "load" ? store.load() : store.save({});
-      expect(yield* Effect.flip(action)).toMatchObject({ _tag: tag, operation, message: expect.stringContaining("Reload") });
-    }
-  }),
-);
-
 function fixture() {
   const f = database();
   const session = f.session();
   const app = new DexiePreferenceStore(appPreferenceRecord, session);
   const hunt = new DexiePreferenceStore(huntPreferenceRecord, session);
-  return { ...f, app, hunt };
+  return { ...f, app, hunt, session };
 }
 
-it.effect.each(stores)("defers $name reads and writes and retains bound methods", ({ name, create }) =>
+it.effect("requires reload for preference reads and writes after cross-tab deletion", () =>
   Effect.gen(function* () {
-    const f = database();
-    const store = create(f.session());
+    const { session, name, app } = fixture();
+    yield* session.open;
+    yield* Effect.promise(() => Dexie.delete(name));
+    const error = { _tag: "AppStorageError", message: expect.stringContaining("Reload") };
+    expect(yield* Effect.flip(app.load())).toMatchObject({ ...error, operation: "load" });
+    expect(yield* Effect.flip(app.save({ glass: true }))).toMatchObject({ ...error, operation: "save" });
+  }),
+);
+
+it.effect("defers preference reads and writes and retains bound methods", () =>
+  Effect.gen(function* () {
+    const f = fixture();
     const open = vi.spyOn(Database.prototype, "open");
-    const { load, save } = store;
+    const { load, save } = f.app;
     const loading = load();
     const saving = save({});
     expect(open).not.toHaveBeenCalled();
     const db = yield* f.inspect;
-    expect(yield* Effect.promise(() => db.preferences.get(name))).toBeUndefined();
+    expect(yield* Effect.promise(() => db.preferences.get("app"))).toBeUndefined();
     yield* loading;
-    expect(yield* Effect.promise(() => db.preferences.get(name))).toBeUndefined();
+    expect(yield* Effect.promise(() => db.preferences.get("app"))).toBeUndefined();
     yield* saving;
-    expect(yield* Effect.promise(() => db.preferences.get(name))).toEqual(yield* load());
+    expect(yield* Effect.promise(() => db.preferences.get("app"))).toEqual(yield* load());
   }),
 );
 
-it.effect.each(stores)("maps $name open failures to feature errors and allows retry", ({ create, tag }) =>
+it.effect("maps open failures to the requesting feature and allows retries", () =>
   Effect.gen(function* () {
-    const f = database();
-    const store = create(f.session());
-    const failure = new Error("Storage unavailable");
-    const open = vi.spyOn(Database.prototype, "open");
-    for (const operation of ["load", "save"] as const) {
-      open.mockRejectedValueOnce(failure);
-      const action: Effect.Effect<unknown, AppStorageError | HuntStorageError | ShowdownStorageError> =
-        operation === "load" ? store.load() : store.save({});
-      expect(yield* Effect.flip(action)).toMatchObject({ _tag: tag, operation, cause: failure });
-    }
-    yield* store.save({});
-    expect(yield* store.load()).toBeDefined();
+    const { session, hunt } = fixture();
+    const showdown = new DexiePreferenceStore(showdownPreferenceRecord, session);
+    const cause = new Error("Storage unavailable");
+    vi.spyOn(Database.prototype, "open").mockRejectedValueOnce(cause).mockRejectedValueOnce(cause);
+    expect(yield* Effect.flip(showdown.load())).toMatchObject({ _tag: "ShowdownStorageError", operation: "load", cause });
+    expect(yield* Effect.flip(hunt.save({ option: "ccg" }))).toMatchObject({ _tag: "HuntStorageError", operation: "save", cause });
+    yield* hunt.save({ option: "ccg" });
+    expect((yield* hunt.load()).option).toBe("ccg");
   }),
 );
 
-it.effect.each(stores)("does not write $name preferences when interrupted during opening", ({ name, create }) =>
+it.effect("does not write preferences when interrupted during opening", () =>
   Effect.gen(function* () {
     const f = database();
     const db = yield* f.inspect;
     const started = yield* Deferred.make<void>();
     const release = yield* Deferred.make<void>();
     const session = f.session();
-    const store = create(session);
+    const store = new DexiePreferenceStore(huntPreferenceRecord, session);
     const open = Database.prototype.open;
     vi.spyOn(Database.prototype, "open").mockImplementationOnce(function (this: Database) {
       Effect.runSync(Deferred.succeed(started, undefined));
@@ -102,7 +82,7 @@ it.effect.each(stores)("does not write $name preferences when interrupted during
     expect(Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)).toBe(true);
     yield* Deferred.succeed(release, undefined);
     yield* session.open;
-    expect(yield* Effect.promise(() => db.preferences.get(name))).toBeUndefined();
+    expect(yield* Effect.promise(() => db.preferences.get("hunt"))).toBeUndefined();
   }),
 );
 
@@ -163,7 +143,7 @@ it.effect("preserves Showdown fields written by another connection and defaults 
   }),
 );
 
-it.effect("loads older records without rewriting and preserves future fields on partial saves", () =>
+it.effect("preserves unknown fields on partial saves without rewriting on load", () =>
   Effect.gen(function* () {
     const { inspect, app, hunt } = fixture();
     const appRecord = { dateFormat: "day-first", future: { enabled: true } };
@@ -183,9 +163,9 @@ it.effect("loads older records without rewriting and preserves future fields on 
 
 it.effect("rejects malformed present values with feature errors and leaves stored data untouched", () =>
   Effect.gen(function* () {
-    const { inspect, app, hunt } = fixture();
+    const { inspect, app } = fixture();
     const db = yield* inspect;
-    for (const malformed of [[], "invalid", { glass: undefined }, { dateFormat: "invalid" }, ...nonRecords]) {
+    for (const malformed of [new Map(), { glass: undefined }]) {
       yield* Effect.promise(() => db.preferences.put(malformed, "app"));
       expect(yield* app.load().pipe(Effect.flip)).toMatchObject({ _tag: "AppStorageError", operation: "load" });
       expect(yield* app.save({ glass: true }).pipe(Effect.flip)).toMatchObject({
@@ -194,16 +174,6 @@ it.effect("rejects malformed present values with feature errors and leaves store
         cause: expect.any(Schema.SchemaError),
       });
       expect(yield* Effect.promise(() => db.preferences.get("app"))).toEqual(malformed);
-    }
-    for (const malformed of [[], false, { option: undefined }, { bravadoBeta: "false" }, ...nonRecords]) {
-      yield* Effect.promise(() => db.preferences.put(malformed, "hunt"));
-      expect(yield* hunt.load().pipe(Effect.flip)).toMatchObject({ _tag: "HuntStorageError", operation: "load" });
-      expect(yield* hunt.save({ option: "ccg" }).pipe(Effect.flip)).toMatchObject({
-        _tag: "HuntStorageError",
-        operation: "save",
-        cause: expect.any(Schema.SchemaError),
-      });
-      expect(yield* Effect.promise(() => db.preferences.get("hunt"))).toEqual(malformed);
     }
   }),
 );

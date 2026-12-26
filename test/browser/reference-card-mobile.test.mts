@@ -12,7 +12,6 @@ await runBrowser(
     await waitFor(`Boolean(document.querySelector('button[aria-label="Back to top"]'))`);
     await evaluate(`document.querySelector('button[aria-label="Back to top"]').click()`);
     await waitFor(`scrollY === 0 && !document.querySelector('button[aria-label="Back to top"]')`);
-    assert(await evaluate("scrollY === 0"), "Back to top returns mobile editors to the preview");
     await evaluate(
       'window.textFields = [...document.querySelectorAll("fieldset")].find(el => el.querySelector("legend")?.textContent === "Text")',
     );

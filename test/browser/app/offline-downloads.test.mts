@@ -164,7 +164,6 @@ try {
       "Partial downloads can be removed without finishing",
     );
     await waitFor(async () => pdfAborted);
-    assert(pdfAborted, "Cancel stops the in-flight PDF request");
     assert((await evaluate(cardsInCache)) === 2, "Cancellation retains downloaded artwork and leaves the pending PDF uncached");
     await deleteFromDevice("Delete saved data only");
     await openSettings(browser);

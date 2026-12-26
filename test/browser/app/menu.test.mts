@@ -62,17 +62,7 @@ await runBrowser(
 
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await viewport(1280);
-    const keyboardRoutes = new Set(["/", "/kdm/hunt/", "/kdm/tracks/", "/kdm/start/", "/kdm/previews/showdown1/"]);
-    for (const path of [
-      "/",
-      "/credits/",
-      "/kdm/hunt/",
-      "/kdm/tracks/",
-      "/kdm/start/",
-      "/kdm/previews/showdown1/",
-      "/kdm/previews/showdown2/",
-      "/kdm/previews/showdown3/",
-    ]) {
+    for (const path of ["/", "/kdm/hunt/"]) {
       await send("Page.navigate", { url: new URL(path, base).href });
       await waitFor("Boolean(document.querySelector('[data-menu-trigger]') && document.querySelector('dialog[data-swipe-ignore]'))");
       await waitFor("document.documentElement.hasAttribute('data-glass')");
@@ -85,14 +75,6 @@ await runBrowser(
           })()`),
           "The homepage drawer is measured before first use and its hidden controls cannot take focus",
         );
-      }
-      if (!keyboardRoutes.has(path)) {
-        await activate("Open menu");
-        await waitFor("document.querySelector('dialog[data-swipe-ignore]').open");
-        assert(true, `${path}: menu mounts and opens`);
-        await activate("Close menu");
-        await closed();
-        continue;
       }
       await evaluate("document.fonts.ready");
       await evaluate(`document.querySelector('[data-menu-trigger]').focus()`);

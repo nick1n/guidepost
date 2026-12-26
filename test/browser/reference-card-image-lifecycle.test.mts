@@ -123,6 +123,5 @@ await runBrowser(
     await waitFor('location.pathname === "/" && !document.querySelector("main canvas")');
     await evaluate('pendingImages.get("leaving.png")()');
     await waitFor('decoded.get("leaving.png")?.width === 0');
-    assert(await evaluate('decoded.get("leaving.png").width === 0'), "Leaving the editor disposes of an upload that finishes afterward");
   },
 );

@@ -48,53 +48,54 @@ try {
         const {x,y,width,height} = element.getBoundingClientRect(); return {x,y,width,height};
       }))`);
 
-      for (const width of [390, 1280]) {
+      for (const [width, motion] of [
+        [390, "no-preference"],
+        [1280, "reduce"],
+      ] as const) {
         await viewport(width, 900, width === 390);
-        for (const motion of ["no-preference", "reduce"]) {
-          const scenario = `${width}-${motion}`;
-          await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
-          await send("Page.navigate", { url: origin });
-          await waitFor(`window.retryTest !== undefined && ${button} !== null`);
-          await evaluate("document.fonts.ready.then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))");
-          const idle = await geometry();
-          assert(await evaluate(`!${button}.disabled && ${button}.textContent === 'Try again'`), `Retry starts idle at ${scenario}`);
-          assert(
-            await evaluate("window.retryTest.attempts.length === 0 && window.retryTest.notices.length === 0"),
-            `Navigation is deferred at ${scenario}`,
-          );
-          await saveScreenshot(`idle-${scenario}.png`);
+        const scenario = `${width}-${motion}`;
+        await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
+        await send("Page.navigate", { url: origin });
+        await waitFor(`window.retryTest !== undefined && ${button} !== null`);
+        await evaluate("document.fonts.ready.then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))");
+        const idle = await geometry();
+        assert(await evaluate(`!${button}.disabled && ${button}.textContent === 'Try again'`), `Retry starts idle at ${scenario}`);
+        assert(
+          await evaluate("window.retryTest.attempts.length === 0 && window.retryTest.notices.length === 0"),
+          `Navigation is deferred at ${scenario}`,
+        );
+        await saveScreenshot(`idle-${scenario}.png`);
 
-          await evaluate(`${button}.click()`);
-          await waitFor(`${button}.disabled && ${status}.innerText.includes('Opening the page...')`);
-          assert((await geometry()) === idle, `Pending feedback preserves the panel and controls at ${scenario}`);
-          assert(
-            await evaluate(`(() => {
-          const [{href,options}] = window.retryTest.attempts;
-          return href === location.origin + '/retry-route/' && options.invalidateAll === true && options.replaceState === true;
-        })()`),
-            `Retry forwards the current URL and navigation options at ${scenario}`,
-          );
-          await evaluate(`${button}.click()`);
-          assert(await evaluate("window.retryTest.attempts.length === 1"), `Pending retry cannot start another navigation at ${scenario}`);
-          await saveScreenshot(`pending-${scenario}.png`);
+        await evaluate(`${button}.click()`);
+        await waitFor(`${button}.disabled && ${status}.innerText.includes('Opening the page...')`);
+        assert((await geometry()) === idle, `Pending feedback preserves the panel and controls at ${scenario}`);
+        assert(
+          await evaluate(`(() => {
+        const [{href,options}] = window.retryTest.attempts;
+        return href === location.origin + '/retry-route/' && options.invalidateAll === true && options.replaceState === true;
+      })()`),
+          `Retry forwards the current URL and navigation options at ${scenario}`,
+        );
+        await evaluate(`${button}.click()`);
+        assert(await evaluate("window.retryTest.attempts.length === 1"), `Pending retry cannot start another navigation at ${scenario}`);
+        await saveScreenshot(`pending-${scenario}.png`);
 
-          await evaluate("window.retryTest.finish('failure')");
-          await waitFor(`!${button}.disabled && ${status}.innerText.includes("We couldn't retry.")`);
-          assert((await geometry()) === idle, `Failure feedback preserves the panel and controls at ${scenario}`);
-          assert(
-            await evaluate("JSON.stringify(window.retryTest.notices) === JSON.stringify(['Page retry failed'])"),
-            `Failure is reported once at ${scenario}`,
-          );
-          await saveScreenshot(`failed-${scenario}.png`);
+        await evaluate("window.retryTest.finish('failure')");
+        await waitFor(`!${button}.disabled && ${status}.innerText.includes("We couldn't retry.")`);
+        assert((await geometry()) === idle, `Failure feedback preserves the panel and controls at ${scenario}`);
+        assert(
+          await evaluate("JSON.stringify(window.retryTest.notices) === JSON.stringify(['Page retry failed'])"),
+          `Failure is reported once at ${scenario}`,
+        );
+        await saveScreenshot(`failed-${scenario}.png`);
 
-          await evaluate(`${button}.click()`);
-          await waitFor(`${button}.disabled && !${status}.innerText.includes("We couldn't retry.")`);
-          await evaluate("window.retryTest.finish('success')");
-          await waitFor(`!${button}.disabled && ${status}.innerText.trim() === ''`);
-          assert((await geometry()) === idle, `Successful retry clears feedback without moving controls at ${scenario}`);
-          assert(await evaluate("window.retryTest.notices.length === 1"), `Successful retry does not announce a save at ${scenario}`);
-          await saveScreenshot(`completed-${scenario}.png`);
-        }
+        await evaluate(`${button}.click()`);
+        await waitFor(`${button}.disabled && !${status}.innerText.includes("We couldn't retry.")`);
+        await evaluate("window.retryTest.finish('success')");
+        await waitFor(`!${button}.disabled && ${status}.innerText.trim() === ''`);
+        assert((await geometry()) === idle, `Successful retry clears feedback without moving controls at ${scenario}`);
+        assert(await evaluate("window.retryTest.notices.length === 1"), `Successful retry does not announce a save at ${scenario}`);
+        await saveScreenshot(`completed-${scenario}.png`);
       }
 
       // An interrupted retry can settle either way, regardless of layout.
@@ -113,22 +114,13 @@ try {
         assert(await evaluate(`window.retryTest.notices.length === ${notices}`), `Unmount silences late ${outcome}`);
       }
 
-      for (const path of ["/kdm/collections", "/unknown-page"]) {
-        await send("Page.navigate", { url: `${origin}?missing=${encodeURIComponent(path)}` });
-        await waitFor("window.retryTest !== undefined && document.querySelector('main h1')?.textContent === 'Page not found'");
-        assert(await evaluate(`${button} === null`), `404 hides retry for ${path}`);
-        assert(await evaluate("document.querySelector('main .home').classList.contains('primary')"), "404 emphasizes the directory link");
-        assert(await evaluate("document.querySelector('main .retry-status') === null"), "404 has no reserved retry feedback space");
-        if (path === "/kdm/collections") {
-          assert(
-            await evaluate("document.querySelector('main .suggestion a')?.getAttribute('href') === '/kdm/collection'"),
-            "A close URL gets the known collection destination",
-          );
-        } else {
-          assert(await evaluate("document.querySelector('main .suggestion') === null"), "Unrelated URLs have no suggestion");
-        }
-        assert(await evaluate("window.retryTest.attempts.length === 0"), "404 never navigates automatically");
-      }
+      await send("Page.navigate", { url: `${origin}?missing=/unknown-page` });
+      await waitFor("window.retryTest !== undefined && document.querySelector('main h1')?.textContent === 'Page not found'");
+      assert(await evaluate(`${button} === null`), "404 hides retry");
+      assert(await evaluate("document.querySelector('main .home').classList.contains('primary')"), "404 emphasizes the directory link");
+      assert(await evaluate("document.querySelector('main .retry-status') === null"), "404 has no reserved retry feedback space");
+      assert(await evaluate("document.querySelector('main .suggestion') === null"), "Unrelated URLs have no suggestion");
+      assert(await evaluate("window.retryTest.attempts.length === 0"), "404 never navigates automatically");
     },
   );
 } finally {

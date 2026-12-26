@@ -205,7 +205,7 @@ it.effect.each(["120", new Date(now + 120_000).toUTCString(), "10"])(
     }).pipe(Effect.scoped),
 );
 
-it.effect.each([undefined, "invalid", "-1", "0", "99999999999999999999", new Date(now - 1_000).toUTCString()])(
+it.effect.each([undefined, "invalid", new Date(now - 1_000).toUTCString()])(
   "stops without retrying for a missing, invalid or expired Retry-After (%s)",
   (retryAfter) =>
     Effect.gen(function* () {

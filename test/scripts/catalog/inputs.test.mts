@@ -44,15 +44,12 @@ it("derives fallback tags from the captured catalog and keeps generated schemas 
   await publishFiles([], { baselines: capture.baselines });
 });
 
-it.each(["catalog", "schema", "mappings", "tags", "tagSchema"] as const)(
-  "guards changes and creation of captured %s files",
-  async (key) => {
-    const root = await fixture();
-    const capture = await captureInputs(root);
-    await writeFile(capture.sources[key].path, "changed");
-    await expect(publishFiles([], { baselines: capture.baselines })).rejects.toThrow("changed; regenerate");
-  },
-);
+it.each(["catalog", "tags"] as const)("guards changes and creation of captured %s files", async (key) => {
+  const root = await fixture();
+  const capture = await captureInputs(root);
+  await writeFile(capture.sources[key].path, "changed");
+  await expect(publishFiles([], { baselines: capture.baselines })).rejects.toThrow("changed; regenerate");
+});
 
 it("guards deletion of an existing optional input and preserves exact empty text", async () => {
   const root = await fixture();

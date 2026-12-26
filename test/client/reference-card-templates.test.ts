@@ -9,9 +9,7 @@ describe("changing a reference card header type", () => {
     ["m", "Ability", undefined],
   ] as const)("switches %s to %s while preserving body fields", (template, type, layout) => {
     const card = { ...cardFromTemplate(template), accentColor: "#abcdef" };
-    const draft = { ...card };
-    const changed = applyCardType(draft, type);
-    expect(changed).toBe(draft);
+    const changed = applyCardType({ ...card }, type);
     const { primaryColor, secondaryColor, headerWatermarks } = cardTypes[type];
 
     expect(changed).toMatchObject({ type, primaryColor, secondaryColor, headerWatermarks });

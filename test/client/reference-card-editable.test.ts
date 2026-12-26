@@ -40,9 +40,10 @@ it.effect("round-trips an editable snapshot with the original background bytes a
   }),
 );
 
-it.effect("round-trips cards without an image and rejects unknown format versions", () =>
+it.effect("round-trips a card with built-in artwork and rejects unknown format versions", () =>
   Effect.gen(function* () {
-    const snapshot = captureCardSnapshot({ ...initialCard, footer: "", reserveFooterSpace: true }, initialCard, "");
+    const card = { ...initialCard, background: "Injury" as const, invertBody: true, footer: "", reserveFooterSpace: true };
+    const snapshot = captureCardSnapshot(card, initialCard, "");
     const file = yield* createEditableCard(snapshot);
     expect(yield* readEditableCard(file)).toEqual(snapshot);
 
@@ -77,15 +78,6 @@ it.effect("rejects editable files with overlong text in either the card or basel
       const file = yield* createEditableCard(input);
       expect(yield* Effect.flip(readEditableCard(file))).toMatchObject({ _tag: "EditableCardError" });
     }
-  }),
-);
-
-it.effect("round-trips body inversion with the selected background", () =>
-  Effect.gen(function* () {
-    const card = { ...initialCard, background: "Injury" as const, invertBody: true };
-    const snapshot = captureCardSnapshot(card, initialCard, "");
-    const file = yield* createEditableCard(snapshot);
-    expect(yield* readEditableCard(file)).toEqual(snapshot);
   }),
 );
 

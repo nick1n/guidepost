@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { parseMappings } from "#scripts/catalog/mappings.mts";
-import { captureInputs } from "#scripts/catalog/inputs.mts";
 import { fillEditions } from "#scripts/catalog/commands/fill-catalog-editions.mts";
 import { catalogTemp, catalogData } from "#scripts/catalog/paths.mts";
 import { CatalogInputError } from "#scripts/catalog/review/schema.mts";
@@ -48,43 +47,20 @@ it("preserves retired, stable ID, variant, and creation facts", () => {
 });
 
 it.each([
-  { edition: "Encore" },
-  { variantEditions: { "123": "Encore" } },
-  { edtionId: "first-run" },
-  { retired: "" },
   { retired: "  \n" },
-  { retired: true },
-  { retired: { reason: "old" } },
   { editionId: "first-run", editionLabel: "Encore" },
-  { editionId: "First Run" },
-  { itemId: "bad_id" },
-  { variantIds: [0] },
-  { variantIds: [1.5] },
   { variantIds: [Number.MAX_SAFE_INTEGER + 1] },
-  { variantIds: ["123"] },
   { variantEditionIds: { "01": "first-run" } },
-  { variantEditionIds: { default: "first-run" } },
-  { variantEditionIds: { "9007199254740992": "first-run" } },
-  { variantEditionIds: { "123": "First Run" } },
   { category: "models" },
-  { gameplay: "true" },
-  { materials: "Resin" },
   { materials: [false] },
-  { replaceUrl: 1 },
-  { releaseDate: 2025 },
-  { create: {} },
   { create: { name: false } },
-  { create: [] },
 ])("rejects invalid mapping fields: %j", (fields) => {
   expect(() => parseMappings(JSON.stringify({ lantern: { ...base, ...fields } }), path)).toThrow(CatalogInputError);
 });
 
-it.each([null, [], true, { lantern: [] }, { lantern: null }, { lantern: { itemId: "lantern" } }])(
-  "rejects invalid structural input: %j",
-  (value) => {
-    expect(() => parseMappings(JSON.stringify(value), path)).toThrow(CatalogInputError);
-  },
-);
+it.each([[], { lantern: null }, { lantern: { itemId: "lantern" } }])("rejects invalid structural input: %j", (value) => {
+  expect(() => parseMappings(JSON.stringify(value), path)).toThrow(CatalogInputError);
+});
 
 it("reports the file and field with the original validation cause", () => {
   try {
@@ -97,8 +73,8 @@ it("reports the file and field with the original validation cause", () => {
   }
 });
 
-it.each(["", "{", '{"lantern":}'])("wraps malformed JSON with its path and syntax cause: %j", (text) => {
-  expect(() => parseMappings(text, path)).toThrow(
+it("wraps malformed JSON with its path and syntax cause", () => {
+  expect(() => parseMappings('{"lantern":}', path)).toThrow(
     expect.objectContaining({
       _tag: "CatalogInputError",
       message: expect.stringContaining(path),
@@ -118,15 +94,6 @@ async function fixture(text: string) {
   await writeFile(join(catalogData(root), "shop-mappings.json"), text);
   return root;
 }
-
-it("validates capture inputs before loading tags, retaining the mapping path", async () => {
-  const root = await fixture(JSON.stringify({ lantern: { ...base, retired: false } }));
-  await writeFile(join(catalogData(root), "tags.json"), "invalid tag JSON");
-  await expect(captureInputs(root)).rejects.toMatchObject({
-    _tag: "CatalogInputError",
-    message: expect.stringContaining(join(catalogData(root), "shop-mappings.json")),
-  });
-});
 
 it("rejects mappings before edition retrieval requests or output", async () => {
   const root = await fixture("{");

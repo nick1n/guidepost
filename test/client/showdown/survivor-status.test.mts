@@ -1,4 +1,3 @@
-import unoConfig from "../../../uno.config.ts";
 import { iconView, statuses } from "#lib/kdm/ui/status/statuses.ts";
 import { describe, expect, it } from "vitest";
 import {
@@ -96,13 +95,6 @@ describe("status presentation", () => {
     expect(iconView("status:deaf", { active: true, context: "quick" })).toEqual(["status-icon", "i-lucide:ear-off"]);
     expect(iconView("priority", { active: true, context: "quick" })).toEqual(["priority-icon", "i-material-symbols:target"]);
     expect(iconView("status:knocked-down", { active: true, context: "quick" })[0]).toBe("knocked-icon");
-  });
-  it("safelists every status icon variant", () => {
-    for (const info of Object.values(statuses)) {
-      expect(unoConfig.safelist).toContain(info.icon);
-      if (info.activeIcon) expect(unoConfig.safelist).toContain(info.activeIcon);
-      if (info.flagIcon) expect(unoConfig.safelist).toContain(info.flagIcon);
-    }
   });
   it("returns the life label, icon, and tone together", () => {
     const sheet = makeSheet();

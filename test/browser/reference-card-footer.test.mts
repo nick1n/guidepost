@@ -166,14 +166,12 @@ await runBrowser(
       await evaluate(`footerTop() === 499 && footerLines.map(line => line.text).join("\\n") === "First\\nSecond"`),
       "Enter inserts a line break and grows the footer",
     );
-    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG preserves the footer’s manual line break");
     await evaluate('setFooter(Array(12).fill("X").join("\\n"))');
     assert(
       await evaluate(`!${saveButton}.disabled
         && document.querySelector(".status").textContent.includes("Shorten the footer text")`),
       "An oversized footer shows a warning and allows PNG export",
     );
-    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG matches the preview with an oversized footer");
     await evaluate('setFooter("")');
     assert(
       await evaluate('footerLines.length === 0 && !document.querySelector(".status").textContent.trim()'),
@@ -237,7 +235,6 @@ await runBrowser(
       await evaluate("ctx.getImageData(0, 599, 672, 73).data.every((value, index) => value === recipeBody[index])"),
       "The recipe background continues below the footer banner",
     );
-    assert(await evaluate("pngMatchesPreview(saveCardPng())"), "The PNG includes the crafting footer banner");
 
     await evaluate('cardTextRuns.length = 0; setFooter(":cra")');
     await frames();

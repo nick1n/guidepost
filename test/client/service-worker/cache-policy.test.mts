@@ -22,16 +22,11 @@ it("includes user-facing resources in full downloads while keeping visits on dem
     expect(isOfflineAsset(path)).toBe(false);
 });
 
-it("caches optional recipe and armor artwork on use and keeps the standard card layers in the shell", () => {
-  expect(isDeferredAsset(RECIPE_ARTWORK_PATH)).toBe(true);
-  expect(isDeferredAsset(ARMOR_BANNER_ARTWORK_PATH)).toBe(true);
-  expect(isDeferredAsset("kdm/edit/template-layers.png")).toBe(false);
-});
-
-it("defers collection HTML and catalog assets while keeping Quick Start and shell assets precached", () => {
-  for (const path of ["kdm/collection/", "kdm/collection/__data.json", "kdm/catalog/data.json", "kdm/catalog/workbook-map.json"])
+it("defers collection pages and workbook data while precaching shell assets", () => {
+  for (const path of ["kdm/collection/", "kdm/collection/__data.json", "kdm/catalog/workbook-map.json"])
     expect(isDeferredAsset(path)).toBe(true);
-  for (const path of ["", "kdm/start/", "_app/immutable/entry/start.js", "logo/guidepost.svg"]) expect(isDeferredAsset(path)).toBe(false);
+  for (const path of ["", "kdm/start/", "_app/immutable/entry/start.js", "logo/guidepost.svg", "kdm/edit/template-layers.png"])
+    expect(isDeferredAsset(path)).toBe(false);
 });
 
 it("defers hunt card images so the card library is only cached as used", () => {
