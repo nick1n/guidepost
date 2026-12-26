@@ -19,7 +19,7 @@
     min-block-size: var(--size-control);
     border: var(--border-width) solid var(--control-border);
     border-radius: var(--radius-control);
-    backdrop-filter: blur(1.5px);
+    backdrop-filter: var(--filter-glass);
     background: color-mix(var(--card) 67%, transparent);
     color: var(--foreground);
     touch-action: manipulation;

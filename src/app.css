@@ -63,7 +63,7 @@
 
   --panel: var(--grey-9);
   --surface-glass: color-mix(var(--panel) 67%, transparent);
-  --filter-glass: blur(4px);
+  --filter-glass: blur(2px);
   --border: var(--grey-9);
   --color-divider: color-mix(var(--foreground) 15%, transparent);
 
@@ -146,7 +146,6 @@
   /* from https://open-props.style/#easing */
   /* prettier-ignore */
   --ease-bounce: linear(0,.004,.016,.035,.063,.098,.141,.191,.25,.316,.391 36.8%,.563,.766,1 58.8%,.946,.908 69.1%,.895,.885,.879,.878,.879,.885,.895,.908 89.7%,.946,1);
-  --ease-quint-in-out: cubic-bezier(0.86, 0, 0.07, 1);
   --ease-standard: cubic-bezier(0.25, 0, 0.5, 1);
 
   --letter-spacing-tight: -0.03em;

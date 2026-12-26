@@ -10,17 +10,28 @@ await runBrowser(
     await settle(".landing header", false);
     await settle(".landing nav", false);
     await waitFor("document.querySelector('.glow .map')");
+    assert(
+      await evaluate(
+        "document.querySelectorAll('.terrain path').length === 2 && [...document.querySelectorAll('.terrain path')].every(path => path.getTotalLength() > 0)",
+      ),
+      "Both contour layers have visible paths when the map appears",
+    );
 
-    const tilt = (beta: number, gamma: number) =>
-      evaluate<number[]>(`new Promise(resolve => {
-        window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { beta: ${beta}, gamma: ${gamma} }));
-        requestAnimationFrame(() => resolve([...document.querySelectorAll(".landing > header, .glow .lantern, .glow .map")].flatMap(element => {
+    const tilt = async (beta: number, gamma: number) => {
+      await evaluate(`window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { beta: ${beta}, gamma: ${gamma} }))`);
+      await settle(".landing header", false);
+      return evaluate<number[]>(`[...document.querySelectorAll(".landing > header, .glow .lantern, .glow .map")].flatMap(element => {
           const { x, y } = element.getBoundingClientRect();
           return [x, y];
-        })));
-      })`);
+        })`);
+    };
 
     const rest = await tilt(45, 0);
+    const noise = await tilt(51, 5);
+    assert(
+      noise.every((value, i) => value === rest[i]),
+      "Small sensor fluctuations leave the scene still",
+    );
     const side = await tilt(45, 25);
     const [titleX, , ambientX, , mapX, mapY, lanternX] = side.map((value, i) => value - rest[i]);
     assert(titleX < -1 && ambientX > 1 && lanternX === ambientX, "Tilt moves both lantern layers opposite the title");

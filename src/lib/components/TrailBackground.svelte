@@ -5,6 +5,7 @@
   type TerrainSample = Point & { id: number; height: number };
   type ContourPoint = { position: string; neighbors: ContourPoint[]; visited: boolean };
   type Trail = { id: number; d: string; marker: string };
+  type Terrain = { contours: { regular: string; index: string }; openingTrail: Omit<Trail, "id"> };
 
   const maxTrails = 7;
   const drawDuration = 22000;
@@ -28,17 +29,21 @@
     return d;
   }
 
-  function createContours(elevation: (x: number, y: number) => number) {
+  function* createContours(elevation: (x: number, y: number) => number) {
     const columns = 84;
     const rows = 54;
     const stride = columns + 1;
     const interval = 0.065;
     const levels = Array.from({ length: 23 }, () => new Map<number, ContourPoint>());
-    const samples = Array.from({ length: stride * (rows + 1) }, (_, i) => {
-      const x = (i % stride) * 20 - 40;
-      const y = Math.floor(i / stride) * 20 - 40;
-      return { id: i, x, y, height: elevation(x, y) };
-    });
+    const samples: TerrainSample[] = [];
+    for (let row = 0; row <= rows; row++) {
+      const y = row * 20 - 40;
+      for (let column = 0; column <= columns; column++) {
+        const x = column * 20 - 40;
+        samples.push({ id: samples.length, x, y, height: elevation(x, y) });
+      }
+      yield;
+    }
 
     for (let row = 0; row < rows; row++) {
       for (let column = 0; column < columns; column++) {
@@ -48,10 +53,12 @@
         addSegments(a, b, c);
         addSegments(a, c, d);
       }
+      yield;
     }
     const contours = { regular: "", index: "" };
     for (const [i, points] of levels.entries()) {
       contours[(i + 1) % 5 === 0 ? "index" : "regular"] += traceContours(points);
+      yield;
     }
     return contours;
 
@@ -118,7 +125,7 @@
     }
   }
 
-  function createTerrain(random = Math.random) {
+  function* createTerrain(random = Math.random) {
     const mountain = { x: 480 + random() * 440, y: 400 + random() * 100, width: 180, height: 145 };
     const hills = [
       { ...mountain, rise: 1.3 },
@@ -129,7 +136,7 @@
       { x: 80, y: 700, width: 190, height: 300, rise: 0.9 },
     ];
     const phase = random() * Math.PI * 2;
-    const contours = createContours((x, y) => {
+    const contours = yield* createContours((x, y) => {
       // Broad bends and finer relief warp every elevation together, preserving natural nesting.
       const warpedX = x + 55 * Math.sin(y / 170 + phase) + 22 * Math.sin((x + y) / 45);
       const warpedY = y + 45 * Math.sin(x / 210 - phase) + 18 * Math.cos((x - y) / 38);
@@ -211,12 +218,26 @@
   import { fade } from "svelte/transition";
 
   const maskId = $props.id();
-  let terrain = $state.raw<ReturnType<typeof createTerrain>>();
+  let terrain = $state.raw<Terrain>();
   let trails = $state.raw<Trail[]>([]);
   let nextId = $state(0);
 
   onMount(() => {
-    terrain = createTerrain();
+    // Leave time for interaction and painting while building the decorative map.
+    const generator = createTerrain();
+    let frame = requestAnimationFrame(draw);
+    function draw() {
+      const deadline = performance.now() + 3;
+      do {
+        const result = generator.next();
+        if (result.done) {
+          terrain = result.value;
+          return;
+        }
+      } while (performance.now() < deadline);
+      frame = requestAnimationFrame(draw);
+    }
+    return () => cancelAnimationFrame(frame);
   });
 
   // Restart the external timer when the system motion preference changes.

@@ -7,13 +7,14 @@ export function trackViewportMotion(update: (x: number, y: number) => void) {
   let frame: number | undefined;
 
   function move(nextX: number, nextY: number) {
-    if (prefersReducedMotion.current || (nextX === x && nextY === y)) return;
+    // About half a CSS pixel at 4px horizontal and 3px vertical travel.
+    if (prefersReducedMotion.current || (Math.abs(nextX - x) < 0.125 && Math.abs(nextY - y) < 0.167)) return;
     x = nextX;
     y = nextY;
 
     if (frame !== undefined) return;
     frame = requestAnimationFrame(() => {
-      update(x, y);
+      update(x * 4, y * 3);
       frame = undefined;
     });
   }

@@ -187,12 +187,13 @@
 
   onMount(() => {
     const lanterns = landing.querySelectorAll<HTMLElement>(".lantern");
-    const stopTracking = trackViewportMotion((x, y) => {
+    function moveLayers(x: number, y: number) {
       // Move whole layers without invalidating inherited styles on the map and SVG paths.
-      heading.style.translate = `${-x * 4}px ${-y * 3}px`;
-      const offset = `${x * 4}px ${y * 3}px`;
+      heading.style.translate = `${-x}px ${-y}px`;
+      const offset = `${x}px ${y}px`;
       for (const lantern of lanterns) lantern.style.translate = offset;
-    });
+    }
+    let stopTracking: (() => void) | undefined;
     let active = true;
     // Decode the rendered SVG's source through the browser image cache before revealing it.
     const logo = new Image();
@@ -213,12 +214,14 @@
       await Promise.allSettled(slides.map((animation) => animation.finished));
       if (!active) return;
 
+      // Keep sensor updates off the sliding layers until their entrance finishes.
+      stopTracking = trackViewportMotion(moveLayers);
       const background = await import("#lib/components/TrailBackground.svelte").catch(() => undefined);
       if (active && background) Trail = background.default;
     });
     return () => {
       active = false;
-      stopTracking();
+      stopTracking?.();
     };
   });
 
@@ -913,7 +916,9 @@
 
   @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
     :is(header, nav, .lantern) {
-      transition: transform var(--duration-medium) var(--ease-quint-in-out);
+      transition:
+        transform var(--duration-medium) var(--ease-standard),
+        translate var(--duration-fast) ease-out;
     }
 
     .landing::before {

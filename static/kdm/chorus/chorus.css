@@ -653,7 +653,7 @@ dialog {
   color: var(--cream);
 }
 dialog::backdrop {
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(2px);
   background: #050403ae;
 }
 body:has(dialog[open]) {
