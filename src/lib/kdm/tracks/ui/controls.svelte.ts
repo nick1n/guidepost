@@ -28,7 +28,7 @@ export class TrackControls {
     return !this.blocked() && !(target instanceof Element && target.closest("input, textarea, select, [contenteditable]"));
   }
 
-  cardButton?: HTMLButtonElement;
+  cardButton = $state<HTMLButtonElement>();
   flipDirection: "left" | "right" | undefined;
 
   flip(direction?: "left" | "right") {

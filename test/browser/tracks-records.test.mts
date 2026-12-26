@@ -20,6 +20,9 @@ await runBrowser(
     await waitFor("document.querySelector('input[id$=\"-pack4\"]')");
     // With top insertion, Pack 3 puts 78A, 76A and 69A first on The Unknown Way.
     await evaluate("Math.random=()=>0;document.querySelector('input[id$=\"-pack3\"]').click()");
+    const bravado = `document.querySelector('input[id$="-bravado-beta"]')`;
+    await waitFor(`${bravado} && !${bravado}.matches(':disabled')`);
+    await evaluate(`${bravado}.click()`);
     await activateMenuButton("Apply");
     await waitFor("document.body.innerText.includes('Deck settings saved.')");
     await activate("Back to menu");
@@ -34,6 +37,10 @@ await runBrowser(
       if (code !== "69A") {
         await waitFor(`${primary}?.textContent.includes('Resolve')`);
         if (code === "78A") {
+          assert(
+            await evaluate(`document.querySelector('.drawn:not([inert]) img.front')?.src.endsWith('/kdm/tracks/78A-beta.png')`),
+            "Pack 3 and Bravado show the Crossbow on 78A while keeping Resolve available",
+          );
           await key("ArrowLeft");
           await waitFor(`${primary}?.textContent.includes('Draw')`);
           continue;

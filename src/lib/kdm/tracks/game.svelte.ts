@@ -27,7 +27,7 @@ import {
   type Decks,
   type Save,
 } from "./decks.ts";
-import { byId, cards, huntOptions, included, decks, deckCounts, type Track } from "./cards.ts";
+import { byId, cards, enabledPromos, huntOptions, included, readerCard, decks, deckCounts, type Track } from "./cards.ts";
 import { cardCode, cardLocation, cardMatches, isBaseGregalopeLocation } from "./card-location.ts";
 import { remember, undoDeck, undoIndex } from "./history.ts";
 import {
@@ -99,7 +99,7 @@ export class TracksGame {
     !!this.code && (this.fromIndex || isBaseGregalopeLocation(this.code) || this.matches.length !== 1 || this.matches[0]?.id !== this.live),
   );
   readonly faceDown = $derived(!!this.code && !this.reference && !!this.staged);
-  readonly card = $derived(this.reference ? this.matches[0] : byId.get(this.live ?? ""));
+  readonly card = $derived(readerCard(this.reference ? this.matches[0] : byId.get(this.live ?? ""), this.state?.config));
   readonly face = $derived(this.reference ? this.previewFace : (this.frame?.face ?? "back"));
   readonly prompt = $derived(this.state ? pendingEvent(this.state) : "");
   readonly pending = $derived(!!this.prompt || !!(this.state && needsOutcome(this.state)));
@@ -379,7 +379,7 @@ export class TracksGame {
       pickaxe: s.pickaxe,
       survivor: s.survivor,
       resources: s.resources,
-      promos: includedCards.filter((card) => card.role === "promo").map((card) => `${card.title} (${card.track})`),
+      promos: enabledPromos(s.config).map((card) => `${card.title} (${card.track})`),
     };
     this.run(
       Effect.tryPromise({

@@ -483,7 +483,7 @@ await runBrowser(
     await evaluate("location.hash='#/01'");
     assert((await sampleSlide(".drawn[inert]")) === discard, "Tracks discards match the standard hunt slide");
     assert((await sampleSlide(".drawn:not([inert]) .presentation")) === deal, "Tracks deals match the standard hunt slide");
-    await send("Network.setBlockedURLs", { urls: ["*/kdm/tracks/10.png"] });
+    await send("Network.setBlockedURLs", { urls: ["*/kdm/hunts/ccg/ccg-10.png"] });
     await evaluate("location.hash='#/10'");
     const retry = "document.querySelector('.drawn:not([inert]) .status button')";
     await waitFor(retry);

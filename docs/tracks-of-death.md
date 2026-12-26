@@ -2,6 +2,8 @@
 
 [Tracks of Death](../src/routes/kdm/tracks/+page.svelte) has its own homepage entry beside Hunt Events. Players choose a deck, draw when instructed to roll on the Hunt Event Table, and record only what affects later play. The table handles the board, revealer, rolls and switch timing. Save one settlement locally.
 
+See the [v4 to v5 release outline](tracks-of-death-v5.md), the [full change log by card](tracks-of-death-v5-changelog.md#card-index), and the [Guidepost changelog](tracks-of-death-v5-guidepost.md).
+
 ## Navigation
 
 The [menu drawer](../src/lib/app/menu/SiteMenu.svelte) offers a settings shortcut for the current page. [Standard settings](../src/lib/kdm/hunt/ui/HuntSettings.svelte) update the URL only on the Hunt Events page.
@@ -23,7 +25,7 @@ Use centered icons and a single visible card edge at rest. On hover, fan the two
 
 On narrow screens, stack the decks vertically, place the remaining count at the top left, and fade artwork beneath the centered text. On wide screens, show the decks side by side with the count below the text.
 
-Show a discard count only when the deck has cards to shuffle back in. Place it at the top right on narrow screens. On wide screens, place it beside the remaining count or at the top left when “Resolve current event” replaces that count.
+Show a discard count only when the deck has cards to shuffle back in. Place it at the top right on narrow screens. On wide screens, place it beside the remaining count or at the top left when "Resolve current event" replaces that count.
 
 | Deck                | Button description                               | Icon                |
 | ------------------- | ------------------------------------------------ | ------------------- |
@@ -56,9 +58,9 @@ Apply pack and deck-only promo changes together. Cancel discards the draft. The 
 
 Each expansion has one checkbox shared by Packs 2 and 5. **Mark owned items** adds owned expansions, pillars and promos without clearing manual choices or changing event packs. Gambler's Chest covers Arc Survivors and Scout. Combined options require every listed item.
 
-- **Artwork** always uses the bannered alternate when available, otherwise the regular face. No Tracks art setting.
+- **Artwork** uses the default Standard Hunt image for regular base events unless the card specifies its own image. Each deck has its own copy of [37, Lost](../static/kdm/hunts/ccg/ccg-37.png). All three share the ribbonless image with the subtitle "- all tracks -". No Tracks art setting.
 - **Gregalope CE**, **Devil Satan** and **Great Game Hunter Bravado** share [Hunt preferences](../src/lib/kdm/hunt-cards/expansions.ts), including collection defaults and overrides. Standard retains its CCG restriction. Tracks uses its own 38 face regardless of Standard's artist. Preserve the card's position.
-- **Promo alternates** use the settlement’s Promo/CE Events settings. Devil Satan enables 85A Test of Courage with Pack 4. Great Game Hunter Bravado replaces 78 or Pack 3’s 78A in The Unknown Way. Only 78A can add 137. The tracker uses the 78 box and lists enabled replacements with the other promos.
+- **Promo alternates** use the settlement's Promo/CE Events settings. Devil Satan enables 85A Test of Courage with Pack 4. Great Game Hunter Bravado replaces 78 in The Unknown Way. With Pack 3 (Shifting Plains) and Bravado both enabled, 78A gains the once-per-campaign Great Game Crossbow option and keeps its 137 Great Game Hunter Camp outcome. The tracker marks the corresponding 78 or 78A box and lists Bravado with the other enabled promos.
 - **Optional events** include Baby and the Sword and Dead Warrior under their pillars and Sword in the Stone under Promo/CE Events. Object of Desire has its own checkbox beside the Lonely Tree expansion option. Each enabled event joins its fixed deck. Dead Warrior goes in The Beaten Path, Baby and the Sword and Object of Desire in The Monster's Trail, and Sword in the Stone in The Unknown Way. Remind players to omit enabled copies from board setup.
 - **Manage decks** offers Export tracker sheets and Reset decks. Confirm reset and offer export first. Clear gameplay and history while retaining the settlement name and settings.
 
@@ -94,19 +96,19 @@ pnpm images:optimize static/kdm/tracks-sheets/page-1.png static/kdm/tracks-sheet
 pnpm test:browser tracks-export.test.mts --url http://localhost:5173
 ```
 
-- Fill the settlement name, events 01–50 on page 1, and pack checklist and events 51–100 on page 2.
+- Fill the settlement name, events 01-50 on page 1, and pack checklist and events 51-100 on page 2.
 - Mark active versions in both draw and used piles. Exclude displaced and archived versions. Distinguish the three Lost cards, the doors and the selected Gregalope.
 - Check active events and include the current deck for active Dream Spectre and recorded values. Include Pack 4 and Pack 5 selections, 86A resources and enabled promos. Where the original sheets lack boxes, use compact labeled notes on the same page.
 
 ## Deck selection artwork candidates
 
-Use the upper illustration across each deck button. Keep the existing deck tint, fade the art toward the text, and crop out the banner, numbers and rules. Start around 20% opacity. The three versions of Lost share one illustration, so they would be harder to tell apart.
+Use the upper illustration across each deck button. Keep the existing deck tint, fade the art toward the text, and crop out the banner, numbers and rules. Start around 20% opacity. All three decks use the same artwork for Lost, so it would be harder to tell them apart.
 
-| Deck                | Card                                          | Focal point                                           |
-| ------------------- | --------------------------------------------- | ----------------------------------------------------- |
-| The Beaten Path     | [48 Death Wager](../static/kdm/tracks/48.png) | The traveler holding a lantern in the fog             |
-| The Monster's Trail | [10 Harvester](../static/kdm/tracks/10.png)   | The creature's head and outstretched tendrils         |
-| The Unknown Way     | [99 Portcullis](../static/kdm/tracks/99.png)  | The light between the doors and the tiny figure below |
+| Deck                | Card                                                 | Focal point                                           |
+| ------------------- | ---------------------------------------------------- | ----------------------------------------------------- |
+| The Beaten Path     | [48 Death Wager](../static/kdm/hunts/ccg/ccg-48.png) | The traveler holding a lantern in the fog             |
+| The Monster's Trail | [10 Harvester](../static/kdm/hunts/ccg/ccg-10.png)   | The creature's head and outstretched tendrils         |
+| The Unknown Way     | [99 Portcullis](../static/kdm/hunts/ccg/ccg-99.png)  | The light between the doors and the tiny figure below |
 
 ## Pack 5. Additional Events
 
@@ -164,93 +166,31 @@ Use these requirements for eligibility. Preselect owned expansions when creating
 
 ## Resolve audit
 
-The December 2026 review covered 273 entries using the local Tracks of Death card text logs for Packs 3 through 5, OCR of the other faces and visual checks of ambiguous instructions. The [Resolve inventory test](../test/client/tracks.test.ts) exercises each entry in isolation. Counts include variants, secrets, promos and linked events, so they do not describe a starting deck.
+The December 2026 review covers 274 entries using the local card text logs for Packs 3 through 5, OCR of the other faces and visual checks of ambiguous instructions. The [Resolve inventory test](../test/client/tracks/game.test.ts) exercises each entry in isolation. Counts include variants, secrets, promos and linked events, so they do not describe a starting deck.
 
 | Set             | Entries | Can require Resolve |
 | --------------- | ------: | ------------------: |
-| Base and promos |     107 |                   3 |
+| Base and promos |     108 |                   3 |
 | Pack 1          |      35 |                  33 |
 | Pack 2          |      36 |                  29 |
 | Pack 3          |      42 |                  31 |
 | Pack 4          |      23 |                  21 |
 | Pack 5          |      30 |                   1 |
-| Total           |     273 |                 118 |
+| Total           |     274 |                 118 |
 
 Resolve covers changes to Hunt decks, linked events and Hunt tracker records. A conditional result allows **No change**. For example, 24A changes only on 10+, while 24B returns to 24A. The [card data](../src/lib/kdm/tracks/data/cards.json) marks required choices. The Hours Ring question on 69A and resource return on 86B have dedicated prompts. Skip additions already in play or permanently archived.
 
 - **Combined results.** 32B, 40B, 41B and 90C return to A even when adding a secret. 80A can add 139, replace itself with 80B or do both. Baby and the Sword can resolve 10 with or without archiving the promo.
 - **Placement.** Roll for 000 and put the same copy in the indicated deck. The 18 family randomly selects another enabled variation. Pack 2's variants enter through Pack 3's 18A. For 35B, use 35C until permanently removed, then 35A. Both branches of 35C restore 35A.
 - **Records.** 06A can erase or replace its disorder. Hanging a lantern on 19A saves the gear with 19B. Only the extinguished result erases it when returning to 19A. Recovery on 20B clears the archived pickaxe. Returning the survivor on 50A clears the name recorded on 50B.
-- **Links.** 39B can call 143 even with Pack 3 disabled. Pack 5 Overgrown Ruins calls 82, using 82A with Pack 4. Treat permanent removal of 82B as returning the slot to 82A and blocking future changes to 82B. This is inferred from the instruction to ignore future replacements. 45B names Jagged Valley, so use 45A despite the printed 85A.
+- **Links.** 39B can call 143 even with Pack 3 disabled. Pack 5 Overgrown Ruins calls 82, using 82A with Pack 4. Treat permanent removal of 82B as returning the slot to 82A and blocking future changes to 82B. This is inferred from the instruction to ignore future replacements. 45B links to 45A Jagged Valley.
 - **Manual play.** Draw again for random event instructions. Handle Hunt Board spaces on 60 and 60A, survivor effects, settlement event decks and the Portcullis Key on 79, 79A and 99 at the table.
 - **Flower Knight.** Refusing the offer on 144 adds the Ancient Keeper to the quarry list and archives 144. If the survivors lose that showdown, add 135 Fallen Flower Warrior to The Monster's Trail (Tracks of Death, page 159, Showdown: The Ancient Keeper, Aftermath, Defeat). The app does not track this showdown result. Neither card starts in a deck.
 - **Open question.** No reviewed source identifies the trigger for 144. The card excludes People of the Bloom campaigns. Its conditional archive is included in the inventory.
 
-## Pending audits
-
-- [ ] **Pack 5 text and artwork only.** Review all 30 original card faces for spelling, grammar, missing or duplicated words, deck subtitles, roll ranges, terminology and linked event names or numbers. Log the printed wording and proposed correction for each issue. The three known subtitle errors below do not block deck assignment.
-- [ ] **Numbered card text and links.** Check the remaining faces against the event list and the pending corrections below. Verify that printed instructions and app destinations agree.
-
-### Known Pack 5 subtitle errors
-
-| Card            | Printed subtitle | Assigned deck from banner and filename |
-| --------------- | ---------------- | -------------------------------------- |
-| The Doll        | The Unknown Way  | The Beaten Path                        |
-| Overgrown Ruins | Beaten Path      | The Monster's Trail                    |
-| Bathhouse       | Beaten Path      | The Unknown Way                        |
-
-## Completed card artwork corrections
-
-- [69A Time Lapse](../static/kdm/tracks/69A.png) now says **The Unknown Way** in the Hours Ring instruction. The original read **The Path Unknown**. The word "Way" uses the matching lettering from 41B at native size.
-
-## Pending card artwork corrections
-
-These edits apply to the printed text in [the Tracks PNGs](../static/kdm/tracks/). The app already links 45B to 45A.
-
-| Card                                                                  | Printed text                                            | Replace with                                                 |
-| --------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------ |
-| [06A](../static/kdm/tracks/06A.png)                                   | craftmanship                                            | craftsmanship                                                |
-| [19A](../static/kdm/tracks/19A.png)                                   | 19B Inhalation of Illumination                          | 19B Inhalation of Light                                      |
-| [35B](../static/kdm/tracks/35B.png)                                   | one of the warriors pull                                | one of the warriors pulls                                    |
-| [41B](../static/kdm/tracks/41B.png)                                   | ominious                                                | ominous                                                      |
-| [45A](../static/kdm/tracks/45A.png)                                   | A stready stream                                        | A steady stream                                              |
-| [45B](../static/kdm/tracks/45B.png)                                   | 85A Jagged Valley                                       | 45A Jagged Valley                                            |
-| [50B](../static/kdm/tracks/50B.png)                                   | dessicated                                              | desiccated                                                   |
-| [50B](../static/kdm/tracks/50B.png)                                   | A set of iron cages swing                               | A set of iron cages swings                                   |
-| [50B](../static/kdm/tracks/50B.png)                                   | 80B Gallows                                             | 50B Gallows                                                  |
-| [54B](../static/kdm/tracks/54B.png)                                   | spiral factured bone                                    | spiral fractured bone                                        |
-| [70A](../static/kdm/tracks/70A.png)                                   | Exellence                                               | Excellence                                                   |
-| [70A](../static/kdm/tracks/70A.png)                                   | prescence                                               | presence                                                     |
-| [89A](../static/kdm/tracks/89A.png)                                   | 89B Egg                                                 | 89B The Egg                                                  |
-| [89B](../static/kdm/tracks/89B.png)                                   | rolls 1d0                                               | rolls 1d10                                                   |
-| [89B](../static/kdm/tracks/89B.png)                                   | monter                                                  | monster                                                      |
-| [89B](../static/kdm/tracks/89B.png)                                   | breaks open as its base                                 | breaks open at its base                                      |
-| [90C](../static/kdm/tracks/90C.png)                                   | The Unkown Way                                          | The Unknown Way                                              |
-| [95A](../static/kdm/tracks/95A.png)                                   | 95B Shelter in the Storm                                | 95B Shelter from the Storm                                   |
-| [ash-and-smoke](../static/kdm/tracks/ash-and-smoke.png)               | damage to ... hit locations that ignores armor          | End the damage instruction with "This damage ignores armor." |
-| [ash-and-smoke](../static/kdm/tracks/ash-and-smoke.png)               | Survivalism philosophy they / Ammonia the hunting party | Insert a comma after each condition clause.                  |
-| [frozen-bundle](../static/kdm/tracks/frozen-bundle.png)               | survivior                                               | survivor                                                     |
-| [frozen-bundle](../static/kdm/tracks/frozen-bundle.png)               | Survival of tte Fittest                                 | Survival of the Fittest                                      |
-| [golden-dagger](../static/kdm/tracks/golden-dagger.png)               | hestiation                                              | hesitation                                                   |
-| [golden-dagger](../static/kdm/tracks/golden-dagger.png)               | No else may know                                        | No one else may know                                         |
-| [moth-shambler](../static/kdm/tracks/moth-shambler.png)               | may lay completely still                                | may lie completely still                                     |
-| [moth-shambler](../static/kdm/tracks/moth-shambler.png)               | probiscus                                               | proboscis                                                    |
-| [moth-shambler](../static/kdm/tracks/moth-shambler.png)               | doesnt                                                  | doesn't                                                      |
-| [the-doll](../static/kdm/tracks/the-doll.png)                         | automata was                                            | automaton was                                                |
-| [the-doll](../static/kdm/tracks/the-doll.png)                         | water.Playing                                           | water. Playing                                               |
-| [the-doll](../static/kdm/tracks/the-doll.png)                         | forebroding prophesies                                  | foreboding prophecies                                        |
-| [the-facestealer](../static/kdm/tracks/the-facestealer.png)           | knick of time                                           | nick of time                                                 |
-| [the-facestealer](../static/kdm/tracks/the-facestealer.png)           | a the strange face                                      | the strange face                                             |
-| [the-trinket-creature](../static/kdm/tracks/the-trinket-creature.png) | hunting part                                            | hunting party                                                |
-| [the-trinket-creature](../static/kdm/tracks/the-trinket-creature.png) | concotion                                               | concoction                                                   |
-| [the-trinket-creature](../static/kdm/tracks/the-trinket-creature.png) | party ... do not agree                                  | party ... does not agree                                     |
-| [thoughts-of-what-was](../static/kdm/tracks/thoughts-of-what-was.png) | lost love ones                                          | lost loved ones                                              |
-
-Verify the intended modifiers before editing [Frozen Bundle](../static/kdm/tracks/frozen-bundle.png) ("subtract -1") and [Moth Shambler](../static/kdm/tracks/moth-shambler.png) ("subtract -2"). If they are penalties, use "subtract 1" and "subtract 2."
-
 ## Implementation and verification
 
-1. **Review content.** Use v4 pages 3–4 for rules and the simulator's 34 cards per track plus Golden Ember part two as a core check. Verify Pack 2 crests, the 42 Shifting Plains images against 41 listed, and cross-pack links. Reconcile missing 27A, Gallows' 80B misprint and the Strange Lands sheet's 32A beside 82 against the card faces. Confirm art permissions and attribution before shipping.
+1. **Review content.** Use v4 pages 3-4 for rules and the simulator's 34 cards per track plus Golden Ember part two as a core check. Verify Pack 2 crests, the 42 Shifting Plains images against 41 listed, and cross-pack links. Reconcile missing 27A and the Strange Lands sheet's 32A beside 82 against the card faces. Confirm art permissions and attribution before shipping.
 2. **Test deck operations and storage.** Cover late pack changes, Pack 4 and Pack 5 off/on/off, 86A/B records, partial ownership, nested events, interrupted saves, reload, double taps and exact undo.
 3. **Build and verify the screens.** Check Standard links, shared Hunt preferences, keyboard and touch controls, reduced motion, narrow phones and short landscape layouts. Verify deck switches leave the current card intact and ordinary draws need no confirmation.
 4. **Check exported sheets.** Print with all five packs, long names, secrets and recorded resources. Verify legibility, correct boxes and exactly two pages.

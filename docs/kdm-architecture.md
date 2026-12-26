@@ -162,6 +162,9 @@ true preference if the option is still null.
 The preference transaction preserves existing booleans, including edits from other tabs. Loading or restoring collection
 data only supplies the ownership default.
 
+When a promo adds an option to an existing Tracks pack card, set `packVariant` on the Hunt expansion with the card ID and option name.
+Tracks uses the pack card's requirements and outcomes and appends the expansion's `suffix` to its artwork filename before `.png`.
+
 ## Reference card editor
 
 The [editor](../src/lib/kdm/edit/) groups card definitions and snapshots in `model/`, canvas layout and drawing in

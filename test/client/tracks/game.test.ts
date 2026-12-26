@@ -23,7 +23,7 @@ import {
   sameConfig,
   type Save,
 } from "#lib/kdm/tracks/decks.ts";
-import { byId, cards, included, tracks } from "#lib/kdm/tracks/cards.ts";
+import { byId, cards, enabledPromos, included, readerCard, tracks } from "#lib/kdm/tracks/cards.ts";
 import settings from "#lib/kdm/tracks/data/packs.json";
 import { packBoxes, sheetLayout } from "#lib/kdm/tracks/export/sheet-layout.ts";
 import {
@@ -217,8 +217,8 @@ it("selects Object of Desire separately from the Lonely Tree expansion", () => {
 });
 
 it("treats numbered promos as replacements and leaves standalone promos independent", () => {
-  const config = { ...emptyConfig(), pack3: true, pack4: true, promos: ["78/beta", "85A", "dead-warrior"] };
-  const promos = cards.filter((card) => card.role === "promo" && included(card, config));
+  const config = { ...emptyConfig(), pack4: true, promos: ["78/beta", "85A", "dead-warrior"] };
+  const promos = enabledPromos(config);
   expect(promos.map((card) => card.id).sort()).toEqual(["78/beta", "85A", "dead-warrior"]);
   expect(promos.flatMap((card) => card.replaces ?? []).sort()).toEqual(["78", "85"]);
   for (const id of ["78", "78A", "85"]) expect(included(byId.get(id)!, config)).toBe(false);
@@ -239,20 +239,39 @@ it("requires both Devil Satan and Strange Lands to replace Test of Courage", () 
   expect(versions()).toEqual(["85"]);
 });
 
-it.each([false, true])("uses Bravado instead of the usual 78 and preserves discard status with Pack 3 set to %s", (pack3) => {
+it.each([false, true])("uses the matching Bravado face and preserves discard status with Pack 3 set to %s", (pack3) => {
   const config = { ...emptyConfig(), pack3 };
   const state = fresh(config);
   const ordinary = pack3 ? "78A" : "78";
   const versions = () => active(state).filter((id) => id.startsWith("78"));
   expect(versions()).toEqual([ordinary]);
   configure(state, { ...config, promos: ["78/beta"] });
-  expect(versions()).toEqual(["78/beta"]);
-  expect(state.piles.unknown).toContain("78/beta");
-  expect(byId.get("78/beta")?.image).toBe("kdm/hunts/ccg/ccg-78-beta.png");
-  expect(discardCard(state, "78/beta")).toBe(true);
+  const promo = pack3 ? "78A" : "78/beta";
+  expect(versions()).toEqual([promo]);
+  expect(state.piles.unknown).toContain(promo);
+  expect(enabledPromos(state.config).map((card) => card.id)).toEqual(["78/beta"]);
+  expect(readerCard(byId.get(promo), state.config)?.image).toBe(pack3 ? "kdm/tracks/78A-beta.png" : "kdm/hunts/ccg/ccg-78-beta.png");
+  expect(discardCard(state, promo)).toBe(true);
   configure(state, config);
   expect(versions()).toEqual([ordinary]);
   expect(state.used).toContain(ordinary);
+  expect(readerCard(byId.get(ordinary), state.config)?.image).toBe(byId.get(ordinary)?.image);
+});
+
+it("keeps the Camp outcome on the combined 78A and removes the Crossbow when either setting is off", () => {
+  const state = fresh({ ...emptyConfig(), pack3: true, promos: ["78/beta"] });
+  const hunter = byId.get("78A")!;
+  expect(included(byId.get("78/beta")!, state.config)).toBe(false);
+  expect(state.piles.unknown.filter((id) => id.startsWith("78"))).toEqual(["78A"]);
+  outcomes(state, hunter)
+    .choices.find((choice) => choice.label.startsWith("Add 137"))!
+    .apply(state);
+  expect(state.piles.trail).toContain("137");
+  expect(readerCard(hunter, withHuntPromos(state, []).config)?.image).toBe("kdm/tracks/78A.png");
+  configure(state, { ...state.config, pack3: false });
+  expect(state.piles.unknown.filter((id) => id.startsWith("78"))).toEqual(["78/beta"]);
+  expect(readerCard(hunter, state.config)?.image).toBe("kdm/tracks/78A.png");
+  expect(readerCard(hunter, emptyConfig())?.image).toBe("kdm/tracks/78A.png");
 });
 
 it("adds enabled promos only to their fixed decks", () => {
@@ -583,6 +602,24 @@ function scenario(id: string) {
   return state;
 }
 
+it("keeps the Door to the Other Side in the discard after fleeing and archives it after investigating", () => {
+  const card = byId.get("101/other-side")!;
+  const fled = scenario(card.id);
+  expect(card.mandatory).toBeFalsy();
+  expect(needsOutcome(fled)).toBe(true);
+  finishOutcome(fled);
+  expect(needsOutcome(fled)).toBe(false);
+  expect(fled.used).toContain(card.id);
+  expect(fled.archived).not.toContain(card.id);
+
+  const investigated = scenario(card.id);
+  const { choices } = outcomes(investigated, card);
+  expect(choices).toHaveLength(1);
+  choices[0]!.apply(investigated);
+  expect(investigated.archived).toContain(card.id);
+  expect(active(investigated)).not.toContain(card.id);
+});
+
 it("matches the printed Resolve inventory across the base cards and all five packs", () => {
   const expected = new Set(
     `
@@ -746,9 +783,10 @@ it.each([false, true])("shares Bravado and Devil Satan without moving staged or 
   original.staged = { unknown: hunter };
   discardCard(original, "85");
   const enabled = withHuntPromos(original, ["78/beta", "85A"]);
+  const replacement = pack3 ? "78A" : "78/beta";
   expect(enabled.piles.unknown).toEqual(original.piles.unknown);
-  expect(enabled.staged?.unknown).toBe("78/beta");
-  expect(enabled.used).toEqual(["78/beta", "85A"]);
+  expect(enabled.staged?.unknown).toBe(replacement);
+  expect(enabled.used).toEqual([replacement, "85A"]);
   expect(enabled.config.promos).toContain("dead-warrior");
   expect(withHuntPromos(enabled, [])).toEqual(original);
 });

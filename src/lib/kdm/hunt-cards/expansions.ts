@@ -7,6 +7,7 @@ type HuntExpansion = {
   ownershipKeys: readonly string[];
   event: number;
   trackCard: string;
+  packVariant?: { id: string; option: string };
   suffix: string;
   artwork?: HuntOption;
 };
@@ -29,6 +30,7 @@ export const huntExpansions = {
     ...product("great-game-hunter-bravado", "first-run", "deathgrey", "encore"),
     event: 78,
     trackCard: "78/beta",
+    packVariant: { id: "78A", option: "Great Game Crossbow" },
     suffix: "-beta",
   },
   gregalopeCE: {

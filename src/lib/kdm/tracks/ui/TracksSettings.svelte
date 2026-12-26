@@ -216,7 +216,7 @@
       {#each options as option (option.id)}
         <Field inline label={option.label} id={`${id}-${option.id}`}>
           {#snippet help()}
-            {option.card ? cardDetails(option.card) : optionHelp(option.id)}
+            {option.card ? cardDetails(option.card, draft) : optionHelp(option.id)}
           {/snippet}
           {#snippet children({ id, describedBy })}
             <KdCheckbox

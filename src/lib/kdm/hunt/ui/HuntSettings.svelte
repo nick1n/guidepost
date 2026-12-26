@@ -35,7 +35,7 @@
     <legend>Expansion options</legend>
     {#each huntOptions as expansion (expansion.preference)}
       <Field id={`${id}-${expansion.id}`} label={expansion.label} inline>
-        {#snippet help()}{cardDetails(expansion.card, { showPack: false })}{/snippet}
+        {#snippet help()}{cardDetails(expansion.card)}{/snippet}
         {#snippet children({ id, describedBy })}
           <KdCheckbox
             {id}

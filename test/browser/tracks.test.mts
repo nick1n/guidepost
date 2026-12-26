@@ -84,6 +84,10 @@ await runBrowser(
     const apply = menuButton("Apply");
     const cancelChanges = menuButton("Cancel changes");
     assert(await evaluate(`${apply}.disabled && ${cancelChanges}.disabled`), "Unchanged settings cannot be applied or cancelled");
+    await choose(3);
+    assert((await descriptions())[1].includes("adds the Great Game Crossbow option to 78A"), "Pack 3 previews the Bravado option on 78A");
+    await choose(3);
+    assert((await descriptions())[1] === trackDetails[1], "Disabling Pack 3 restores Bravado's base replacement description");
     await choose(1);
     await waitFor(`!${apply}.disabled && !${cancelChanges}.disabled`);
     await choose(1);
