@@ -127,9 +127,9 @@
         },
         {
           title: "Heat: Pedal to the Metal",
-          note: "Legends Module",
+          note: "Old Legends Module",
           icon: "i-material-symbols:readiness-score-outline",
-          accent: "muted",
+          href: resolve("/heat/legends"),
         },
       ],
     },

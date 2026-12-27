@@ -1,5 +1,6 @@
 import { latestDraw, logDraw } from "./hunt-log.ts";
 import { Schema, Struct } from "effect";
+import { shuffle } from "#lib/helpers.ts";
 import { byId, cards, huntOptions, included, isSecret, tracks, type Card, type Track } from "./cards.ts";
 export function cardStatus(s: Decks | undefined, id: string) {
   if (!s || s.archived.includes(id)) return "Archived";
@@ -89,12 +90,6 @@ export const emptyConfig = (): Config => ({
 });
 export function active(s: Decks) {
   return [...tracks.flatMap((t) => s.piles[t]), ...s.used];
-}
-export function shuffle(list: string[]) {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
 }
 function insert(list: string[], id: string) {
   list.splice(Math.floor(Math.random() * (list.length + 1)), 0, id);
