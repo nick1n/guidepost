@@ -73,9 +73,15 @@ await runBrowser(
     await waitFor("[...document.querySelectorAll('main img')].every(img => !img.checkVisibility() || img.naturalWidth)");
     await saveScreenshot("cards.png");
     await openMenu();
-    for (const label of [printFive, printFewer]) {
+    for (const [label, sheets] of [
+      [printFive, fivePlayerSheets],
+      [printFewer, fewerPlayerSheets],
+    ] as const) {
       const row = menuButton(label);
-      assert(await evaluate(`${row}?.checkVisibility()`), `${label} appears in the main menu drawer`);
+      assert(
+        await evaluate(`${row}?.checkVisibility() && ${row}.innerText.includes('${sheets.length} pages.')`),
+        `${label} shows the correct page count in the drawer`,
+      );
     }
     await saveScreenshot("cards-menu.png");
     await activate("Close menu");

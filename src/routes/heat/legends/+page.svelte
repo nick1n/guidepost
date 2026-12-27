@@ -32,9 +32,9 @@
     clearInterval(timer);
     elapsedSeconds = 0;
     if (atStart) return;
-    const start = Date.now();
+    const start = performance.now();
     timer = window.setInterval(() => {
-      elapsedSeconds = Math.floor((Date.now() - start) / 1000);
+      elapsedSeconds = Math.floor((performance.now() - start) / 1000);
     }, 1000);
   }
 

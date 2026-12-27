@@ -5,37 +5,6 @@
   import PageMenu from "#lib/app/menu/PageMenu.svelte";
   import { flushSync, type Snippet } from "svelte";
 
-  const printOptions = [
-    { players: 5, label: "Print cards for 5 players", pages: 6 },
-    { players: 4, label: "Print cards for 4 or fewer", pages: 5 },
-  ] as const;
-  type PlayerCount = (typeof printOptions)[number]["players"];
-  type PrintMode = PlayerCount | "all";
-  const menu = getSiteMenu();
-  let printMode = $state<PrintMode>();
-  let printRequested = false;
-
-  function printCards(count: PlayerCount) {
-    printMode = count;
-    printRequested = true;
-    menu.onclose();
-  }
-
-  // Closing the drawer goes through browser history. Print only after it releases
-  // the scroll lock and Svelte has rendered the selected sheets.
-  $effect(() => {
-    if (menu.open || !printRequested) return;
-    const frame = requestAnimationFrame(() => {
-      printRequested = false;
-      window.print();
-    });
-    return () => cancelAnimationFrame(frame);
-  });
-
-  function onbeforeprint() {
-    if (!printMode) flushSync(() => (printMode = "all"));
-  }
-
   const symbols = {
     leader: "Leader",
     moderator: "Moderator",
@@ -56,10 +25,10 @@
     event: "Event",
     sticker: "Add sticker",
     chronicle: "Chronicle sticker",
-    sign: "Sign name of House",
+    sign: "Sign your House's name",
     mark: "Mark each use",
     achievements: "House Achievements",
-    "effect-one": "Effect one time, when gained",
+    "effect-one": "Apply once when gained",
     "effect-each": "Effect at each game setup",
     "effect-when": "Effect when condition is met",
   };
@@ -87,9 +56,47 @@
     end: { title: "End of the Game (p. 30)", className: "end-card", body: end, expanded: false },
     score: { title: "Campaign Score (p. 33)", className: "score-card", body: score, expanded: false },
   });
+
+  type Sheet = [Card, Card, Card, Card];
+  const playerSheets: Sheet[] = [cards.legend, cards.score, cards.vote, cards.end].map((card) => [card, card, card, card]);
+  const sharedSheet: Sheet = [cards.phases, cards.setup, cards.resolution, cards.legacy];
+  const fivePlayerSheets: Sheet[] = [
+    ...playerSheets,
+    [cards.legend, cards.vote, cards.phases, cards.resolution],
+    // Swap columns on the back for portrait printing with a long-edge flip.
+    [cards.end, cards.score, cards.legacy, cards.setup],
+  ];
+  const printOptions = [
+    { label: "Print cards for 5 players", sheets: fivePlayerSheets },
+    { label: "Print cards for 4 or fewer", sheets: [...playerSheets, sharedSheet] },
+  ];
+  const menu = getSiteMenu();
+  let printSheets = $state.raw<Sheet[]>([]);
+  let printRequested = false;
+
+  function printCards(sheets: Sheet[]) {
+    printSheets = sheets;
+    printRequested = true;
+    menu.onclose();
+  }
+
+  // Closing the drawer goes through browser history. Print only after it releases
+  // the scroll lock and Svelte has rendered the selected sheets.
+  $effect(() => {
+    if (menu.open || !printRequested) return;
+    const frame = requestAnimationFrame(() => {
+      printRequested = false;
+      window.print();
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  function onbeforeprint() {
+    if (!printSheets.length) flushSync(() => (printSheets = [...fivePlayerSheets, sharedSheet]));
+  }
 </script>
 
-<svelte:window {onbeforeprint} onafterprint={() => (printMode = undefined)} />
+<svelte:window {onbeforeprint} onafterprint={() => (printSheets = [])} />
 
 <svelte:head>
   <title>The King's Dilemma reference cards | Guidepost</title>
@@ -99,12 +106,12 @@
   {#snippet children({ main })}
     {#if main}
       <div class="menu-group" role="group" aria-label="Print options">
-        {#each printOptions as option (option.players)}
+        {#each printOptions as option (option)}
           <MenuRow
             label={option.label}
-            subtitle="{option.pages} pages. Print double-sided and flip on the long edge."
+            subtitle="{option.sheets.length} pages. Print double-sided and flip on the long edge."
             icon="i-material-symbols:print-outline"
-            onclick={() => printCards(option.players)}
+            onclick={() => printCards(option.sheets)}
           />
         {/each}
       </div>
@@ -226,27 +233,27 @@
 
 {#snippet vote(printed: boolean)}
   <div class="content">
-    <div>Starting with the Leader, choose 1 of the following, <em>it cannot be changed later:</em></div>
+    <div>Starting with the Leader, choose one option. <em>Your choice is final.</em></div>
     <div class="choice">● Bid at least 1 {@render i("power")} on <strong>Aye</strong> or <strong>Nay</strong></div>
-    <div class="indent"><em>May increase existing bid.</em></div>
+    <div class="indent"><em>You may raise your bid.</em></div>
     <div class="indent">
-      <em>If new high bid, seize {@render i("leader", "")} Leader.</em>
+      <em>New high bid? Take {@render i("leader", "")} Leader.</em>
     </div>
     <div class="choice">
       ● Pass to become {@render i("moderator", "")} <strong>Moderator</strong> <span>+1{@render i("coin")}</span>
     </div>
-    <div class="indent"><em>Max one player each vote.</em></div>
+    <div class="indent"><em>One player per vote.</em></div>
     <div class="choice">● Pass to <strong>Gather Power</strong> +1 {@render i("coin")}</div>
     <div class="hanging">Bargains are binding if {@render i("coin")} is exchanged.</div>
     <div class="hanging before">Continue clockwise to player before Leader.</div>
     <hr />
     <div class="hanging after">
-      Highest total {@render i("power")} bid <strong>wins vote</strong> and takes {#if printed}<br />{/if}
+      Highest total {@render i("power")} <strong>wins</strong> and takes the {#if printed}<br />{/if}
       {@render i("leader", "")} Leader. <em>Moderator breaks ties</em>.
     </div>
-    <div class="hanging">All players who Gather Power equally share {@render i("power")} from the Balance.</div>
-    <div class="hanging">Losing side reclaims all their {@render i("power")} bid.</div>
-    <div class="hanging">Winning side places all their {@render i("power")} bid onto the Balance for future votes.</div>
+    <div class="hanging">Players who Gather Power split the {@render i("power")} on the Balance equally.</div>
+    <div class="hanging">Losers reclaim the {@render i("power")} they bid.</div>
+    <div class="hanging">Winners place the {@render i("power")} they bid on the Balance for future votes.</div>
   </div>
 {/snippet}
 
@@ -264,12 +271,12 @@
     <div class="step">Open Agenda Tokens (±3 {@render i("agenda")}, ±1 {@render i("agenda")})</div>
     <div class="step">Power Majority (+2 {@render i("agenda")}, +1 {@render i("agenda")})</div>
     <div class="step">
-      <em>All ties score the same {@render i("agenda")} amount.</em>
+      <em>Tied players earn the same {@render i("agenda")}.</em>
     </div>
     <div><strong>Mark Realm Chronicles</strong> (p. 33)</div>
     <div class="step">Record each Ranking and Score.</div>
     <div class="step">Gain {@render i("prestige", "")} Prestige, {@render i("crave", "")} Crave.</div>
-    <div class="step">1st rank House names next King.</div>
+    <div class="step">Top House names the next King.</div>
     <div><strong>Check House Achievements</strong> {@render i("achievements", "")} (p. 34)</div>
     <div><strong>Update House Alignments</strong> (p. 34)</div>
     <div><strong>Save Game</strong> (p. 34)</div>
@@ -289,14 +296,14 @@
     <div><strong>Dilemma Resolution</strong> (p. 23)</div>
     <div>Check for <strong>Game End</strong> (p. 29)</div>
   </div>
-  <div class="round">If king abdicates or dies:</div>
+  <div class="round">If the King abdicates or dies:</div>
   <div class="next">go to End of Game.</div>
-  <div class="round last">If not: next Round.</div>
+  <div class="round last">Otherwise, next round.</div>
 {/snippet}
 
 {#snippet resolution()}
   <div class="content">
-    <div>Turn Dilemma card over for Aye or Nay. Read the <strong>Outcome</strong>.</div>
+    <div>Flip the Dilemma card. Read the winning <strong>Outcome</strong>.</div>
     <div>Apply Realm <strong>changes</strong> (left to right):</div>
     <div class="indent">
       Resources
@@ -311,12 +318,12 @@
     <div class="indent">Stability {@render i("stability", "")}</div>
     <div class="indent">Momentum</div>
     <div>If a <span class="sticker">{@render i("sticker", "")}</span> Chronicle <strong>Sticker</strong>:</div>
-    <div class="indent">Leader applies and <strong>signs</strong>.</div>
+    <div class="indent">Leader applies and <strong>signs</strong> it.</div>
     <div>If an {@render i("envelope", "")} <strong>Envelope</strong>:</div>
     <div class="indent"><strong>Open</strong> the Envelope.</div>
-    <div class="indent"><strong>Read</strong> first Story Card.</div>
-    <div class="indent">Leader signs <strong>card</strong>.</div>
-    <div class="indent">Place card in <strong>Storyline</strong>.</div>
+    <div class="indent"><strong>Read</strong> the first Story card.</div>
+    <div class="indent">Leader <strong>signs</strong> it.</div>
+    <div class="indent">Place it in <strong>Storyline</strong>.</div>
     <div class="indent"><strong>Shuffle</strong> others into deck.</div>
     <div>Place resolved Dilemma card on</div>
     <div><strong>Time Counter</strong>.</div>
@@ -328,16 +335,16 @@
     <div>Set up the <strong>Realm Board:</strong> (p. 7)</div>
     <div class="step">For each <strong>Resource marker:</strong></div>
     <div class="indent">Flip to randomize its side.</div>
-    <div class="indent">Place it on the middle position.</div>
-    <div class="hanging">Place the {@render i("stability", "")} <strong>Stability marker</strong> on the middle position.</div>
+    <div class="indent">Place it in the middle space.</div>
+    <div class="hanging">Place the {@render i("stability", "")} <strong>Stability marker</strong> in the middle space.</div>
     <div>Place 3 {@render i("power")} <strong>Power</strong> on the Balance.</div>
     <div>For each player: (p. 8)</div>
-    <div class="step">Set up <strong>House screen</strong>.</div>
+    <div class="step">Set up your <strong>House screen</strong>.</div>
     <div class="step">Place <strong>vote cards</strong> in front.</div>
     <div class="step">
-      Take 8 {@render i("power")} <strong>Power</strong>, 10 {@render i("coin")} <strong>Coin</strong>.
+      Take 8 {@render i("power")} <strong>Power</strong>, 10 {@render i("coin")} <strong>Coins</strong>.
     </div>
-    <div class="indent">Place behind screen.</div>
+    <div class="indent">Place behind your screen.</div>
     <div>Player with highest {@render i("prestige")} Prestige:</div>
     <div class="step">Take {@render i("leader", "")} <strong>Leader token</strong>. (p. 9)</div>
     <div class="indent"><em>Higher House number breaks ties.</em></div>
@@ -347,9 +354,9 @@
     <div>{@render i("agenda")} <strong>Secret Agendas:</strong> (p. 8)</div>
     <div class="step">Shuffle <strong>Secret Agenda</strong> cards.</div>
     <div class="step">Remove 1 random card unseen.</div>
-    <div class="step hanging">Each player, from lowest {@render i("prestige")} Prestige to highest.</div>
-    <div class="step hanging">Choose a <strong>Secret Agenda</strong> from remaining cards.</div>
-    <div class="step hanging">Pass remaining cards to next player in increasing {@render i("prestige")} Prestige order.</div>
+    <div class="step hanging">From lowest to highest {@render i("prestige")} Prestige:</div>
+    <div class="step hanging">Choose a <strong>Secret Agenda</strong> from the cards left.</div>
+    <div class="step hanging">Pass the rest to the next player in {@render i("prestige")} Prestige order.</div>
     <div class="step">Remove remaining cards from game.</div>
     <div>If this is <strong>not the first game:</strong></div>
     <div class="step">Shuffle the existing <strong>Dilemma deck</strong>.</div>
@@ -360,54 +367,37 @@
 
 {#snippet legacy()}
   <div class="content">
-    <div class="hanging"><strong>Set up Event cards:</strong> use instructions on each card. (p. 10)</div>
+    <div class="hanging"><strong>Set up Event cards:</strong> follow each card's instructions. (p. 10)</div>
     <div class="hanging"><strong>Story Legacy:</strong> For each Storyline:</div>
     <div class="step hanging">Order Story cards with highest number on top. (p. 10)</div>
-    <div class="step hanging">Top-most card is in effect.</div>
+    <div class="step hanging">The top card is in effect.</div>
     <div><strong>House Achievements:</strong> Each House:</div>
     <div class="step hanging">Review Achievements. (p. 13) Any that are complete (all squares marked) are now in effect.</div>
     <div class="hanging">For each displayed Chronicle Sticker:</div>
     <div class="hanging"><strong>Chronicle Ageing:</strong> (p. 10) Mark 1 empty square (if any) on the sticker.</div>
-    <div class="hanging"><strong>Resource Legacy:</strong> (p. 11) Change Resource position up (positive) or down (negative).</div>
+    <div class="hanging"><strong>Resource Legacy:</strong> (p. 11) Move the Resource marker up (positive) or down (negative).</div>
     <div class="hanging"><strong>Power Legacy:</strong> (p. 11) For each House:</div>
     <div class="step hanging">
       For every displayed Chronicle Sticker signed by that House, increase (if positive) or decrease (if negative) starting Power.
     </div>
     <div><strong>Open Agendas:</strong> (p. 12)</div>
     <div class="step">For each Resource:</div>
+    <div class="step hanging">Give each Open Agenda to the House that signed the latest matching Chronicle Sticker for that Resource.</div>
     <div class="step hanging">
-      Assign the Positive and Negative (respectively) Open Agenda to the House who signed the most recent positive or negative Chronicle
-      Sticker for the resource.
+      Each House may keep up to two Positive and two Negative Open Agendas. Players choose which extras to discard.
     </div>
-    <div class="step hanging">
-      Each House should have maximum two Positive and two Negative Open Agendas. If more, discard extras (player chooses).
-    </div>
-  </div>
-{/snippet}
-
-{#snippet sheet(topLeft: Card, topRight: Card, bottomLeft: Card, bottomRight: Card)}
-  <div class="sheet">
-    {@render card(topLeft, true)}
-    {@render card(topRight, true)}
-    {@render card(bottomLeft, true)}
-    {@render card(bottomRight, true)}
   </div>
 {/snippet}
 
 <main aria-label="The King's Dilemma reference cards">
-  {#if printMode}
-    {#each [cards.legend, cards.score, cards.vote, cards.end] as entry (entry)}
-      {@render sheet(entry, entry, entry, entry)}
-    {/each}
-    {#if printMode !== 4}
-      {@render sheet(cards.legend, cards.vote, cards.phases, cards.resolution)}
-      <!-- Swap columns on the back for portrait printing with a long-edge flip. -->
-      {@render sheet(cards.end, cards.score, cards.legacy, cards.setup)}
-    {/if}
-    {#if printMode !== 5}
-      {@render sheet(cards.phases, cards.setup, cards.resolution, cards.legacy)}
-    {/if}
-  {/if}
+  {#each printSheets as sheet (sheet)}
+    <div class="sheet">
+      {@render card(sheet[0], true)}
+      {@render card(sheet[1], true)}
+      {@render card(sheet[2], true)}
+      {@render card(sheet[3], true)}
+    </div>
+  {/each}
   <div class="screen-only">
     {#each Object.values(cards) as entry (entry)}
       {@render card(entry)}

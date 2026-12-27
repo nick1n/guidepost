@@ -221,7 +221,10 @@
 <svelte:window {onkeydown} onfocus={refreshRates} ononline={refreshRates} />
 <svelte:document onvisibilitychange={refreshRates} />
 
-<div {@attach swipe({ directions: ["left", "right"], onSwipe: swipeCategory, onDrag: dragCatalog, scope: "page" })} class="catalog">
+<div
+  {@attach swipe({ directions: ["left", "right"], threshold: 40, onSwipe: swipeCategory, onDrag: dragCatalog, scope: "page" })}
+  class="catalog"
+>
   {#if collection.loadStatus === "pending"}
     <p class="collection-status loading" role="status">Loading your saved collection...</p>
   {:else if collection.loadError || collection.saveError}
