@@ -136,19 +136,37 @@ it.effect("excludes homebrew rows and saved homebrew state from the official col
   }),
 );
 
-it.effect("integrates new miniature entries into the original newest-first release date order", () =>
+it.effect("keeps released miniatures newest first and puts preorders last by expected release", () =>
   Effect.gen(function* () {
-    const bytes = yield* writeWorkbook([], reviewEntries(data));
+    const catalog = structuredClone(data);
+    catalog.content["set-pathfinders-of-death"].editions![0].releaseWindow = "2098";
+    catalog.content["vignette-of-death-super-survivors"].editions![0].releaseWindow = "2097 Q3";
+    const hero = catalog.content["expansion-first-hero"].editions![0];
+    delete hero.releaseWindow;
+    hero.releaseDate = "2097-09-01";
+    const bytes = yield* writeWorkbook([], reviewEntries(catalog));
     const workbook = new ExcelJS.Workbook();
     yield* Effect.promise(() => workbook.xlsx.load(bytes.buffer));
     let previous = Infinity;
+    const notes: string[] = [];
     workbook.getWorksheet("KDM Miniatures")!.eachRow((row, number) => {
       if (number === 1 || !row.getCell(metadataColumn).value) return;
+      const note = row.getCell("AG").text;
+      if (note.includes("Expected release:")) {
+        notes.push(note);
+        return;
+      }
+      assert.equal(notes.length, 0, `Released product after preorders at row ${number}`);
       const value = row.getCell("F").value;
       const date = value instanceof Date ? value.getTime() : typeof value === "number" ? value : -Infinity;
       assert.ok(date <= previous, `Release date order breaks at row ${number}: ${row.getCell("B").text}`);
       previous = date;
     });
+    assert.deepEqual(notes.slice(-3), [
+      "Expected release: 2097 Q3",
+      "Expected release: 2097-09-01",
+      "Crossover with Pathfinder. Expected release: 2098",
+    ]);
   }),
 );
 
@@ -169,7 +187,7 @@ it.effect("combines First Run and Encore on one product row with independent rel
     assert.equal(row.getCell("B").value, data.content[id].name);
     assert.equal(row.getCell("M").value, true);
     assert.equal(row.getCell("N").value, false);
-    assert.equal(row.getCell("L").value, 17);
+    assert.equal(row.getCell("K").value, 17);
     const entries = JSON.parse(String(row.getCell(metadataColumn).value)).entries;
     assert.deepEqual(
       entries.map((entry: { editionId: string; column: string }) => [entry.editionId, entry.column]),
@@ -189,13 +207,58 @@ it.effect("combines First Run and Encore on one product row with independent rel
       assert.ok(row);
       setCell(row, "M", false);
       setCell(row, "N", true);
-      setCell(row, "L", 23);
+      setCell(row, "K", "23");
+      setCell(row, "L", "of 500*");
     });
     const target = new Collection(data);
     const store = makeStore();
     yield* target.setStore(store);
     yield* target.importWorkbook(resolvedRows(yield* readWorkbook(file(edited))));
     assert.deepEqual(store.state, { [firstRun]: { copyNumber: 23 }, [encore]: { owned: true } });
+  }),
+);
+
+it.effect("names colliding releases by edition or source and keeps Reforged separate from the original Cyclops Knight", () =>
+  Effect.gen(function* () {
+    const id = "cyclops-knight";
+    const collection = new Collection(data);
+    yield* collection.setStore(
+      makeStore({
+        [collectionKey(id, "first-run")]: { owned: true },
+        [collectionKey(id, "reforged-first-run")]: { owned: true },
+      }),
+    );
+    const bytes = yield* writeWorkbook(yield* collection.exportWorkbook(), reviewEntries(data));
+    const workbook = new ExcelJS.Workbook();
+    yield* Effect.promise(() => workbook.xlsx.load(bytes.buffer));
+    const names = workbook.getWorksheet("KDM Miniatures")!.getColumn("B").values;
+    for (const name of [
+      "Deathmas Gunborg (Box)",
+      "White Speaker Koshka Miniature (Gift of Death)",
+      "Allison The Twilight Knight Miniature (Promos of Death)",
+      "Beyond the Wall Miniature (Promos of Death)",
+      "Holiday White Speaker Nico Miniature",
+    ])
+      assert.ok(names.includes(name), name);
+    const rows = productRows(workbook, id);
+    assert.equal(rows.length, 2);
+    const reforged = rows.find((row) => row.getCell("B").text === "Cyclops Knight (Reforged)");
+    assert.ok(reforged);
+    assert.equal(reforged.getCell("M").value, true);
+    assert.equal(reforged.getCell("N").value, false);
+    const edited = editWorkbook(bytes, (worksheet) => {
+      const [row] = xmlProductRows(worksheet("KDM Miniatures"), id, "reforged-first-run");
+      setCell(row, "M", false);
+      setCell(row, "N", true);
+    });
+    const target = new Collection(data);
+    const store = makeStore();
+    yield* target.setStore(store);
+    yield* target.importWorkbook(resolvedRows(yield* readWorkbook(file(edited))));
+    assert.deepEqual(store.state, {
+      [collectionKey(id, "first-run")]: { owned: true },
+      [collectionKey(id, "reforged-encore")]: { owned: true },
+    });
   }),
 );
 
@@ -318,6 +381,31 @@ it.effect("exports painter First Run and Encore releases together with the corre
   }),
 );
 
+it.effect("exports physical sizes for new miniatures and leaves unknown measurements blank", () =>
+  Effect.gen(function* () {
+    const catalog = structuredClone(data);
+    const variant = catalog.content["level-2-butcher-prototype"];
+    variant.size = "30";
+    for (const edition of variant.editions!) edition.size = "35 & 54";
+    const bytes = yield* writeWorkbook([], reviewEntries(catalog));
+    const workbook = new ExcelJS.Workbook();
+    yield* Effect.promise(() => workbook.xlsx.load(bytes.buffer));
+    for (const [id, size] of [
+      ["bust-monday", 50],
+      ["deathmas-ashbloom", 30],
+      ["lucy-of-dedheim", 50],
+      ["death-high-simon-jr", 30],
+      ["cat-eater-enchantress", 50],
+      ["level-2-butcher-prototype", "35 & 54"],
+      ["deathmas-erza", null],
+    ] as const) {
+      const rows = productRows(workbook, id);
+      assert.ok(rows.length, id);
+      for (const row of rows) assert.equal(row.getCell("E").value, size, id);
+    }
+  }),
+);
+
 it.effect("keeps material variants in Materials Released without repeating the material in Model", () =>
   Effect.gen(function* () {
     const bytes = yield* writeWorkbook([], reviewEntries(data));
@@ -335,10 +423,9 @@ it.effect("keeps material variants in Materials Released without repeating the m
     );
     const titles: string[] = [];
     workbook.getWorksheet("KDM Miniatures")!.eachRow((row) => titles.push(row.getCell("B").text));
-    assert.ok(
-      titles.every((title) => !/\(Box\)/iu.test(title)),
-      "Box belongs in the edition, not the worksheet model title",
-    );
+    for (const title of titles.filter((title) => title.endsWith(" (Box)")))
+      assert.ok(titles.includes(title.slice(0, -6)), `Unnecessary Box qualifier on ${title}`);
+    assert.ok(titles.every((title) => !title.includes("(Alternate release)")));
     assert.ok(titles.some((title) => /\(M2\)$/u.test(title)));
     assert.ok(titles.every((title) => !/Deathgrey M2 Edition/iu.test(title)));
     assert.ok(titles.includes("Experiment of Death (Wet Nurse & Pinup Twilight Knight)"));
@@ -420,7 +507,7 @@ it.effect("reattaches identical model titles by material after Excel sorts only 
       const rows = xmlProductRows(document, id);
       assert.equal(rows.length, 2);
       const visible = rows.map((row) =>
-        elements(row, "c").filter((cell) => columnIndex((cell.getAttribute("r") ?? "").replace(/\d+/gu, "")) <= 34),
+        elements(row, "c").filter((cell) => columnIndex((cell.getAttribute("r") ?? "").replace(/\d+/gu, "")) <= 33),
       );
       for (const [index, row] of rows.entries()) {
         for (const cell of visible[index]) row.removeChild(cell);
@@ -490,7 +577,41 @@ it.effect("limits the miniatures tab to physical models and model-containing pro
         assert.equal(edition.format, "physical", `${item.id}/${edition.id}`);
       }
     });
-    for (const name of ["Shirt Catalog", "Dice Catalog"]) assert.ok(workbook.getWorksheet(name)!.rowCount > 10);
+    const shirts = workbook.getWorksheet("Shirt Catalog")!;
+    const labels = shirts
+      .getColumn("C")
+      .values.slice(3)
+      .filter((value): value is string => typeof value === "string");
+    assert.equal(labels[0], "Team Death Shirt");
+    assert.ok(labels.includes("Verdant Lord Shirt (2020)"));
+    assert.deepEqual(labels.slice(-6), [
+      "Dungeon Deck Shirt (2025)",
+      "Ivory Dragon Shirt (2025)",
+      "Parasite Queen Shirt (2025)",
+      "Screaming Nukealope Shirt (2025)",
+      "Golden Bat Shirt (2026)",
+      "Honeycomb Weaver Shirt (2026)",
+    ]);
+    let previousYear = 0;
+    for (const [index, label] of labels.entries()) {
+      assert.equal(shirts.getRow(index + 3).getCell("C").value, label);
+      if (index === 0) continue;
+      const year = Number(label.match(/\((\d{4})\)$/u)?.[1]);
+      assert.ok(year >= previousYear, label);
+      previousYear = year;
+    }
+    const dice = workbook.getWorksheet("Dice Catalog")!;
+    const names = dice
+      .getColumn("C")
+      .values.slice(3)
+      .filter((value): value is string => typeof value === "string");
+    assert.ok(names.length > 10);
+    assert.ok(names.includes("Black and Red Dice"));
+    assert.ok(names.includes("Golden Bat Death Dice"));
+    assert.deepEqual(
+      names.map((_, index) => dice.getRow(index + 3).getCell("C").value),
+      names.toSorted((a, b) => a.localeCompare(b, "en")),
+    );
   }),
 );
 
@@ -509,6 +630,14 @@ it.effect("exports Simulator releases and reimports edited ownership and wishes"
     assert.deepEqual(
       Array.from({ length: 7 }, (_, index) => sheet.getRow(1).getCell(index + 1).value),
       ["Owned", "Product", "Wanted", "Release date", "Type", "Gameplay", "MSRP"],
+    );
+    const header = sheet.getRow(1);
+    assert.equal(header.getCell("B").alignment.horizontal, "left");
+    for (const column of ["A", "C", "E", "F"]) assert.equal(header.getCell(column).alignment.horizontal, "center", column);
+    for (let column = 1; column <= 7; column++) assert.equal(header.getCell(column).font.bold, true);
+    assert.deepEqual(
+      sheet.columns.slice(0, 7).map((column) => column.width),
+      [9.5, 34, 10, 12, 8.5, 12, 7.5],
     );
     assert.ok(sheet.getColumn(metadataColumn).hidden);
     const view = sheet.views[0];
@@ -543,6 +672,24 @@ it.effect("shows checked model classifications using catalog data and leaves non
     const bytes = yield* writeWorkbook([], reviewEntries(data));
     const workbook = new ExcelJS.Workbook();
     yield* Effect.promise(() => workbook.xlsx.load(bytes.buffer));
+    const gunborg = productRows(workbook, "deathmas-gunborg");
+    for (const id of ["deathmas-ashbloom", "rune", "woe-white-speaker", "deathmas-erza", "bust-monday", "woe-grimmory"]) {
+      const rows = productRows(workbook, id);
+      assert.ok(rows.length, id);
+      for (const row of rows) {
+        const edition = JSON.parse(row.getCell(metadataColumn).text).entries[0].editionId;
+        const hasPrint = id !== "bust-monday";
+        const hasCharacterArt = hasPrint && id !== "deathmas-erza" && edition !== "box";
+        assert.equal(row.getCell("C").value, hasPrint ? false : null, `${id}/${edition}`);
+        assert.equal(row.getCell("D").value, hasCharacterArt ? false : null, `${id}/${edition}`);
+      }
+    }
+    for (const edition of ["plastic", "painters", "box"]) {
+      const row = gunborg.find((row) => JSON.parse(row.getCell(metadataColumn).text).entries[0].editionId === edition);
+      assert.ok(row, edition);
+      assert.equal(row.getCell("AB").value, edition === "box" ? "box" : "model", edition);
+      assert.equal(row.getCell("AC").value, edition === "box" ? "Gameplay" : null, edition);
+    }
     const cases = [
       { id: "pinup-lioness", edition: "resin", checked: ["P", "Q"], unchecked: ["S", "T"] },
       { id: "thief-variant", edition: "painters", checked: ["Q", "R", "S"], unchecked: ["T"] },
@@ -576,7 +723,7 @@ it.effect("shows checked model classifications using catalog data and leaves non
 
 it.effect("fills missing workbook run counts from catalog facts while preserving saved copy numbers", () =>
   Effect.gen(function* () {
-    const snapshot = { [collectionKey("grimmory", "first-run")]: { owned: true, copyNumber: 42 } };
+    const snapshot = { [collectionKey("grimmory", "first-run")]: { owned: true, copyNumber: 124 } };
     const collection = new Collection(data);
     yield* collection.setStore(makeStore(snapshot));
     const bytes = yield* writeWorkbook(yield* collection.exportWorkbook(), reviewEntries(data));
@@ -584,7 +731,14 @@ it.effect("fills missing workbook run counts from catalog facts while preserving
     yield* Effect.promise(() => workbook.xlsx.load(bytes.buffer));
     const samples = [
       ["sci-fi-lucy", "painters", "of 300"],
-      ["grimmory", "first-run", "42"],
+      ["rune", "first-run", "of 500"],
+      ["rune", "deathgrey", "of 250*"],
+      ["bust-monday", "bust-first-run", "of 250*"],
+      ["flower-knight", "bust", "of 200"],
+      ["bust-deathking-armor", "bust", "of 250"],
+      ["bust-forgot", "bust", "of 300"],
+      ["ashbloom-of-dedheim", "bust", "of 500"],
+      ["grimmory", "first-run", "of 500"],
       ["grimmory", "deathgrey", "of 150"],
       ["pinup-screaming-god-armor", "first-run", "of 900"],
       ["pinup-savior-variant", "first-run", "of 100"],
@@ -594,6 +748,7 @@ it.effect("fills missing workbook run counts from catalog facts while preserving
         JSON.parse(String(row.getCell(metadataColumn).value)).entries.some((entry: { editionId: string }) => entry.editionId === editionId),
       );
       assert.ok(row, `${id}/${editionId}`);
+      assert.equal(row.getCell("K").value, snapshot[collectionKey(id, editionId)]?.copyNumber ?? null, `${id}/${editionId}`);
       assert.equal(row.getCell("L").text, expected, `${id}/${editionId}`);
     }
     const target = new Collection(data);
@@ -625,7 +780,7 @@ it.effect("shares included and standalone material rows without changing their i
     const plastic = rows.find((row) => row.getCell("H").text === "Plastic")!;
     assert.equal(plastic.getCell("A").value, true);
     assert.equal(plastic.getCell("O").value, true);
-    assert.equal(plastic.getCell("L").value, 42);
+    assert.equal(plastic.getCell("K").value, 42);
     assert.doesNotMatch(plastic.getCell("B").text, /included/iu);
     assert.deepEqual(
       JSON.parse(String(plastic.getCell(metadataColumn).value)).entries.map((entry: TemplateEntry) => entry.editionId),
@@ -685,7 +840,7 @@ it.effect("editing unowned shared model fields records only its standalone editi
       ["O", true, { owned: true }],
       ["I", "Plastic", { owned: true }],
       ["J", "Plastic", { wished: true }],
-      ["L", 17, { copyNumber: 17 }],
+      ["K", 17, { copyNumber: 17 }],
     ] as const) {
       const edited = editWorkbook(bytes, (worksheet) => {
         const rows = xmlProductRows(worksheet("KDM Miniatures"), "pinup-storm-knight-armor", "plastic");
@@ -743,7 +898,7 @@ it.effect("preserves both copy numbers on a shared model and requires a choice w
     yield* collection.importWorkbook(resolvedRows(yield* readWorkbook(file(bytes))));
     assert.deepEqual(store.state, snapshot);
     const edited = editWorkbook(bytes, (worksheet) => {
-      for (const row of xmlProductRows(worksheet("KDM Miniatures"), "pinup-storm-knight-armor", "plastic")) setCell(row, "L", 99);
+      for (const row of xmlProductRows(worksheet("KDM Miniatures"), "pinup-storm-knight-armor", "plastic")) setCell(row, "K", 99);
     });
     const drafts = yield* readWorkbook(file(edited));
     assert.equal(resolveDrafts(drafts), undefined);
@@ -885,6 +1040,7 @@ it.effect("imports copy numbers stored as numbers or text and ignores run-size p
       [9999, 9999],
       ["731", 731],
       ["of 500", 17],
+      ["of 250*", 17],
       ["of ?", 17],
     ] as const) {
       const { workbook, sheet } = legacy();
@@ -900,6 +1056,29 @@ it.effect("imports copy numbers stored as numbers or text and ignores run-size p
   }),
 );
 
+it.effect("reads edits in L on older Guidepost exports but ignores edits to the separate run total", () =>
+  Effect.gen(function* () {
+    const bytes = yield* writeWorkbook([], reviewEntries(data));
+    const edited = editWorkbook(bytes, (worksheet) => {
+      const sheet = worksheet("KDM Miniatures");
+      const [oldRow] = xmlProductRows(sheet, "grimmory", "first-run");
+      const [newRow] = xmlProductRows(sheet, "grimmory", "deathgrey");
+      const cell = elements(oldRow, "c").find((cell) => cell.getAttribute("r") === `${metadataColumn}${oldRow.getAttribute("r")}`)!;
+      const metadata = JSON.parse(cell.textContent!);
+      delete metadata.baseline.K;
+      metadata.baseline.L = "of 500";
+      setCell(oldRow, metadataColumn, JSON.stringify(metadata));
+      setCell(oldRow, "L", 124);
+      setCell(newRow, "L", 150);
+    });
+    const collection = new Collection(data);
+    const store = makeStore();
+    yield* collection.setStore(store);
+    yield* collection.importWorkbook(resolvedRows(yield* readWorkbook(file(edited))));
+    assert.deepEqual(store.state, { [collectionKey("grimmory", "first-run")]: { copyNumber: 124 } });
+  }),
+);
+
 it.effect("blanking an exported copy-number cell preserves the saved copy number on reimport", () =>
   Effect.gen(function* () {
     const snapshot = { [key]: { owned: true, copyNumber: 731 } };
@@ -910,7 +1089,7 @@ it.effect("blanking an exported copy-number cell preserves the saved copy number
     const edited = editWorkbook(bytes, (worksheet) => {
       const [row] = xmlProductRows(worksheet("KDM Miniatures"), first.primary.contentId, first.primary.editionId);
       assert.ok(row);
-      setCell(row, "L", null);
+      setCell(row, "K", null);
     });
     const rows = resolvedRows(yield* readWorkbook(file(edited)));
     yield* collection.importWorkbook(rows);
@@ -926,7 +1105,8 @@ it.effect("legacy ownership, wishes, copy numbers, shirts, and dice use the revi
     sheet.getCell(`J${wished.row}`).value = "Resin";
     const numbered = mapping.rows.find((source) => source.releaseEditions?.M?.length === 1)!;
     sheet.getCell(`M${numbered.row}`).value = true;
-    sheet.getCell(`L${numbered.row}`).value = "42";
+    sheet.getCell(`K${numbered.row}`).value = "42";
+    sheet.getCell(`L${numbered.row}`).value = "of 500";
     for (const name of ["Shirt Catalog", "Dice Catalog"] as const) {
       const accessory = workbook.addWorksheet(name);
       accessory.getCell("C2").value = name === "Shirt Catalog" ? "Shirts" : "Death Dice";
@@ -1038,6 +1218,50 @@ it.effect("preserves the original tabs, styles, drawings, columns, views, and re
     yield* Effect.promise(() => originalWorkbook.xlsx.load(templateBytes().buffer));
     const workbook = new ExcelJS.Workbook();
     yield* Effect.promise(() => workbook.xlsx.load(bytes.buffer));
+    const miniatures = workbook.worksheets[0];
+    miniatures.eachRow((row, number) => {
+      const material = row.getCell("H");
+      if (number === 1 || !material.text) return;
+      assert.equal(material.font.name, "Arial", material.address);
+      assert.equal(material.font.size, 9, material.address);
+    });
+    const header = miniatures.getRow(1);
+    assert.equal(header.getCell("B").alignment.horizontal, "left");
+    for (const sheet of workbook.worksheets) {
+      const headerRow = sheet.name === "KDM Miniatures" || sheet.name === simulatorSheet ? 1 : 2;
+      sheet.getRow(headerRow).eachCell((cell) => {
+        if (cell.text && cell.text !== templateMarker) assert.equal(cell.font.bold, true, `${sheet.name} ${cell.address}`);
+      });
+    }
+    for (const sheet of [miniatures, workbook.worksheets[3]]) {
+      sheet.getRow(1).eachCell((cell, column) => {
+        if (sheet.getRow(2).getCell(column).alignment?.horizontal === "center")
+          assert.equal(cell.alignment.horizontal, "center", `${sheet.name} ${cell.address}`);
+      });
+    }
+    assert.equal(header.getCell("H").text, "Materials\nReleased");
+    assert.equal(header.getCell("H").alignment.wrapText, true);
+    assert.equal(header.height, 63);
+    const shortened: Record<string, string> = { C: '6x4"', D: '5,75x3,5"', F: "Release", G: "Year", S: "Painter's" };
+    for (const column of ["C", "D", "E", "F", "G", ..."MNOPQRSTUVWXYZ"]) {
+      const cell = header.getCell(column);
+      assert.equal(cell.alignment.textRotation, 90, column);
+      assert.equal(cell.alignment.vertical, "bottom", column);
+      assert.equal(cell.text.trim(), shortened[column] ?? originalWorkbook.worksheets[0].getRow(1).getCell(column).text.trim());
+    }
+    assert.equal(header.getCell("AF").text, "# Duplicates (copies owned)");
+    assert.equal(header.getCell("AG").text, "Notes");
+    assert.ok(workbook.worksheets[0].getColumn("AH").hidden);
+    assert.equal(workbook.worksheets[0].autoFilter, `A1:AG${workbook.worksheets[0].rowCount}`);
+    for (const column of ["B", "H", "I", "J", "L", "AA", "AB", "AC", "AD", "AE", "AF", "AG"]) {
+      assert.equal(header.getCell(column).alignment.textRotation ?? 0, 0, column);
+      assert.equal(header.getCell(column).alignment.vertical, "bottom", column);
+    }
+    workbook.worksheets[3].getRow(1).eachCell((cell) => {
+      if (cell.text === templateMarker) return;
+      assert.equal(cell.alignment.textRotation ?? 0, 0);
+      assert.equal(cell.alignment.vertical, "bottom");
+    });
     assert.deepEqual(
       workbook.worksheets.map((sheet) => sheet.name),
       exportedSheets,
@@ -1052,10 +1276,19 @@ it.effect("preserves the original tabs, styles, drawings, columns, views, and re
           elements(source, tag).map((node) => node.toString()),
           tag,
         );
-      const sourceColumns = elements(source, "col").map((node) => node.toString());
+      const sourceColumns = elements(source, "col")
+        .filter((node) => sheet !== 1 || Number(node.getAttribute("min")) < 32)
+        .map((node) => node.toString());
+      if (sheet === 1) {
+        for (const [from, to] of [
+          ["AG", "AF"],
+          ["AH", "AG"],
+        ])
+          assert.equal(workbook.worksheets[0].getColumn(to).width, originalWorkbook.worksheets[0].getColumn(from).width);
+      }
       assert.deepEqual(
         elements(result, "col")
-          .filter((node) => node.getAttribute("max") !== "52")
+          .filter((node) => node.getAttribute("max") !== "52" && (sheet !== 1 || Number(node.getAttribute("min")) < 32))
           .map((node) => node.toString()),
         sourceColumns,
       );
@@ -1090,6 +1323,7 @@ it.effect("preserves the original tabs, styles, drawings, columns, views, and re
         }
         const source = mapping.rows.find((source) => source.sheet === name && source.row === number);
         let position = product ? positions.get(product)?.shift() : number;
+        if (sheet !== 1 && !product && number >= 3) position = number + exportedRows.size - originalRows.length;
         if (source) {
           const targets = [source.primary, ...Object.values(source.releaseEditions ?? {}).flat()].filter((entry) =>
             products.accepts(entry.contentId, entry.editionId),
@@ -1114,23 +1348,42 @@ it.effect("preserves the original tabs, styles, drawings, columns, views, and re
         assert.ok(position, `${name}, ${number}: ${product}`);
         used.add(position);
         moved.set(number, position);
-        if (product) {
+        if (product && sheet === 1 && !workbook.worksheets[0].getRow(position).getCell("AG").text.includes("Expected release:")) {
           assert.ok(position > previous, "The original product order is retained");
           previous = position;
         }
         const current = exportedRows.get(String(position));
         assert.ok(current);
-        assert.equal(current.getAttribute("ht"), row.getAttribute("ht"));
+        if (sheet === 1 && number > 1) {
+          // Catalog evidence can add checkboxes to the template's original assignments.
+          for (const column of ["C", "D"]) {
+            const original = originalWorkbook.worksheets[0].getRow(number).getCell(column).value;
+            if (original === false)
+              assert.equal(workbook.worksheets[0].getRow(position).getCell(column).value, false, `${product} ${column}`);
+          }
+        }
+        const miniatureHeader = sheet === 1 && number === 1;
+        if (!miniatureHeader) assert.equal(current.getAttribute("ht"), row.getAttribute("ht"));
         for (const originalCell of elements(row, "c")) {
           const column = (originalCell.getAttribute("r") ?? "").replace(/\d+/gu, "");
-          if (columnIndex(column) > 34) continue;
+          if (columnIndex(column) > 34 || column === "AF") continue;
+          const targetColumn = column.replace(/^AG$/u, "AF").replace(/^AH$/u, "AG");
           const cellRow: Element = current;
           const cell: Element | undefined = elements(cellRow, "c").find(
-            (node) => node.getAttribute("r") === `${column}${cellRow.getAttribute("r")}`,
+            (node) => node.getAttribute("r") === `${targetColumn}${cellRow.getAttribute("r")}`,
           );
           assert.ok(cell, `${name}, ${column}${position}`);
           const style = Number(cell.getAttribute("s"));
           const originalStyle = Number(originalCell.getAttribute("s"));
+          if (miniatureHeader && style !== originalStyle) {
+            const format = parseXml(exportedFormats[style].toString());
+            if (column === "B" || column === "AB")
+              format.documentElement!.setAttribute("fontId", originalFormats[originalStyle].getAttribute("fontId")!);
+            const alignment = elements(format, "alignment")[0];
+            alignment.parentNode!.replaceChild(elements(originalFormats[originalStyle], "alignment")[0].cloneNode(true), alignment);
+            assert.equal(format.documentElement?.toString(), originalFormats[originalStyle].toString());
+            continue;
+          }
           if (style !== originalStyle) {
             assert.equal(
               cell.getAttribute("t"),
@@ -1157,7 +1410,7 @@ it.effect("preserves the original tabs, styles, drawings, columns, views, and re
             continue;
           }
           assert.ok(retained);
-          assert.equal(retained.getAttribute("ref"), comment.getAttribute("ref")?.replace(/\d+$/u, String(newRow)));
+          assert.equal(retained.getAttribute("ref"), comment.getAttribute("ref")?.replace(/^AH/u, "AG").replace(/\d+$/u, String(newRow)));
           assert.equal(Number(anchors[comments.indexOf(retained)].textContent), newRow - 1);
         }
       }
@@ -1190,12 +1443,9 @@ it.effect("adds every workbook edition to the correct tab even when it is not ow
       if (item.accessoryType === "shirt") sheet = "Shirt Catalog";
       else if (item.accessoryType === "dice") sheet = "Dice Catalog";
       for (const edition of reviewEditions(item)) {
-        const expected = edition.simulator || item.kind === "simulator" ? simulatorSheet : sheet;
-        assert.equal(
-          identities.get(collectionKey(item.id, edition.id)),
-          expected === simulatorSheet || products.accepts(item.id, edition.id) ? expected : undefined,
-          `${item.id}/${edition.id}`,
-        );
+        let expected = products.accepts(item.id, edition.id) ? sheet : undefined;
+        if (item.category !== "bundles" && (edition.simulator || item.kind === "simulator")) expected = simulatorSheet;
+        assert.equal(identities.get(collectionKey(item.id, edition.id)), expected, `${item.id}/${edition.id}`);
       }
       const first = item.editions?.find((edition) => edition.label === "First Run");
       const encore = item.editions?.find((edition) => edition.label === "Encore");
@@ -1408,7 +1658,10 @@ it.effect("workbook exports round trip all listed editions without changing excl
         .filter((item) => item.category !== "homebrew")
         .flatMap((item) =>
           reviewEditions(item)
-            .filter((edition) => edition.simulator || item.kind === "simulator" || products.accepts(item.id, edition.id))
+            .filter(
+              (edition) =>
+                products.accepts(item.id, edition.id) || (item.category !== "bundles" && (edition.simulator || item.kind === "simulator")),
+            )
             .map((edition) => {
               const key = collectionKey(item.id, edition.id);
               return [key, snapshot[key]];

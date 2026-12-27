@@ -543,7 +543,7 @@
     "white-speaker-bloodmage": ["2025", "female", "generic", "mage", "white-speaker"],
     "white-speaker-boss": ["2018", "female", "generic", "white-speaker"],
     "white-speaker-koshka": ["2009", "female", "gameplay", "gear", "generic", "koshka", "plastic", "promo", "scale-painters", "white-box", "white-speaker"],
-    "white-speaker-nico": ["2012", "female", "nico", "white-speaker"],
+    "white-speaker-nico": ["2012", "female", "nico", "plastic", "white-speaker"],
     "white-speaker-sword-hunter": ["2015", "2019", "female", "gameplay", "gear", "generic", "hunt-event", "plastic", "promo", "settlement-event", "sword-hunter", "white-box", "white-speaker"],
     "willow": ["2022", "beta", "deathgrey", "deathpink", "female", "gameplay", "gear", "photoresin", "weapon-proficiency", "willow"],
     "winter-solstice-lucy": ["2020", "core-survivor", "doggo", "female", "gameplay", "gear", "lucy", "pattern", "plastic", "scale-painters", "seasonal", "winter"],

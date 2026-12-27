@@ -63,6 +63,59 @@ export function reviewShopLink(item: Item, edition: Edition) {
 
 const releaseWindowPattern = /^(\d{4})(?:[ -]Q([1-4]))?$/;
 
+function releaseKey(edition: Edition) {
+  if (edition.releaseDate) return edition.releaseDate;
+  const match = edition.releaseWindow?.match(releaseWindowPattern);
+  if (!match) return;
+  const [, year, quarter] = match;
+  if (!quarter) return year;
+  const month = Number(quarter) * 3 - 2;
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+const names = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+export function compareCatalogNames(a: CatalogEntry, b: CatalogEntry) {
+  return names.compare(a.name, b.name);
+}
+
+export function reviewByRelease(
+  items: readonly CatalogEntry[],
+  order: "newest" | "upcoming" | "oldest",
+  today = new Date().toISOString().slice(0, 10),
+) {
+  return items
+    .map((item) => {
+      let released: string | undefined;
+      let upcoming: string | undefined;
+      let preorder = false;
+      for (const edition of reviewEditions(item)) {
+        if (edition.includedOnly) continue;
+        const date = releaseKey(edition);
+        if (order === "oldest") {
+          if (date && (!released || date < released)) released = date;
+        } else if (reviewEditionIsPreorder(edition, today)) {
+          preorder = true;
+          if (date && (!upcoming || date < upcoming)) upcoming = date;
+        } else if (date && reviewEditionReleased(edition, today) && (!released || date > released)) {
+          released = date;
+        }
+      }
+      if (preorder && (order === "upcoming" || !released)) {
+        return { item, priority: order === "upcoming" ? 0 : 1, date: upcoming, ascending: true };
+      }
+      if (!released) return { item, priority: 2 };
+      return { item, priority: order === "upcoming" ? 1 : 0, date: released, ascending: order === "oldest" };
+    })
+    .sort((a, b) => {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      if (!a.date || !b.date) return Number(!!b.date) - Number(!!a.date);
+      if (a.date === b.date) return compareCatalogNames(a.item, b.item);
+      return a.ascending ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date);
+    })
+    .map(({ item }) => item);
+}
+
 function reviewReleaseWindowStatus(releaseWindow: string | undefined, today: string) {
   const window = releaseWindow?.match(releaseWindowPattern);
   if (!window) return "indeterminate";
@@ -99,7 +152,10 @@ export function reviewGameplayFirst(items: readonly CatalogEntry[]) {
   const remaining: CatalogEntry[] = [];
   for (const item of items) {
     // Keep the Pinups of Death volumes together in their existing catalog order.
-    if (item.id.startsWith("set-pinups-of-death-series-") || reviewEditions(item).some((edition) => editionGameplay(item, edition))) {
+    if (
+      item.id.startsWith("set-pinups-of-death-series-") ||
+      reviewEditions(item).some((edition) => !edition.includedOnly && editionGameplay(item, edition))
+    ) {
       first.push(item);
     } else {
       remaining.push(item);

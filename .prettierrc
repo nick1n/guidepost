@@ -6,7 +6,10 @@
   "overrides": [
     { "files": "scripts/catalog/data/tags.json", "options": { "printWidth": 1000 } },
     { "files": "src/lib/kdm/tracks/data/cards.json", "options": { "printWidth": 320, "objectWrap": "collapse" } },
-    { "files": "static/kdm/catalog/data.json", "options": { "printWidth": 320, "objectWrap": "collapse" } },
+    {
+      "files": "static/kdm/catalog/data.json",
+      "options": { "printWidth": 400, "objectWrap": "preserve", "plugins": ["prettier-plugin-css-order", "./scripts/catalog/prettier.mjs"] }
+    },
     { "files": "static/kdm/catalog/data.schema.json", "options": { "objectWrap": "collapse" } }
   ]
 }

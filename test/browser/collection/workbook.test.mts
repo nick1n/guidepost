@@ -12,7 +12,8 @@ const identity = ({ contentId, editionId }: Identity) => JSON.stringify([content
 
 const directory = resolve("temp/browser-verification/workbook");
 await mkdir(directory, { recursive: true });
-await rm(resolve(directory, "Guidepost collection.xlsx"), { force: true });
+const exportPath = resolve(directory, "KDM Collection Sheets.xlsx");
+await rm(exportPath, { force: true });
 const mapping = decodeWorkbookMap(mappingJson);
 const fixtures = [
   { contentId: "indomitable-survivor-dashing-reaper-paleun", editionId: "box" },
@@ -184,7 +185,7 @@ await runBrowser(
     await activateMenuButton("Export workbook");
     await waitFor("document.querySelector('dialog[data-swipe-ignore]').textContent.includes('Workbook downloaded.')");
     const exported = new ExcelJS.Workbook();
-    await exported.xlsx.load(new Uint8Array(await downloadedFile(`${directory}/Guidepost collection.xlsx`)).buffer);
+    await exported.xlsx.load(new Uint8Array(await downloadedFile(exportPath)).buffer);
     const identities = new Map<string, { owned?: boolean }>();
     for (const sheet of exported.worksheets)
       sheet.eachRow((row, number) => {
@@ -195,7 +196,7 @@ await runBrowser(
     assert(identities.get(identity(core))?.owned, "The downloaded workbook retains core ownership using its stable IDs");
     await send("Network.enable");
     await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
-    await upload(`${directory}/Guidepost collection.xlsx`);
+    await upload(exportPath);
     await waitFor(`${button(`Import ${expectedSaved.size} editions`)} && !${button(`Import ${expectedSaved.size} editions`)}.disabled`);
     assert(
       await evaluate("!document.querySelector('section[aria-label=\"Review workbook import\"] select')"),

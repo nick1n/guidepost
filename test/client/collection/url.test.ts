@@ -31,6 +31,21 @@ describe("collection hash routes", () => {
     );
     expect(collectionHash.read("#/content?status=owned&wished=true")).toEqual({ category: "content", query: "", tags: [] });
   });
+
+  it.each(["newest", "upcoming", "oldest", "az", "za"] as const)("round-trips the %s sort in the fragment", (sort) => {
+    const view: CollectionView = { category: "content", query: "lion", tags: ["monster"], sort };
+    const hash = collectionHash.format(view);
+    expect(new URL(`https://example.test/${hash}`).hash).toContain(`sort=${sort}`);
+    expect(collectionHash.read(hash)).toEqual(view);
+  });
+
+  it("omits the default gameplay sort when formatting", () => {
+    expect(collectionHash.format({ category: "content", query: "", tags: [], sort: "gameplay" })).toBe("");
+  });
+
+  it.each(["#/content", "#/content?sort=", "#/content?sort=unknown"])("leaves sort absent for missing or invalid sort in %s", (hash) => {
+    expect(collectionHash.read(hash)).toEqual({ category: "content", query: "", tags: [] });
+  });
 });
 
 describe("exact collection item routes", () => {

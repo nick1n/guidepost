@@ -69,8 +69,9 @@ rates; without saved rates, EUR/USD conversion uses the built-in estimate of EUR
 otherwise amounts stay in their original currencies. Converted totals are estimates and exclude exchange fees.
 
 Use **Import workbook** or **Export workbook** in the collection menu to transfer KDM Collection Sheets or Guidepost exports.
+On **KDM Miniatures**, enter your copy number in column K. Column L shows the run size, with an asterisk for estimates.
 Imports preview changes and ask you to resolve ambiguous editions. Original sheets merge checked products, wishes, and copy numbers;
-blank and unchecked cells leave saved values unchanged. Exports include a **KDM Simulator** tab with digital releases, bundles, and access keys.
+blank and unchecked cells leave saved values unchanged. The **KDM Simulator** tab lists individual digital releases and access keys. It excludes bundles.
 You can edit its **Owned** and **Wanted** checkboxes and reimport the workbook.
 Files are processed in your browser without uploads.
 

@@ -1,11 +1,15 @@
 <script lang="ts">
-  let { title, subtitle }: { title: string; subtitle?: string } = $props();
+  import type { Snippet } from "svelte";
+
+  let { title, subtitle }: { title: string; subtitle?: string | Snippet } = $props();
 </script>
 
 <header>
   <h1>{title}</h1>
   {#if subtitle}
-    <p>{subtitle}</p>
+    <p>
+      {#if typeof subtitle === "string"}{subtitle}{:else}{@render subtitle()}{/if}
+    </p>
   {/if}
 </header>
 

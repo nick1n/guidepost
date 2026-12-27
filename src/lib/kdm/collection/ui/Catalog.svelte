@@ -1,4 +1,12 @@
 <script module lang="ts">
+  const sorts = [
+    { order: "gameplay", label: "Gameplay first", icon: "i-lucide:gamepad-2" },
+    { order: "newest", label: "Newest first", icon: "i-lucide:calendar-arrow-down" },
+    { order: "upcoming", label: "Upcoming", icon: "i-lucide:calendar-clock" },
+    { order: "oldest", label: "Oldest first", icon: "i-lucide:calendar-arrow-up" },
+    { order: "az", label: "A to Z", icon: "i-lucide:arrow-down-a-z" },
+    { order: "za", label: "Z to A", icon: "i-lucide:arrow-down-z-a" },
+  ] as const;
   const swipeFeedbackDuration = 900;
   const updateDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
   function tagWeight(count: number, maximum: number) {
@@ -9,6 +17,8 @@
 
 <script lang="ts">
   import Button from "#lib/components/ui/Button.svelte";
+  import Modal from "#lib/components/ui/Modal.svelte";
+  import ModalAction from "#lib/components/ui/ModalAction.svelte";
   import SearchInput from "#lib/components/ui/SearchInput.svelte";
   import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
   import { beforeNavigate } from "$app/navigation";
@@ -46,6 +56,21 @@
   }
   const money = getCurrencyPreferences();
   const totalReady = $derived(money.ready && collection.loadStatus !== "pending");
+  const total = $derived(totalReady ? money.formatTotals(collection.totals, "whole") : "");
+  let valueDialog: Modal;
+  const exactTotal = $derived(totalReady ? money.formatTotals(collection.totals) : "");
+  const breakdown = $derived(
+    categories.flatMap(({ id, label }) => {
+      const subtotal = collection.categoryTotals.get(id);
+      return subtotal ? [{ label, amount: money.formatTotals(subtotal) }] : [];
+    }),
+  );
+  const totalTitle = $derived.by(() => {
+    if (!totalReady) return;
+    const lines = breakdown.map(({ label, amount }) => `${label} ${amount}`);
+    if (lines.length > 1) lines.push(`Total ${exactTotal}`);
+    return lines.join("\n") || "No priced items";
+  });
   let rateRequest: Fiber.Fiber<void, ExchangeError> | undefined;
   function refreshRates() {
     if (document.visibilityState === "hidden" || money.pending) return;
@@ -130,6 +155,10 @@
     untrack(() => browsing.restore(view));
   });
   let tagsOpen = $state(false);
+  const sortIndex = $derived(sorts.findIndex(({ order }) => order === browsing.sortOrder));
+  const sort = $derived(sorts[sortIndex]);
+  const nextSort = $derived(sorts[(sortIndex + 1) % sorts.length]);
+  const sortLabel = $derived(`Sort order: ${sort.label}. Switch to ${nextSort.label}.`);
   let allTagsOpen = $state(false);
   const canShowAllTags = $derived(browsing.category === "content" && browsing.allTags.length > 0);
   const showAllTags = $derived(canShowAllTags && allTagsOpen);
@@ -210,29 +239,50 @@
   {/if}
 
   <section class="stats" aria-label="Collection totals">
-    <button class="stat-owned" type="button" aria-pressed={browsing.status === "owned"} onclick={() => browsing.toggleStatus("owned")}>
+    <button
+      class="stat-owned"
+      type="button"
+      aria-label="Owned {collection.ownedCount}"
+      aria-pressed={browsing.status === "owned"}
+      onclick={() => browsing.toggleStatus("owned")}
+    >
       <span class="stat-label">
-        Owned<span class="stat-icon control-icon i-material-symbols:inventory-2-outline-sharp" aria-hidden="true"></span>
+        <span class="action-label">Owned</span><span
+          class="stat-icon control-icon i-material-symbols:inventory-2-outline-sharp"
+          aria-hidden="true"
+        ></span>
       </span>
       <strong>{collection.ownedCount}</strong>
     </button>
-    <div class="stat-value" aria-busy={!totalReady}>
-      <strong class={["total", totalReady && "is-ready"]}>
+    <button
+      class="stat-value"
+      type="button"
+      aria-busy={!totalReady}
+      disabled={!totalReady}
+      aria-haspopup="dialog"
+      aria-label="Collection value {total}, show breakdown"
+      title={totalTitle}
+      onclick={() => valueDialog.show()}
+    >
+      <strong class={["total", total.length > 7 && "long"]}>
         {#if totalReady}
-          {money.formatTotals(collection.totals)}
+          {total}
         {:else}
           <span class="visually-hidden">loading total</span>
         {/if}
       </strong>
-    </div>
+    </button>
     <button
       class="stat-wishlist"
+      aria-label="Wishlist {collection.wishlistCount}"
       type="button"
       aria-pressed={browsing.status === "wishlist"}
       onclick={() => browsing.toggleStatus("wishlist")}
     >
       <span class="stat-label">
-        <span class="stat-icon control-icon i-material-symbols:favorite-outline" aria-hidden="true"></span>Wishlist
+        <span class="stat-icon control-icon i-material-symbols:favorite-outline" aria-hidden="true"></span><span class="action-label">
+          Wishlist
+        </span>
       </span>
       <strong>{collection.wishlistCount}</strong>
     </button>
@@ -292,15 +342,22 @@
         <div class="search-actions">
           <ToggleButton
             class="tag-heading"
+            aria-label="Tags"
             pressed={tagsOpen}
             aria-expanded={tagsOpen}
             aria-controls="tag-browser"
             onclick={() => (tagsOpen = !tagsOpen)}
           >
-            <span class="tag-icon control-icon i-material-symbols:label-outline" aria-hidden="true"></span>
-            <strong class="tag-title">Tags</strong>
+            <span class="control-icon i-material-symbols:label-outline" aria-hidden="true"></span>
+            <strong class="action-label">Tags</strong>
             <span class="tag-chevron control-icon i-material-symbols:expand-more" aria-hidden="true"></span>
           </ToggleButton>
+          <Button class="sort-button" title={sort.label} aria-label={sortLabel} onclick={() => browsing.sortBy(nextSort.order)}>
+            {#key sort.order}
+              <span class={["control-icon", "icon-change", sort.icon]} aria-hidden="true"></span>
+            {/key}
+            <strong class="action-label">Sort</strong>
+          </Button>
           <Button
             class="collapse-all"
             aria-label={cards.allCollapsed ? "Expand all" : "Collapse all"}
@@ -308,11 +365,7 @@
             onclick={() => cards.toggleAll()}
           >
             <span
-              class={[
-                "collapse-icon",
-                "control-icon",
-                cards.allCollapsed ? "i-material-symbols:unfold-more" : "i-material-symbols:unfold-less",
-              ]}
+              class={["control-icon", cards.allCollapsed ? "i-material-symbols:unfold-more" : "i-material-symbols:unfold-less"]}
               aria-hidden="true"
             ></span>
           </Button>
@@ -429,6 +482,30 @@
 </div>
 
 <ShopListingDialog bind:this={shopListingDialog} />
+<Modal bind:this={valueDialog} title="Collection value">
+  <dl class="breakdown">
+    {#each breakdown as { label, amount } (label)}
+      <div>
+        <dt>{label}</dt>
+        <dd>{amount}</dd>
+      </div>
+    {:else}
+      <div>
+        <dt>No priced items</dt>
+        <dd>{exactTotal}</dd>
+      </div>
+    {/each}
+    {#if breakdown.length}
+      <div class="sum">
+        <dt>Total</dt>
+        <dd>{exactTotal}</dd>
+      </div>
+    {/if}
+  </dl>
+  {#snippet footer()}
+    <ModalAction label="Close" onclick={() => valueDialog.close()} />
+  {/snippet}
+</Modal>
 <BackToTop />
 
 {#snippet categoryButtons()}
@@ -683,85 +760,102 @@
         inset-inline-end var(--duration-fast) var(--ease-standard);
     }
   }
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    font-size: var(--text-xl);
-    line-height: var(--line-height-tight);
+  .stats,
+  .breakdown {
     font-variant-numeric: tabular-nums;
   }
-  .stats > * {
+  .stats {
     display: grid;
-    align-content: center;
-    padding: 0.75rem;
+    grid-template-columns: 1fr 1.5fr 1fr;
+    gap: 0.5rem;
+    line-height: var(--line-height-tight);
+  }
+  .stats > * {
+    container-type: inline-size;
+    display: flex;
+    column-gap: 0.25rem;
+    align-items: center;
+    justify-content: flex-end;
+    min-block-size: var(--size-control);
     border-radius: var(--radius-card);
     background: var(--panel);
+    color: var(--stat-accent);
   }
-  .stats button {
-    text-align: start;
-    &[aria-pressed="true"] {
-      background: var(--stat-tint);
-    }
+  .stats [aria-pressed="true"] {
+    background: var(--stat-tint);
   }
   .stat-owned {
     --stat-accent: var(--accent-blue);
     --stat-tint: var(--blue-10);
     --stat-hover: var(--blue-9);
+    flex-direction: row-reverse;
+    padding-inline-start: 0.75rem;
   }
   .stat-wishlist {
     --stat-accent: var(--red-3);
     --stat-tint: var(--red-10);
     --stat-hover: var(--red-9);
-    justify-items: end;
+    padding-inline-end: 0.75rem;
   }
   .stat-value {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    justify-items: center;
-    padding-block: 0.5rem;
-    color: var(--accent-green);
-    font-size: var(--text-2xl);
+    --stat-accent: var(--accent-green);
+    justify-content: center;
   }
   .total {
-    min-block-size: calc(1em * var(--line-height-tight));
-    opacity: 0;
+    font-size: min(25cqi, var(--text-2xl));
+    text-align: center;
+    overflow-wrap: anywhere;
     transition: opacity var(--duration-fast) var(--ease-standard);
-
-    &.is-ready {
-      opacity: 1;
+    &.long {
+      font-size: min(16cqi, var(--text-2xl));
     }
   }
-  .stat-label {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    color: var(--stat-accent);
-    font-size: var(--text-lg);
+  .stat-value[aria-busy="true"] .total {
+    opacity: 0;
   }
-  .stats button strong {
-    color: var(--stat-accent);
+  .stats [aria-pressed] strong {
+    font-size: min(31cqi, var(--text-xl));
+  }
+  .stat-icon {
+    --size-icon: min(31cqi, var(--size-icon-control));
+  }
+  .breakdown {
+    padding: 1rem;
+  }
+  .breakdown div {
+    display: flex;
+    justify-content: space-between;
+    padding-block: 0.5rem;
+    gap: 1rem;
+  }
+  dd {
+    text-align: end;
+    overflow-wrap: anywhere;
+  }
+  .sum {
+    border-block-start: var(--border-width) solid var(--color-divider);
+    font-weight: var(--font-bold);
+  }
+  .catalog-filters,
+  .search-controls,
+  .search-heading,
+  .search-row {
+    display: grid;
+    gap: 0.5rem;
   }
   .catalog-filters {
-    display: grid;
     grid-template-columns: minmax(0, 1fr);
     margin-block: 0.5rem;
-    gap: 0.5rem;
   }
   .search {
     color: var(--muted-foreground);
   }
   .search-controls {
     --button-background: var(--background);
-
-    display: grid;
-    gap: 0.5rem;
   }
   .search-heading {
-    display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: end;
-    gap: 0.5rem;
   }
   .search-summary {
     display: flex;
@@ -782,10 +876,8 @@
     grid-column: 1 / -1;
   }
   .search-row {
-    display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.5rem;
   }
   .tag-filters {
     grid-row: 2;
@@ -793,25 +885,19 @@
   }
   .search-actions {
     display: flex;
-    grid-row: 1;
-    grid-column: 2;
     gap: 0.5rem;
   }
-  .search-actions :global(.tag-heading) {
-    gap: 0.375rem;
+  .stat-label,
+  .search-actions :global(button) {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .search-actions :global(button) {
+    justify-content: center;
+    padding: 0.5rem;
     color: var(--muted-foreground);
     font-size: var(--text-md);
-  }
-  .tag-icon {
-    display: none;
-  }
-  .tag-icon,
-  .tag-chevron {
-    flex-shrink: 0;
-    color: inherit;
-  }
-  .tag-title {
-    flex: 1;
   }
   .tag-chevron {
     transition: rotate var(--duration-fast) var(--ease-standard);
@@ -932,14 +1018,6 @@
     padding: 0.75rem 1rem;
     font-size: var(--text-md);
   }
-  .search-actions :global(.collapse-all) {
-    display: grid;
-    place-items: center;
-    padding: 0.5rem;
-  }
-  .collapse-icon {
-    color: var(--muted-foreground);
-  }
   .empty {
     padding: 2rem 1rem;
     color: var(--muted-foreground);
@@ -959,7 +1037,7 @@
   @media (hover: hover) {
     button:enabled:hover {
       background: var(--control-hover-background);
-      color: var(--foreground);
+      color: var(--stat-accent, var(--foreground));
     }
     .stats button[aria-pressed="true"]:enabled:hover {
       background: var(--stat-hover);
@@ -986,8 +1064,6 @@
     .cloud-tag:enabled:hover {
       scale: none;
     }
-  }
-  @media (prefers-reduced-motion: reduce) {
     .swipe-previous.is-visible,
     .swipe-next.is-visible {
       translate: 0 -50%;
@@ -997,6 +1073,10 @@
     }
   }
   @media (min-width: 32rem) {
+    .breakdown {
+      inline-size: 22rem;
+      max-inline-size: 100%;
+    }
     .search-commands {
       display: flex;
       flex-wrap: wrap;
@@ -1004,26 +1084,35 @@
       gap: 0.5rem;
     }
   }
-  @media (min-width: 40rem) {
-    .tag-icon {
-      display: inline-block;
+  @media (width < 40rem) {
+    .search-row :global(input:placeholder-shown) {
+      padding-inline-end: 0.625rem;
     }
+    .search-row :global(.shortcut),
+    .tag-chevron,
+    .action-label {
+      display: none;
+    }
+  }
+  @media (min-width: 40rem) {
     .is-inline .search-row {
       grid-template-columns: minmax(0, 1fr) auto auto;
     }
     .is-inline .tag-filters {
-      grid-row: 1;
-      grid-column: 2;
-    }
-    .is-inline .search-actions {
-      grid-column: 3;
+      grid-area: auto;
     }
     .stats {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .stat-value {
-      grid-row: auto;
-      grid-column: auto;
+    .stats [aria-pressed] {
+      flex-direction: column;
+      align-items: start;
+      justify-content: center;
+      padding: 0.75rem;
+      font-size: var(--text-lg);
+    }
+    .stats .stat-wishlist {
+      align-items: end;
     }
   }
   @media (min-width: 60rem) {

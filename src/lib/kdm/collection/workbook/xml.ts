@@ -22,6 +22,14 @@ export function columnIndex(column: string) {
   return [...column].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0);
 }
 
+export function templateStyle(row: Element, column: string) {
+  return (
+    elements(row, "c")
+      .find((cell) => cell.getAttribute("r") === `${column}${row.getAttribute("r")}`)
+      ?.getAttribute("s") ?? "0"
+  );
+}
+
 export function renumberRow(row: Element, number: number) {
   row.setAttribute("r", String(number));
   for (const cell of elements(row, "c")) {

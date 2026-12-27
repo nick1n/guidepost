@@ -8,7 +8,8 @@ export const miniatureLayout = {
   material: "H",
   ownedMaterials: "I",
   wishedMaterials: "J",
-  copyNumber: "L",
+  copyNumber: "K",
+  runSize: "L",
   numberedRelease: "M",
 } as const;
 

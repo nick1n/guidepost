@@ -13,17 +13,17 @@ function fixture(count = 0, hash = "", initial?: CollectionView) {
         aliases: ["Tomorrow"],
         tags: ["monster-lion", "armor-kit", "armor-kit"],
         editions: [
-          { id: "old", label: "Original", format: "physical" },
-          { id: "new", label: "New", format: "physical" },
+          { id: "old", label: "Original", format: "physical", releaseWindow: "2018 Q2" },
+          { id: "new", label: "New", format: "physical", releaseDate: "2025-07-01" },
         ],
       },
-      core: { name: "Core", gameplay: true, tags: ["monster-lion"] },
+      core: { name: "Core", gameplay: true, tags: ["monster-lion"], releaseWindow: "2020" },
       included: {
         name: "Included model",
         tags: ["armor-kit"],
         editions: [
           { id: "old", label: "Original", format: "physical" },
-          { id: "included", label: "Included", format: "physical", includedOnly: true },
+          { id: "included", label: "Included", format: "physical", includedOnly: true, releaseWindow: "2027" },
         ],
       },
       ...Object.fromEntries(Array.from({ length: count }, (_, i) => [`model-${i}`, { name: `Model ${i}`, tags: ["model"] }])),
@@ -74,6 +74,45 @@ afterEach(() => {
 });
 
 describe("collection browsing", () => {
+  it("restores sort-only links and removes the parameter when cycling back to gameplay", () => {
+    const f = fixture(0, "#/content?sort=za");
+    expect(f.browsing.visible[0].id).toBe("model");
+    f.navigate("#/content?sort=az");
+    expect(f.browsing.visible[0].id).toBe("core");
+    expect(f.replace).not.toHaveBeenCalled();
+    f.browsing.toggleTag("monster-lion");
+    f.browsing.sortBy("newest");
+    expect(f.url.hash).toBe("#/content?tag=monster-lion&sort=newest");
+    f.browsing.clearSearch();
+    expect(f.url.hash).toBe("#/content?sort=newest");
+    f.browsing.sortBy("gameplay");
+    expect(f.url.hash).toBe("");
+    f.navigate("#/content?sort=oldest");
+    f.navigate("");
+    expect(f.browsing.sortOrder).toBe("gameplay");
+  });
+
+  it("sorts before batching and preserves filters when returning to gameplay order", () => {
+    const { browsing } = fixture(205);
+    browsing.sortBy("za");
+    expect(browsing.visible[0].id).toBe("model-204");
+    browsing.toggleTag("monster-lion");
+    expect(browsing.visible.map((item) => item.id)).toEqual(["model", "core"]);
+    browsing.sortBy("az");
+    expect(browsing.visible.map((item) => item.id)).toEqual(["core", "model"]);
+    browsing.clearSearch();
+    browsing.sortBy("gameplay");
+    expect(browsing.visible.slice(0, 3).map((item) => item.id)).toEqual(["core", "model", "included"]);
+  });
+
+  it("uses standalone releases in both directions and leaves items with only included dates last", () => {
+    const { browsing } = fixture();
+    for (const order of ["newest", "oldest"] as const) {
+      browsing.sortBy(order);
+      expect(browsing.visible.map((item) => item.id)).toEqual(["model", "core", "included"]);
+    }
+  });
+
   it("keeps commands bound when Svelte invokes them as callbacks", () => {
     vi.useFakeTimers();
     const { browsing } = fixture(205);

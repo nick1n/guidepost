@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import schema from "#static/kdm/catalog/data.schema.json";
 import catalog from "#static/kdm/catalog/data.json";
 import validate from "#lib/gen/catalog-validator.js";
-import { generateTypes, renderCatalogValidator, validatorPath } from "#scripts/generate-types.mts";
+import { generate, renderCatalogValidator, validatorPath } from "#scripts/generate-types.mts";
 
 const authoritative = new Ajv2020({ strict: false, allErrors: true }).compile(schema);
 const item = { name: "Model", tags: ["model"] };
@@ -17,6 +17,10 @@ it.each([
   ["duplicate strings", sample({ aliases: ["same", "same"] }), false],
   ["date pattern", sample({ releaseDate: "2026" }), false],
   ["category prefix", sample({ kind: "expansion" }), false],
+  ["both art card sizes", sample({ editions: [{ ...edition, artCards: ["lg", "sm"] }] }), true],
+  ["repeated art card size", sample({ editions: [{ ...edition, artCards: ["sm", "sm"] }] }), false],
+  ["unknown art card size", sample({ editions: [{ ...edition, artCards: ["photo"] }] }), false],
+  ["empty art card sizes", sample({ editions: [{ ...edition, artCards: [] }] }), false],
   ["reserved edition ID", sample({ editions: [{ ...edition, id: "item" }] }), false],
   ["included-only price", sample({ editions: [{ ...edition, includedOnly: true, prices: [0] }] }), false],
 ] as const)("standalone agrees with the authoritative schema: %s", (_, input, valid) => {
@@ -27,7 +31,7 @@ it.each([
 it("keeps generated artifacts fresh and leaves unchanged files untouched", { timeout: 15_000 }, async () => {
   const before = await stat(validatorPath);
   expect(await renderCatalogValidator(schema)).toBe(await readFile(validatorPath, "utf8"));
-  expect(await generateTypes()).toBe(false);
+  expect(await generate()).toBe(false);
   expect((await stat(validatorPath)).mtimeMs).toBe(before.mtimeMs);
 });
 

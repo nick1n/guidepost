@@ -36,7 +36,11 @@ const corePath = fileURLToPath(new URL("../src/lib/gen/core-editions.json", impo
 
 export const validatorPath = fileURLToPath(new URL("../src/lib/gen/catalog-validator.js", import.meta.url));
 const validatorTypesPath = validatorPath.replace(/\.js$/, ".d.ts");
-const banner = "/* Generated from static/kdm/catalog/data.schema.json. Do not edit. Run pnpm generate:types to regenerate. */";
+const catalogSchemaSource = "static/kdm/catalog/data.schema.json";
+
+function generatedBanner(source: string, command: "generate" | "generate:types") {
+  return `/* Generated from ${source}. Do not edit. Run pnpm ${command} to regenerate. */`;
+}
 
 export async function renderCatalogValidator(schema: object) {
   const ajv = new Ajv2020({ strict: false, allErrors: true, loopEnum: 32, code: { source: true } });
@@ -57,7 +61,10 @@ export async function renderCatalogValidator(schema: object) {
     if (chunks.length !== 1 || chunks[0].type !== "chunk" || chunks[0].imports.length || chunks[0].dynamicImports.length) {
       throw new Error("Catalog validator must be one self-contained browser module.");
     }
-    return await format("// @ts-nocheck\n" + banner + "\n" + chunks[0].code, { ...(await resolveConfig(validatorPath)), parser: "babel" });
+    return await format("// @ts-nocheck\n" + generatedBanner(catalogSchemaSource, "generate") + "\n" + chunks[0].code, {
+      ...(await resolveConfig(validatorPath)),
+      parser: "babel",
+    });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -71,20 +78,22 @@ async function writeChanged(path: string, output: string) {
   return true;
 }
 
-export async function generateCatalogValidator() {
+async function generateCatalogValidator() {
   const schema = JSON.parse(await readFile(schemaPath, "utf8"));
   const output = await renderCatalogValidator(schema);
-  const changed = await writeChanged(validatorPath, output);
+  return writeChanged(validatorPath, output);
+}
+
+async function generateCatalogValidatorTypes() {
   const types = await format(
-    banner +
+    generatedBanner(catalogSchemaSource, "generate:types") +
       '\nimport type { Catalog } from "#lib/types/index.ts";\nimport type { ValidateFunction } from "ajv";\ndeclare const validate: ValidateFunction<Catalog>;\nexport default validate;\n',
     {
       ...(await resolveConfig(validatorTypesPath)),
       parser: "typescript",
     },
   );
-  const typesChanged = await writeChanged(validatorTypesPath, types);
-  return changed || typesChanged;
+  return writeChanged(validatorTypesPath, types);
 }
 
 export async function generateCatalogLookups() {
@@ -154,36 +163,44 @@ async function generateSchemaTypes(schema: string, outputPath: string, source: s
     // The schemas check array cardinality; consumers work with ordinary arrays.
     ignoreMinAndMaxItems: true,
     style: (await resolveConfig(outputPath)) ?? {},
-    bannerComment: "/* Generated from " + source + ". Do not edit. Run pnpm generate:types to regenerate. */",
+    bannerComment: generatedBanner(source, "generate:types"),
   });
   return writeChanged(outputPath, output);
 }
 
-async function generateTrackTypes() {
+async function validateTrackData() {
   const ajv = new Ajv2020({ allErrors: true });
   for (const { source, schema } of trackSources) {
     const definition = JSON.parse(await readFile(schema, "utf8"));
     ajv.addSchema(definition, source);
   }
-  let changed = false;
-  for (const { name, source, schema, data, types } of trackSources) {
+  for (const { name, source, data } of trackSources) {
     const values = JSON.parse(await readFile(data, "utf8"));
     if (!ajv.validate(source, values)) throw new Error(`Track ${name}: ${ajv.errorsText()}`);
-    if (await generateSchemaTypes(schema, types, source)) changed = true;
   }
-  return changed;
 }
 
 export async function generateTypes() {
+  const validatorTypesChanged = await generateCatalogValidatorTypes();
+  const catalogTypesChanged = await generateSchemaTypes(schemaPath, outputPath, catalogSchemaSource);
+  const gameplayTypesChanged = await generateSchemaTypes(gameplaySchemaPath, gameplayTypesPath, "static/kdm/data/schema.json");
+  let trackTypesChanged = false;
+  for (const { schema, types, source } of trackSources) {
+    if (await generateSchemaTypes(schema, types, source)) trackTypesChanged = true;
+  }
+  return validatorTypesChanged || catalogTypesChanged || gameplayTypesChanged || trackTypesChanged;
+}
+
+export async function generate() {
+  await validateTrackData();
+  const typesChanged = await generateTypes();
   const validatorChanged = await generateCatalogValidator();
   const workbookChanged = await generateWorkbookSchema();
-  const catalogTypesChanged = await generateSchemaTypes(schemaPath, outputPath, "static/kdm/catalog/data.schema.json");
-  const gameplayTypesChanged = await generateSchemaTypes(gameplaySchemaPath, gameplayTypesPath, "static/kdm/data/schema.json");
-  const trackTypesChanged = await generateTrackTypes();
   const lookupsChanged = await generateCatalogLookups();
-  return lookupsChanged || validatorChanged || workbookChanged || catalogTypesChanged || gameplayTypesChanged || trackTypesChanged;
+  return typesChanged || validatorChanged || workbookChanged || lookupsChanged;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await generateTypes();
+  if (process.argv.includes("--types-only")) await generateTypes();
+  else await generate();
 }

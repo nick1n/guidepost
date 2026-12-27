@@ -107,7 +107,9 @@ export class Collection {
       0,
     ),
   );
-  readonly totals = $derived(this.catalog.collectionTotals(this.owned));
+  private readonly pricing = $derived(this.catalog.collectionTotals(this.owned));
+  readonly totals = $derived(this.pricing.totals);
+  readonly categoryTotals = $derived(this.pricing.byCategory);
   readonly coverage = $derived(this.catalog.coverage(this.state));
   private catalogSource = $state.raw<Catalog>();
   private readonly catalogData: Catalog = $derived(

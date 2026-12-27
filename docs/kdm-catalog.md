@@ -13,10 +13,19 @@ Product `.js` prices are cents. Sim `products.json` prices are dollars before no
 Reviewed fallback: undated Encore without a release window inherits First Run's date, or Deathgrey's if First Run has none.
 Known Encore dates stay unchanged.
 
-Use legible certificates matched to the product, sculpt, and release for run sizes; read the total after `of`.
-Deathgrey's `1st production run` is not the separate First Run edition. Mark Deathgrey editions `numbered: true` unless explicitly stated otherwise. Do not infer signing or run size from this default. Do not infer Encore numbering from material.
-Preserve release-specific owner confirmations and estimates, including uncertainty notes. Leave Black Friday Ninja - Variant's
-2021 Deathgrey and Apotheosis's Deathmas run sizes unknown.
+Record `artCards` on each physical edition for the miniature workbook. Use `["lg"]` for 6 x 4 inches, `["sm"]` for 5.75 x 3.5 inches, or `["lg", "sm"]` for both. Omit the field when neither size is supported. A shared row shows the union of its editions' sizes.
+Preserve original workbook checkboxes and add sizes supported by the matching physical release. When measurements are absent, infer `lg` from a large matte art print, large print or large art card, and `sm` from a character art card. Check for both independently. Explicit measurements take precedence. A generic character card, certificate or print without a size does not establish a format. Keep packaging extras with the edition that supplies them.
+
+Use `runSize` for tracking numbered certificates and collector cards. Match the product, sculpt and release, then read the total after `of`.
+Assume First Run and Deathgrey editions have numbered certificates unless explicitly documented otherwise. Set `numbered: true` even when a listing omits the certificate. This includes First Run variants of busts and Painter's Scale models. Do not infer signing or a confirmed total from this default.
+For other editions, including Encore, require evidence of a numbered certificate or collector card. Print limits, quantities sold, materials and character art cards alone do not establish numbering. Keep production quantities in notes when numbering is unsupported.
+Distinguish Deathgrey's `1st production run` from the separate First Run edition.
+Group all bust editions together for run-size comparisons, including `Bust: First Run`. Use the owner-approved estimate of 250 for numbered busts without a verified total.
+For other numbered releases without a verified total, use the most frequent confirmed `runSize` among other numbered physical editions with the same release label.
+Exclude estimates from the count. If the most frequent value is tied or there are no peers, leave the total open for review.
+Set `runSizeUnconfirmed: true` on the edition alongside an estimated `runSize`. Remove the flag when evidence confirms the total, even if the number stays the same.
+Preserve release-specific owner confirmations and estimates, including uncertainty notes. Black Friday Ninja - Variant's
+2021 Deathgrey release was limited to 200 copies. Deathmas Apotheosis (2023) has an estimated run of 50, with 46 copies reported.
 
 Painter's scale requires explicit release-specific wording or owner confirmation; base diameter is insufficient.
 Use `scales` for confirmed values (`mini`, `tiny`, `small`, `medium`, `large`, `xl` for painter's scale).

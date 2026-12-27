@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { AppPreferences } from "#lib/app/preferences/preferences.svelte.ts";
 import { currencies, defaultEuroRate, ExchangeError } from "./model.ts";
 import type { RateSnapshot, RateStorage } from "./exchange-rates.ts";
-import { formatPriceTotals } from "#lib/kdm-data.ts";
+import { formatPriceTotals, type TotalPrecision } from "#lib/kdm-data.ts";
 import type { Currency } from "#lib/types/index.ts";
 
 export class CurrencyPreferences {
@@ -43,8 +43,8 @@ export class CurrencyPreferences {
     if (currency) this.preferences.save({ currency });
   }
 
-  formatTotals(totals: Partial<Record<Currency, number>>) {
-    return formatPriceTotals(totals, this.currency, this.rates);
+  formatTotals(totals: Partial<Record<Currency, number>>, precision?: TotalPrecision) {
+    return formatPriceTotals(totals, this.currency, this.rates, precision);
   }
 
   refresh = Effect.fn("CurrencyPreferences.refresh")({ self: this }, function* (storage: RateStorage | undefined = globalThis.caches) {

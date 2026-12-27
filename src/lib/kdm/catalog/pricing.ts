@@ -100,13 +100,20 @@ export function indexPricing(
       }
     }
 
-    const totals: Partial<Record<Currency, number>> = {};
+    type Amounts = Partial<Record<Currency, number>>;
+    const totals: Amounts = {};
+    const byCategory = new Map<CatalogEntry["category"], Amounts>();
     for (const { item, edition } of owned) {
       if (edition.includedOnly || pricedContents.has(collectionKey(item.id, edition.id))) continue;
       const currency = item.currency ?? "USD";
-      totals[currency] = (totals[currency] ?? 0) + (reviewPrice(item, edition) ?? 0);
+      const price = reviewPrice(item, edition) ?? 0;
+      totals[currency] = (totals[currency] ?? 0) + price;
+      if (!price) continue;
+      const subtotal = byCategory.get(item.category) ?? {};
+      subtotal[currency] = (subtotal[currency] ?? 0) + price;
+      byCategory.set(item.category, subtotal);
     }
-    return totals;
+    return { totals, byCategory };
   }
 
   return { bundlePricing, collectionTotals };

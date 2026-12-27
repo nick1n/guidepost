@@ -18,7 +18,21 @@ export function formatPrice(cents?: number, currency: Currency = "USD") {
   return formatter.format(cents / 100);
 }
 
-export function formatPriceTotals(totals: Partial<Record<Currency, number>>, currency = "USD", rates?: Readonly<Record<string, number>>) {
+export type TotalPrecision = "exact" | "whole";
+
+function formatTotal(cents: number, currency: string, precision: TotalPrecision) {
+  const { whole, fractional, precision: scale } = getFormatters(currency);
+  if (precision === "whole") return whole.format(cents / 100);
+  const amount = Math.round((cents / 100) * scale) / scale;
+  return (Number.isInteger(amount) ? whole : fractional).format(amount);
+}
+
+export function formatPriceTotals(
+  totals: Partial<Record<Currency, number>>,
+  currency = "USD",
+  rates?: Readonly<Record<string, number>>,
+  precision: TotalPrecision = "exact",
+) {
   const amounts = Object.entries(totals).filter(([, cents]) => cents !== 0);
   const rate = (code: string) => (code === "EUR" ? 1 : rates?.[code]);
   let total = 0;
@@ -27,13 +41,11 @@ export function formatPriceTotals(totals: Partial<Record<Currency, number>>, cur
     else {
       const from = rate(source),
         to = rate(currency);
-      if (!from || !to) return amounts.map(([code, amount]) => formatPrice(amount, code as Currency)).join(" + ");
+      if (!from || !to) return amounts.map(([code, amount]) => formatTotal(amount, code, precision)).join(" + ");
       total += (cents / from) * to;
     }
   }
-  const formatters = getFormatters(currency);
-  const amount = Math.round((total / 100) * formatters.precision) / formatters.precision;
-  return (Number.isInteger(amount) ? formatters.whole : formatters.fractional).format(amount);
+  return formatTotal(total, currency, precision);
 }
 
 function getFormatters(currency: string) {

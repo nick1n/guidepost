@@ -1,7 +1,7 @@
 import { errorMessage } from "#lib/helpers.ts";
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
-import { catalogPath, gameplaySchemaPath, generateCatalogLookups, generateTypes, schemaPath, trackSources } from "./generate-types.mts";
+import { catalogPath, gameplaySchemaPath, generateCatalogLookups, generate, schemaPath, trackSources } from "./generate-types.mts";
 
 const watchedPaths = new Set([schemaPath, gameplaySchemaPath, ...trackSources.flatMap(({ schema, data }) => [schema, data]), catalogPath]);
 
@@ -22,12 +22,12 @@ export function schemaTypes(): Plugin {
         schemaChanged ||= path !== catalogPath;
         clearTimeout(timer);
         timer = setTimeout(() => {
-          const regenerateTypes = schemaChanged;
+          const regenerateAll = schemaChanged;
           schemaChanged = false;
           pending = pending
             .then(async () => {
-              if (regenerateTypes) {
-                if (await generateTypes()) server.config.logger.info("[schema-types] Regenerated schema outputs");
+              if (regenerateAll) {
+                if (await generate()) server.config.logger.info("[schema-types] Regenerated schema outputs");
               } else if (await generateCatalogLookups()) server.config.logger.info("[schema-types] Regenerated catalog lookups");
             })
             .catch((error) => {

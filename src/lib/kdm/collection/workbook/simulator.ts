@@ -6,29 +6,23 @@ import { editionGameplay } from "#lib/kdm-data.ts";
 import { metadataColumn, sheets, simulatorSheet, templateMarker, type Metadata } from "#lib/types/workbook.ts";
 import type { workbookProducts } from "./products.ts";
 import { miniatureLayout, simulatorLayout } from "./template-layout.ts";
-import { elements, parseXml, serializeXml, setCell, spreadsheetNamespace } from "./xml.ts";
+import { elements, parseXml, serializeXml, setCell, spreadsheetNamespace, templateStyle } from "./xml.ts";
 
 const relationshipNamespace = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+// Centered titles need equal clearance on both sides for Excel's filter button.
+const centeredHeader = miniatureLayout.ownedMaterials;
 const columns = [
-  { column: simulatorLayout.owned, title: "Owned", header: "F", body: miniatureLayout.owned, width: 10 },
-  { column: simulatorLayout.name, title: "Product", header: miniatureLayout.name, body: miniatureLayout.name, width: 58 },
-  { column: simulatorLayout.wished, title: "Wanted", header: "F", body: miniatureLayout.owned, width: 11 },
-  { column: "D", title: "Release date", header: "F", body: "F", width: 16 },
-  { column: "E", title: "Type", header: "AB", body: "AB", width: 15 },
-  { column: "F", title: "Gameplay", header: "F", body: "AC", width: 13 },
-  { column: "G", title: "MSRP", header: "AE", body: "AE", width: 12 },
+  { column: simulatorLayout.owned, title: "Owned", header: centeredHeader, body: miniatureLayout.owned, width: 9.5 },
+  { column: simulatorLayout.name, title: "Product", header: miniatureLayout.name, body: miniatureLayout.name, width: 34 },
+  { column: simulatorLayout.wished, title: "Wanted", header: centeredHeader, body: miniatureLayout.owned, width: 10 },
+  { column: "D", title: "Release date", header: "AE", body: "F", width: 12 },
+  { column: "E", title: "Type", header: centeredHeader, body: "AB", width: 8.5 },
+  { column: "F", title: "Gameplay", header: centeredHeader, body: "AC", width: 12 },
+  { column: "G", title: "MSRP", header: "AE", body: "AE", width: 7.5 },
 ];
 
 type SimulatorRows = ReturnType<ReturnType<typeof workbookProducts>["planRows"]>["simulator"];
 type Value = string | number | boolean | null;
-
-function templateStyle(row: Element, column: string) {
-  return (
-    elements(row, "c")
-      .find((cell) => cell.getAttribute("r") === `${column}${row.getAttribute("r")}`)
-      ?.getAttribute("s") ?? "0"
-  );
-}
 
 export function addSimulatorSheet(
   archive: Record<string, Uint8Array>,
@@ -75,7 +69,7 @@ export function addSimulatorSheet(
   const appendRow = (number: number, source: Element, styles: string[], values: Value[], metadata: string) => {
     const row = document.createElementNS(spreadsheetNamespace, "row");
     row.setAttribute("r", String(number));
-    row.setAttribute("ht", source.getAttribute("ht") ?? "15.75");
+    row.setAttribute("ht", number === 1 ? "16.5" : (source.getAttribute("ht") ?? "15.75"));
     row.setAttribute("customHeight", "1");
     for (const [index, { column }] of columns.entries()) setCell(row, column, values[index]).setAttribute("s", styles[index]);
     setCell(row, metadataColumn, metadata);

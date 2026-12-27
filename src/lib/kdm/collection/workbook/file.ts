@@ -85,7 +85,7 @@ function numericCopyNumber(cell: Cell) {
 
 function copyNumber(cell: Cell) {
   const input = text(cell);
-  if (typeof input === "string" && /^of\s+(?:[\d,]+|\?)$/iu.test(input)) return undefined;
+  if (typeof input === "string" && /^of\s+(?:[\d,]+\*?|\?)$/iu.test(input)) return undefined;
   return numericCopyNumber(cell);
 }
 
@@ -119,7 +119,7 @@ function readOriginalWorkbook(workbook: Sheet[]): Draft[] {
       const owned = checkbox(getCell(layout.owned));
       const materialOwned = miniatures ? materialSelection(getCell(layout.ownedMaterials)) : undefined;
       const wished = miniatures ? materialSelection(getCell(layout.wishedMaterials)) : undefined;
-      const copy = miniatures ? copyNumber(getCell(layout.copyNumber)) : undefined;
+      const copy = miniatures ? (numericCopyNumber(getCell(layout.copyNumber)) ?? copyNumber(getCell(layout.runSize))) : undefined;
       const releases = miniatures ? releaseColumns.filter((column) => checkbox(getCell(column))) : [];
       if (!owned && !materialOwned && !wished && copy === undefined && !releases.length) return;
       const source = workbookSource({ sheet: name, row: number });
@@ -181,10 +181,11 @@ function templateEdits(layout: ReturnType<typeof templateLayout>, metadata: Meta
     const value = getCell(column);
     edits.push({ kind: "material", field, selection: materialSelection(value) ? String(text(value)) : false });
   }
-  if (changed(layout.copyNumber)) {
-    const copy = copyNumber(getCell(layout.copyNumber));
-    if (copy !== undefined) edits.push({ kind: "copy-number", copyNumber: copy });
-  }
+  // Older exports used L for both the copy number and the run-size placeholder.
+  let copy: number | undefined;
+  if (changed(layout.copyNumber)) copy = numericCopyNumber(getCell(layout.copyNumber));
+  else if (!Object.hasOwn(metadata.baseline, layout.copyNumber) && changed(layout.runSize)) copy = copyNumber(getCell(layout.runSize));
+  if (copy !== undefined) edits.push({ kind: "copy-number", copyNumber: copy });
   return edits;
 }
 
@@ -302,7 +303,7 @@ export const downloadWorkbook = Effect.fn("WorkbookFile.download")((bytes: Uint8
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "Guidepost collection.xlsx";
+      link.download = "KDM Collection Sheets.xlsx";
       document.body.append(link);
       try {
         link.click();

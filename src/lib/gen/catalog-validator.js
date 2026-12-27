@@ -1,5 +1,5 @@
 // @ts-nocheck
-/* Generated from static/kdm/catalog/data.schema.json. Do not edit. Run pnpm generate:types to regenerate. */
+/* Generated from static/kdm/catalog/data.schema.json. Do not edit. Run pnpm generate to regenerate. */
 // \0rolldown/runtime.js
 var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (e = null)), t.exports),
   t = e((e) => {
@@ -263,6 +263,13 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
               ",",
             ),
           },
+          artCards: {
+            type: "array",
+            items: { enum: ["lg", "sm"] },
+            minItems: 1,
+            uniqueItems: !0,
+            description: "Art card formats for this edition in the collection workbook. lg is 6 x 4 inches and sm is 5.75 x 3.5 inches.",
+          },
           available: {
             type: "boolean",
             const: !0,
@@ -363,7 +370,11 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             type: "integer",
             minimum: 1,
             description:
-              "Known production or sale limit. Omit unknown counts; preserve supplied First Run and Encore counts. Do not infer counts from units sold.",
+              "Production or sale limit for this release. Mark estimates with runSizeUnconfirmed. Do not infer counts from units sold.",
+          },
+          runSizeUnconfirmed: {
+            const: !0,
+            description: "The numbered edition's run size is an estimate. Omit when confirmed.",
           },
           shop: { $ref: "#/$defs/shop" },
           simulator: {
@@ -383,6 +394,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             description: "External listing URL. Kingdom Death shop product listings use handle instead.",
           },
         },
+        dependentRequired: { runSizeUnconfirmed: ["numbered", "runSize"] },
         allOf: [
           {
             if: { required: ["includedOnly"] },
@@ -734,6 +746,64 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
               keyword: "type",
               params: { type: "string" },
               message: "must be string",
+            };
+            (c === null ? (c = [e]) : c.push(e), l++);
+          }
+        }
+        if (e.artCards !== void 0) {
+          let n = e.artCards;
+          if (Array.isArray(n)) {
+            if (n.length < 1) {
+              let e = {
+                instancePath: t + "/artCards",
+                schemaPath: "#/properties/artCards/minItems",
+                keyword: "minItems",
+                params: { limit: 1 },
+                message: "must NOT have fewer than 1 items",
+              };
+              (c === null ? (c = [e]) : c.push(e), l++);
+            }
+            let e = n.length;
+            for (let r = 0; r < e; r++) {
+              let e = n[r];
+              if (e !== "lg" && e !== "sm") {
+                let e = {
+                  instancePath: t + "/artCards/" + r,
+                  schemaPath: "#/properties/artCards/items/enum",
+                  keyword: "enum",
+                  params: { allowedValues: _.properties.artCards.items.enum },
+                  message: "must be equal to one of the allowed values",
+                };
+                (c === null ? (c = [e]) : c.push(e), l++);
+              }
+            }
+            let r = n.length,
+              i;
+            if (r > 1) {
+              e: for (; r--;)
+                for (i = r; i--;)
+                  if (h(n[r], n[i])) {
+                    let e = {
+                      instancePath: t + "/artCards",
+                      schemaPath: "#/properties/artCards/uniqueItems",
+                      keyword: "uniqueItems",
+                      params: {
+                        i: r,
+                        j: i,
+                      },
+                      message: "must NOT have duplicate items (items ## " + i + " and " + r + " are identical)",
+                    };
+                    (c === null ? (c = [e]) : c.push(e), l++);
+                    break e;
+                  }
+            }
+          } else {
+            let e = {
+              instancePath: t + "/artCards",
+              schemaPath: "#/properties/artCards/type",
+              keyword: "type",
+              params: { type: "array" },
+              message: "must be array",
             };
             (c === null ? (c = [e]) : c.push(e), l++);
           }
@@ -1294,6 +1364,16 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
             (c === null ? (c = [e]) : c.push(e), l++);
           }
         }
+        if (e.runSizeUnconfirmed !== void 0 && !0 !== e.runSizeUnconfirmed) {
+          let e = {
+            instancePath: t + "/runSizeUnconfirmed",
+            schemaPath: "#/properties/runSizeUnconfirmed/const",
+            keyword: "const",
+            params: { allowedValue: !0 },
+            message: "must be equal to constant",
+          };
+          (c === null ? (c = [e]) : c.push(e), l++);
+        }
         if (e.shop !== void 0) {
           let n = e.shop;
           if (n !== "in-stock" && n !== "out-of-stock" && n !== "missing") {
@@ -1419,6 +1499,38 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), (
               keyword: "type",
               params: { type: "string" },
               message: "must be string",
+            };
+            (c === null ? (c = [e]) : c.push(e), l++);
+          }
+        }
+        if (e.runSizeUnconfirmed !== void 0) {
+          if (e.numbered === void 0) {
+            let e = {
+              instancePath: t,
+              schemaPath: "#/dependentRequired",
+              keyword: "dependentRequired",
+              params: {
+                property: "runSizeUnconfirmed",
+                missingProperty: "numbered",
+                depsCount: 2,
+                deps: "numbered, runSize",
+              },
+              message: "must have properties numbered, runSize when property runSizeUnconfirmed is present",
+            };
+            (c === null ? (c = [e]) : c.push(e), l++);
+          }
+          if (e.runSize === void 0) {
+            let e = {
+              instancePath: t,
+              schemaPath: "#/dependentRequired",
+              keyword: "dependentRequired",
+              params: {
+                property: "runSizeUnconfirmed",
+                missingProperty: "runSize",
+                depsCount: 2,
+                deps: "numbered, runSize",
+              },
+              message: "must have properties numbered, runSize when property runSizeUnconfirmed is present",
             };
             (c === null ? (c = [e]) : c.push(e), l++);
           }

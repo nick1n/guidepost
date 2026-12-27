@@ -350,7 +350,9 @@
                   placeholder="13"
                   aria-describedby={numberedEdition.runSize ? `run-${item.id}-${numberedEdition.id}` : undefined}
                 />
-                {#if numberedEdition.runSize}<span>of {numberedEdition.runSize}</span>{/if}
+                {#if numberedEdition.runSize}
+                  <span>of {numberedEdition.runSize}{numberedEdition.runSizeUnconfirmed ? "*" : ""}</span>
+                {/if}
               </label>
             {/each}
           </div>
@@ -493,10 +495,10 @@
     <div class="shop-actions">
       {#if shop}
         <a class="shop" data-state={shop.state} href={shop.url} target="_blank" rel="noreferrer" title={shopStates[shop.state].description}>
-          {shop.url.startsWith("https://docs.google.com/spreadsheets/") ? "Link" : "Shop"}<span
-            class={["external-icon", shopStates[shop.state].icon]}
-            aria-hidden="true"
-          ></span>
+          {#if shop.state !== "missing"}
+            {shop.url.startsWith("https://docs.google.com/spreadsheets/") ? "Link" : "Shop"}
+          {/if}
+          <span class={["external-icon", shopStates[shop.state].icon]} aria-hidden="true"></span>
           <span class="visually-hidden">{[item.name, label, shopStates[shop.state].description].filter(Boolean).join(", ")}</span>
         </a>
       {/if}
@@ -577,7 +579,7 @@
     </button>
     <div class="edition-release">
       {#if edition.runSize}
-        <small class="run" id={`run-${item.id}-${edition.id}`}>Run of {edition.runSize}</small>
+        <small class="run" id={`run-${item.id}-${edition.id}`}>Run of {edition.runSize}{edition.runSizeUnconfirmed ? "*" : ""}</small>
       {/if}
       <small class="edition-date">{release(edition)}</small>
     </div>
@@ -662,6 +664,11 @@
     flex-shrink: 0;
     color: var(--muted-foreground);
     transition: rotate var(--duration-fast) var(--ease-standard);
+  }
+  @media (width < 40rem) {
+    .card-chevron {
+      --size-icon: 1rem;
+    }
   }
   .card-heading[aria-expanded="true"] .card-chevron {
     rotate: 180deg;

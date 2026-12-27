@@ -732,6 +732,7 @@
   }
   .brand {
     --brand-border: var(--grey-7);
+    --update-glow: none;
 
     margin-block-end: var(--space-menu);
     overflow: hidden;
@@ -740,29 +741,24 @@
     background:
       radial-gradient(ellipse 85% 180% at 8% 50% in oklch, #ffb25140 0%, #fb823b33 24%, #d440301a 58%, transparent 100%) padding-box,
       linear-gradient(var(--background), var(--background)) padding-box,
-      repeating-conic-gradient(
-          from var(--menu-update-angle),
-          color-mix(in oklch, var(--green-7) var(--menu-update-strength), var(--brand-border)) 0deg,
-          color-mix(in oklch, var(--green-8) var(--menu-update-strength), var(--brand-border)) 45deg,
-          color-mix(in oklch, var(--green-9) var(--menu-update-strength), var(--brand-border)) 90deg,
-          color-mix(in oklch, var(--green-8) var(--menu-update-strength), var(--brand-border)) 135deg,
-          color-mix(in oklch, var(--green-7) var(--menu-update-strength), var(--brand-border)) 180deg
-        )
-        border-box;
+      var(--update-glow) bottom / 200% 200% border-box,
+      var(--update-glow) top / 200% 200% border-box,
+      linear-gradient(var(--brand-border), var(--brand-border)) border-box;
 
     &[aria-disabled="true"] {
-      --menu-update-strength: 100%;
+      --update-glow: radial-gradient(ellipse 6rem 3rem, var(--accent-green), transparent);
 
-      animation: update-border-turn 2s linear infinite;
+      animation: update-border-turn 0.6s linear infinite;
     }
     & .row-icon {
       color: var(--muted-foreground);
     }
-    &.update-ready {
+    &.update-ready:not([aria-disabled="true"]) {
       --brand-border: var(--accent-blue);
-    }
-    &.update-ready .row-icon {
-      color: var(--accent-blue);
+
+      & .row-icon {
+        color: var(--accent-blue);
+      }
     }
   }
   .logo {
@@ -777,19 +773,25 @@
     flex: none;
     place-items: center;
   }
-  @property --menu-update-angle {
-    syntax: "<angle>";
-    inherits: false;
-    initial-value: 0deg;
-  }
-  @property --menu-update-strength {
-    syntax: "<percentage>";
-    inherits: false;
-    initial-value: 0%;
-  }
   @keyframes update-border-turn {
+    /* Positions repeat across layers. Only the oversized glows move. */
+    from {
+      background-position: bottom, top;
+      animation-timing-function: cubic-bezier(0.5, 0.04, 0.8, 0.7);
+    }
+    44% {
+      background-position:
+        left bottom,
+        right top;
+    }
+    56% {
+      background-position:
+        left top,
+        right bottom;
+      animation-timing-function: cubic-bezier(0.2, 0.3, 0.5, 0.96);
+    }
     to {
-      --menu-update-angle: 360deg;
+      background-position: top, bottom;
     }
   }
   .copy {

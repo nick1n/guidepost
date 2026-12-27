@@ -7,7 +7,7 @@ type StoredRow = { contentId: string; state: { owned?: boolean } };
 
 await runBrowser(
   { name: "collection", diagnostics: "document.body.innerText.slice(0,4000)" },
-  async ({ base, send, reload, evaluate, waitFor, activate, assert, saveScreenshot, frames, viewport, settle }) => {
+  async ({ base, send, reload, evaluate, waitFor, activate, assert, saveScreenshot, frames, viewport, settle, key }) => {
     const rows = async () => {
       const records = await evaluate<StoredRow[]>(
         `(async()=>{const db=await new Promise((r,j)=>{const q=indexedDB.open('guidepost');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});try{return await new Promise((r,j)=>{const q=db.transaction('entries','readonly').objectStore('entries').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)})}finally{db.close()}})()`,
@@ -32,6 +32,45 @@ await runBrowser(
     };
     const coreUrl = new URL("/kdm/collection/#/content?q=kingdom%20death%20monster", base).href;
     await viewport(1280);
+    await navigate(new URL("/kdm/collection/#/content?q=dragon%20king%20expansion", base).href);
+    await activate("Have Dragon King Expansion, Sim");
+    await waitFor(`document.querySelector('.stat-value[aria-busy="false"]')?.title === 'Content $17.50'`);
+    assert(await evaluate("document.querySelector('.total').innerText.trim() === '$18'"), "Only the headline rounds the $17.50 total");
+    await evaluate("document.querySelector('.stat-value').focus()");
+    await key("Enter");
+    await waitFor("document.querySelector('dialog[open]')");
+    assert(
+      await evaluate(`(() => {
+        const dialog = document.querySelector('dialog[open]');
+        return dialog.querySelector('h2')?.innerText.trim() === 'Collection value' &&
+          [...dialog.querySelectorAll('dt, dd')].map(node => node.innerText).join(' ') === 'Content $17.50 Total $17.50';
+      })()`),
+      "Value dialog shows the exact content and total amounts",
+    );
+    await settle("dialog[open]");
+    await saveScreenshot("value-desktop.png");
+    await key("Escape");
+    await waitFor("!document.querySelector('dialog[open]') && document.activeElement === document.querySelector('.stat-value')");
+    await viewport(390);
+    await settle("dialog:has(.breakdown)");
+    const valuePoint = await evaluate<{ x: number; y: number }>(`(() => {
+      const button = document.querySelector('.stat-value');
+      button.scrollIntoView({ block: 'center' });
+      const rect = button.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`);
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...valuePoint, id: 1 }] });
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await waitFor("document.querySelector('dialog[open]')");
+    await settle("dialog[open]");
+    await saveScreenshot("value-mobile.png");
+    await evaluate(
+      "[...document.querySelectorAll('dialog[open] footer button')].find(button => button.textContent.trim() === 'Close').click()",
+    );
+    await waitFor("!document.querySelector('dialog[open]')");
+    await viewport(1280);
+    await activate("Remove ownership of Dragon King Expansion, Sim");
+    await savedRows((records) => !records.length);
     await navigate(coreUrl);
     async function progress(label: string, expected: number) {
       const selector = `document.querySelector('input[aria-label="${label}"]').closest('.edition')`;
@@ -53,6 +92,13 @@ await runBrowser(
     await activate("Have Kingdom Death: Monster, 1.6");
     await evaluate("document.querySelector('.edition-detail:not(.inactive) details.contents summary').click()");
     await progress("Remove ownership of Kingdom Death: Monster, 1.6", 100);
+    await waitFor(`document.querySelector('.stat-value[aria-busy="false"]')`);
+    assert(
+      await evaluate(
+        "document.querySelector('.stat-value').title === 'Content ' + document.querySelector('.stat-value .total').innerText.trim()",
+      ),
+      "Content total tooltip matches the visible total",
+    );
     await activate("View Kingdom Death: Monster, 1.3, includes gameplay");
     assert(
       await evaluate(

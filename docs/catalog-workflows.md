@@ -2,7 +2,7 @@
 
 See the [catalog guide](kdm-catalog.md) for authoring rules and the [architecture](kdm-architecture.md) for runtime loading. In `scripts/catalog/`, `commands/` holds the CLI, `review/` handles update staging and publication, and `workbook/` handles import references and map generation.
 
-After editing [catalog data](../static/kdm/catalog/data.json) directly, run `pnpm exec prettier --write static/kdm/catalog/data.json` to keep short records compact.
+After editing [catalog data](../static/kdm/catalog/data.json) directly, run `pnpm exec prettier --write static/kdm/catalog/data.json`. The catalog formatter puts product fields on separate lines and compacts short editions and inclusions automatically.
 
 Shop mappings in `scripts/catalog/data/shop-mappings.json` select an item with `category` and `itemId`.
 `editionId` selects the listing's default edition; `variantEditionIds` maps Shopify variant IDs to edition IDs and overrides that default.
@@ -166,8 +166,9 @@ HEAD responses never change stock, availability, or `shopUpdated`.
 
 ## Generated files
 
-Edit the source contracts, not generated files, then run `pnpm generate:types`. Development, checks, and builds also generate them;
-the dev server watches schema and catalog changes. UnoCSS reads innovation artwork from `static/kdm/data/core.json`.
+Edit the source contracts and run `pnpm generate` to regenerate files and validate track data. Use `pnpm generate:types` to
+regenerate only TypeScript declarations. Development, checks, and builds run full generation, and the dev server watches schema
+and catalog changes. UnoCSS reads innovation artwork from `static/kdm/data/core.json`.
 Use an icon string such as `"game-icons:fist"`, or an object such as `{ "game-icons": "meeple-circle", "rotate": "30deg" }` for rotated artwork.
 Use `"mirror": "x"` for horizontal mirroring, `"y"` for vertical mirroring, or `"both"` for both axes. Mirroring applies before rotation.
 

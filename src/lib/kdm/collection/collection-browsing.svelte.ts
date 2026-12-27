@@ -1,4 +1,6 @@
 import {
+  compareCatalogNames,
+  reviewByRelease,
   reviewEditions,
   reviewGameplayFirst,
   reviewTagCounts,
@@ -7,7 +9,7 @@ import {
   type CatalogIndex,
 } from "#lib/catalog-view.ts";
 import type { EntryState } from "#lib/types/index.ts";
-import { categories, formatCollectionHash, type Category, type CollectionView } from "./url.ts";
+import { categories, formatCollectionHash, type Category, type CollectionView, type SortOrder } from "./url.ts";
 
 type Status = "all" | "owned" | "wishlist";
 type EditionReader = (item: string, edition: string) => Pick<EntryState, "owned" | "wished">;
@@ -28,6 +30,7 @@ export class CollectionBrowsing {
   #query = $state("");
   #selectedTags = $state.raw<string[]>([]);
   #status = $state<Status>("all");
+  #sort = $state<SortOrder>("gameplay");
   #itemId = $state<string | null | undefined>(undefined);
   #limits = $state<Partial<Record<Category, number>>>({});
   #resultLimit = $state(batchSize);
@@ -40,6 +43,7 @@ export class CollectionBrowsing {
     this.#navigation = navigation;
     this.#content = reviewGameplayFirst(catalog.byCategory.get("content") ?? []);
     this.#category = initial.category;
+    this.#sort = initial.sort ?? "gameplay";
     this.#itemId = initial.itemId;
     this.#query = this.isItemView ? "" : initial.query;
     this.#selectedTags = this.isItemView ? [] : this.#validTags(initial);
@@ -68,11 +72,24 @@ export class CollectionBrowsing {
   get status() {
     return this.#status;
   }
+  get sortOrder() {
+    return this.#sort;
+  }
 
   #searchQuery = $derived(this.#query.trim().toLowerCase());
-  #categoryEntries = $derived.by(() =>
-    this.#category === "content" ? this.#content : (this.#catalog.byCategory.get(this.#category) ?? []),
-  );
+  #categoryEntries = $derived.by(() => {
+    const items = this.#category === "content" ? this.#content : (this.#catalog.byCategory.get(this.#category) ?? []);
+    switch (this.#sort) {
+      case "gameplay":
+        return items;
+      case "az":
+        return items.toSorted(compareCatalogNames);
+      case "za":
+        return items.toSorted((a, b) => compareCatalogNames(b, a));
+      default:
+        return reviewByRelease(items, this.#sort);
+    }
+  });
   #tags = $derived.by(() => this.#catalog.tags.get(this.#category) ?? []);
   #cloudTags = $derived.by(() => (this.#category === "content" ? (this.#catalog.tagViews.get(this.#category)?.cloud ?? []) : this.#tags));
   #allTags = $derived.by(() => this.#catalog.tagViews.get(this.#category)?.all ?? []);
@@ -155,9 +172,11 @@ export class CollectionBrowsing {
     this.cancelPendingUrl();
     const selected = view.itemId !== undefined ? [] : this.#validTags(view);
     const query = view.itemId !== undefined ? "" : view.query;
+    const sort = view.sort ?? "gameplay";
     // Our own URL updates must preserve expanded result batches and retained card state.
     if (
       view.category === this.#category &&
+      sort === this.#sort &&
       query === this.#query &&
       view.itemId === this.#itemId &&
       selected.length === this.#selectedTags.length &&
@@ -165,6 +184,7 @@ export class CollectionBrowsing {
     )
       return;
     this.#setCategory(view.category);
+    this.#sort = sort;
     this.#itemId = view.itemId;
     if (this.isItemView) this.#status = "all";
     this.#query = query;
@@ -183,7 +203,7 @@ export class CollectionBrowsing {
 
   #writeUrl = () => {
     this.cancelPendingUrl();
-    const view = { category: this.#category, query: this.#query, tags: this.#selectedTags, itemId: this.#itemId };
+    const view = { category: this.#category, query: this.#query, tags: this.#selectedTags, sort: this.#sort, itemId: this.#itemId };
     if (formatCollectionHash(view) !== formatCollectionHash(this.#navigation.current())) this.#navigation.replace(view);
   };
 
@@ -210,6 +230,12 @@ export class CollectionBrowsing {
       [next]: this.#retained[next] ?? (this.#catalog.byCategory.get(next) ?? []).slice(0, this.#limits[next] ?? batchSize),
     };
     this.#category = next;
+  }
+
+  sortBy(order: SortOrder) {
+    this.#sort = order;
+    this.#itemId = undefined;
+    this.#writeUrl();
   }
 
   changeCategory(next: Category) {

@@ -4,6 +4,7 @@ import { collectionKey, type CollectionSnapshot } from "#lib/types/collection.ts
 import catalog from "#static/kdm/catalog/data.json";
 import { editionGameplay, editionMaterials } from "#lib/kdm-data.ts";
 import {
+  reviewByRelease,
   reviewEditions,
   reviewEquivalentEditions,
   reviewEditionIsPreorder,
@@ -98,6 +99,20 @@ function pricingFixture(): Catalog {
 }
 
 describe("edition coverage", () => {
+  it("counts a bundled product only under Bundles in the collection breakdown", () => {
+    const data = pricingFixture();
+    data.bundles.set.includes = [{ item: "model", editionId: "sold" }];
+    data.accessories.dice = { name: "Dice", price: 500, tags: [] };
+    const index = reviewIndex(data);
+    const owned = index.entries.map((item) => ({
+      item,
+      edition: reviewEditions(item).find((edition) => !edition.includedOnly)!,
+    }));
+    const { totals, byCategory } = index.collectionTotals(owned);
+    expect(totals).toEqual({ USD: 1500 });
+    expect(Object.fromEntries(byCategory)).toEqual({ bundles: { USD: 1000 }, accessories: { USD: 500 } });
+  });
+
   it("keeps the reviewed sold Naked editions without duplicate included Plastic editions", () => {
     const index = reviewIndex(catalog as Catalog);
     const kits = index.entries.filter((item) => item.kind === "armor-kit" && item.editions?.some((edition) => edition.id === "naked"));
@@ -202,10 +217,24 @@ describe("edition coverage", () => {
     expect(mother.edition("mother", "early-variant").covered).toBe(false);
   });
 
+  it("keeps the Promos of Death Nico sculpt separate from Holiday Nico and the resin releases", () => {
+    const index = reviewIndex(catalog as Catalog);
+    const promos = index.coverage({ [collectionKey("set-promos-of-death", "box")]: { owned: true } });
+    expect(promos.edition("white-speaker-nico", "plastic").covered).toBe(true);
+    expect(promos.edition("white-speaker-nico", "first-run").covered).toBe(false);
+    expect(promos.edition("white-speaker-nico", "encore").covered).toBe(false);
+    expect(promos.edition("holiday-white-speaker-nico", "box").covered).toBe(false);
+    expect(promos.edition("holiday-white-speaker-nico-miniature", "plastic").covered).toBe(false);
+    expect(promos.edition("holiday-white-speaker-nico-gameplay", "original").covered).toBe(false);
+    const holiday = index.coverage({ [collectionKey("holiday-white-speaker-nico", "box")]: { owned: true } });
+    expect(holiday.edition("white-speaker-nico", "plastic").covered).toBe(false);
+  });
+
   it("uses the listed White Speaker miniature in Promos of Death and derives Naked X-mas Pinup coverage from its box", () => {
     const index = reviewIndex(catalog as Catalog);
     const promos = index.includedEditions("set-promos-of-death", "box", false);
     const id = "pinup-x-mas-special-twilight-knight";
+    expect(index.byId.get(id)?.editions?.map((edition) => edition.id)).toEqual(["box", "naked"]);
     expect(promos.some(({ item }) => item.id === "white-speaker-koshka-miniature")).toBe(true);
     expect(promos.some(({ item }) => item.id === id)).toBe(false);
 
@@ -603,6 +632,55 @@ describe("review catalog facts", () => {
     expect(reviewEditionIsPreorder({ ...edition, releaseDate: "2026-07-02" }, today)).toBe(true);
   });
 
+  it("ranks mixed products by the latest release or the nearest upcoming standalone edition", () => {
+    const entries = reviewEntries({
+      content: {
+        unknown: { name: "Unknown", tags: [] },
+        later: { name: "Later", tags: [], releaseWindow: "2030" },
+        mixed: {
+          name: "Mixed",
+          tags: [],
+          editions: [
+            { id: "old", label: "Original", format: "physical", releaseDate: "2020-01-01" },
+            { id: "included", label: "Plastic", format: "physical", includedOnly: true, releaseDate: "2026-12-27" },
+            { id: "next", label: "Encore", format: "physical", releaseWindow: "2027 Q3" },
+            { id: "last", label: "Preorder", format: "physical", releaseWindow: "2031" },
+          ],
+        },
+        today: { name: "Today", tags: [], releaseDate: "2026-12-26" },
+        soon: { name: "Soon", tags: [], releaseDate: "2027-04-01" },
+        pending: { name: "Pending", tags: [], editions: [{ id: "pending", label: "Preorder", format: "physical" }] },
+      },
+      accessories: {},
+      bundles: {},
+      homebrew: {},
+      "included-only": {},
+    });
+    const ids = (order: "newest" | "upcoming" | "oldest") => reviewByRelease(entries, order, "2026-12-26").map((item) => item.id);
+    expect(ids("newest")).toEqual(["today", "mixed", "soon", "later", "pending", "unknown"]);
+    expect(ids("upcoming")).toEqual(["soon", "mixed", "later", "pending", "today", "unknown"]);
+    expect(ids("oldest")).toEqual(["mixed", "today", "soon", "later", "unknown", "pending"]);
+  });
+
+  it("orders equal release dates and future windows by name in every release sort", () => {
+    const entries = reviewEntries({
+      content: {
+        zulu: { name: "Zulu", tags: [], releaseDate: "2026-01-01" },
+        alpha: { name: "Alpha", tags: [], releaseDate: "2026-01-01" },
+        yankee: { name: "Yankee", tags: [], releaseWindow: "2027 Q3" },
+        bravo: { name: "Bravo", tags: [], releaseWindow: "2027 Q3" },
+      },
+      accessories: {},
+      bundles: {},
+      homebrew: {},
+      "included-only": {},
+    });
+    const names = (order: "newest" | "upcoming" | "oldest") => reviewByRelease(entries, order, "2026-12-26").map((item) => item.name);
+    expect(names("newest")).toEqual(["Alpha", "Zulu", "Bravo", "Yankee"]);
+    expect(names("oldest")).toEqual(["Alpha", "Zulu", "Bravo", "Yankee"]);
+    expect(names("upcoming")).toEqual(["Bravo", "Yankee", "Alpha", "Zulu"]);
+  });
+
   it("groups gameplay first while preserving item order, references, and edition overrides", () => {
     const data: Catalog = {
       content: {
@@ -612,7 +690,10 @@ describe("review catalog facts", () => {
           name: "Display",
           gameplay: true,
           tags: [],
-          editions: [{ id: "resin", label: "Resin", format: "physical", gameplay: false }],
+          editions: [
+            { id: "resin", label: "Resin", format: "physical", gameplay: false },
+            { id: "included", label: "Plastic", format: "physical", includedOnly: true, gameplay: true },
+          ],
         },
         mixed: {
           name: "Mixed",

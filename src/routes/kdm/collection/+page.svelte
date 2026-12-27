@@ -37,7 +37,11 @@
 </svelte:head>
 
 <main class="scrollbar-stable">
-  <Header title="Collection" subtitle="Kingdom Death: Monster collection tracker" />
+  <Header title="Collection">
+    {#snippet subtitle()}
+      <span class="short-name">KD:M</span><span class="full-name">Kingdom Death: Monster</span> collection tracker
+    {/snippet}
+  </Header>
   {#if mounted && collection.hasCatalog}
     <Catalog {route} />
   {:else}
@@ -62,6 +66,19 @@
     padding-block-end: 2rem;
     /* Keep deferred card bodies from moving the window's scroll anchor. */
     overflow-anchor: none;
+  }
+
+  .full-name {
+    display: none;
+  }
+
+  @media (width > 330px) {
+    .short-name {
+      display: none;
+    }
+    .full-name {
+      display: inline;
+    }
   }
 
   .startup {

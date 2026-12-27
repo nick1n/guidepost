@@ -12,6 +12,12 @@ export type Edition = {
    */
   label: string;
   /**
+   * Art card formats for this edition in the collection workbook. lg is 6 x 4 inches and sm is 5.75 x 3.5 inches.
+   *
+   * @minItems 1
+   */
+  artCards?: ("lg" | "sm")[];
+  /**
    * Available in at least one matching cached shop variant. False by default; omit when unavailable or unknown.
    */
   available?: true;
@@ -86,9 +92,13 @@ export type Edition = {
    */
   releaseWindow?: string;
   /**
-   * Known production or sale limit. Omit unknown counts; preserve supplied First Run and Encore counts. Do not infer counts from units sold.
+   * Production or sale limit for this release. Mark estimates with runSizeUnconfirmed. Do not infer counts from units sold.
    */
   runSize?: number;
+  /**
+   * The numbered edition's run size is an estimate. Omit when confirmed.
+   */
+  runSizeUnconfirmed?: true;
   shop?: Shop;
   /**
    * This digital release is a Kingdom Death Simulator entitlement. Omit for other releases, including 3D Files.

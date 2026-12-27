@@ -257,6 +257,13 @@
             "White Resin"
           ]
         },
+        "artCards": {
+          "type": "array",
+          "items": { "enum": ["lg", "sm"] },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Art card formats for this edition in the collection workbook. lg is 6 x 4 inches and sm is 5.75 x 3.5 inches."
+        },
         "available": {
           "type": "boolean",
           "const": true,
@@ -332,8 +339,9 @@
         "runSize": {
           "type": "integer",
           "minimum": 1,
-          "description": "Known production or sale limit. Omit unknown counts; preserve supplied First Run and Encore counts. Do not infer counts from units sold."
+          "description": "Production or sale limit for this release. Mark estimates with runSizeUnconfirmed. Do not infer counts from units sold."
         },
+        "runSizeUnconfirmed": { "const": true, "description": "The numbered edition's run size is an estimate. Omit when confirmed." },
         "shop": { "$ref": "#/$defs/shop" },
         "simulator": {
           "const": true,
@@ -351,6 +359,7 @@
           "description": "External listing URL. Kingdom Death shop product listings use handle instead."
         }
       },
+      "dependentRequired": { "runSizeUnconfirmed": ["numbered", "runSize"] },
       "allOf": [{ "if": { "required": ["includedOnly"] }, "then": { "not": { "required": ["prices"] } } }]
     },
     "announcement": {

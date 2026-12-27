@@ -25,7 +25,7 @@ export function releaseColumn(label: string): ReleaseColumn {
 }
 
 function family(label: string) {
-  return /^(Painters|Bust|Remaster|Resculpt)(?::|$)/u.test(label) ? label.replace(/: (?:First Run|Encore)$/u, "") : "";
+  return /^(Painters|Bust|Remaster|Resculpt|Reforged)(?::|$)/u.test(label) ? label.replace(/: (?:First Run|Encore)$/u, "") : "";
 }
 
 export function releasePairs(editions: readonly Edition[]) {
@@ -98,6 +98,20 @@ export function workbookProducts(items: readonly CatalogEntry[], mapping: Workbo
     ]);
   const core = membership("core", "1-5");
   const chest = membership("expansion-gamblers-chest", "box");
+  const includedSource = (id: string, editionId: string) => {
+    const parents = items.filter(
+      (parent) =>
+        parent.category === "content" &&
+        parent.includes?.length &&
+        reviewEditions(parent).some(
+          (release) =>
+            !release.includedOnly &&
+            release.format === "physical" &&
+            index.includedEditions(parent.id, release.id).some(({ item, edition }) => item.id === id && edition.id === editionId),
+        ),
+    );
+    if (parents.length === 1) return parents[0].name;
+  };
   const materialPattern = materials.map(escapePattern).join("|");
   const cleanQualifier = (value: string) =>
     value
@@ -311,7 +325,10 @@ export function workbookProducts(items: readonly CatalogEntry[], mapping: Workbo
           let label = miniature ? name(item, group) : item.name;
           const material = edition.materials?.join(", ") ?? "";
           const identity = () => JSON.stringify([label, miniature ? material : null]);
-          if (names.has(identity())) label = `${label} (Alternate release)`;
+          if (names.has(identity())) {
+            const source = edition.includedOnly && includedSource(item.id, edition.id);
+            label = `${label} (${source || edition.name || edition.label})`;
+          }
           let alternate = 2;
           const base = label;
           while (names.has(identity())) label = `${base} ${alternate++}`;
@@ -331,7 +348,7 @@ export function workbookProducts(items: readonly CatalogEntry[], mapping: Workbo
     });
     for (const key of states.keys()) if (!represented.has(key)) throw new Error(`Unknown catalog edition ${key}.`);
     const simulator = items.flatMap((item) => {
-      if (item.category === "homebrew") return [];
+      if (item.category === "homebrew" || item.category === "bundles") return [];
       const editions = reviewEditions(item).filter((edition) => edition.simulator || item.kind === "simulator");
       return editions.map((edition) => ({
         item,
