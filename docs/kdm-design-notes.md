@@ -1,6 +1,6 @@
 # KDM design notes
 
-Status: working notes and reviewed design context. These notes do not override implemented behavior or explicit proposed status in design documents.
+Working notes for future survivor tools and app improvements. See the [campaign proposal](kdm-campaign-design.md) for gameplay history and sync.
 
 ## Norm survivors
 
@@ -63,28 +63,11 @@ Brains:
 
 Arc survivors with Disposition (heart, i-material-symbols:favorite).
 
-## Tagline candidates
-
-- "board game aids left here for the next player"
-- "tools left here for the next player"
-- "everything you need between sessions"
-- "find your way back to the table"
-- "pick up where you left off"
-
-- "a light for the long campaign"
-- "made by players, for players"
-- "tools left behind by players, for players"
-- "companion tools for campaign board games"
-- "your campaign, kept safe"
-- "trail markers for tabletop campaigns"
-
 ## Future work
 
-- [ ] Explore restoring scroll position and expanded cards after applying an app update.
-- [ ] Explore applying updates automatically when the app returns to the foreground. Defer reloads while saves, active inputs, or dialogs need attention.
-- [ ] Consider refreshing the catalog in place without reloading. Fetch and validate fresh data, refresh the service-worker cache, and update the existing Collection while preserving owner state, pending writes, and browsing state. Retain saved ownership for removed items or editions.
-- [ ] Show failed hunt preference saves inline with an unsaved state and a Retry action, alongside the notification log.
-- [ ] Add an optional "Download this deck" action for hunt artwork so every random draw in the selected deck is available offline.
-- [ ] Investigate recoverable copy-number drafts for forced browser shutdown. Preserve owner isolation, validate recovered values, and save through the collection queue.
-- [ ] Review `HoldRipple.svelte` press-listener setup and cleanup for simplification. Preserve cancellation, keyboard behavior, and performance with many controls.
-- [ ] Consider replacing `TagRail.svelte` attachment-managed pointer listeners with declarative event handlers while preserving drag scrolling and click suppression.
+- Explore restoring scroll and expanded cards after applying an app update, and applying updates on foreground return when saves, inputs, and dialogs allow it.
+- Explore in-place catalog refresh while preserving ownership, pending writes, browsing state, and saved entries for removed editions.
+- Show unsaved Hunt preferences inline with a retry action.
+- Explore a download for artwork in the selected Hunt deck.
+- Investigate copy-number draft recovery after forced shutdown. Validate recovered values, isolate owners, and save through the collection queue.
+- Review pointer listener ownership in `HoldRipple.svelte` and `TagRail.svelte` while preserving cancellation, keyboard behavior, drag scrolling, click suppression, and performance.

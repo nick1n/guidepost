@@ -1,91 +1,68 @@
 # Using Guidepost
 
-### Updates
+[Open Guidepost](https://guidepost.gg/) in the browser where you want to keep your collection, decks, preferences, and card draft.
 
-Use **Check for updates** in the menu to check manually. When Guidepost marks the menu and logs an update notification, choose the row showing **New version available** to reload.
+## Offline play and updates
 
-### Offline downloads
+While online, open **Site settings** and choose **Download for offline use**. An installed app starts the download automatically on launch. Wait for **Ready for offline use** before disconnecting.
 
-Open the installed app while online to start the offline download. In a browser tab, choose **Site settings** and **Download for offline use** to start the same download. Settings shows the estimated size of the full library. Otherwise, Guidepost saves resources as you use them.
+The download includes Hunt and Tracks cards, the Tracks PDF, the Collection page and catalog, saved shop descriptions, editor artwork, and KD Icons. Live shop links still need a connection. Without a full download, Guidepost saves files as you use them. Visit Collection while online to cache its catalog before using it offline.
 
-The download includes Hunt Events and Tracks of Death cards, the Tracks PDF, the Collection page and catalog, saved shop descriptions, recipe backgrounds, armor banners and the KD Icons reference. Live shop links still require a connection.
+- **Cancel download** keeps saved files and pauses until you choose **Resume download**. After a connection failure, reconnect and choose **Retry download**.
+- **Remove offline downloads** works even when you're offline. Guidepost can still open offline and keeps your saved data. Automatic downloads stay off until you start another download. Your browser may also remove files when storage runs low.
+- From the menu, choose **Check for updates**, then **New version available** to reload when an update is ready.
 
-The button fills as files are saved. Tabs in the same browser profile share the download and show its progress. Choose **Cancel download** to stop and keep the files already saved. Guidepost waits until you choose **Resume download**, even if you reopen the installed app.
+## Collection
 
-Wait for **Ready for offline use** before disconnecting. If the connection drops, reopen Guidepost online or choose **Retry download**. Guidepost reuses saved files and downloads missing or changed ones. Clearing site data or running low on device storage can remove saved files.
+In [Collection](https://guidepost.gg/kdm/collection/), mark the editions you own or want. An included item can be covered by a box you own without counting as a separate purchase. If another tab changes your collection, refresh when prompted to resume editing.
 
-Choose **Remove offline downloads** in Settings to delete complete or partial downloads, even while offline. Guidepost still opens offline and keeps your saved games. The installed app won't download the full library again until you choose **Download for offline use**. Individual resources are still saved as you use them.
+**Share a view.** Copy the URL to share a [search](https://guidepost.gg/kdm/collection/#/accessories?q=dice), category, sort order, tags, or individual item. Results must match every selected tag. Ownership and wishlist filters stay private.
 
-### Delete saved data
+**Change currency.** In **Site settings**, choose **Currency** to see estimated totals in USD, EUR, GBP, CAD, AUD, or JPY. Products keep their listed prices. Guidepost uses ECB rates from Frankfurter and shows the rate date. Offline, it uses saved rates. Without them, it estimates €1 at US$1.13 and leaves other conversions in the original currencies.
 
-Export a collection backup first if you want to keep it. In **Site settings**, choose **Delete saved data…**. Both deletion options permanently clear your collections, settings, reference card draft, and Tracks of Death decks from this browser.
+### Spreadsheets
 
-- **Delete data and downloads** also clears complete and partial downloads. Guidepost itself still opens offline.
-- **Delete saved data only** keeps your offline downloads.
-- **Cancel** closes the dialog without changing anything.
+Choose **Export spreadsheet** in the Collection menu to download an editable `.xlsx` backup. **Import spreadsheet** accepts Guidepost exports and KDM Collection Sheets. Guidepost processes files in your browser. Review the changes, choose any ambiguous editions, and check warnings before importing.
 
-### Reference card editor
+- On **KDM Miniatures**, enter your copy number in column K. Column L shows run size, with an asterisk for estimates.
+- On **KDM Simulator**, edit **Owned** and **Wanted** for individual releases and access keys. Owned takes priority if both are checked for an edition.
+- Original KDM sheets merge checked entries and copy numbers. Blank and unchecked cells leave saved values alone. In a Guidepost export, unchecking a model supplied by a set can mark it missing.
+- Invalid checkboxes count as unchecked and invalid copy numbers as blank. Guidepost skips unmatched rows and later rows that conflict with an earlier one.
 
-The editor saves one draft on this device, including its custom background image. Reopen the editor to resume it. If the preview fails to load, use **Retry** to load it again while keeping your edits. If a custom image can’t be restored, use **Retry** or choose a replacement. You can keep editing the card over its solid body color while the original image is unavailable.
+## Hunt Events and Tracks of Death
 
-If the draft fails to load, use **Retry loading**. The editor asks before replacing any unsaved edits. If the saved draft is unreadable, **Reset card draft** removes it after confirmation, restores the starter card, and resumes autosave. Export the current card first to keep any unsaved edits.
+In [Hunt Events](https://guidepost.gg/kdm/hunt/), choose an event, artwork, and face, then copy the URL. [Event 1 with Fen artwork](https://guidepost.gg/kdm/hunt/#/1/fen/front) opens face up without changing the recipient's saved artwork. Use `0` for event 100.
 
-Use **Export card** in the editor’s menu to download an editable file, or **Import card** to open one and confirm replacing the card in the editor. If another tab saves a newer draft, this tab keeps your edits open and pauses autosave. The editor asks before you leave with unsaved edits while autosave is blocked.
+[Tracks of Death](https://guidepost.gg/kdm/tracks/) saves three decks for one settlement. Choose packs in Settings, select a deck, and tap **Draw**. Tap the card to reveal it. Drawing again before revealing skips that event.
 
-In **Body appearance**, set **Body background** to **Custom** to edit the solid fill, add an image, or change the text color. Use **Body text color** to choose **Light** or **Dark** for a solid fill or background image. **Auto** chooses a text color based on the body fill. Use **Outline body text** to add a contrasting edge on busy artwork. These settings appear in the preview and exported PNG.
+Choose **Resolve** when prompted to record an outcome. **Undo** reverses the last action for that deck. The card index lets you look up an event without drawing it. **Export tracker sheets** makes a printable PDF, which cannot be imported. See [deck rules and controls](tracks-of-death.md) for details.
 
-**Reset image position** centers the image at 100% scale and keeps its opacity. In **Body typography**, switch from **Autofit** to **Custom** to keep the fitted font size and spacing as a starting point for manual edits. Switching back restores the previous paragraph gap unless you edited it in Custom. If the preview warns about the title or subtitle, shorten the indicated field to keep the header text at full size.
+## Reference card editor
 
-Open `/kdm/edit/` to create a square card. Use **Apply template** to load an editable example. Changing any card field returns the picker to **Choose a template** while keeping your edits. If you’ve edited the card, choose **Keep my edits** to fill untouched fields, **Replace all fields** to apply the entire starter, or **Cancel** to keep the current card. In **Card header**, **Card type** applies the header artwork and preset colors. Choose **Custom** or **Custom recipe** to switch layouts while keeping your colors. It updates the subtitle when it is blank or matches the previous type. **Ribbon banner** is also in **Card header**. Changing **Card type** selects its preset watermarks. In **Header watermarks**, check any combination to layer them or clear all checkboxes for a plain header. Editing a watermark or any header color, including **Header border color**, selects the Custom option for the current layout. Open **Body appearance** to choose the background or toggle inversion, dividers, and text outline. Separate paragraphs with a blank line. Use `**bold**`, `*italics*`, `---` on its own line for a divider, and names such as `:activation:` for KD icons. Expand **Body typography** to adjust text alignment, spacing, and placement. **Save PNG** exports the current preview at 672 × 672 pixels.
+1. Open the [editor](https://guidepost.gg/kdm/edit/) and choose **Apply template**. **Keep my edits** fills untouched fields. **Replace all fields** starts over with the template.
+2. Choose **Card type** for the header artwork and colors. For a recipe, apply **Crafting recipe (Dragon Slayer)**, choose a crest under **Body background**, and edit the title, subtitle, and ingredients in **Text**.
+3. Use `**bold**`, `*italics*`, and [KD Icons](https://guidepost.gg/kdm/icons/) such as `:activation:` or `:armor-10:` in the body or subtitle. In the body, leave a blank line between paragraphs or put `---` on its own line for a divider.
+4. In **Body appearance**, choose **Custom** under **Body background** to set a solid fill or add an image. Set **Body text color** to **Light** or **Dark** to suit the artwork. **Auto** uses the fill color to choose the text color. **Outline body text** helps on busy artwork.
+5. Under **Body typography**, switch **Text size preset** from **Autofit** to **Custom** to start with the fitted size and spacing, then adjust them by hand.
 
-Use the same inline formatting in **Subtitle** as in **Body**. Subtitle icons appear on black circles. For example, `:require: Paint required` puts the requirement icon before the text.
+### Save and share
 
-The [KD Icons font page](/kdm/icons/) has copyable shortcodes. Use up to two letters or numbers on custom armor and deck icons, such as `:armor-10:` or `:deck-c:`.
+**Save PNG** downloads the 672 × 672 preview. **Copy image** puts it on the clipboard.
 
-Choose **Crafting recipe (Dragon Slayer)** under **Apply template**. The crafting recipe options under **Card type** provide gray, gold requirement, and blue oxidized headers. Choose a crest by release under **Body background**, then edit the title, subtitle, and ingredients in **Text**.
+**Share link** uses Paper in place of custom backgrounds. Opening a shared card preserves your local draft until you edit the shared card. Use **Export card** and **Import card** for an editable JSON file that includes your custom image.
 
-Turn on **Invert body** to reverse the background and body text colors while keeping the header and footer colors. For light artwork, choose **Disorder** or **Injury**, then turn on **Invert body**.
+### Recover a draft
 
-### Collection
+The editor autosaves one draft. If another tab saves a newer version, autosave pauses and your edits stay open. Use **Export card** before reloading.
 
-Open `/kdm/collection/` to search products, view editions, and track ownership and wishes. Entries save locally. Included rows show content coverage; product ownership is recorded separately. Stale tabs block editing and offer refresh. Offline use requires a cached catalog.
+- If the preview or a custom image fails to load, choose **Retry** to keep your edits. If the image still fails, choose a replacement or continue editing over the solid fill.
+- If the draft fails to load, export any unsaved edits before choosing **Retry loading**. Confirming the action lets the saved draft replace your current edits.
+- If the saved draft is unreadable, the editor offers **Reset card draft**. Export any unsaved edits first. Confirming the reset deletes the saved draft, restores the starter card, and resumes autosave.
 
-See the [collection architecture](kdm-architecture.md) for persistence and ownership rules, and the [proposed design](kdm-campaign-design.md) for future campaign and synchronization plans.
+## Back up or transfer data
 
-Collection links keep browsing state in the hash, for example `/kdm/collection/#/accessories?q=dice` or
-`/kdm/collection/#/content?tag=monster&tag=pinup`. Categories are `content`, `accessories`, `bundles`, and `homebrew`;
-`q` searches and repeated `tag` parameters require every selected tag. The default content view needs no hash.
-Item links such as `/kdm/collection/#/content/woe-white-speaker` show one item, overriding search and tags.
-Changing search, tags, category, or ownership filters returns to category browsing.
-Controls replace the current history entry, and Back/Forward restores linked views.
-Ownership and wishlist filters stay local and are not included in links.
+Before changing devices or clearing site data, use **Export spreadsheet** for your collection and **Export card** for your draft. Import those files in the new browser. The Tracks PDF is for printing. You can't restore deck state or settings from these files.
 
-The catalog loads in the browser and is reused on return visits within the app. Catalog and saved-collection failures have separate retry controls.
+## Delete saved data
 
-Choose **Totals currency** in Settings to convert the collection value into USD, EUR, GBP, CAD, AUD, or JPY. Individual products keep
-their listed currency. Conversions use Frankfurter's ECB reference rates, cached on this device for 24 hours and refreshed when the
-collection is opened or brought back into view. The rate date appears beneath the currency setting. Offline use keeps the last saved
-rates; without saved rates, EUR/USD conversion uses the built-in estimate of EUR 1 = USD 1.13. Other currencies need a saved rate,
-otherwise amounts stay in their original currencies. Converted totals are estimates and exclude exchange fees.
-
-Use **Import spreadsheet** or **Export spreadsheet** in the collection menu to transfer KDM Collection Sheets or Guidepost exports.
-On **KDM Miniatures**, enter your copy number in column K. Column L shows the run size, with an asterisk for estimates.
-Imports preview changes and ask you to resolve ambiguous editions. Original sheets merge checked products, wishes, and copy numbers;
-blank and unchecked cells leave saved values unchanged. The **KDM Simulator** tab lists individual digital releases and access keys. It excludes bundles.
-You can edit its **Owned** and **Wanted** checkboxes and reimport the spreadsheet.
-If the same edition is marked both **Owned** and **Wanted**, Guidepost keeps **Owned** and clears **Wanted**.
-The review lists warnings before you import. Invalid checkboxes count as unchecked and invalid copy numbers count as blank.
-Guidepost skips rows it cannot match to a product or edition. If two rows give different values for the same field on an edition,
-Guidepost keeps the first value and skips the conflicting row. You can still import the other rows.
-Files are processed in your browser without uploads.
-
-### Hunt links
-
-Share a hunt card using `/kdm/hunt/#/event/art/face`, for example `/kdm/hunt/#/1/fen/front`.
-
-- Events: `0` through `99` (`0` is event 100).
-- Artwork: `ccg`, `fen`, or `kekasi`.
-- Face: `front`, `back`, or `reverse` for cards with a second side.
-
-Links default to event 1, CCG artwork, and the back face, so `#/1` is enough. Opening a link leaves saved artwork preferences unchanged.
-Card controls update the URL without adding browser history entries.
+In **Site settings**, **Delete saved data…** permanently clears this browser's collections, settings, card draft, and Tracks decks. Choose **Delete saved data only** to keep offline files or **Delete data and downloads** to remove them too. Guidepost itself can still open offline.

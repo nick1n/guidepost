@@ -1,23 +1,23 @@
 # Guidepost
 
-Guidepost is a personal hub for board game companion tools.
+[Guidepost](https://guidepost.gg/) is a collection of board game tools you can use in your browser.
 
-[Open Guidepost](https://guidepost.gg/) in your browser and pick a tool from the home page.
+## Kingdom Death: Monster
 
-## Kingdom Death: Monster tools
+- Track what you own or want in [Collection](https://guidepost.gg/kdm/collection/), compare editions, and see what each box includes.
+- Roll on the [Hunt Events](https://guidepost.gg/kdm/hunt/) table and share individual event cards.
+- Draw from three decks and record outcomes in [Tracks of Death](https://guidepost.gg/kdm/tracks/).
+- Make, share, and save gear-sized cards with the [Reference Card Editor](https://guidepost.gg/kdm/edit/).
 
-- In **Collection**, look up products, compare editions, and mark what you own or want. See which game contents come with the products you own, and import or export your collection as a spreadsheet.
-- In **Hunt**, draw event cards, choose the artwork, and share a link to a card.
-- In the **Reference card editor**, make your own card and save it as an image.
-- **Showdown** is still a work in progress. Try it to track survivor turns during the first story's showdown.
+Guidepost saves your collection, decks, and card draft in your browser. See [Using Guidepost](docs/using-guidepost.md) for offline play, backups, and sharing.
 
-Guidepost saves your collection and card draft in your browser. Visit the collection once while online to make the catalog available offline. For more tips, see [Using Guidepost](docs/using-guidepost.md).
+## Other games
+
+Print [reference cards for The King's Dilemma](https://guidepost.gg/kings-dilemma/reference-cards/) or draw [Legends cards for Heat: Pedal to the Metal](https://guidepost.gg/heat/legends/).
 
 ## Run locally
 
-You'll need Git, Node.js 26, and pnpm 12. If you have Node.js but still need pnpm, run `npm install --global pnpm@12` in a terminal. The exact pnpm version is in [package.json](package.json).
-
-Clone the repo, install the dependencies, and start the app.
+Install Git, Node.js 26, and pnpm 12 (`npm install --global pnpm@12`).
 
 ```bash
 git clone https://github.com/nick1n/guidepost.git
@@ -26,29 +26,29 @@ pnpm install
 pnpm dev
 ```
 
-If you've already cloned the repo, open a terminal in that folder and run `pnpm install` and `pnpm dev`. Open the address printed by `pnpm dev` in your browser.
-
-If PowerShell blocks `npm` or `pnpm`, use `npm.cmd` or `pnpm.cmd` in the same commands.
+Open the local URL printed by `pnpm dev`.
 
 ## Contribute
 
-The site uses SvelteKit, Svelte, and TypeScript, with Effect for workflows and Dexie for browser storage. Start with the [development guide](docs/development.md#project-layout) to find your way around the code. Use [AGENTS.md](AGENTS.md) for project conventions and required checks.
+Guidepost uses SvelteKit, Svelte, and TypeScript, with Effect for workflows and Dexie for browser storage.
 
-- Run `pnpm check` to check types and Svelte components, or `pnpm test:run` to run the Vitest suite once. See [common commands](docs/development.md#commands) for more.
-- The [Kingdom Death catalog](static/kdm/catalog/data.json) is the source for products and editions. See the [glossary](GLOSSARY.md) for terms and the [catalog workflows](docs/catalog-workflows.md) for how to make updates.
-- The [campaign proposal](docs/kdm-campaign-design.md) describes the planned Kingdom Death campaign tools and account sync.
+- [Development](docs/development.md) covers the project layout, commands, and deployment.
+- [AGENTS.md](AGENTS.md) lists conventions and required checks.
+- The [catalog workflows](docs/catalog-workflows.md) explain how to update the Kingdom Death catalog.
 
 [Report a bug or suggest a feature](https://github.com/nick1n/guidepost/issues).
 
-## Known warnings
+## Credits
 
-Keep the `@unocss/svelte-scoped` patch until upstream fixes source maps and streamed HTML checks. See [artifact checks](docs/development.md#deployment-and-dependencies) for integration upgrades.
+- **Tracks of Death** by the [CCG Team](https://docs.google.com/spreadsheets/d/1hBB4sGEFVuzstsZvY0nyNlw1ocXa7y5wZNzCXJdAAwY/edit?gid=1415263086#gid=1415263086&range=A27) and its [contributors](https://guidepost.gg/credits/#tracks-of-death).
+- **Alternative Basic Hunt Event cards** by [Fen](https://www.patreon.com/cw/FenPaints) and [Kekasi](https://boardgamegeek.com/filepage/255740/kdm-15-hunt-event-reference-cards).
+- **The King's Dilemma** reference cards based on the originals by [Ben F. (@nosewhoknows)](https://boardgamegeek.com/filepage/218075/reference-cards-for-setup-symbols-voting-game-phas).
+- **Heat: Pedal to the Metal** Legends cards by [Andras Madarasz (@valiante)](https://boardgamegeek.com/filepage/254401/funmade-legends-cards-for-10-ai-cars).
 
-The CSS validator may report `Unknown property: 'corner-shape'` in [AttackProfile.svelte](src/lib/kdm/showdown/ui/AttackProfile.svelte).
-Supporting browsers use `corner-shape: squircle`; others keep the `border-radius` fallback. Investigate other warnings separately.
+If I've missed anyone in the credits, please let me know or [open an issue](https://github.com/nick1n/guidepost/issues/new).
 
-## License and credits
+## License
 
-Original Guidepost source code is licensed under [AGPL-3.0-only](LICENSE). Third-party materials retain their owners' rights and licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Original Guidepost code is licensed under [AGPL-3.0-only](LICENSE). Third-party materials retain their owners' rights and licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
-Guidepost is an unofficial fan project, unaffiliated with Adam Poots Games or other referenced publishers, and is not endorsed or sponsored by them.
+Guidepost is an unofficial fan project. It is unaffiliated with Adam Poots Games and other referenced publishers and receives no endorsement or sponsorship from them.

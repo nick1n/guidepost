@@ -4,11 +4,9 @@
 
 **695 individual edits across 183 of the 275 cards reviewed.** We edited 182 existing cards and added a version of 78A that combines Pack 3 and Bravado. The v4 rulebook remains unchanged.
 
-The review covered 104 Basic Hunt Event cards and 171 Tracks cards. Each card counts once. Alternate versions and the reverse side of Golden Ember have separate entries.
-
 ## Card index
 
-Select a set below, then use the linked title to open the full-size card. Numbered cards sort by printed number. Pack 5 sorts by deck and title. The two Bog of Stench events and the two Overgrown Ruins events have different rules. Their pack or number identifies which one changed.
+Select a set, then a title to open the full-size card. Alternate versions and Golden Ember's reverse count separately. Use the pack or number to distinguish the two Bog of Stench and Overgrown Ruins events.
 
 | Set                                                   | Reviewed | Edited or added | Text and rules | Layout and artwork | Total edits |
 | ----------------------------------------------------- | -------: | --------------: | -------------: | -----------------: | ----------: |
@@ -1134,30 +1132,30 @@ The 30 additional events are grouped by deck. The roll numbers in the spacing no
 
 ### Review and verification
 
-The [card index](#card-index) lists the corrections by set. [Retained wording and reversions](#retained-wording-and-reversions) explains which suggestions were declined or reversed.
-
-The two-pass proofread covered all 275 cards. Reviewers compared the text extracted from the artwork with the transcriptions, independently reread the text, and checked the finished cards at a second scale. The final pass retained 34 corrections across 32 cards.
+Reviewers compared all 275 cards with their transcriptions, independently reread the text, and checked the finished artwork at a second scale. The final pass retained 34 corrections across 32 cards.
 
 ### Revision history
 
-The following 13 batches cover the card changes from v4 (`356e7ffc`) to v5 (`cd77db67`). Several cards appear in more than one batch. The card index counts each card once.
+The card revisions went through 13 batches from v4 (`356e7ffc`) to v5 (`cd77db67`). The IDs below refer to local commits. Several cards changed in more than one batch, but the [card index](#card-index) counts each card once.
 
-| Commit     | Changes                                                                                                                       |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `9c1443ca` | Corrected the first numbered cards, Pack 5 text, subtitles, and promos. Recorded the initial audit.                           |
-| `4b3675f3` | Corrected card text and roll tables, matched the promo lettering, and added the combined 78A.                                 |
-| `30e28178` | Corrected "gnawing" on 02B and aligned three tie instructions with the rulebook.                                              |
-| `f7507133` | Aligned Pack 5 text, rules, shading, and headers. Reflowed final lines and removed the stray dot on Figure in the Mist.       |
-| `216ba9cd` | Standardized Pack 5 subtitles, table lettering, dice, and spacing. Corrected four passages.                                   |
-| `0d6ce11a` | Fixed Pack 5 text and marks and made the end condition explicit on Star Scale.                                                |
-| `6ebd9dc0` | Clarified Forgotten Larder's investigation order and adjusted its footer, table labels, and other Pack 5 text.                |
-| `64dd05f1` | Replaced the Frogdog crest, clarified Scout and reward instructions, adjusted subtitles, and added "if able" on Vermin Swarm. |
-| `9551dc80` | Corrected typos in Basic Hunt Events, numbered Tracks cards, and Pack 5.                                                      |
-| `d800a0b9` | Fixed missing words, punctuation, spelling, word choices, and sickle bonus spacing.                                           |
-| `0f365745` | Corrected 11 items, including Rotting Ravine, Fresh Kill, and Putrid Tunnels.                                                 |
-| `1f9ad2e7` | Corrected punctuation in 16 passages across 14 images.                                                                        |
-| `cd77db67` | Corrected Post-Traumatic Stress and brain damage, standardized capitalization, and completed the two-pass proofread.          |
+| Local commit | Changes                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `9c1443ca`   | Corrected the first numbered cards, Pack 5 text, subtitles, and promos. Recorded the initial audit.                           |
+| `4b3675f3`   | Corrected card text and roll tables, matched the promo lettering, and added the combined 78A.                                 |
+| `30e28178`   | Corrected "gnawing" on 02B and aligned three tie instructions with the rulebook.                                              |
+| `f7507133`   | Aligned Pack 5 text, rules, shading, and headers. Reflowed final lines and removed the stray dot on Figure in the Mist.       |
+| `216ba9cd`   | Standardized Pack 5 subtitles, table lettering, dice, and spacing. Corrected four passages.                                   |
+| `0d6ce11a`   | Fixed Pack 5 text and marks and made the end condition explicit on Star Scale.                                                |
+| `6ebd9dc0`   | Clarified Forgotten Larder's investigation order and adjusted its footer, table labels, and other Pack 5 text.                |
+| `64dd05f1`   | Replaced the Frogdog crest, clarified Scout and reward instructions, adjusted subtitles, and added "if able" on Vermin Swarm. |
+| `9551dc80`   | Corrected typos in Basic Hunt Events, numbered Tracks cards, and Pack 5.                                                      |
+| `d800a0b9`   | Fixed missing words, punctuation, spelling, word choices, and sickle bonus spacing.                                           |
+| `0f365745`   | Corrected 11 items, including Rotting Ravine, Fresh Kill, and Putrid Tunnels.                                                 |
+| `1f9ad2e7`   | Corrected punctuation in 16 passages across 14 images.                                                                        |
+| `cd77db67`   | Corrected Post-Traumatic Stress and brain damage, standardized capitalization, and completed the two-pass proofread.          |
+
+See [Guidepost changes](tracks-of-death-v5-guidepost.md) for reader and deck behavior.
 
 ### Credits
 
-**The project lead** directed the revision, supplied card text and the Frogdog crest, checked rulebook conventions, and made the final editorial decisions. **OpenAI Codex (GPT-6.3 Astra)** proofread the cards, edited the lettering and layout, maintained the transcripts, and compiled this record. Additional GPT-6.3 Astra reviewers checked wording and visual consistency. These credits cover the revision work. Original game design, text, and illustrations remain credited to their respective creators.
+**The project lead** directed the revision, supplied card text and the Frogdog crest, checked rulebook conventions, and made the final editorial decisions. **OpenAI Codex (GPT-6.3 Astra)** implemented the Guidepost changes and tests, proofread the cards, edited the lettering and layout, maintained the transcripts, and compiled this record. Additional GPT-6.3 Astra reviewers checked wording and visual consistency. These credits cover the revision work. Original game design, text, and illustrations remain credited to their respective creators.

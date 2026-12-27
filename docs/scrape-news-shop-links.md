@@ -2,45 +2,19 @@
 
 Run from the project root after [setting up Guidepost](../README.md#run-locally).
 
-```powershell
-pnpm scrape:news          # Use cached pages
-pnpm scrape:news --fetch  # Refresh the index and new or failed articles
-```
+| Command                                    | Effect                                    |
+| ------------------------------------------ | ----------------------------------------- |
+| `pnpm scrape:news`                         | Read cached pages                         |
+| `pnpm scrape:news --fetch`                 | Refresh the index and new or failed posts |
+| `pnpm scrape:news --refresh-posts`         | Reprocess saved historical posts          |
+| `pnpm scrape:news --fetch --refresh-posts` | Download historical posts again           |
 
-The entry point is [scrape-shop-links.mts](../scripts/news/scrape-shop-links.mts). Default runs make no requests; missing cached pages report how to rerun with
-`--fetch`. `--offline` explicitly selects this default and cannot accompany `--fetch`.
-Successfully exported articles, including those with no retained links, are skipped unless `--refresh-posts` reprocesses saved pages.
+Successful posts, including empty posts, are skipped unless refreshing posts. `--offline` explicitly selects the default and cannot accompany `--fetch`. Requests use the [shared catalog request gate](catalog-workflows.md#prepare-an-update). Set `--delay` to 61 seconds or more to increase news request spacing. HTTP 401, 403, and 429 stop fetching without automatic retry.
 
-The scraper reads article bodies, including newsletters and Kickstarter content hosted on the news site. It excludes navigation and
-never requests Kickstarter, product pages, images, or tracking redirects. All network requests share the catalog CLI's persisted
-61-second request gate, including the transition from news to shop downloads. Use `pnpm scrape:news --fetch --delay 90` to slow news requests further;
-values below 61 seconds are rejected. Cached pages require no wait.
+The [scraper](../scripts/news/scrape-shop-links.mts) extracts direct `shop.kingdomdeath.com/products` links from article bodies. It skips navigation and URLs containing `collections`, and makes requests only to news pages. Each post retains one row per exact URL and name pair, including the original query, fragment, and name case. Rows sort oldest first. Dates use the source's calendar day, with source timestamps resolving same-day order. Names come from article text, link labels, images, or an unverified URL-derived fallback.
 
-Each post is checkpointed first in [shop-links.json](../scripts/news/shop-links.json), including empty and failed posts.
-The scraper writes `scripts/news/shop-links.csv` from that report. The next run can regenerate the CSV from the saved JSON after an interruption.
+Keep [shop-links.json](../scripts/news/shop-links.json) with `scripts/news/shop-links.csv`. Every post checkpoints to JSON, including empty and failed posts. A later run can regenerate the CSV. Damaged JSON or a lone CSV stops the run before replacement. Exit code 0 and `complete: true` indicate every indexed article was read. Partial runs exit 1 and record failures.
 
-Only direct `shop.kingdomdeath.com/products` URLs remain. Non-product URLs and any URL containing `collections` (case-insensitive) are
-excluded, including `/collections/.../products/...`. Each run also filters existing exports and updates retained link counts.
+Use `--cache` for page storage (default `.cache/kingdom-death-news/`), `--request-cache` for shared request timing, and `--output` for exports. Rebuild using a new output directory. Each output directory has a `shop-links-export.lock`. Confirm the owner has exited before removing an abandoned lock and keep the checkpoint and timing files.
 
-Each exact shop-URL/item-name pair appears once per post. Comparisons preserve query strings, fragments, and name case.
-Different names for one URL remain separate. Rows sort oldest first, retaining repeated announcements across posts.
-Posts reduced to zero rows remain processed.
-
-Names come from release text, link labels, or image descriptions, falling back to unverified names derived from URLs.
-No `nameSource` field is exported. Dates use `YYYY-MM-DD` without UTC conversion; source timestamps break same-day ties.
-
-Keep the JSON checkpoint with the CSV. Legacy Python exports are supported; damaged JSON or a lone CSV stops the script without replacement.
-Pages cache in `.cache/kingdom-death-news`. Use `--fetch --refresh-posts` to download historical articles again;
-`--refresh-posts` alone reprocesses saved pages. `--output` and `--cache` select other directories.
-`--request-cache` selects the shared request timing directory, defaulting to `.cache/kdm-shop/`.
-Use a new output directory to rebuild. Each output directory uses a `shop-links-export.lock` to reject concurrent runs. A lock error
-shows the recorded process ID and acquisition time when available. Keep the checkpoint and request timing files when recovering an abandoned lock.
-
-Exit code 0 and `complete: true` mean every indexed post was read, not that the index includes every historical announcement.
-Partial runs exit 1 and record failures. HTTP 401, 403, and 429 stop fetching without automatic retries.
-
-Run offline parser, export, cache, and pacing checks:
-
-```powershell
-node --test test/scripts/news/scrape-news-checks.mts
-```
+Run the offline parser, export, cache, and pacing checks with `node --test test/scripts/news/scrape-news-checks.mts`.
