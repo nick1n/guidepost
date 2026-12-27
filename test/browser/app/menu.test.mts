@@ -225,8 +225,10 @@ await runBrowser(
     await evaluate("[...document.querySelectorAll('dialog[data-swipe-ignore] a')].find(e=>e.textContent.trim()==='Obsidian').click()");
     await waitFor("location.pathname.includes('showdown1') && Boolean(document.querySelector('main.showdown'))");
     await closed();
+    assert(await evaluate("document.querySelectorAll('[data-menu-trigger]').length === 1"), "Theme navigation keeps a single menu button");
     await open();
     await settings();
+    assert(await evaluate(`!!${themes}`), "The incoming Showdown page supplies its own theme picker");
     await evaluate("document.querySelector('dialog[data-swipe-ignore] input[type=radio][value=default]').focus()");
     await key("ArrowLeft", "ArrowLeft", 37);
     await waitFor("document.querySelector('main.showdown').dataset.density === 'compact'");

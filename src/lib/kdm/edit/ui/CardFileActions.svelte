@@ -1,10 +1,12 @@
 <script lang="ts">
   import { getActions } from "#lib/app/actions.ts";
   import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
+  import PageMenu from "#lib/app/menu/PageMenu.svelte";
+  import MenuRow from "#lib/components/ui/MenuRow.svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
   import FilePicker from "#lib/components/ui/FilePicker.svelte";
   import { Effect, Fiber } from "effect";
-  import { onMount } from "svelte";
+  import { onDestroy } from "svelte";
   import type { CardSnapshot } from "../model/snapshot";
   import type { CardDownloadError } from "../files/download";
   import { downloadEditableCard, readEditableCard, type EditableCardError } from "../files/editable-card";
@@ -27,25 +29,11 @@
   let fileFiber: Fiber.Fiber<void | CardSnapshot, EditableCardError> | undefined;
   let downloadFiber: Fiber.Fiber<void, CardDownloadError | EditableCardError> | undefined;
 
-  onMount(() => {
-    const unregisterCardFiles = menu.registerCardFiles({
-      get ready() {
-        return draft.ready;
-      },
-      get importing() {
-        return readingCard;
-      },
-      get exporting() {
-        return downloadingCard;
-      },
-      import: () => cardFileInput.choose(),
-      export: downloadCardFile,
-    });
-    return () => {
-      unregisterCardFiles();
-      if (fileFiber) Effect.runFork(Fiber.interrupt(fileFiber));
-      if (downloadFiber) Effect.runFork(Fiber.interrupt(downloadFiber));
-    };
+  const disabled = $derived(!draft.ready || readingCard || downloadingCard);
+
+  onDestroy(() => {
+    if (fileFiber) Effect.runFork(Fiber.interrupt(fileFiber));
+    if (downloadFiber) Effect.runFork(Fiber.interrupt(downloadFiber));
   });
 
   function openCardFile(file: File) {
@@ -88,6 +76,31 @@
     );
   }
 </script>
+
+<PageMenu>
+  {#snippet children({ main })}
+    {#if main}
+      <div class="menu-group" role="group" aria-label="Card files">
+        <MenuRow
+          label="Import card"
+          subtitle="Restore a card from a .json file"
+          icon="i-material-symbols:upload-file-outline"
+          {disabled}
+          aria-busy={readingCard}
+          onclick={() => cardFileInput.choose()}
+        />
+        <MenuRow
+          label="Export card"
+          subtitle="Back up this card as .json"
+          icon="i-material-symbols:download"
+          {disabled}
+          aria-busy={downloadingCard}
+          onclick={downloadCardFile}
+        />
+      </div>
+    {/if}
+  {/snippet}
+</PageMenu>
 
 <FilePicker accept=".json,application/json" bind:this={cardFileInput} onselect={openCardFile} />
 

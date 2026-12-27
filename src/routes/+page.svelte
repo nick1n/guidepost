@@ -1,7 +1,7 @@
 <script module lang="ts">
   import coreVersions from "#lib/gen/core-editions.json";
 
-  type Accents = "primary" | "muted" | "red";
+  type Accents = "primary" | "red";
 
   type NavigationDestination = {
     label: string;
@@ -123,7 +123,7 @@
           title: "The King's Dilemma",
           note: "Printable reference cards",
           icon: "i-material-symbols:print-outline",
-          accent: "muted",
+          href: resolve("/kings-dilemma/reference-cards"),
         },
         {
           title: "Heat: Pedal to the Metal",
@@ -610,10 +610,6 @@
 
     &.accent-red {
       --color-tool-accent: var(--accent-red);
-    }
-
-    &.accent-muted {
-      color: color-mix(var(--foreground) 25%, transparent);
     }
 
     &:any-link {

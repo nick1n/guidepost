@@ -13,9 +13,6 @@
     account: "Account",
     notifications: "Notification log",
     settings: "Settings",
-    workbook: "Import spreadsheet",
-    hunt: "Hunt event settings",
-    tracks: "Tracks of Death settings",
   };
   const noticePresentation = {
     error: { icon: "i-material-symbols:warning-outline", prefix: "Error: " },
@@ -62,11 +59,6 @@
   import { createSwipeDismiss } from "#lib/swipe-dismiss.svelte.ts";
   import MenuButton from "./MenuButton.svelte";
   import OfflineDownloads from "./OfflineDownloads.svelte";
-  import ShowdownSettings from "#lib/kdm/showdown/ui/ShowdownSettings.svelte";
-  import HuntSettings from "#lib/kdm/hunt/ui/HuntSettings.svelte";
-  import TracksSettings from "#lib/kdm/tracks/ui/TracksSettings.svelte";
-  import { getTracksGame } from "#lib/kdm/tracks/game.svelte.ts";
-  import Controls from "#lib/kdm/collection/workbook/Controls.svelte";
 
   const menu = getSiteMenu();
   const preferences = getAppPreferences();
@@ -75,7 +67,6 @@
   const money = getCurrencyPreferences();
   const log = getNotificationLog();
   const actions = getActions();
-  const tracksGame = getTracksGame();
   interface Props {
     onreset: (includeDownloads: boolean) => void;
     onupdate: ReturnType<typeof createUpdateSession>["update"];
@@ -84,8 +75,8 @@
   let { onreset, onupdate }: Props = $props();
   let resetDialog: Modal;
   const id = $props.id();
-  let view = $state<keyof typeof titles>("main");
-  let tracksSettingsRequested = false;
+  let view = $state<keyof typeof titles | "page">("main");
+  let requestedPage: typeof menu.page;
   let content: HTMLDivElement;
   let contentScrolled = false;
   let fullscreen = $state(false);
@@ -112,8 +103,6 @@
   const offlineSession = createOfflineDownloadsSession((status) => (offlineDownloads = status));
   const latest = $derived(log.notices[0]);
   const notificationKind = $derived(log.unreadKind);
-  const inShowdown = $derived(page.route.id?.startsWith("/kdm/previews/showdown"));
-  const hasNavbar = $derived(inShowdown || page.route.id === "/kdm/hunt" || tracksGame.tracks);
 
   function record(message: string, kind: "info" | "error" = "info") {
     log.record({ kind, message, timestamp: Date.now() });
@@ -138,10 +127,8 @@
         // Leave the outgoing view at its scroll position throughout dismissal.
         if (contentScrolled) content.scrollTop = 0;
         view = "main";
-        if (tracksSettingsRequested) {
-          tracksSettingsRequested = false;
-          void showView("tracks");
-        }
+        if (requestedPage && requestedPage === menu.page) void showView("page");
+        requestedPage = undefined;
       } else dismissal.reset();
     },
     report: (message) => record(message, "error"),
@@ -156,16 +143,7 @@
   });
 
   onMount(() => {
-    const unregister = menu.register({ open: session.open, close: session.close });
-    tracksGame.openSettings = async () => {
-      if (menu.open) {
-        await showView("tracks");
-        return;
-      }
-      tracksSettingsRequested = true;
-      await session.open();
-      if (!page.state.siteMenu) tracksSettingsRequested = false;
-    };
+    const unregister = menu.register({ open, close: session.close });
     fullscreenAvailable = Boolean(document.fullscreenEnabled);
     fullscreen = Boolean(document.fullscreenElement);
     online = navigator.onLine;
@@ -176,6 +154,13 @@
       if (updateAction) Effect.runFork(Fiber.interrupt(updateAction));
     };
   });
+
+  async function open(target?: "page") {
+    if (target === "page" && menu.open) return showView("page");
+    requestedPage = target === "page" ? menu.page : undefined;
+    await session.open();
+    if (!page.state.siteMenu) requestedPage = undefined;
+  }
 
   async function showView(next: typeof view) {
     view = next;
@@ -191,8 +176,8 @@
     void showView("main");
   }
 
-  function closeImport() {
-    if (view === "workbook") back();
+  function closePanel() {
+    if (view === "page") back();
   }
 
   function onfullscreenchange() {
@@ -260,8 +245,8 @@
 
 <div role="status" class="visually-hidden">{menu.updateAvailable ? "A new version of Guidepost is ready." : ""}</div>
 
-{#if !hasNavbar}
-  <div class="clearance" aria-hidden="true"></div>
+{#if menu.page?.launcher !== "navbar"}
+  {#if menu.page?.launcher !== "overlay"}<div class="clearance" aria-hidden="true"></div>{/if}
   <div class="launcher"><MenuButton /></div>
 {/if}
 
@@ -285,7 +270,7 @@
           <h2 id={`${id}-heading`}>
             {#if view !== "main"}
               <button class="back" type="button" onclick={back}>
-                {titles[view]}<span class="visually-hidden">, back to menu</span>
+                {view === "page" ? menu.page?.title : titles[view]}<span class="visually-hidden">, back to menu</span>
               </button>
             {:else}
               <span class="heading-label">{titles[view]}</span>
@@ -356,46 +341,12 @@
                 {/if}
               </div>
             {/if}
-            {#if view === "main" && (page.route.id === "/kdm/hunt" || tracksGame.tracks)}
-              {const settings = $derived(tracksGame.tracks ? "tracks" : "hunt")}
-              <div class="menu-group">
-                <MenuRow
-                  label={titles[settings]}
-                  subtitle={tracksGame.tracks ? "Choose packs and manage decks" : "Choose card art and expansions"}
-                  icon="i-material-symbols:settings-outline"
-                  chevron
-                  onclick={() => showView(settings)}
-                />
-              </div>
-            {/if}
-            {#if page.route.id === "/kdm/collection"}
-              <Controls
-                showButtons={view === "main"}
-                reviewing={view === "workbook"}
-                onreview={() => showView("workbook")}
-                onclose={closeImport}
-              />
-            {:else if view === "main" && menu.cardFiles}
-              {const files = $derived(menu.cardFiles)}
-              <div class="menu-group" role="group" aria-label="Card files">
-                <MenuRow
-                  label="Import card"
-                  subtitle="Restore a card from a .json file"
-                  icon="i-material-symbols:upload-file-outline"
-                  disabled={!files.ready || files.importing || files.exporting}
-                  aria-busy={files.importing}
-                  onclick={files.import}
-                />
-                <MenuRow
-                  label="Export card"
-                  subtitle="Back up this card as .json"
-                  icon="i-material-symbols:download"
-                  disabled={!files.ready || files.importing || files.exporting}
-                  aria-busy={files.exporting}
-                  onclick={files.export}
-                />
-              </div>
-            {/if}
+            {@render menu.page?.children?.({
+              main: view === "main",
+              panel: view === "page",
+              open: () => showView("page"),
+              back: closePanel,
+            })}
             {#if view === "main"}
               <nav class="navigation" aria-label="Site">
                 <Button href={resolve("/")} onclick={(event: MouseEvent) => onnavigate(event, resolve("/"))}>
@@ -447,10 +398,6 @@
                   <p>Saved collection changes and notifications will appear here.</p>
                 </div>
               {/if}
-            {:else if view === "hunt"}
-              <HuntSettings />
-            {:else if view === "tracks"}
-              <TracksSettings />
             {:else if view === "settings"}
               <div class="preferences">
                 <Field label="Date format" id={`${id}-date-format`}>
@@ -499,7 +446,7 @@
                 />
                 <ToggleButton pressed={glass.enabled} onclick={() => glass.setEnabled(!glass.enabled)}>Glass effects</ToggleButton>
               </div>
-              {#if inShowdown}<ShowdownSettings {onnavigate} />{/if}
+              {@render menu.page?.settings?.(onnavigate)}
               <OfflineDownloads status={offlineDownloads} {online} onrequest={offlineSession.request} />
               <div class="reset-settings">
                 <Field>

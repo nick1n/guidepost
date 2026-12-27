@@ -3,6 +3,8 @@
   import { Effect } from "effect";
   import { onMount } from "svelte";
   import Header from "#lib/app/Header.svelte";
+  import PageMenu from "#lib/app/menu/PageMenu.svelte";
+  import Controls from "#lib/kdm/collection/workbook/Controls.svelte";
   import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
   import { CatalogSession } from "#lib/kdm/collection/catalog-session.svelte.ts";
   import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
@@ -35,6 +37,12 @@
     <link rel="preload" href={asset("kdm/catalog/data.json")} as="fetch" crossorigin="anonymous" />
   {/if}
 </svelte:head>
+
+<PageMenu title="Import spreadsheet">
+  {#snippet children({ main, panel, open, back })}
+    <Controls showButtons={main} reviewing={panel} onreview={open} onclose={back} />
+  {/snippet}
+</PageMenu>
 
 <main class="scrollbar-stable">
   <Header title="Collection">

@@ -14,6 +14,8 @@
   import { prefersReducedMotion } from "svelte/motion";
   import "#lib/kdm/ui/stats.css";
   import MenuButton from "#lib/app/menu/MenuButton.svelte";
+  import PageMenu from "#lib/app/menu/PageMenu.svelte";
+  import ShowdownSettings from "./ShowdownSettings.svelte";
   import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
   import { getAppPreferences } from "#lib/app/preferences/preferences.svelte.ts";
   import { getShowdownDisplay } from "#lib/kdm/showdown/display.svelte.ts";
@@ -248,6 +250,12 @@
 
 <svelte:window {onkeydown} />
 <svelte:head><title>{design.name} Showdown | Guidepost</title></svelte:head>
+
+<PageMenu launcher="navbar">
+  {#snippet settings(onnavigate)}
+    <ShowdownSettings {onnavigate} />
+  {/snippet}
+</PageMenu>
 
 {#snippet dashboardSummary()}
   <strong>{dashboardName(active)}</strong>

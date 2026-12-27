@@ -63,7 +63,6 @@ export class TracksGame {
   private failure = $state.raw<DatabaseInvalidated | TracksError>();
   readonly error = $derived(this.failure?.message ?? "");
   readonly requiresReload = $derived(this.failure instanceof DatabaseInvalidated);
-  openSettings = () => {};
   panel = $state<Panel>();
   editing = $state<string>();
   readonly ready = $derived(!!this.snapshot);
@@ -167,9 +166,6 @@ export class TracksGame {
     this.snapshot = undefined;
     this.failure = undefined;
     this.load();
-  }
-  settings() {
-    this.openSettings();
   }
   home() {
     this.fromIndex = false;

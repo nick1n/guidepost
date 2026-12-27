@@ -61,7 +61,7 @@
   function openSettings(event: MouseEvent) {
     // The drawer's window listener would treat this same click as an outside dismissal.
     event.stopPropagation();
-    game.settings();
+    menu.onopen("page");
   }
 
   function offset(from: DOMRect, to: DOMRect) {

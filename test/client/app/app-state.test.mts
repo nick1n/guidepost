@@ -64,6 +64,17 @@ it("releases only the active menu action registration", () => {
   expect(close).toHaveBeenCalledOnce();
 });
 
+it("keeps the incoming page menu when the previous page unmounts and clears it on exit", () => {
+  const menu = new SiteMenu();
+  const leaveFirst = menu.registerPage({ launcher: "overlay" });
+  const next = { title: "Page settings", children: vi.fn<Snippet>() };
+  const leaveNext = menu.registerPage(next);
+  leaveFirst();
+  expect(menu.page).toBe(next);
+  leaveNext();
+  expect(menu.page).toBeUndefined();
+});
+
 it("acknowledges drawer activity without deleting history or replaying the menu pulse", () => {
   const log = new NotificationLog();
   log.record({ kind: "success", message: "Saved", timestamp: 0 });

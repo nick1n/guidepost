@@ -101,7 +101,11 @@ await runBrowser(
       );
     const pauseExit = async () => {
       await waitFor(`(() => {
-        const exit = document.querySelector('.slide')?.getAnimations().find(a => a.effect.getKeyframes().some(k => k.translate));
+        // The previous deal may still be sliding in when the draw starts. Only the discard fades out.
+        const exit = document.querySelector('.slide')?.getAnimations().find(a => {
+          const last = a.effect.getKeyframes().at(-1);
+          return a.playState === 'running' && last?.translate && last.opacity === '0';
+        });
         if (!exit) return false;
         exit.pause();
         window.huntExit = exit;
