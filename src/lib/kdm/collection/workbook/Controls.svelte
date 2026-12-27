@@ -120,12 +120,12 @@
     run(
       Effect.gen(function* () {
         adapter = yield* collection.forSession(loadAdapter("import"));
-        const result = yield* collection.forSession(adapter.readWorkbook(file));
+        const result = yield* collection.forSession(adapter.readWorkbook(file, collection.catalog.entries));
         review = { generation, ...result };
         status = result.drafts.length
           ? "Review the spreadsheet before importing."
           : "No collection values were found. Blank and unchecked cells are left unchanged.";
-        if (!result.drafts.some((draft) => draft.options.length)) yield* prepareReview();
+        yield* prepareReview();
       }),
     );
   }
@@ -260,7 +260,7 @@
     {/if}
     {#if !nothingToImport}
       <p>Import merges the listed fields. Other collection entries stay unchanged.</p>
-      {#if choices.length}<p>Select an edition for each ambiguous release.</p>{/if}
+      {#if choices.length}<p>Review the edition for each ambiguous release.</p>{/if}
       {#each choices as draft (draft.id)}
         <label for={`${id}-${encodeURIComponent(draft.id)}`}>
           {draft.row.name}, {draft.row.wished ? "wanted" : draft.row.owned ? "owned" : "copy number"}
@@ -268,7 +268,7 @@
         </label>
         <Select
           id={`${id}-${encodeURIComponent(draft.id)}`}
-          value={selected[draft.id] ?? ""}
+          value={selected[draft.id] ?? draft.defaultSelection ?? ""}
           onchange={(event) => selectEdition(draft.id, event.currentTarget.value)}
           disabled={busy}
         >

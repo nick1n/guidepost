@@ -22,22 +22,6 @@ export function columnIndex(column: string) {
   return [...column].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0);
 }
 
-export function templateStyle(row: Element, column: string) {
-  return (
-    elements(row, "c")
-      .find((cell) => cell.getAttribute("r") === `${column}${row.getAttribute("r")}`)
-      ?.getAttribute("s") ?? "0"
-  );
-}
-
-export function renumberRow(row: Element, number: number) {
-  row.setAttribute("r", String(number));
-  for (const cell of elements(row, "c")) {
-    const column = (cell.getAttribute("r") ?? "").replace(/\d+/gu, "");
-    cell.setAttribute("r", `${column}${number}`);
-  }
-}
-
 export function setCell(row: Element, column: string, value: string | number | boolean | null) {
   const document = row.ownerDocument;
   if (!document) throw new Error("Workbook row has no document.");
@@ -69,18 +53,4 @@ export function setCell(row: Element, column: string, value: string | number | b
     cell.appendChild(content);
   }
   return cell;
-}
-
-export function cloneRow(source: Element, number: number) {
-  const document = source.ownerDocument;
-  if (!document) throw new Error("Workbook row has no document.");
-  const row = document.createElementNS(spreadsheetNamespace, "row");
-  for (const attribute of Array.from(source.attributes)) row.setAttribute(attribute.name, attribute.value);
-  for (const cell of elements(source, "c")) row.appendChild(cell.cloneNode(true));
-  renumberRow(row, number);
-  for (const cell of elements(row, "c")) {
-    const column = (cell.getAttribute("r") ?? "").replace(/\d+/gu, "");
-    setCell(row, column, null);
-  }
-  return row;
 }

@@ -1,6 +1,6 @@
 import { normalizeWhitespace, unique } from "#lib/helpers.ts";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import type { Element } from "@xmldom/xmldom";
+import type { Document, Element } from "@xmldom/xmldom";
 import templateUrl from "./template.xlsx?url&inline";
 import {
   sheets,
@@ -14,18 +14,9 @@ import {
 } from "#lib/types/workbook.ts";
 import { reviewEditionIsPreorder, reviewEditions, reviewPrice, type CatalogEntry } from "#lib/catalog-view.ts";
 import { editionGameplay } from "#lib/kdm-data.ts";
-import {
-  cloneRow,
-  columnIndex,
-  elements,
-  parseXml,
-  renumberRow,
-  serializeXml,
-  setCell,
-  spreadsheetNamespace,
-  templateStyle,
-} from "./xml.ts";
-import { addCheckboxes } from "./checkboxes.ts";
+import { columnIndex, elements, parseXml, serializeXml, spreadsheetNamespace } from "./xml.ts";
+import { cellValue, cloneRow, serializeWorksheet, setCell, templateRows, templateStyle, type Row } from "./template-rows.ts";
+import { addCheckboxProperties, checkboxStyles } from "./checkboxes.ts";
 import { workbookProducts } from "./products.ts";
 import { addSimulatorSheet } from "./simulator.ts";
 import { miniatureLayout, templateLayout } from "./template-layout.ts";
@@ -37,24 +28,30 @@ const materialValidationRange = new RegExp(`^${materialColumns}${miniatureLayout
 
 export function templateBytes() {
   const base64 = templateUrl.slice(templateUrl.indexOf(",") + 1);
-  return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+  return strToU8(atob(base64), true);
 }
 
-function cellValue(row: Element, column: string, shared: string[]) {
-  const cell = elements(row, "c").find((cell) => cell.getAttribute("r") === `${column}${row.getAttribute("r")}`);
-  if (!cell) return null;
-  const value = elements(cell, "v")[0]?.textContent ?? "";
-  if (cell.getAttribute("t") === "s") return shared[Number(value)] ?? "";
-  if (cell.getAttribute("t") === "inlineStr")
-    return elements(cell, "t")
-      .map((node) => node.textContent)
-      .join("");
-  if (cell.getAttribute("t") === "b") return value === "1";
-  return value === "" ? null : Number(value);
+function registerParts(archive: Record<string, Uint8Array>, parts: { id: string; target: string; type: string; contentType: string }[]) {
+  const relationships = "xl/_rels/workbook.xml.rels";
+  const types = "[Content_Types].xml";
+  const links = parseXml(strFromU8(archive[relationships]));
+  const manifest = parseXml(strFromU8(archive[types]));
+  for (const { id, target, type, contentType } of parts) {
+    const link = links.createElementNS(links.documentElement!.namespaceURI, "Relationship");
+    link.setAttribute("Id", id);
+    link.setAttribute("Type", type);
+    link.setAttribute("Target", target);
+    links.documentElement!.appendChild(link);
+    const override = manifest.createElementNS(manifest.documentElement!.namespaceURI, "Override");
+    override.setAttribute("PartName", `/xl/${target}`);
+    override.setAttribute("ContentType", contentType);
+    manifest.documentElement!.appendChild(override);
+  }
+  archive[relationships] = strToU8(serializeXml(links));
+  archive[types] = strToU8(serializeXml(manifest));
 }
 
-function formatWorkbookStyles(archive: Record<string, Uint8Array>, header: Element, body: Element, shared: string[]) {
-  const styles = parseXml(strFromU8(archive["xl/styles.xml"]));
+function formatWorkbookStyles(styles: Document, header: Row, body: Row, shared: string[]) {
   // The template mixes Arial and condensed Silverado within the same columns.
   for (const name of elements(elements(styles, "fonts")[0], "name")) name.setAttribute("val", "Arial");
 
@@ -64,12 +61,11 @@ function formatWorkbookStyles(archive: Record<string, Uint8Array>, header: Eleme
   const boldFont = originals[Number(templateStyle(header, miniatureLayout.material))].getAttribute("fontId")!;
   const variants = new Map<string, string>();
   // Leave room for the rotated White Box label above Excel's filter button.
-  header.setAttribute("ht", "63");
-  for (const cell of elements(header, "c")) {
-    const column = cell.getAttribute("r")!.slice(0, -1);
+  header.height = "63";
+  for (const [column, cell] of header.cells) {
     const value = cellValue(header, column, shared);
     if (typeof value !== "string") continue;
-    const vertical = /^[C-GM-Z]$/u.test(column);
+    const vertical = /^[AC-GKM-Z]$/u.test(column);
     let label = normalizeWhitespace(value);
     if (column === "C" || column === "D") label = label.replace(/ card$/u, "");
     if (column === "F") label = "Release";
@@ -79,7 +75,7 @@ function formatWorkbookStyles(archive: Record<string, Uint8Array>, header: Eleme
     if (column === "AC") label = "Gameplay\nContent";
     // A rotated label starts at the bottom, where Excel draws the dropdown.
     setCell(header, column, vertical ? "     " + label : label);
-    const source = Number(cell.getAttribute("s"));
+    const source = Number(cell.style);
     const bodyStyle = originals[Number(templateStyle(body, column))];
     const centered = vertical || elements(bodyStyle, "alignment")[0]?.getAttribute("horizontal") === "center";
     const key = `${source}:${vertical}:${centered}`;
@@ -97,14 +93,15 @@ function formatWorkbookStyles(archive: Record<string, Uint8Array>, header: Eleme
       variants.set(key, style);
       formats.appendChild(format);
     }
-    cell.setAttribute("s", style);
+    cell.style = style;
   }
   formats.setAttribute("count", String(originals.length + variants.size));
-  archive["xl/styles.xml"] = strToU8(serializeXml(styles));
 }
 
-export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: WorkbookMap, items: readonly CatalogEntry[]) {
-  const archive = unzipSync(templateBytes());
+function prepareTemplate(input: readonly CollectionWorkbookRow[] | undefined, mapping: WorkbookMap, items: readonly CatalogEntry[]) {
+  const archive = unzipSync(templateBytes(), {
+    filter: ({ name }) => input !== undefined || name === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/u.test(name),
+  });
   const shared = elements(parseXml(strFromU8(archive["xl/sharedStrings.xml"])), "si").map((node) =>
     elements(node, "t")
       .map((text) => text.textContent)
@@ -114,13 +111,12 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
   const products = workbookProducts(items, mapping);
   const documents = sheets.map((name, index) => {
     const path = `xl/worksheets/sheet${index + 1}.xml`;
-    const document = parseXml(strFromU8(archive[path]));
-    const data = elements(document, "sheetData")[0];
-    const rows = new Map(elements(document, "row").map((row) => [Number(row.getAttribute("r")), row]));
-    return { name, path, document, data, rows, layout: templateLayout(name) };
+    const layout = templateLayout(name);
+    const columns = input === undefined ? new Set([layout.name, miniatureLayout.material]) : undefined;
+    return { name, path, layout, ...templateRows(strFromU8(archive[path]), columns) };
   });
   const { plans, simulator } = products.planRows(
-    input,
+    input ?? [],
     documents.map(({ name, rows, layout }) => ({
       name,
       rows: [...rows].map(([number, row]) => ({
@@ -130,15 +126,65 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
       })),
     })),
   );
-  const lastRows = new Map<string, number>();
-  for (const [index, { name, path, document, data, rows, layout }] of documents.entries()) {
+  function shirtLabel(name: string, primary: TemplateEntry) {
+    const item = byId.get(primary.contentId);
+    const edition = item && reviewEditions(item).find((edition) => edition.id === primary.editionId);
+    const release = edition?.releaseDate ?? edition?.releaseWindow ?? item?.releaseDate ?? item?.releaseWindow;
+    const year = release?.match(/\b\d{4}\b/u)?.[0];
+    const title = name.replace(/ \(\d{4}\)$/u, "");
+    return { name: year ? title + " (" + year + ")" : title, year };
+  }
+  return { archive, shared, byId, products, documents, plans, simulator, shirtLabel };
+}
+
+// Recreate visible identities from the same empty collection plan as a fresh export.
+// No saved state or workbook row numbers are inferred from the user's sheet.
+export function recoveryProducts(mapping: WorkbookMap, items: readonly CatalogEntry[]) {
+  const { documents, plans, simulator, shirtLabel, shared, products } = prepareTemplate(undefined, mapping, items);
+  const catalog = new Map<string, Metadata[]>();
+  function add(kind: string, name: string, entries: TemplateEntry[], material?: unknown) {
+    name = normalizeWhitespace(name);
+    const key = JSON.stringify([kind, name.toLowerCase()]);
+    const matches = catalog.get(key) ?? [];
+    matches.push({ name, entries, baseline: { H: normalizeWhitespace(String(material ?? "")) || null } });
+    catalog.set(key, matches);
+  }
+  for (const [index, document] of documents.entries()) {
+    const plan = plans[index];
+    const kind = document.layout.kind;
+    const label = (name: string, entries: TemplateEntry[]) =>
+      document.name === "Shirt Catalog" ? shirtLabel(name, entries[0]).name : name;
+    for (const [number, { name, entries }] of plan.rows) {
+      const row = document.rows.get(number);
+      if (row) add(kind, label(name, entries), entries, cellValue(row, miniatureLayout.material, shared));
+    }
+    for (const { name, entries } of plan.additions) add(kind, label(name, entries), entries, entries[0].material);
+  }
+  for (const { name, entry } of simulator) add("simulator", name, [entry]);
+  function match(kind: string, name: string, material: unknown) {
+    const matches = catalog.get(JSON.stringify([kind, name.toLowerCase()])) ?? [];
+    const candidates = material ? matches.filter((row) => row.baseline.H === material) : matches;
+    if (candidates.length === 1) return candidates[0];
+  }
+  return { match, coverage: products.coverage };
+}
+
+export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: WorkbookMap, items: readonly CatalogEntry[]) {
+  const { archive, shared, byId, products, documents, plans, simulator, shirtLabel } = prepareTemplate(input, mapping, items);
+  const styles = parseXml(strFromU8(archive["xl/styles.xml"]));
+  const worksheets = documents.map(({ name, path, document, rows, layout }, index) => {
     const plan = plans[index];
     const miniature = layout.kind === "miniatures";
     const first = rows.get(layout.firstProductRow);
     if (!first) throw new Error(`The ${name} template has no styled product row.`);
-    const helpers = new Map<number, Element[]>();
+    const helpers = new Map<number, Row["cells"]>();
     const removed = plan.removed;
     if (miniature) {
+      const firstHelperColumn = columnIndex("AI");
+      const notesColumns = [
+        ["AG", "AF"],
+        ["AH", "AG"],
+      ] as const;
       // Drop the template's AF spacer without moving the dropdown sources in AI.
       for (const col of elements(document, "col")) {
         const index = Number(col.getAttribute("min"));
@@ -150,32 +196,31 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
         if (index === 35) col.setAttribute("min", "34");
       }
       for (const [number, row] of rows) {
-        const cells: Element[] = [];
-        for (const cell of elements(row, "c")) {
-          const column = (cell.getAttribute("r") ?? "").replace(/\d+/gu, "");
-          if (column === "AF") row.removeChild(cell);
-          else if (column === "AG") cell.setAttribute("r", `AF${number}`);
-          else if (column === "AH") cell.setAttribute("r", `AG${number}`);
-          else if (number !== 1 && columnIndex(column) > 34 && column !== metadataColumn) cells.push(cell);
+        const { cells } = row;
+        cells.delete("AF");
+        for (const [source, target] of notesColumns) {
+          const cell = cells.get(source);
+          if (cell) cells.set(target, cell);
+          cells.delete(source);
         }
-        helpers.set(number, cells);
-        for (const cell of cells) row.removeChild(cell);
+        if (number === 1) continue;
+        for (const [column, cell] of cells) {
+          if (column === metadataColumn || columnIndex(column) < firstHelperColumn) continue;
+          if (!helpers.has(number)) helpers.set(number, new Map());
+          helpers.get(number)!.set(column, cell);
+          cells.delete(column);
+        }
       }
     }
     const shirts = name === "Shirt Catalog";
-    const shirtYears = new Map<Element, number>();
-    const preorders = new Map<Element, string>();
-    const finish = (row: Element, entries: TemplateEntry[]) => {
+    const shirtYears = new Map<Row, number>();
+    const preorders = new Map<Row, string>();
+    const finish = (row: Row, entries: TemplateEntry[]) => {
       let name = normalizeWhitespace(String(cellValue(row, layout.name, shared) ?? ""));
       if (shirts) {
-        const primary = entries[0];
-        const item = byId.get(primary.contentId);
-        const edition = item && reviewEditions(item).find((edition) => edition.id === primary.editionId);
-        const release = edition?.releaseDate ?? edition?.releaseWindow ?? item?.releaseDate ?? item?.releaseWindow;
-        const year = release?.match(/\b\d{4}\b/u)?.[0];
-        if (year) shirtYears.set(row, Number(year));
-        name = name.replace(/ \(\d{4}\)$/u, "");
-        if (year) name += ` (${year})`;
+        const shirt = shirtLabel(name, entries[0]);
+        if (shirt.year) shirtYears.set(row, Number(shirt.year));
+        name = shirt.name;
         setCell(row, layout.name, name);
       }
       const baseline: Record<string, string | number | boolean | null> = {};
@@ -223,8 +268,7 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
           placeholder = `of ${edition.runSize}${edition.runSizeUnconfirmed ? "*" : ""}`;
         setCell(row, layout.runSize, placeholder);
         for (const column of releaseColumns) {
-          const existing = elements(row, "c").find((cell) => cell.getAttribute("r") === `${column}${row.getAttribute("r")}`);
-          if (existing?.getAttribute("t") === "b" || entries.some((entry) => entry.column === column))
+          if (row.cells.get(column)?.type === "b" || entries.some((entry) => entry.column === column))
             put(
               column,
               entries.some((entry) => entry.column === column && checked(entry)),
@@ -233,7 +277,6 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
       }
       setCell(row, metadataColumn, JSON.stringify({ name, entries, baseline } satisfies Metadata));
     };
-    for (const number of removed) data.removeChild(rows.get(number)!);
     for (const [number, product] of plan.rows) {
       const row = rows.get(number)!;
       if (miniature) setCell(row, layout.name, product.name);
@@ -246,7 +289,7 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
       }
     let last = Math.max(...rows.keys());
     for (const addition of plan.additions) {
-      const row = cloneRow(first, ++last);
+      const row = cloneRow(first);
       setCell(row, layout.name, addition.name);
       if (miniature) {
         const item = addition.item;
@@ -270,16 +313,16 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
       }
       if (miniature) for (const column of releaseColumns) setCell(row, column, null);
       finish(row, addition.entries);
-      data.appendChild(row);
+      rows.set(++last, row);
     }
+    const orderedRows = [...rows].filter(([number]) => number >= layout.firstProductRow && !removed.has(number));
     if (miniature) {
-      const products = elements(data, "row").filter((row) => Number(row.getAttribute("r")) >= layout.firstProductRow);
       // The hidden dropdown source lists stay at their original addresses while the visible table moves.
-      const release = (row: Element) => {
+      const release = (row: Row) => {
         const date = cellValue(row, "F", shared);
         return typeof date === "number" ? date : -Infinity;
       };
-      products.sort((a, b) => {
+      orderedRows.sort(([, a], [, b]) => {
         const aWindow = preorders.get(a);
         const bWindow = preorders.get(b);
         if (aWindow && bWindow) return aWindow.localeCompare(bWindow);
@@ -289,14 +332,10 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
         return first === second ? 0 : first > second ? -1 : 1;
       });
       const moved = new Map<number, number>();
-      for (const [index, row] of products.entries()) {
+      for (const [index, [previous, row]] of orderedRows.entries()) {
         const number = index + layout.firstProductRow;
-        moved.set(Number(row.getAttribute("r")), number);
-        data.removeChild(row);
-        renumberRow(row, number);
-        const metadata = elements(row, "c").find((cell) => cell.getAttribute("r") === `${metadataColumn}${number}`);
-        for (const cell of helpers.get(number) ?? []) row.insertBefore(cell, metadata ?? null);
-        data.appendChild(row);
+        moved.set(previous, number);
+        for (const [column, cell] of helpers.get(number) ?? []) row.cells.set(column, cell);
       }
       // Product notes follow their cells when the inserted releases shift the original rows.
       const comments = parseXml(strFromU8(archive["xl/comments1.xml"]));
@@ -338,26 +377,24 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
         }
       }
       archive["xl/drawings/vmlDrawing1.vml"] = strToU8(serializeXml(notes));
-      last = products.length + layout.firstProductRow - 1;
     } else {
-      const accessories = elements(data, "row")
-        .filter((row) => Number(row.getAttribute("r")) >= layout.firstProductRow)
-        .map((row) => ({
-          row,
-          label: String(cellValue(row, layout.name, shared) ?? ""),
-          year: shirtYears.get(row) ?? 0,
-        }));
+      const label = (row: Row) => String(cellValue(row, layout.name, shared) ?? "");
       // Keep the template's blank border and spacer rows below the combined list.
-      accessories.sort((a, b) => Number(!a.label) - Number(!b.label) || a.year - b.year || a.label.localeCompare(b.label, "en"));
-      last = layout.firstProductRow - 1;
-      for (const { row } of accessories) {
-        data.removeChild(row);
-        renumberRow(row, ++last);
-        data.appendChild(row);
-      }
+      orderedRows.sort(([, a], [, b]) => {
+        const first = label(a);
+        const second = label(b);
+        return Number(!first) - Number(!second) || (shirtYears.get(a) ?? 0) - (shirtYears.get(b) ?? 0) || first.localeCompare(second, "en");
+      });
     }
+    last = orderedRows.length + layout.firstProductRow - 1;
     const header = rows.get(1);
-    if (header && miniature) formatWorkbookStyles(archive, header, first, shared);
+    const headings = rows.get(layout.firstProductRow - 1);
+    if (headings) {
+      const owned = setCell(headings, layout.owned, "Owned");
+      if (miniature) setCell(headings, layout.copyNumber, "Copy #");
+      else owned.style = templateStyle(headings, layout.name);
+    }
+    if (header && miniature) formatWorkbookStyles(styles, header, first, shared);
     if (header) setCell(header, metadataColumn, templateMarker);
     const cols = elements(document, "cols")[0];
     if (cols) {
@@ -379,20 +416,25 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
       if (range && materialValidationRange.test(range))
         validation.setAttribute("sqref", `${range[0]}${miniatureLayout.firstProductRow}:${range[0]}${last}`);
     }
-    archive[path] = strToU8(serializeXml(document));
-    lastRows.set(name, last);
-  }
+    const placed: [number, Row][] = [...rows].filter(([number]) => number < layout.firstProductRow);
+    for (const [index, [, row]] of orderedRows.entries()) placed.push([layout.firstProductRow + index, row]);
+    return { path, document, rows: placed, last };
+  });
   const workbook = parseXml(strFromU8(archive["xl/workbook.xml"]));
   for (const name of elements(workbook, "definedName")) {
-    if (name.getAttribute("name") === "_xlnm._FilterDatabase")
-      name.textContent = `'KDM Miniatures'!$A$1:$AG$${lastRows.get("KDM Miniatures")}`;
+    if (name.getAttribute("name") === "_xlnm._FilterDatabase") name.textContent = `'KDM Miniatures'!$A$1:$AG$${worksheets[0].last}`;
   }
   const miniatures = documents[0];
   const header = miniatures.rows.get(1);
   const body = miniatures.rows.get(miniatureLayout.firstProductRow);
   if (!header || !body) throw new Error("The KDM Miniatures template has no styled header or product row.");
-  const simulatorPath = addSimulatorSheet(archive, workbook, miniatures.document, header, body, simulator);
+  const simulatorSheet = addSimulatorSheet(workbook, styles, miniatures.document, header, body, simulator);
   archive["xl/workbook.xml"] = strToU8(serializeXml(workbook));
-  addCheckboxes(archive, [...documents.map(({ path }) => path), simulatorPath]);
+  const checkboxStyle = checkboxStyles(styles);
+  for (const { path, document, rows } of [...worksheets, simulatorSheet]) {
+    archive[path] = strToU8(serializeWorksheet(document, rows, checkboxStyle));
+  }
+  archive["xl/styles.xml"] = strToU8(serializeXml(styles));
+  registerParts(archive, [simulatorSheet.part, addCheckboxProperties(archive)]);
   return zipSync(archive, { level: 6 });
 }

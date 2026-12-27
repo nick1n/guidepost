@@ -21,7 +21,7 @@ export const simulatorLayout = {
   wished: "C",
 } as const;
 
-const accessoryLayout = { kind: "accessory", firstProductRow: 3, name: "C", owned: "B" } as const;
+export const accessoryLayout = { kind: "accessory", firstProductRow: 3, name: "C", owned: "B" } as const;
 
 export function templateLayout(sheet: string) {
   if (sheet === sheets[0]) return miniatureLayout;

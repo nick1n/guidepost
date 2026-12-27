@@ -1,12 +1,12 @@
 import { capitalize, normalizeWhitespace } from "#lib/helpers.ts";
-import { strFromU8, strToU8 } from "fflate";
 import type { Document, Element } from "@xmldom/xmldom";
 import { reviewPrice } from "#lib/catalog-view.ts";
 import { editionGameplay } from "#lib/kdm-data.ts";
 import { metadataColumn, sheets, simulatorSheet, templateMarker, type Metadata } from "#lib/types/workbook.ts";
 import type { workbookProducts } from "./products.ts";
 import { miniatureLayout, simulatorLayout } from "./template-layout.ts";
-import { elements, parseXml, serializeXml, setCell, spreadsheetNamespace, templateStyle } from "./xml.ts";
+import { elements, parseXml, spreadsheetNamespace } from "./xml.ts";
+import { setCell, templateStyle, type CellValue, type Row } from "./template-rows.ts";
 
 const relationshipNamespace = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 // Centered titles need equal clearance on both sides for Excel's filter button.
@@ -22,14 +22,13 @@ const columns = [
 ];
 
 type SimulatorRows = ReturnType<ReturnType<typeof workbookProducts>["planRows"]>["simulator"];
-type Value = string | number | boolean | null;
 
 export function addSimulatorSheet(
-  archive: Record<string, Uint8Array>,
   workbook: Document,
+  styles: Document,
   miniatures: Document,
-  header: Element,
-  body: Element,
+  header: Row,
+  body: Row,
   products: SimulatorRows,
 ) {
   const filter = `A1:${columns.at(-1)!.column}${products.length + 1}`;
@@ -46,8 +45,6 @@ export function addSimulatorSheet(
       <autoFilter ref="${filter}"/>
     </worksheet>`,
   );
-  const data = elements(document, "sheetData")[0];
-  const styles = parseXml(strFromU8(archive["xl/styles.xml"]));
   const formats = elements(styles, "cellXfs")[0];
   const numberStyle = (style: string, format: string) => {
     const formatsList = elements(formats, "xf");
@@ -64,20 +61,15 @@ export function addSimulatorSheet(
     if (column === "G") return numberStyle(style, "4");
     return style;
   });
-  archive["xl/styles.xml"] = strToU8(serializeXml(styles));
-
-  const appendRow = (number: number, source: Element, styles: string[], values: Value[], metadata: string) => {
-    const row = document.createElementNS(spreadsheetNamespace, "row");
-    row.setAttribute("r", String(number));
-    row.setAttribute("ht", number === 1 ? "16.5" : (source.getAttribute("ht") ?? "15.75"));
-    row.setAttribute("customHeight", "1");
-    for (const [index, { column }] of columns.entries()) setCell(row, column, values[index]).setAttribute("s", styles[index]);
+  const rows = new Map<number, Row>();
+  const appendRow = (number: number, styles: string[], values: CellValue[], metadata: string) => {
+    const row: Row = { height: number === 1 ? "16.5" : body.height, cells: new Map() };
+    for (const [index, { column }] of columns.entries()) setCell(row, column, values[index]).style = styles[index];
     setCell(row, metadataColumn, metadata);
-    data.appendChild(row);
+    rows.set(number, row);
   };
   appendRow(
     1,
-    header,
     headerStyles,
     columns.map(({ title }) => title),
     templateMarker,
@@ -108,7 +100,7 @@ export function addSimulatorSheet(
       entries: [entry],
       baseline: { [simulatorLayout.owned]: owned, [simulatorLayout.wished]: wanted },
     } satisfies Metadata;
-    appendRow(index + simulatorLayout.firstProductRow, body, bodyStyles, values, JSON.stringify(metadata));
+    appendRow(index + simulatorLayout.firstProductRow, bodyStyles, values, JSON.stringify(metadata));
   }
 
   const number = sheets.length + 1;
@@ -120,26 +112,15 @@ export function addSimulatorSheet(
   sheet.setAttributeNS(relationshipNamespace, "r:id", relationshipId);
   elements(workbook, "sheets")[0].appendChild(sheet);
 
-  const relationshipPath = "xl/_rels/workbook.xml.rels";
-  const relationships = parseXml(strFromU8(archive[relationshipPath]));
-  const relationshipRoot = relationships.documentElement!;
-  const relationship = relationships.createElementNS(relationshipRoot.namespaceURI, "Relationship");
-  relationship.setAttribute("Id", relationshipId);
-  relationship.setAttribute("Type", `${relationshipNamespace}/worksheet`);
-  relationship.setAttribute("Target", target);
-  relationshipRoot.appendChild(relationship);
-  archive[relationshipPath] = strToU8(serializeXml(relationships));
-
-  const typesPath = "[Content_Types].xml";
-  const types = parseXml(strFromU8(archive[typesPath]));
-  const typeRoot = types.documentElement!;
-  const override = types.createElementNS(typeRoot.namespaceURI, "Override");
-  override.setAttribute("PartName", `/xl/${target}`);
-  override.setAttribute("ContentType", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml");
-  typeRoot.appendChild(override);
-  archive[typesPath] = strToU8(serializeXml(types));
-
-  const path = `xl/${target}`;
-  archive[path] = strToU8(serializeXml(document));
-  return path;
+  return {
+    document,
+    rows,
+    path: `xl/${target}`,
+    part: {
+      id: relationshipId,
+      target,
+      type: `${relationshipNamespace}/worksheet`,
+      contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
+    },
+  };
 }

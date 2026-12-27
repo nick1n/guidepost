@@ -166,15 +166,15 @@ function sourceSheet(row: WorkbookRow) {
   return row.sheet === "Guidepost collection" ? (row.sourceSheet ?? row.sheet) : row.sheet;
 }
 
-function resolveTargets(row: WorkbookRow, byLocator?: ReadonlyMap<string, MappingRow>) {
-  if (row.sheet === "Guidepost collection") return [row];
+function resolveTarget(row: WorkbookRow, byLocator?: ReadonlyMap<string, MappingRow>) {
+  if (row.sheet === "Guidepost collection") return row;
   const source = byLocator?.get(workbookLocator(row));
   if (!source || source.name !== row.name) return "The product did not match this row.";
   const candidates = row.releaseColumn ? source.releaseEditions?.[row.releaseColumn] : [source.primary];
   const selected = candidates?.filter((target) => !row.editionId || target.editionId === row.editionId);
   if (!selected?.length) return "No matching release was found.";
   if (selected.length > 1) return "More than one edition matched this release.";
-  return [selected[0], ...(source.related ?? [])];
+  return selected[0];
 }
 
 const decodeRow = Schema.decodeUnknownResult(WorkbookRowSchema, { onExcessProperty: "error" });
@@ -209,44 +209,42 @@ export const previewWorkbookRows = Effect.fn("CollectionTransfer.previewWorkbook
   const entries: Record<string, EntryState> = {};
   const origins = new Map<string, WorkbookRow>();
 
-  // One physical row can expand into several releases and related products. Only merge it if every target is valid.
+  // One physical row can expand into several checked releases. Only merge it if every target is valid.
   const groups = Map.groupBy(rows, (row) => workbookLocator({ sheet: sourceSheet(row), row: row.row }));
   nextRow: for (const [locator, group] of groups) {
     if (invalidRows.has(locator)) continue;
     const pending = new Map<string, EntryState>();
     for (const row of group) {
       const skip = (reason: string) => warnings.push(skippedRow(sourceSheet(row), row.row, row.name, reason));
-      const targets = resolveTargets(row, indexed?.byLocator);
-      if (typeof targets === "string") {
-        skip(targets);
+      const target = resolveTarget(row, indexed?.byLocator);
+      if (typeof target === "string") {
+        skip(target);
         continue nextRow;
       }
-      for (const target of targets) {
-        const key = collectionKey(target.contentId, target.editionId);
-        if (!findItem(catalog, target.contentId, target.editionId, "category" in target ? target.category : undefined)) {
-          skip("This edition is missing from the current catalog.");
+      const key = collectionKey(target.contentId, target.editionId);
+      if (!findItem(catalog, target.contentId, target.editionId, "category" in target ? target.category : undefined)) {
+        skip("This edition is missing from the current catalog.");
+        continue nextRow;
+      }
+      const previous = pending.get(key) ?? entries[key];
+      const fields: EntryState = {
+        ...(row.owned === undefined ? {} : { owned: row.owned }),
+        ...(row.wished === undefined ? {} : { wished: row.wished }),
+        ...(row.missing === undefined || row.sheet !== "Guidepost collection" ? {} : { missing: row.missing }),
+        ...(row.copyNumber === undefined ? {} : { copyNumber: row.copyNumber }),
+      };
+      if (previous) {
+        for (const field of Object.keys(fields) as (keyof EntryState)[]) {
+          if (previous[field] === undefined || previous[field] === fields[field]) continue;
+          const first = origins.get(JSON.stringify([key, field]));
+          const reason = first
+            ? `Kept the ${fieldLabels[field]} from ${sourceSheet(first)}, row ${first.row}.`
+            : `Conflicting values for ${fieldLabels[field]}.`;
+          skip(reason);
           continue nextRow;
         }
-        const previous = pending.get(key) ?? entries[key];
-        const fields: EntryState = {
-          ...(row.owned === undefined ? {} : { owned: row.owned }),
-          ...(row.wished === undefined ? {} : { wished: row.wished }),
-          ...(row.missing === undefined || row.sheet !== "Guidepost collection" ? {} : { missing: row.missing }),
-          ...(row.copyNumber === undefined || target !== targets[0] ? {} : { copyNumber: row.copyNumber }),
-        };
-        if (previous) {
-          for (const field of Object.keys(fields) as (keyof EntryState)[]) {
-            if (previous[field] === undefined || previous[field] === fields[field]) continue;
-            const first = origins.get(JSON.stringify([key, field]));
-            const reason = first
-              ? `Kept the ${fieldLabels[field]} from ${sourceSheet(first)}, row ${first.row}.`
-              : `Conflicting values for ${fieldLabels[field]}.`;
-            skip(reason);
-            continue nextRow;
-          }
-        }
-        pending.set(key, { ...previous, ...fields });
       }
+      pending.set(key, { ...previous, ...fields });
     }
     for (const [key, entry] of pending) {
       for (const field of Object.keys(entry)) {

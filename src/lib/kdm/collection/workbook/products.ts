@@ -196,13 +196,15 @@ export function workbookProducts(items: readonly CatalogEntry[], mapping: Workbo
       if (accepts(row.contentId, row.editionId)) states.set(key, snapshot[key]);
     }
     const supplied = new Set<string>();
-    for (const key of shared.keys()) {
-      const entry = { ...snapshot[key] };
-      delete entry.owned;
-      delete entry.missing;
-      const [contentId, editionId] = JSON.parse(key) as [string, string];
-      const status = index.coverage({ ...snapshot, [key]: entry }).edition(contentId, editionId);
-      if (status.covered && status.via.some((source) => source.item.id !== contentId)) supplied.add(key);
+    if (input.length) {
+      for (const key of shared.keys()) {
+        // Reuse the cached coverage graph unless this model masks its own supply.
+        const entry = snapshot[key];
+        const source = entry?.owned || entry?.missing ? { ...snapshot, [key]: {} } : snapshot;
+        const [contentId, editionId] = JSON.parse(key) as [string, string];
+        const status = index.coverage(source).edition(contentId, editionId);
+        if (status.covered && status.via.some((source) => source.item.id !== contentId)) supplied.add(key);
+      }
     }
     const descriptor = (contentId: string, editionId: string, column?: ReleaseColumn): TemplateEntry => {
       const item = index.byId.get(contentId);
@@ -365,6 +367,6 @@ export function workbookProducts(items: readonly CatalogEntry[], mapping: Workbo
     });
     return { plans, simulator };
   };
-  return { accepts, editions, classifications, planRows };
+  return { accepts, editions, classifications, planRows, coverage: index.coverage };
 }
 import { unique } from "#lib/helpers.ts";

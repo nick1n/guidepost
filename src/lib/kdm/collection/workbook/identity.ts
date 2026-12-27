@@ -5,8 +5,7 @@ type Product = { name: string; material?: CellValue | null | undefined };
 
 /** Matches visible products to their metadata even when a sort leaves the hidden column in place. */
 export function workbookIdentities(byRow: ReadonlyMap<number, Metadata>) {
-  const byName = new Map<string, Metadata[]>();
-  for (const metadata of byRow.values()) byName.set(metadata.name, [...(byName.get(metadata.name) ?? []), metadata]);
+  const byName = Map.groupBy(byRow.values(), (metadata) => metadata.name);
 
   return (row: number, product: Product) => {
     const matches = (metadata: Metadata) =>

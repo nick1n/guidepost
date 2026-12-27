@@ -129,7 +129,12 @@ export type Metadata = Schema.Schema.Type<typeof MetadataSchema>;
 // Direct imports use a synthetic sheet discriminator. Keep the visible tab for row warnings.
 export const WorkbookRowSchema = Schema.Union([
   MappedRowSchema,
-  Schema.Struct({ ...CollectionRowSchema.fields, sourceSheet: Schema.optionalKey(Schema.NonEmptyString) }),
+  // Headerless imports can start on the first physical row.
+  Schema.Struct({
+    ...CollectionRowSchema.fields,
+    row: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+    sourceSheet: Schema.optionalKey(Schema.NonEmptyString),
+  }),
 ]);
 export const WorkbookRowsSchema = Schema.Array(WorkbookRowSchema);
 export type WorkbookRow = Schema.Schema.Type<typeof WorkbookRowsSchema>[number];

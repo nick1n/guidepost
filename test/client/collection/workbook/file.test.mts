@@ -12,6 +12,7 @@ import { Collection } from "#lib/kdm/collection/state/collection.svelte.ts";
 import { mergeSharedAcquisitions } from "#lib/kdm/collection/state/collection-identity.ts";
 import { previewWorkbookRows } from "#lib/kdm/collection/state/collection-transfer.ts";
 import { mapping, readWorkbook, writeWorkbook, resolveDrafts, type Draft } from "#lib/kdm/collection/workbook/file.ts";
+import { readExport } from "#lib/kdm/collection/workbook/read-export.ts";
 import { makeStore } from "../test-store.ts";
 import { reviewIndex, reviewEntries, reviewEditions, type CatalogEntry } from "#lib/catalog-view.ts";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
@@ -91,6 +92,43 @@ it("pairs painter and remaster releases within their sculpt families and classif
   ] as const)
     assert.equal(products.classifications([{ contentId, editionId, label: "", material: "", state: {} }]).S, expected, contentId);
 });
+
+it.effect("reads the same editable values and identities as the general XLSX reader on a fresh export", () =>
+  Effect.gen(function* () {
+    const bytes = yield* writeWorkbook(
+      [
+        {
+          sheet: "Guidepost collection",
+          row: 2,
+          contentId: "questing-aya",
+          editionId: "first-run",
+          name: "Questing Aya",
+          owned: true,
+          copyNumber: 42,
+        },
+      ],
+      catalogIndex.entries,
+    );
+    const fast = readExport(bytes.buffer);
+    assert.ok(fast);
+    const all = yield* Effect.promise(async () => (await import("read-excel-file/universal")).default(bytes.buffer, { trim: false }));
+    for (const [index, sheet] of all.entries()) {
+      assert.equal(fast[index].sheet, sheet.sheet);
+      assert.equal(fast[index].data.length, sheet.data.length);
+      const columns = index === 0 ? [0, 1, 7, 8, 9, 10, 11, 12, 13, 14, 51] : [0, 1, 2, 51];
+      sheet.data.forEach((row, i) => {
+        for (const column of columns)
+          assert.equal(fast[index].data[i][column] ?? "", row[column] ?? "", `${sheet.sheet} row ${i + 1} column ${column + 1}`);
+      });
+    }
+    const moved = editWorkbook(bytes, (worksheet) => {
+      const [header] = elements(worksheet("KDM Miniatures"), "row");
+      setCell(header, "K", "Notes");
+      setCell(header, "Q", "Copy #");
+    });
+    assert.equal(readExport(moved.buffer), undefined);
+  }),
+);
 
 it.effect("exports boolean cells as checkbox controls instead of overflowing TRUE/FALSE text", () =>
   Effect.gen(function* () {
@@ -1033,6 +1071,110 @@ function legacy() {
 const legacyFile = (workbook: ExcelJS.Workbook) =>
   Effect.promise(() => workbook.xlsx.writeBuffer()).pipe(Effect.map((bytes) => file(new Uint8Array(bytes))));
 
+it.effect("reads unlabeled ownership after Model separately from card checkboxes and defaults to Encore", () =>
+  Effect.gen(function* () {
+    const workbook = new ExcelJS.Workbook();
+    const models = workbook.addWorksheet("Old models");
+    const source = mapping.rows.find((row) => row.primary.editionId === "first-run" && row.releaseEditions?.N?.[0].editionId === "encore")!;
+    models.addRow([null, "Model", null, "Card", "Materials Released", "Want"]);
+    models.addRow([null, first.name, false, true, "Plastic", false]);
+    models.addRow([null, source.name, true, false, "Resin", false]);
+    const { drafts, warnings } = yield* readWorkbook(yield* legacyFile(workbook), catalogIndex.entries);
+    assert.deepEqual(warnings, []);
+    assert.equal(drafts.length, 1);
+    const preview = yield* previewWorkbookRows(resolvedRows(drafts), catalogIndex, mapping);
+    assert.deepEqual(preview.warnings, []);
+    assert.deepEqual(preview.entries, { [collectionKey(source.primary.contentId, "encore")]: { owned: true, wished: false } });
+    const [draft] = drafts;
+    const original = draft.options.find((option) => option.editionId === "first-run");
+    assert.equal(resolvedRows(drafts, { [draft.id]: JSON.stringify(original) })[0].editionId, "first-run");
+  }),
+);
+
+it.effect("recovers checked products from renamed old sheets alongside a simulator tab without hidden data", () =>
+  Effect.gen(function* () {
+    const workbook = new ExcelJS.Workbook();
+    const models = workbook.addWorksheet("Old models");
+    models.addRow(["Notes"]);
+    models.addRow(["Materials Released", "Copy #", "Model", "Owned"]);
+    models.addRow(["Resin", 12, first.name, true]);
+    models.addRow(["Resin", null, "Unknown model", true]);
+    const simulator = workbook.addWorksheet("Online");
+    simulator.addRow(["Gameplay", "Owned", "Product", "MSRP", "Release date", "Wanted"]);
+    simulator.addRow([null, true, "Kingdom Death: Monster"]);
+    simulator.addRow([null, "maybe", "Illusionist Key", null, null, true]);
+    const { drafts, warnings } = yield* readWorkbook(yield* legacyFile(workbook), catalogIndex.entries);
+    assert.ok(warnings.some((warning) => warning.includes("Old models, row 4")));
+    assert.ok(warnings.some((warning) => warning.includes("Online")));
+    assert.equal(warnings.filter((warning) => warning.includes("Online, B3")).length, 1);
+    const preview = yield* previewWorkbookRows(resolvedRows(drafts), catalogIndex, mapping);
+    assert.deepEqual(preview.warnings, []);
+    assert.deepEqual(preview.entries[key], { owned: true, wished: false, copyNumber: 12 });
+    assert.equal(preview.entries[collectionKey("core", "sim")].owned, true);
+  }),
+);
+
+it.effect("recovers moved old exports without their marker and ignores inserted copies without identities", () =>
+  Effect.gen(function* () {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Reorganized");
+    sheet.addRow(["Notes"]);
+    sheet.addRow(["Tags", null, "Model", "FR #", "Materials Released", "First Run", "Data"]);
+    const { contentId, editionId } = first.primary;
+    const metadata = {
+      name: first.name,
+      entries: [{ contentId, editionId, label: "Box", material: "Plastic", state: { wished: true, copyNumber: 12 } }],
+      baseline: { A: false, H: "Plastic", I: null, J: "Plastic", K: 12 },
+    };
+    sheet.addRow(["Ignore", false, first.name, "of 500", "Plastic", false, JSON.stringify(metadata)]);
+    sheet.addRow(["Inserted", true, first.name, "of 500", "Plastic"]);
+    const { drafts, warnings } = yield* readWorkbook(yield* legacyFile(workbook), catalogIndex.entries);
+    const [row] = resolvedRows(drafts);
+    assert.equal(drafts.length, 1);
+    assert.equal(row.wished, true);
+    assert.equal(row.copyNumber, 12);
+    assert.equal(row.owned, false);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /Reorganized, row 4.*Another row already has saved data/u);
+  }),
+);
+
+it.effect("keeps saved state when the product heading is deleted or an edit column is duplicated", () =>
+  Effect.gen(function* () {
+    const workbook = new ExcelJS.Workbook();
+    const { contentId, editionId } = first.primary;
+    const metadata = JSON.stringify({
+      name: first.name,
+      entries: [{ contentId, editionId, label: "Box", material: "Plastic", state: { owned: true } }],
+      baseline: { A: true, H: "Plastic", J: null },
+    });
+    const sheet = workbook.addWorksheet("My boxes");
+    sheet.addRow(["Owned", "Owned", "Model", templateMarker]);
+    sheet.addRow([false, false, first.name, metadata]);
+    const noNames = workbook.addWorksheet("Deleted names");
+    noNames.addRow(["Owned", templateMarker]);
+    noNames.addRow([
+      false,
+      JSON.stringify({
+        name: "Core",
+        entries: [{ contentId: "core", editionId: "sim", label: "Sim", material: "", state: { wished: true } }],
+        baseline: { A: false, C: true },
+      }),
+    ]);
+    const { drafts, warnings } = yield* readWorkbook(yield* legacyFile(workbook));
+    assert.deepEqual(
+      resolvedRows(drafts).map((row) => [row.owned, row.wished]),
+      [
+        [true, false],
+        [false, true],
+      ],
+    );
+    assert.equal(warnings.length, 2);
+    assert.match(warnings[0], /duplicate owned/u);
+    assert.match(warnings[1], /no unique product column/u);
+  }),
+);
+
 it.effect("accepts material names in material fields and treats invalid checkboxes as unchecked", () =>
   Effect.gen(function* () {
     const { workbook, sheet } = legacy();
@@ -1356,6 +1498,8 @@ it.effect("preserves the original tabs, styles, drawings, columns, views, and re
       assert.equal(material.font.size, 9, material.address);
     });
     const header = miniatures.getRow(1);
+    assert.equal(header.getCell("A").text.trim(), "Owned");
+    assert.equal(header.getCell("K").text.trim(), "Copy #");
     assert.equal(header.getCell("B").alignment.horizontal, "left");
     for (const sheet of workbook.worksheets) {
       const headerRow = sheet.name === "KDM Miniatures" || sheet.name === simulatorSheet ? 1 : 2;
@@ -1503,6 +1647,18 @@ it.effect("preserves the original tabs, styles, drawings, columns, views, and re
           assert.ok(cell, `${name}, ${column}${position}`);
           const style = Number(cell.getAttribute("s"));
           const originalStyle = Number(originalCell.getAttribute("s"));
+          if (sheet !== 1 && number === 2 && column === "B") {
+            assert.equal(cell.textContent, "Owned");
+            assert.equal(
+              style,
+              Number(
+                elements(row, "c")
+                  .find((node) => node.getAttribute("r") === "C2")
+                  ?.getAttribute("s"),
+              ),
+            );
+            continue;
+          }
           if (miniatureHeader && style !== originalStyle) {
             const format = parseXml(exportedFormats[style].toString());
             if (column === "B" || column === "AB")
@@ -1834,5 +1990,192 @@ it.effect("rejects unrelated spreadsheets as invalid workbook imports", () =>
     const error = yield* Effect.flip(readWorkbook(yield* legacyFile(workbook)));
     assert.equal(error.reason, "invalid-data");
     assert.match(error.message, /Choose a KDM Collection Sheets file/u);
+  }),
+);
+
+it.effect("reads headerless ownership and distinct wishes without treating sale plans or price cells as collection data", () =>
+  Effect.gen(function* () {
+    const workbook = new ExcelJS.Workbook();
+    const wishlist = workbook.addWorksheet("Wishlist");
+    wishlist.addRow(["Priority", "Name", "Link"]);
+    wishlist.addRow(["Meh", "Sample A"]);
+    wishlist.addRow(["Want", "Sample B"]);
+    wishlist.addRow(["Need", "Sample C"]);
+    wishlist.addRow(["Want", "Sample-A"]);
+    workbook
+      .addWorksheet("Own")
+      .addRow(["Meh", "Old title", 99, "https://shop.kingdomdeath.com/products/kingdom-death-monster-1-5?variant=1"]);
+    workbook.addWorksheet("Next Sale").addRow(["Want", "Sample D"]);
+    const samples: CatalogEntry[] = ["A", "B", "C", "D"].map((letter) => ({
+      id: letter.toLowerCase(),
+      name: "Sample " + letter,
+      category: "content",
+      kind: "model",
+      tags: ["generic"],
+    }));
+    const { drafts, warnings } = yield* readWorkbook(yield* legacyFile(workbook), [...catalogIndex.entries, ...samples]);
+    assert.deepEqual(warnings, []);
+    const rows = resolvedRows(drafts);
+    const owned = rows.find((row) => row.owned);
+    assert.ok(owned);
+    const wishes = rows.filter((row) => row.wished);
+    const preview = yield* previewWorkbookRows([owned], catalogIndex);
+    assert.deepEqual(preview.warnings, []);
+    assert.deepEqual(preview.entries, { [collectionKey("core", "1-6")]: { owned: true, wished: false, missing: false } });
+    assert.deepEqual(
+      wishes.map((row) => [row.name, row.wished, row.owned]),
+      samples.slice(0, 3).map((item) => [item.name, true, undefined]),
+    );
+  }),
+);
+
+it.effect("defaults wishlist releases to Encore and warns about conflicting or unknown rows", () =>
+  Effect.gen(function* () {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Wishlist");
+    const link = "https://shop.kingdomdeath.com/products/sample";
+    sheet.addRow(["Priority", "Name", "Link"]);
+    sheet.addRow(["Need", "Sample", link]);
+    sheet.addRow(["Want", "Other", link]);
+    sheet.addRow(["Want", "Unknown"]);
+    sheet.addRow(["Skip", "Sample"]);
+    const items: CatalogEntry[] = [
+      {
+        id: "sample",
+        name: "Sample",
+        handle: "sample",
+        category: "content",
+        kind: "model",
+        tags: ["generic"],
+        editions: [
+          { id: "first", label: "First Run", format: "physical" },
+          { id: "encore", label: "Encore", format: "physical" },
+        ],
+      },
+      { id: "other", name: "Other", category: "content", kind: "model", tags: ["generic"] },
+    ];
+    const { drafts, warnings } = yield* readWorkbook(yield* legacyFile(workbook), items);
+    assert.equal(drafts.length, 1);
+    assert.equal(resolvedRows(drafts)[0].editionId, "encore");
+    const [draft] = drafts;
+    assert.equal(resolvedRows(drafts, { [draft.id]: JSON.stringify(draft.options[0]) })[0].editionId, "first");
+    assert.equal(resolveDrafts(drafts, { [draft.id]: "" }), undefined);
+    assert.equal(warnings.length, 3);
+    assert.match(warnings[0], /Wishlist, row 3.*different products/u);
+    assert.match(warnings[1], /row 4.*No matching/u);
+    assert.match(warnings[2], /row 5.*priority/u);
+  }),
+);
+
+it.effect("defaults shared simulator links to Core Sim and leaves other unknown releases open", () =>
+  Effect.gen(function* () {
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet("Wishlist").addRow(["Priority", "Name", "Link"]);
+    const own = workbook.addWorksheet("Own");
+    own.addRow(["Want", "Digital access", "https://shop.kingdomdeath.com/products/kingdom-death-simulator-1"]);
+    own.addRow(["Want", "Kingdom Death: Monster"]);
+    const { drafts, warnings } = yield* readWorkbook(yield* legacyFile(workbook), catalogIndex.entries);
+    assert.deepEqual(warnings, []);
+    assert.equal(resolveDrafts(drafts), undefined);
+    const [sim] = resolvedRows([drafts[0]]);
+    assert.ok(sim.sheet === "Guidepost collection");
+    assert.equal(sim.contentId, "core");
+    assert.equal(sim.editionId, "sim");
+    assert.equal(sim.owned, true);
+  }),
+);
+
+const genericSamples: CatalogEntry[] = ["A", "B", "C", "D"].map((letter) => ({
+  id: letter.toLowerCase(),
+  name: "Sample " + letter,
+  category: "content",
+  kind: "model",
+  tags: ["generic"],
+}));
+
+it.effect("imports reordered inventory columns after introductory rows", () =>
+  Effect.gen(function* () {
+    const workbook = new ExcelJS.Workbook();
+    const inventory = workbook.addWorksheet("Inventory");
+    inventory.addRow(["My collection"]);
+    inventory.addRow(["Wishlist", "Product Name", "Owned", "Link"]);
+    inventory.addRow(["No", "Sample A", "Yes"]);
+    inventory.addRow(["Yes", "Sample B", "No"]);
+    inventory.addRow([false, "Sample C", false]);
+    inventory.addRow([true, "Sample D", true]);
+
+    const { drafts, warnings } = yield* readWorkbook(yield* legacyFile(workbook), genericSamples);
+    assert.deepEqual(warnings, []);
+    assert.deepEqual(
+      resolvedRows(drafts).map((row) => [row.row, row.name, row.owned === true, row.wished === true]),
+      [
+        [3, "Sample A", true, false],
+        [4, "Sample B", false, true],
+        [6, "Sample D", true, false],
+      ],
+    );
+  }),
+);
+
+it.effect("imports products from separate Owned and Want List tabs", () =>
+  Effect.gen(function* () {
+    const workbook = new ExcelJS.Workbook();
+    const owned = workbook.addWorksheet("Owned");
+    owned.addRow(["Product"]);
+    owned.addRow(["Sample A"]);
+    const wanted = workbook.addWorksheet("Want List");
+    wanted.addRow(["Product"]);
+    wanted.addRow(["Sample B"]);
+
+    const { drafts, warnings } = yield* readWorkbook(yield* legacyFile(workbook), genericSamples);
+    assert.deepEqual(warnings, []);
+    assert.deepEqual(
+      resolvedRows(drafts).map((row) => [row.name, row.owned === true, row.wished === true]),
+      [
+        ["Sample A", true, false],
+        ["Sample B", false, true],
+      ],
+    );
+  }),
+);
+
+it.effect("imports recognized item statuses and reports an unknown status", () =>
+  Effect.gen(function* () {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Collection");
+    sheet.addRow(["Status", "Item"]);
+    sheet.addRow(["Owned", "Sample A"]);
+    sheet.addRow(["Wanted", "Sample B"]);
+    sheet.addRow(["Undecided", "Sample C"]);
+
+    const { drafts, warnings } = yield* readWorkbook(yield* legacyFile(workbook), genericSamples);
+    assert.deepEqual(
+      resolvedRows(drafts).map((row) => [row.name, row.owned === true, row.wished === true]),
+      [
+        ["Sample A", true, false],
+        ["Sample B", false, true],
+      ],
+    );
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /Collection, row 4.*status/iu);
+  }),
+);
+
+it.effect("uses explicit editions before defaults and merges a later acquisition with an earlier wish", () =>
+  Effect.gen(function* () {
+    const workbook = new ExcelJS.Workbook();
+    const list = workbook.addWorksheet("My games");
+    list.addRow(["Model", "Edition", "Owned", "Wanted"]);
+    list.addRow(["Kingdom Death: Monster", "1.6", "", "✓"]);
+    list.addRow(["Kingdom Death: Monster", "1.6", "x"]);
+    list.addRow(["Kingdom Death: Monster", "Unknown", true]);
+    list.addRow(["Kingdom Death: Monster", "1.6", "maybe"]);
+    const { drafts, warnings } = yield* readWorkbook(yield* legacyFile(workbook), catalogIndex.entries);
+    assert.equal(warnings.length, 2);
+    assert.match(warnings[0], /row 4.*edition/u);
+    assert.match(warnings[1], /row 5.*checkbox/u);
+    const preview = yield* previewWorkbookRows(resolvedRows(drafts), catalogIndex);
+    assert.deepEqual(preview.warnings, []);
+    assert.deepEqual(preview.entries, { [collectionKey("core", "1-6")]: { owned: true, wished: false, missing: false } });
   }),
 );

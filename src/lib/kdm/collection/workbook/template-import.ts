@@ -7,6 +7,7 @@ export type Draft = {
   row: WorkbookRow;
   options: { editionId: string; contentId?: string; releaseColumn?: ReleaseColumn; label?: string }[];
   hint: string;
+  defaultSelection?: string;
   overlay?: boolean;
 };
 
@@ -19,13 +20,7 @@ export type TemplateEdit =
 export type TemplateRow = { sheet: string; number: number; metadata: Metadata; edits: TemplateEdit[] };
 
 function modelGroups(entries: readonly TemplateEntry[]) {
-  const groups = new Map<string, TemplateEntry[]>();
-  for (const entry of entries) {
-    const key = collectionKey(entry.contentId, entry.sharedWith ?? entry.editionId);
-    const group = groups.get(key);
-    if (group) group.push(entry);
-    else groups.set(key, [entry]);
-  }
+  const groups = Map.groupBy(entries, (entry) => collectionKey(entry.contentId, entry.sharedWith ?? entry.editionId));
   return [...groups.values()];
 }
 

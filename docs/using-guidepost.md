@@ -22,9 +22,20 @@ In [Collection](https://guidepost.gg/kdm/collection/), mark the editions you own
 
 ### Spreadsheets
 
-Choose **Export spreadsheet** in the Collection menu to download an editable `.xlsx` backup. **Import spreadsheet** accepts Guidepost exports and KDM Collection Sheets. Guidepost processes files in your browser. Review the changes, choose any ambiguous editions, and check warnings before importing.
+Choose **Export spreadsheet** in the Collection menu to download an editable `.xlsx` backup. **Import spreadsheet** accepts Guidepost exports, KDM Collection Sheets, and personal product lists. Guidepost processes files in your browser. Review the changes and check warnings before importing.
 
-- On **KDM Miniatures**, enter your copy number in column K. Column L shows run size, with an asterisk for estimates.
+For a personal list, put headings in the first 20 rows, in any column order. Use **Name**, **Product**, **Item**, or **Model** for the product name.
+
+- On a mixed sheet, use **Status** with Owned or Wanted, or separate **Owned** and **Wishlist** columns with checkboxes, yes/no, or 1/0. Blank and unchecked cells leave your collection unchanged. Ownership wins if you mark both.
+- For separate lists, name the tabs **Own** or **Owned** and **Wishlist** or **Want List**. A plain list of names in column A works too. Guidepost also recognizes a leading priority column before the names. Meh, Want, and Need count as wanted on a wishlist. Priorities on an ownership tab are ignored.
+
+Guidepost matches names and Kingdom Death shop links across each row. Use an **Edition** column to specify a release. When several editions match, Guidepost preselects Encore if available. Shared simulator links default to Core Sim. You can change these selections before importing. Rows with conflicting names and links or unknown editions appear in the warnings.
+
+For Guidepost exports, keep each heading with its column and move whole rows, including hidden cells. You can rename tabs, reorder columns, and add notes. Removing a row or tab leaves its products unchanged in your collection.
+
+If the hidden product data is deleted, Guidepost matches visible names, materials, and releases against the current catalog. It can recover checked products, wishes, and visible copy numbers. Review the warnings and any edition choices. Unchecked boxes on recovered rows leave your collection unchanged. Keep the hidden data to preserve missing models and distinguish separate purchases from models supplied by a set.
+
+- On **KDM Miniatures**, enter your copy number under **Copy #** (column K in a fresh export). **FR #** shows run size, with an asterisk for estimates.
 - On **KDM Simulator**, edit **Owned** and **Wanted** for individual releases and access keys. Owned takes priority if both are checked for an edition.
 - Original KDM sheets merge checked entries and copy numbers. Blank and unchecked cells leave saved values alone. In a Guidepost export, unchecking a model supplied by a set can mark it missing.
 - Invalid checkboxes count as unchecked and invalid copy numbers as blank. Guidepost skips unmatched rows and later rows that conflict with an earlier one.

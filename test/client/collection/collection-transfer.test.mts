@@ -157,31 +157,36 @@ it.effect("requires the workbook row name and exact release selection", () =>
   }),
 );
 
-it.effect("propagates source-row ownership to explicitly related editions", () =>
+it.effect("imports only the selected edition of a shared row unless both releases are checked", () =>
   Effect.gen(function* () {
-    const source = workbookMap.rows.find((row) => row.ownershipScope === "source-row" && row.related?.length);
-    assert.ok(source);
-    const snapshot = yield* previewWorkbookRows(
-      [{ sheet: source.sheet, row: source.row, name: source.name, owned: true, copyNumber: 7 }],
-      data,
-      workbookMap,
-    );
-    for (const target of [source.primary, ...(source.related ?? [])]) {
-      assert.deepEqual(snapshot.entries[collectionKey(target.contentId, target.editionId)], {
-        owned: true,
-        wished: false,
-        ...(target === source.primary ? { copyNumber: 7 } : {}),
-      });
-    }
+    const source = workbookMap.rows.find(
+      (row) => row.related?.length && row.primary.editionId === "first-run" && row.releaseEditions?.N?.[0].editionId === "encore",
+    )!;
+    const row = { sheet: source.sheet, row: source.row, name: source.name, owned: true };
+    const first = { ...row, copyNumber: 7 };
+    const encore = { ...row, releaseColumn: "N", editionId: "encore" };
+    const firstKey = collectionKey(source.primary.contentId, "first-run");
+    const encoreKey = collectionKey(source.primary.contentId, "encore");
+    const owned = { owned: true, wished: false };
+    const numbered = { ...owned, copyNumber: 7 };
+    assert.deepEqual((yield* previewWorkbookRows([first], data, workbookMap)).entries, { [firstKey]: numbered });
+    assert.deepEqual((yield* previewWorkbookRows([encore], data, workbookMap)).entries, { [encoreKey]: owned });
+    const both = yield* previewWorkbookRows([{ ...first, releaseColumn: "M" }, encore], data, workbookMap);
+    assert.deepEqual(both, { entries: { [firstKey]: numbered, [encoreKey]: owned }, warnings: [] });
   }),
 );
 
-it.effect("skips an entire shared product when one related edition is unavailable and imports other rows", () =>
+it.effect("skips the whole row when an explicitly selected release is unavailable and imports other rows", () =>
   Effect.gen(function* () {
     const shared = workbookMap.rows.find((row) => row.related?.length)!;
-    const broken = { ...shared, related: [{ ...shared.related![0], editionId: "unknown-edition" }] };
+    const broken = { ...shared, releaseEditions: { M: [shared.primary], N: [{ ...shared.related![0], editionId: "unknown-edition" }] } };
     const mapping = { ...workbookMap, rows: [mapped, broken] };
-    const input = [broken, mapped].map(({ sheet, row, name }) => ({ sheet, row, name, owned: true }));
+    const row = { sheet: shared.sheet, row: shared.row, name: shared.name, owned: true };
+    const input = [
+      { ...row, releaseColumn: "M" },
+      { ...row, releaseColumn: "N" },
+      { sheet: mapped.sheet, row: mapped.row, name: mapped.name, owned: true },
+    ];
     const { entries, warnings } = yield* previewWorkbookRows(input, data, mapping);
     assert.deepEqual(entries, { [primaryKey]: { owned: true, wished: false } });
     assert.equal(warnings.length, 1);
