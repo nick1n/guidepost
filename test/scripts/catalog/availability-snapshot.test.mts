@@ -1,3 +1,4 @@
+import { readJson } from "#scripts/read-json.mts";
 import { readSnapshot } from "#scripts/catalog/snapshot.mts";
 import { normalizeItem } from "#scripts/catalog/normalize.mts";
 import { organizeCatalog } from "#scripts/catalog/order.mts";
@@ -73,7 +74,7 @@ it("defaults to both saved pages and ignores all individual product caches", asy
       }
     }
     const result = await refreshAvailability({ catalog, client: noNetwork });
-    const saved = JSON.parse(await readFile(catalog, "utf8"));
+    const saved = await readJson(catalog);
     expect(
       saved.content.example.editions.map((edition: { shop: string; available?: boolean }) => [edition.shop, edition.available]),
     ).toEqual([
@@ -123,7 +124,7 @@ it("uses reviewed variant IDs for stock when cover labels differ from Shopify ti
     };
     await writeFile(join(folder, "products-page-1.json"), JSON.stringify({ products: [comic] }), "utf8");
     await refreshAvailability({ catalog, client: noNetwork });
-    const saved = JSON.parse(await readFile(catalog, "utf8"));
+    const saved = await readJson(catalog);
     expect(saved.accessories.phobia.editions).toMatchObject([
       { id: "original", shop: "out-of-stock" },
       { id: "blue", shop: "in-stock", available: true },
@@ -149,7 +150,7 @@ it("keeps dated descriptions through unlinking, empty responses, and a return to
       const firstPage = join(folder, "products-page-1.json");
       await utimes(firstPage, new Date(capturedOn), new Date(capturedOn));
       await refreshAvailability({ catalog, client: noNetwork });
-      return JSON.parse(await readFile(descriptionPath, "utf8"));
+      return await readJson(descriptionPath);
     }
 
     const first = await refresh([product, preorder, removed], "2026-10-06");
@@ -166,7 +167,7 @@ it("keeps dated descriptions through unlinking, empty responses, and a return to
     await writeFile(catalog, JSON.stringify(data), "utf8");
     const relinked = await refresh([product], "2026-10-07");
     expect(relinked.listings["preorder-example"]).toEqual(earlierCopy);
-    const saved = JSON.parse(await readFile(catalog, "utf8")).content.example;
+    const saved = (await readJson(catalog)).content.example;
     expect(saved.shopDescriptionIds).toEqual(["preorder-example"]);
     expect(saved.editions[0]).toMatchObject({ shop: "missing" });
     expect(saved.editions[0]).not.toHaveProperty("shopDescriptionIds");
@@ -211,9 +212,9 @@ it("publishes two raw pages and updates stock when only page one is full", async
     ]);
     expect(result.pages).toBe(2);
     expect(result.available).toBe(0);
-    expect(JSON.parse(await readFile(join(folder, "products-page-1.json"), "utf8")).products).toEqual(pageOne);
-    expect(JSON.parse(await readFile(join(folder, "products-page-2.json"), "utf8")).products).toEqual(pageTwo);
-    const saved = JSON.parse(await readFile(catalog, "utf8"));
+    expect((await readJson(join(folder, "products-page-1.json"))).products).toEqual(pageOne);
+    expect((await readJson(join(folder, "products-page-2.json"))).products).toEqual(pageTwo);
+    const saved = await readJson(catalog);
     expect(saved.content.example.editions).toEqual(
       JSON.parse(original).content.example.editions.map((edition: object) => ({ ...edition, shop: "out-of-stock" })),
     );
@@ -239,7 +240,7 @@ it("preserves each version when shop copy and handles change on the same day", a
     await writeFile(pagePath, JSON.stringify({ products: [original, previous] }), "utf8");
     await utimes(pagePath, pageDate, pageDate);
     await refreshAvailability({ catalog, client: noNetwork });
-    const first = JSON.parse(await readFile(listingPath, "utf8"));
+    const first = await readJson(listingPath);
     expect(first.listings.example).toEqual({ title: "Example", html: "<p>Earlier details</p>", history: [archived] });
 
     const updated = { ...product, description: "<h6>Current details</h6>" };
@@ -247,7 +248,7 @@ it("preserves each version when shop copy and handles change on the same day", a
     await utimes(pagePath, pageDate, pageDate);
     const result = await refreshAvailability({ catalog, client: noNetwork });
     expect(result.shopChanged).toBe(0);
-    const second = JSON.parse(await readFile(listingPath, "utf8"));
+    const second = await readJson(listingPath);
     expect(Object.keys(second.listings.example.history[0])).toEqual(["title", "capturedOn", "html"]);
     expect(second.listings.example).toEqual({
       title: "Example",
@@ -260,7 +261,7 @@ it("preserves each version when shop copy and handles change on the same day", a
     await writeFile(pagePath, JSON.stringify({ products: [latest, added] }), "utf8");
     await utimes(pagePath, pageDate, pageDate);
     await refreshAvailability({ catalog, client: noNetwork });
-    expect(JSON.parse(await readFile(listingPath, "utf8"))).toEqual({
+    expect(await readJson(listingPath)).toEqual({
       capturedOn: "2026-10-06",
       listings: {
         example: {
@@ -349,11 +350,11 @@ it("downloads and saves page three only when page two is full", async () => {
     });
     expect(urls.at(-1)).toBe("https://shop.kingdomdeath.com/products.json?limit=250&page=3");
     expect(result.pages).toBe(3);
-    expect(JSON.parse(await readFile(join(folder, "products-page-3.json"), "utf8")).products).toEqual([product]);
+    expect((await readJson(join(folder, "products-page-3.json"))).products).toEqual([product]);
     const offline = await readSnapshot({ catalog, client: noNetwork });
     expect(offline.pages).toBe(3);
     expect(offline.products.at(-1)?.handle).toBe(product.handle);
-    expect(JSON.parse(await readFile(catalog, "utf8")).content.example.editions[1].shop).toBe("in-stock");
+    expect((await readJson(catalog)).content.example.editions[1].shop).toBe("in-stock");
   });
 });
 
@@ -427,7 +428,7 @@ it("preserves concurrent snapshot edits before publication", async () => {
 
 it("validates the full catalog before publishing downloaded caches", async () => {
   await fixture(async ({ catalog, folder }) => {
-    const invalid = JSON.parse(await readFile(catalog, "utf8"));
+    const invalid = await readJson(catalog);
     invalid.content.example.requires = ["missing-child"];
     const original = JSON.stringify(invalid);
     await writeFile(catalog, original);

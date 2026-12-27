@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { joinIds } from "#lib/helpers.ts";
   import type { HTMLButtonAttributes } from "svelte/elements";
   import Button from "./Button.svelte";
 
@@ -66,7 +67,7 @@
     {...button}
     class={[className, dragging && "file-picker-dragging"]}
     aria-busy={busy || button["aria-busy"]}
-    aria-describedby={[describedBy, dropHint ? hintId : undefined].filter(Boolean).join(" ") || undefined}
+    aria-describedby={joinIds(describedBy, dropHint ? hintId : undefined)}
     onclick={choose}
     ondragover={dropHint ? ondragover : undefined}
     ondragleave={dropHint ? ondragleave : undefined}

@@ -694,6 +694,7 @@
   }
   .signal .advance {
     background: var(--accent);
+    color: var(--foreground);
   }
 
   @media (min-width: 1100px) {

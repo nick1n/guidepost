@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { isPrimaryPointer } from "#lib/browser.ts";
   import { asset } from "$app/paths";
   import type { AssetPath } from "$app/types";
   import { onDestroy } from "svelte";
   import { on } from "svelte/events";
   import { prefersReducedMotion } from "svelte/motion";
   import { DURATION_HOLD } from "#lib/constants.ts";
+  import { pluralize } from "#lib/helpers.ts";
   import { tracks, decks, type Track } from "../cards.ts";
   import type { TrackControls } from "./controls.svelte.ts";
   import RippleLayer from "#lib/components/gestures/RippleLayer.svelte";
@@ -49,7 +51,7 @@
   }
 
   function pressDeck(event: PointerEvent & { currentTarget: HTMLButtonElement }, track: Track) {
-    if (!controls.available || event.currentTarget.disabled || !event.isPrimary || event.button !== 0 || press || deckKey) return;
+    if (!controls.available || event.currentTarget.disabled || !isPrimaryPointer(event) || press || deckKey) return;
     suppressClick = false;
     const ripple = ripples[track]!;
     ripple.show(event.currentTarget, { x: event.clientX, y: event.clientY });
@@ -171,7 +173,7 @@
   <div class="decks" {@attach restoreSelection} {@attach preserveScroll}>
     {#each tracks as track, index (track)}
       {const display = decks[track]}
-      {const remaining = $derived(game.ready ? game.counts[track] : "–")}
+      {const remaining = $derived(game.counts[track])}
       {const discarded = $derived(game.discarded[track])}
       <button
         type="button"
@@ -200,7 +202,7 @@
                 Resolve current event
               </span>
             {:else}
-              <span class="remaining"><b>{remaining}</b> <span>{remaining === 1 ? "card" : "cards"}</span> left</span>
+              <span class="remaining"><b>{game.ready ? remaining : "–"}</b> <span>{pluralize(remaining, "card")}</span> left</span>
             {/if}
             {#if discarded > 0}
               <span class="discarded"><b>{discarded}</b> discarded</span>

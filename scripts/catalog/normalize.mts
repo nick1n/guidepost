@@ -1,3 +1,4 @@
+import { unique } from "#lib/helpers.ts";
 import { recordAvailability, recordStock, invalidateListingEvidence, syncStockTag } from "./stock.mts";
 import { catalogListing, productUrl, shopLinkUrl } from "./shop.mts";
 import { categories, type Catalog, type Item } from "./types.mts";
@@ -114,12 +115,12 @@ export function normalizeItem(item: Item) {
   }
   if (content.size) {
     const details = [...content].map(([text, labels]) => (content.size === 1 ? text : `${labels.join(", ")}: ${text}`));
-    item.gameplayContent = [...new Set([...(item.gameplayContent ? [item.gameplayContent] : []), ...details])].join("\n\n");
+    item.gameplayContent = unique([...(item.gameplayContent ? [item.gameplayContent] : []), ...details]).join("\n\n");
   }
   const gameplay = item.gameplay === true;
   if (!gameplay) delete item.gameplay;
   if (item.url) item.url = catalogUrl(item.url);
-  if (item.urls) item.urls = [...new Set(item.urls.map(catalogUrl))];
+  if (item.urls) item.urls = unique(item.urls.map(catalogUrl));
   for (const edition of item.editions ?? []) {
     if (edition.releaseWindow) edition.releaseWindow = edition.releaseWindow.replace(/^Q([1-4])\s+(\d{4})$/i, "$2 Q$1");
     if (edition.runSize === null) delete edition.runSize;

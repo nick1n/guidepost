@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isPrimaryPointer } from "#lib/browser.ts";
   import Field from "#lib/components/ui/Field.svelte";
   import Button from "#lib/components/ui/Button.svelte";
   import { clamp } from "#lib/helpers.ts";
@@ -94,7 +95,7 @@
   }
 
   function startSwipe(event: PointerEvent, entryId: number) {
-    if (!swipeDelete || !event.isPrimary || event.button !== 0) return;
+    if (!swipeDelete || !isPrimaryPointer(event)) return;
     const base = revealed === entryId ? -72 : 0;
     if (revealed !== entryId) revealed = null;
     gesture = {

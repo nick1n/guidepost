@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readJson } from "#scripts/read-json.mts";
 import { dirname, join } from "node:path";
 import { Argument, Command } from "effect/cli";
 import { runCommand, workflow } from "../cli.mts";
@@ -13,7 +13,7 @@ runCommand(
     { path: Argument.String("path").pipe(Argument.withDefault("static/kdm/catalog/data.json")) },
     ({ path }) =>
       workflow(async () => {
-        const catalog = JSON.parse(await readFile(path, "utf8"));
+        const catalog = await readJson(path);
         const master = await loadTags(dirname(path));
         const mappings = await loadMappings(dirname(path));
         checkTags(catalog, master.tags, mappings);

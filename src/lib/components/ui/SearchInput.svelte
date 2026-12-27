@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { joinIds } from "#lib/helpers.ts";
   import type { HTMLInputAttributes } from "svelte/elements";
 
   interface Props extends Omit<HTMLInputAttributes, "type" | "value" | "children"> {
@@ -9,7 +10,7 @@
   let { value = $bindable(), element = $bindable(), ...attributes }: Props = $props();
   const hintId = $props.id();
   const shortcut = $derived(attributes["aria-keyshortcuts"]?.split(" ")[0]);
-  const describedBy = $derived([attributes["aria-describedby"], shortcut && hintId].filter(Boolean).join(" ") || undefined);
+  const describedBy = $derived(joinIds(attributes["aria-describedby"], shortcut && hintId));
 
   function clearSearchText() {
     value = "";

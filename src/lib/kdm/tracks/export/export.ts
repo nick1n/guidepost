@@ -1,3 +1,4 @@
+import { downloadBlob } from "#lib/browser.ts";
 import { asset } from "$app/paths";
 import { cards, byId } from "../cards.ts";
 import { eventY, row18, packBoxes, sheetLayout } from "./sheet-layout.ts";
@@ -198,19 +199,9 @@ export async function exportSheets(data: TrackerData): Promise<void> {
   const secondPage = await encodePage(second);
   second.canvas.width = 0;
 
-  const url = URL.createObjectURL(makePdf([firstPage, secondPage]));
-  const download = document.createElement("a");
-  download.href = url;
   const name = data.name
     .trim()
     .replace(/[^\p{L}\p{N}\s_-]/gu, "_")
     .slice(0, 100);
-  download.download = (name || "Settlement") + " - Hunt Event Tracker.pdf";
-  document.body.append(download);
-  try {
-    download.click();
-  } finally {
-    download.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
-  }
+  downloadBlob(makePdf([firstPage, secondPage]), (name || "Settlement") + " - Hunt Event Tracker.pdf");
 }

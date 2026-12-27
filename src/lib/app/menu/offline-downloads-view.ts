@@ -9,6 +9,7 @@ interface DownloadView {
   progress?: { completed: number; total: number; percent?: number };
 }
 
+const reconnect = "Reconnect to continue.";
 const label = "Download for offline use";
 export const removeDownloadsLabel = "Remove offline downloads";
 
@@ -18,7 +19,7 @@ export function offlineDownloadsView(status: OfflineDownloadsStatus, online: boo
       const size = status.bytes ? ` (~${Math.round(status.bytes / 1_000_000)} MB)` : "";
       return {
         label,
-        help: online ? `Includes cards and the full catalog${size}.` : "Reconnect to download.",
+        help: online ? `Includes cards and the full catalog${size}.` : reconnect,
         action: online ? "download" : undefined,
       };
     }
@@ -41,7 +42,7 @@ export function offlineDownloadsView(status: OfflineDownloadsStatus, online: boo
       const { completed, total } = status;
       return {
         label: "Resume download",
-        help: online ? "Download paused." : "Reconnect to resume.",
+        help: online ? "Download paused." : reconnect,
         action: online ? "download" : undefined,
         removePartial: true,
         progress: { completed, total },
@@ -50,7 +51,7 @@ export function offlineDownloadsView(status: OfflineDownloadsStatus, online: boo
     case "error":
       return {
         label: "Retry download",
-        help: online ? "Download interrupted. Try again." : "Reconnect to finish downloading.",
+        help: online ? "Download interrupted. Try again." : reconnect,
         action: online ? "download" : undefined,
         removePartial: true,
       };

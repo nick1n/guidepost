@@ -125,13 +125,13 @@ await runBrowser(
     );
     assert(await evaluate("getComputedStyle(document.documentElement).overflow === 'hidden'"), "Desktop menu locks background scrolling");
     assert(
-      await evaluate(`["Guest", "Site settings", "Import workbook", "Export workbook"].every(label => {
+      await evaluate(`["Guest", "Site settings", "Import spreadsheet", "Export spreadsheet"].every(label => {
         const row = [...document.querySelectorAll("dialog[data-swipe-ignore] .row")]
           .find(button => button.querySelector("strong")?.textContent.trim() === label);
         const icon = row?.querySelector(".icon");
         return icon?.getBoundingClientRect().width > 0 && getComputedStyle(icon).maskImage !== "none";
       })`),
-      "Account, settings, and workbook rows render their icons",
+      "Account, settings, and spreadsheet rows render their icons",
     );
     assert(
       await evaluate(`(() => {

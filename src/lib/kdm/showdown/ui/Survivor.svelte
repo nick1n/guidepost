@@ -36,7 +36,7 @@
   import AttackProfile from "./AttackProfile.svelte";
   import KdIcon from "#lib/components/KdIcon.svelte";
   import Select from "#lib/components/ui/Select.svelte";
-  import { pluralize } from "#lib/helpers.ts";
+  import { formatCount } from "#lib/helpers.ts";
   import Section from "#lib/kdm/ui/sections/Section.svelte";
   import Gear from "#lib/kdm/survivors/ui/Gear.svelte";
   import EntryList from "./sections/EntryList.svelte";
@@ -442,7 +442,7 @@
 
 {#snippet extraSection(name: string)}
   {#if name === "Tokens"}
-    <Section title="Tokens" meta={[pluralize(tokens, "Attribute Token"), `${sheet.bleeding ?? 0} Bleeding`]}>
+    <Section title="Tokens" meta={[formatCount(tokens, "Attribute Token"), `${sheet.bleeding ?? 0} Bleeding`]}>
       {@render tokenControls()}
     </Section>
   {:else if name === "Trinkets"}
@@ -1464,6 +1464,9 @@
   :global(.signal) .stat:is(.affinity-red, .affinity-green, .affinity-blue) {
     background: var(--affinity-color);
     color: var(--contrast);
+    &.affinity-blue {
+      color: var(--foreground);
+    }
   }
   :global(.signal) .affinity-label {
     border: 0;

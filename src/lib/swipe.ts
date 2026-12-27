@@ -1,3 +1,5 @@
+import { isPrimaryPointer } from "#lib/browser.ts";
+
 export type SwipeDirection = "left" | "right" | "up" | "down";
 
 type SwipeOptions = {
@@ -138,7 +140,7 @@ export function swipe({ directions, onSwipe, onDrag, threshold = 50, duration, s
     }
     function onpointerdown(event: PointerEvent) {
       if (event.pointerType !== "mouse") return;
-      if (!event.isPrimary || event.button !== 0) return cancel();
+      if (!isPrimaryPointer(event)) return cancel();
       begin(event.target, event.clientX, event.clientY, event.timeStamp, event.pointerId, true);
     }
     function onpointermove(event: PointerEvent) {

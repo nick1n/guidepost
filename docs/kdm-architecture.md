@@ -41,8 +41,8 @@ including nested contents, from the sum. The snapshot stores one ownership flag 
 the bundle or set. If the parent has no catalog price, recorded contents can contribute their own prices.
 
 The Digital Dwelling Key and Core Sim are two views of one acquisition. Collection storage and JSON backups use
-`core / sim` for both cards. Original workbook exports can represent
-the acquisition on the Dwelling Key row. The Illusionist and Master Dwelling keys supply Core Sim coverage through their inclusions.
+`core / sim` for both cards. Imports from KDM Collection Sheets recognize
+the Dwelling Key row as the same acquisition. The Illusionist and Master Dwelling keys supply Core Sim coverage through their inclusions.
 
 The root initializes an empty catalog. Quick Start imports playable core IDs and labels from [core-editions.json](../src/lib/gen/core-editions.json), in catalog order without Resin. Load the full catalog only through the collection route, preserving ownership and pending saves.
 Helpers receive catalog data explicitly. Collection links disable hover data preloading; the service worker caches catalog and collection
@@ -61,16 +61,17 @@ Collection success messages stay in [messages.ts](../src/lib/kdm/collection/mess
 The [Effect conventions](effect-conventions.md) define how the runner handles causes. Expected failures display their typed messages, and defects display a generic message. The UI offers retry for database load or monitoring failures. A failed storage-module download requires a page reload before an adapter can initialize.
 
 Validated JSON backups replace the snapshot through the optimistic queue. Exports wait for preceding writes and copy confirmed data.
-Workbook workflows validate normalized rows against the product-only map, require explicit selections for ambiguous releases, and
-merge provided fields in one save. Exports targeting the original mapping reject entries and shared-row values it cannot represent.
+Spreadsheet imports validate normalized rows against the product-only map, require explicit selections for ambiguous releases, and
+merge provided fields in one save.
 
-[Workbook transfers](../src/lib/kdm/collection/workbook/file.ts) load on demand and run in the browser.
+[Spreadsheet transfers](../src/lib/kdm/collection/workbook/file.ts) load on demand and run in the browser.
 Import and export share the [sheet layout](../src/lib/kdm/collection/workbook/template-layout.ts) for product rows and editable columns.
 The XLSX reader resolves row identities and reads cell edits. The [template import planner](../src/lib/kdm/collection/workbook/template-import.ts)
 turns those edits into edition changes and choices. The collection validates and resolves the selected rows once, derives the review patch from
 current ownership, and saves the reviewed patch in one session-guarded batch.
-Guidepost exports retain edition IDs and collection state for reimport; unknown or ambiguous identities fail validation.
-Original workbook imports ignore unchecked cells, blanks, and copy-number placeholders.
+Guidepost exports retain edition IDs and collection state for reimport. The review lists cell corrections and skipped products by source location.
+Each source row is applied as a unit. If a target is missing or a value conflicts with an earlier row, the entire later row is skipped.
+Original spreadsheet imports ignore unchecked cells, blanks, and copy-number placeholders.
 Closing the drawer preserves work; unmounting interrupts it, and owner changes invalidate previews and downloads.
 
 Exports preserve the three source tabs and add a KDM Simulator tab generated from Simulator editions and access keys.
@@ -256,7 +257,7 @@ Missing overrides block the exact edition
 and its supplied descendants; independent sources can still supply those descendants.
 
 Saved edits omit false defaults and absent copy numbers, deleting empty entries. Patches retain false values to clear fields;
-loading never rewrites snapshots. JSON backups preserve overrides; workbook exports reject unrepresentable values.
+loading never rewrites snapshots. JSON backups and spreadsheet exports preserve overrides.
 
 Bundle savings price uncovered listed contents, deduplicating shared contents and descendants of listed boxes. Unknown prices or unavailable
 standalone products prevent savings calculations. An edition uses its own price, or an explicit reviewed `priceFrom` reference to

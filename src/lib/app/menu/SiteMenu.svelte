@@ -13,7 +13,7 @@
     account: "Account",
     notifications: "Notification log",
     settings: "Settings",
-    workbook: "Import workbook",
+    workbook: "Import spreadsheet",
     hunt: "Hunt event settings",
     tracks: "Tracks of Death settings",
   };
@@ -33,6 +33,7 @@
 </script>
 
 <script lang="ts">
+  import Accordion from "#lib/components/ui/Accordion.svelte";
   import Field from "#lib/components/ui/Field.svelte";
   import MenuRow from "#lib/components/ui/MenuRow.svelte";
   import Button from "#lib/components/ui/Button.svelte";
@@ -408,7 +409,7 @@
                   {fullscreenLabel}
                 </Button>
               </nav>
-              {#if fullscreenError}<p class="error" role="alert">{fullscreenError}</p>{/if}
+              <span class="visually-hidden" role="alert">{fullscreenError}</span>
             {:else if view === "account"}
               <div class="empty">
                 <span class="empty-icon i-material-symbols:account-circle-outline" aria-hidden="true"></span>
@@ -426,14 +427,13 @@
                         <span class="visually-hidden">{noticePresentation[notice.kind].prefix}</span>
                         <p>{notice.message}</p>
                         {#if notice.details?.length}
-                          <details>
-                            <summary>View editions ({notice.details.length})</summary>
+                          <Accordion title="View editions ({notice.details.length})">
                             <ul>
                               {#each notice.details as detail, index (index)}
                                 <li>{detail}</li>
                               {/each}
                             </ul>
-                          </details>
+                          </Accordion>
                         {/if}
                         <time datetime={new Date(notice.timestamp).toISOString()}>{dates.formatTimestamp(notice.timestamp)}</time>
                       </div>
@@ -975,14 +975,9 @@
       font-size: var(--text-sm);
     }
   }
-  details {
+  .notice :global(details) {
     margin-block-start: 0.5rem;
     font-size: var(--text-sm);
-  }
-  summary {
-    padding-block: 0.375rem;
-    color: var(--accent);
-    cursor: pointer;
   }
   ul {
     display: grid;
@@ -997,11 +992,7 @@
     flex: none;
     color: var(--notice-color);
   }
-  .error {
-    padding: 0.75rem;
-    color: var(--red-3);
-    font-size: var(--text-sm);
-  }
+
   button:disabled {
     color: var(--control-disabled-foreground);
     cursor: default;

@@ -1,3 +1,4 @@
+import { readJson } from "#scripts/read-json.mts";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from "node:fs/promises";
@@ -71,7 +72,7 @@ it("publishes formatted JSON and archive bytes, then the completion report", asy
   );
   expect(await readFile(archivePath)).toEqual(bytes);
   expect(await readFile(path, "utf8")).toBe('{ "owned": true }\n');
-  expect(JSON.parse(await readFile(reportPath, "utf8"))).toEqual({ complete: true });
+  expect(await readJson(reportPath)).toEqual({ complete: true });
   expect(await temporaryFiles(root)).toEqual([]);
 });
 
@@ -145,8 +146,8 @@ it("reports partial publication and leaves a completion report unchanged after a
     cause: fault,
     cleanupFailures: [],
   });
-  expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ updated: true });
-  expect(JSON.parse(await readFile(reportPath, "utf8"))).toEqual({ complete: false });
+  expect(await readJson(path)).toEqual({ updated: true });
+  expect(await readJson(reportPath)).toEqual({ complete: false });
   expect(await temporaryFiles(root)).toEqual([]);
 });
 
@@ -343,7 +344,7 @@ it.each(["monthly", "tags-only"] as const)("handles version 1 %s publication pla
 
   if (date === "monthly") {
     await expect(applyReview(review, folder, newsPath)).resolves.toEqual(review.validation);
-    expect(JSON.parse(await readFile(snapshot, "utf8"))).toEqual(review);
+    expect(await readJson(snapshot)).toEqual(review);
     expect(await readFile(path, "utf8")).toBe(intended);
   } else {
     await expect(applyReview(review, folder, newsPath)).rejects.toThrow("Prepare a fresh review with pnpm catalog:tags");
@@ -381,7 +382,7 @@ it("prints a CLI resume command that survives staged review replacement", { time
   expect(snapshotPath).not.toBe(stagedPath);
   const replacement = JSON.stringify({ ...review, changes: [] });
   await writeFile(stagedPath, replacement, "utf8");
-  expect(JSON.parse(await readFile(snapshotPath, "utf8"))).toEqual(JSON.parse(approved));
+  expect(await readJson(snapshotPath)).toEqual(JSON.parse(approved));
   await expect(readFile(ledgerPath)).rejects.toMatchObject({ code: "ENOENT" });
 
   const args = ["scripts/catalog/commands/apply-catalog.mts", "--review", snapshotPath, "--catalog", folder, "--news", dirname(newsPath)];
@@ -397,7 +398,7 @@ it("prints a CLI resume command that survives staged review replacement", { time
 
   const { stdout } = await execute(process.execPath, args, { timeout: 10_000 });
   expect(stdout).toContain("Applied review: 1 items, 1 editions validated.");
-  expect(JSON.parse(await readFile(ledgerPath, "utf8"))).toEqual(review.monthly.posts);
+  expect(await readJson(ledgerPath)).toEqual(review.monthly.posts);
   expect(await readFile(stagedPath, "utf8")).toBe(replacement);
 });
 
@@ -478,11 +479,11 @@ it("publishes descriptions from saved pages offline and preserves catalog stock 
   await generateShopListings({ catalog: path, client });
 
   expect(client.get).not.toHaveBeenCalled();
-  expect(JSON.parse(await readFile(listingPath, "utf8"))).toEqual({
+  expect(await readJson(listingPath)).toEqual({
     capturedOn: "2026-10-06",
     listings: { example: { title: "Captured Example", html: "<p>Copy from the saved snapshot.</p>" } },
   });
-  expect(JSON.parse(await readFile(path, "utf8"))).toEqual({
+  expect(await readJson(path)).toEqual({
     ...baseline,
     content: { example: { ...baseline.content.example, shopDescriptionIds: ["example"] } },
   });
@@ -574,7 +575,7 @@ it("edition retrieval preserves a late edit to shop mappings", async () => {
   ).rejects.toMatchObject({ published: [] });
   expect(await readFile(path, "utf8")).toBe(original);
   expect(await readFile(mappingsPath, "utf8")).toBe("late user edit");
-  const report = JSON.parse(await readFile(join(catalogTemp(folder), "reports/edition-retrieval.json"), "utf8"));
+  const report = await readJson(join(catalogTemp(folder), "reports/edition-retrieval.json"));
   expect(report.complete).toBe(false);
   expect(report.applied).toBe(false);
   expect(await temporaryFiles(root)).toEqual([]);
@@ -625,7 +626,7 @@ it("publishes a new workbook map and retains its permanent edition ID after a la
   catalog.content.example.editions![0].label = "Renamed resin";
   await writeFile(targets.catalog, JSON.stringify(catalog));
   expect(await writeWorkbookMap(root)).toEqual(map);
-  expect(JSON.parse(await readFile(targets.map, "utf8"))).toEqual(map);
+  expect(await readJson(targets.map)).toEqual(map);
   expect(await temporaryFiles(root)).toEqual([]);
 });
 

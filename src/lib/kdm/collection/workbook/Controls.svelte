@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Accordion from "#lib/components/ui/Accordion.svelte";
   import MenuRow from "#lib/components/ui/MenuRow.svelte";
   import FilePicker from "#lib/components/ui/FilePicker.svelte";
   import { onDestroy } from "svelte";
@@ -9,6 +10,7 @@
   import type { CollectionError } from "../state/collection-errors.ts";
   import { parseCollectionKey, type EntryState } from "#lib/types/collection.ts";
   import { reviewEditions } from "#lib/catalog-view.ts";
+  import { formatCount } from "#lib/helpers.ts";
   import type { Draft } from "./file.ts";
   import Select from "#lib/components/ui/Select.svelte";
   import Button from "#lib/components/ui/Button.svelte";
@@ -20,37 +22,45 @@
   const id = $props.id();
   let filePicker: FilePicker;
   let busy = $state(false);
-  let error = $state("");
-  let errorInReview = $state(false);
+  let importError = $state("");
+  let exportError = $state("");
   let status = $state("");
   let exporting = $state(false);
   let downloaded = $state(false);
-  let review = $state.raw<{ generation: number; drafts: Draft[]; prepared?: PreparedWorkbook }>();
+  let review = $state.raw<{ generation: number; drafts: Draft[]; warnings: string[]; prepared?: PreparedWorkbook }>();
   const reviewExpired = $derived(review !== undefined && review.generation !== collection.sessionGeneration);
   const drafts = $derived(reviewExpired ? [] : (review?.drafts ?? []));
   const importStatus = $derived.by(() => {
-    if (reviewExpired) return "Workbook review expired";
+    if (reviewExpired) return "Spreadsheet review expired";
     if (busy && !exporting) return status;
     if (status.startsWith("Imported ")) return status;
-    return drafts.length ? "Review selected workbook" : "";
+    return drafts.length ? "Review selected spreadsheet" : "";
   });
   const exportStatus = $derived.by(() => {
-    if (exporting) return "Creating workbook…";
-    return downloaded ? "Workbook downloaded." : "";
+    if (exporting) return "Creating spreadsheet…";
+    if (exportError) return "Export failed. Check the log.";
+    return downloaded ? "Spreadsheet downloaded." : "";
   });
   let selected = $state<Record<string, string>>({});
   let adapter = $state.raw<typeof import("./file.ts")>();
   const preview = $derived(reviewing && !reviewExpired ? review?.prepared?.preview() : undefined);
   const patch = $derived(preview?.patch);
   const count = $derived(Object.keys(patch ?? {}).length);
+  const warnings = $derived(review && !reviewExpired ? [...review.warnings, ...(review.prepared?.warnings ?? [])] : []);
+  const editionCount = $derived(formatCount(count, "edition"));
   const choices = $derived(drafts.filter((draft) => draft.options.length));
+  const nothingToImport = $derived(!drafts.length || (patch !== undefined && !count && !choices.length));
   let active: Fiber.Fiber<void, TransferError | CollectionError> | undefined;
 
-  const loadAdapter = Effect.tryPromise({
-    try: () => import("./file.ts"),
-    catch: () =>
-      new TransferError({ operation: "import", reason: "invalid-data", message: "Workbook tools could not be loaded. Please try again." }),
-  });
+  function loadAdapter(operation: "import" | "export") {
+    return Effect.tryPromise({
+      try: () => import("./file.ts"),
+      catch: () =>
+        operation === "export"
+          ? TransferError.creationFailed("Spreadsheet tools failed to load")
+          : new TransferError({ operation, reason: "invalid-data", message: "Couldn't load the spreadsheet tools. Please try again." }),
+    });
+  }
 
   onDestroy(() => {
     if (active) Effect.runFork(Fiber.interrupt(active));
@@ -58,13 +68,14 @@
 
   function run(effect: Effect.Effect<void, TransferError | CollectionError>, success: string | false = false) {
     busy = true;
-    error = "";
+    if (exporting) exportError = "";
+    else importError = "";
     active = actions.run(
       collection.forSession(effect).pipe(
         Effect.tapError((failure) =>
           Effect.sync(() => {
-            error = failure.message;
-            errorInReview = !exporting;
+            if (exporting) exportError = failure.message;
+            else importError = failure.message;
           }),
         ),
         Effect.ensuring(
@@ -85,7 +96,7 @@
 
   function cancel() {
     clearReview();
-    error = "";
+    importError = "";
     status = "";
     onclose();
   }
@@ -103,30 +114,30 @@
     if (busy) return;
     clearReview();
     const generation = collection.sessionGeneration;
-    review = { generation, drafts: [] };
-    status = "Reading workbook…";
+    review = { generation, drafts: [], warnings: [] };
+    status = "Reading spreadsheet…";
     onreview();
     run(
       Effect.gen(function* () {
-        adapter = yield* collection.forSession(loadAdapter);
+        adapter = yield* collection.forSession(loadAdapter("import"));
         const result = yield* collection.forSession(adapter.readWorkbook(file));
-        review = { generation, drafts: result };
-        status = result.length
-          ? "Review the workbook before importing."
+        review = { generation, ...result };
+        status = result.drafts.length
+          ? "Review the spreadsheet before importing."
           : "No collection values were found. Blank and unchecked cells are left unchanged.";
-        if (!result.some((draft) => draft.options.length)) yield* prepareReview();
+        if (!result.drafts.some((draft) => draft.options.length)) yield* prepareReview();
       }),
     );
   }
 
   const prepareReview = Effect.fn("WorkbookControls.prepare")(function* () {
     if (!review || reviewExpired || !adapter) return;
-    const { generation, drafts } = review;
-    review = { generation, drafts };
+    const { generation, drafts, warnings } = review;
+    review = { generation, drafts, warnings };
     const rows = adapter.resolveDrafts(drafts, selected);
     if (!rows?.length) return;
     const prepared = yield* collection.prepareWorkbook(rows, adapter.mapping);
-    review = { generation, drafts, prepared };
+    review = { generation, drafts, warnings, prepared };
   });
 
   function selectEdition(draftId: string, selection: string) {
@@ -164,17 +175,17 @@
 
   function confirmImport() {
     const reviewed = preview;
-    const editions = count;
-    if (!reviewed || !editions || busy || !ready) return;
+    if (!reviewed || !count || busy || !ready) return;
+    const message = `Imported ${editionCount}`;
     collection.flushPendingEdits();
     run(
       Effect.gen(function* () {
         yield* reviewed.commit;
-        status = `Imported ${editions} editions.`;
+        status = `${message}.`;
         clearReview();
         onclose();
       }),
-      `Imported ${editions} editions from the workbook.`,
+      `${message} from the spreadsheet.`,
     );
   }
 
@@ -187,14 +198,14 @@
     collection.flushPendingEdits();
     run(
       Effect.gen(function* () {
-        const tools = yield* collection.forSession(loadAdapter);
+        const tools = yield* collection.forSession(loadAdapter("export"));
         const exported = yield* collection.exportWorkbook();
         const bytes = yield* collection.forSession(tools.writeWorkbook(exported, collection.catalog.entries));
         yield* session;
         yield* tools.downloadWorkbook(bytes);
         downloaded = true;
       }),
-      "Collection workbook downloaded.",
+      "Collection spreadsheet downloaded.",
     );
   }
 </script>
@@ -203,7 +214,7 @@
 {#if showButtons}
   <div class="menu-group">
     <MenuRow
-      label="Import workbook"
+      label="Import spreadsheet"
       subtitle="Merge a collection .xlsx file"
       icon="i-material-symbols:upload-file-outline"
       status={importStatus}
@@ -213,7 +224,7 @@
       aria-describedby={importStatus ? `${id}-import-status` : undefined}
     />
     <MenuRow
-      label="Export workbook"
+      label="Export spreadsheet"
       subtitle="Download your collection as .xlsx"
       icon="i-material-symbols:download"
       status={exportStatus}
@@ -224,25 +235,36 @@
     />
   </div>
   <span id={`${id}-import-status`} class="visually-hidden" role="status">{importStatus}</span>
-  <span id={`${id}-export-status`} class="visually-hidden" role="status">{exportStatus}</span>
-  {#if !ready}<p>Load or refresh your collection to use workbook transfers.</p>{/if}
-  {#if error && !errorInReview}<p class="error" role="alert">{error}</p>{/if}
+  <span id={`${id}-export-status`} class="visually-hidden" role="status">{exportError || exportStatus}</span>
 {/if}
 {#if reviewing}
-  <section aria-label="Review workbook import">
+  <section aria-label="Review spreadsheet import">
     {#if reviewExpired}
-      <p class="error" role="alert">Your collection changed. Choose the workbook again before importing.</p>
+      <p class="error" role="alert">Your collection changed. Choose the spreadsheet again before importing.</p>
+    {:else if importError}
+      <p class="error" role="alert">{importError}</p>
     {:else}
-      <p role="status">{error && errorInReview ? "" : status}</p>
-      {#if error && errorInReview}<p class="error" role="alert">{error}</p>{/if}
+      <p role="status">
+        {warnings.length && nothingToImport ? "No collection changes to import." : status}
+        {#if warnings.length}<span class="visually-hidden">{formatCount(warnings.length, "warning")}</span>{/if}
+      </p>
     {/if}
-    {#if drafts.length}
+    {#if warnings.length}
+      <Accordion title={formatCount(warnings.length, "warning")} open={warnings.length <= 3}>
+        <ul>
+          {#each warnings as warning, index (index)}
+            <li>{warning}</li>
+          {/each}
+        </ul>
+      </Accordion>
+    {/if}
+    {#if !nothingToImport}
       <p>Import merges the listed fields. Other collection entries stay unchanged.</p>
       {#if choices.length}<p>Select an edition for each ambiguous release.</p>{/if}
       {#each choices as draft (draft.id)}
         <label for={`${id}-${encodeURIComponent(draft.id)}`}>
           {draft.row.name}, {draft.row.wished ? "wanted" : draft.row.owned ? "owned" : "copy number"}
-          {#if draft.hint}<small>Workbook value: {draft.hint}</small>{/if}
+          {#if draft.hint}<small>Spreadsheet value: {draft.hint}</small>{/if}
         </label>
         <Select
           id={`${id}-${encodeURIComponent(draft.id)}`}
@@ -256,25 +278,24 @@
           {/each}
         </Select>
       {/each}
-      {#if patch}
-        <details>
-          <summary>{count} editions to import</summary>
+      {#if patch && count}
+        <Accordion title="{editionCount} to import">
           <ul>
             {#each Object.entries(patch) as [key, entry] (key)}
               <li>{entryLabel(key)}: {changes(entry)}</li>
             {/each}
           </ul>
-        </details>
+        </Accordion>
       {/if}
     {/if}
     <div class="actions">
       <Button onclick={cancel} disabled={busy}>Cancel</Button>
-      {#if drafts.length}
+      {#if !nothingToImport}
         <Button variant="primary" onclick={confirmImport} disabled={busy || !count || !ready}>
-          Import {count || "selected"} editions
+          Import {count ? editionCount : "selected editions"}
         </Button>
       {:else}
-        <Button variant="primary" onclick={chooseFile} disabled={busy || !ready}>Choose workbook</Button>
+        <Button variant="primary" onclick={chooseFile} disabled={busy || !ready}>Choose spreadsheet</Button>
       {/if}
     </div>
   </section>
@@ -289,9 +310,6 @@
   p:empty {
     display: none;
   }
-  p {
-    margin-block-end: 0.75rem;
-  }
   .error {
     color: var(--destructive);
   }
@@ -299,9 +317,6 @@
     display: grid;
     margin-block-end: 1rem;
     gap: 0.75rem;
-  }
-  section p {
-    margin: 0;
   }
   label {
     font-size: var(--text-sm);

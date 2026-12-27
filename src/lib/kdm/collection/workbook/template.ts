@@ -1,4 +1,4 @@
-import { normalizeWhitespace } from "#lib/helpers.ts";
+import { normalizeWhitespace, unique } from "#lib/helpers.ts";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type { Element } from "@xmldom/xmldom";
 import templateUrl from "./template.xlsx?url&inline";
@@ -193,10 +193,10 @@ export function writeTemplate(input: readonly CollectionWorkbookRow[], mapping: 
         setCell(row, "D", cardSizes.includes("sm") ? false : null);
         baseline[layout.material] = normalizeWhitespace(String(cellValue(row, layout.material, shared) ?? "")) || null;
         for (const [column, checked] of Object.entries(products.classifications(entries))) setCell(row, column, checked ? true : null);
-        put(layout.ownedMaterials, [...new Set(entries.filter(checked).map((entry) => entry.material || entry.label))].join(", ") || null);
+        put(layout.ownedMaterials, unique(entries.filter(checked).map((entry) => entry.material || entry.label)).join(", ") || null);
         put(
           layout.wishedMaterials,
-          [...new Set(entries.filter((entry) => entry.state.wished).map((entry) => entry.material || entry.label))].join(", ") || null,
+          unique(entries.filter((entry) => entry.state.wished).map((entry) => entry.material || entry.label)).join(", ") || null,
         );
         const primary = entries.find((entry) => entry.column === layout.numberedRelease) ?? entries[0];
         const item = byId.get(primary.contentId);

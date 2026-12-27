@@ -1,4 +1,4 @@
-import { normalizeWhitespace } from "#lib/helpers.ts";
+import { normalizeWhitespace, unique } from "#lib/helpers.ts";
 import { Parser } from "htmlparser2";
 import { editionByLabel, editionId } from "./identity.mts";
 import { catalogListing, productUrl } from "./shop.mts";
@@ -46,7 +46,7 @@ function observedPrices(variants: Variant[], previous: number[] = []) {
     variant.price,
     ...(variant.compare_at_price !== null && variant.compare_at_price > 0 ? [variant.compare_at_price] : []),
   ]);
-  return [...new Set([...previous, ...observed])].sort((a, b) => a - b);
+  return unique([...previous, ...observed]).sort((a, b) => a - b);
 }
 
 function inferMaterials(rows: string[], label: string) {

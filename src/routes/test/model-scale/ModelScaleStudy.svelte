@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { unique } from "#lib/helpers.ts";
   export type ScaleStudy = "spine" | "slots" | "wide-slots" | "square-ticks" | "square-dots" | "square-bands" | "lucide" | "game-icons";
   const scaleTops = { tiny: 18, small: 14, medium: 10, large: 6, xl: 2 } as const;
   const pawnSizes = { tiny: 42, small: 57, medium: 72, large: 87, xl: 100 } as const;
@@ -9,9 +10,9 @@
   type ModelScale = keyof typeof scaleTops;
 
   let { scales, variant }: { scales: readonly ModelScale[]; variant: ScaleStudy } = $props();
-  let levels = $derived([...new Set(scales.map((scale) => scaleTops[scale]))].sort((a, b) => b - a));
+  let levels = $derived(unique(scales.map((scale) => scaleTops[scale])).sort((a, b) => b - a));
   let highest = $derived(levels.at(-1) ?? 22);
-  let pawns = $derived([...new Set(scales)].sort((a, b) => pawnSizes[b] - pawnSizes[a]));
+  let pawns = $derived(unique(scales).sort((a, b) => pawnSizes[b] - pawnSizes[a]));
 </script>
 
 {#if variant === "lucide" || variant === "game-icons"}

@@ -1,3 +1,4 @@
+import { readJson } from "#scripts/read-json.mts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
@@ -160,7 +161,7 @@ test("interruption preserves the checkpoint and propagates the abort reason", as
     (error) => error === reason,
   );
   assert.deepEqual(requested, [news, `${news}/new`]);
-  const saved = JSON.parse(await readFile(join(output, "shop-links.json"), "utf8"));
+  const saved = await readJson(join(output, "shop-links.json"));
   assert.equal(saved.complete, false);
   assert.equal(saved.posts[0].status, "unread");
   assert.ok(saved.finishedAt);
@@ -294,7 +295,7 @@ test("existing Python export migrates, filters rows and retains zero-link checkp
     { ...post, itemName: "Seed patterns", shopUrl: "https://shop.kingdomdeath.com/pages/seed-patterns" },
   ];
   await saveReport(report, output);
-  const legacy = JSON.parse(await readFile(join(output, "shop-links.json"), "utf8"));
+  const legacy = await readJson(join(output, "shop-links.json"));
   legacy.links[0].nameSource = "link text";
   await writeFile(join(output, "shop-links.json"), JSON.stringify(legacy));
   const migrated = await loadReport(output);

@@ -1,3 +1,4 @@
+import { readJson } from "#scripts/read-json.mts";
 import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -121,7 +122,7 @@ test("offline refresh publishes tag-only repairs when cached stock and date are 
     expect(result.changed).toBe(0);
     expect(result.shopChanged).toBe(0);
     expect(result.tagsChanged).toBe(1);
-    expect(JSON.parse(await readFile(path, "utf8")).content.example.tags).toEqual(["in-stock", "model"]);
+    expect((await readJson(path)).content.example.tags).toEqual(["in-stock", "model"]);
     expect((await refreshAvailability({ catalog: path, offline: true })).tagsChanged).toBe(0);
   } finally {
     await rm(workspace, { recursive: true, force: true });
@@ -172,7 +173,7 @@ test("offline refresh publishes sort-only tag repairs when cached stock and date
     expect(result.changed).toBe(0);
     expect(result.shopChanged).toBe(0);
     expect(result.tagsChanged).toBe(1);
-    expect(JSON.parse(await readFile(path, "utf8")).content.example.tags).toEqual(["in-stock", "model"]);
+    expect((await readJson(path)).content.example.tags).toEqual(["in-stock", "model"]);
     expect((await refreshAvailability({ catalog: path, offline: true })).tagsChanged).toBe(0);
   } finally {
     await rm(workspace, { recursive: true, force: true });

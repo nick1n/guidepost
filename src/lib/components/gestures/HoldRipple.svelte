@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isPrimaryPointer } from "#lib/browser.ts";
   import { onDestroy, type Snippet } from "svelte";
   import { DURATION_FAST, DURATION_HOLD } from "#lib/constants.ts";
   import RippleLayer from "./RippleLayer.svelte";
@@ -72,7 +73,7 @@
   }
 
   function onpointerdown(event: PointerEvent) {
-    if (!event.isPrimary || event.button !== 0 || pointer || spaceDown) return;
+    if (!isPrimaryPointer(event) || pointer || spaceDown) return;
     const button = event.currentTarget as HTMLButtonElement;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, bounds: button.getBoundingClientRect() };
     showRipple(button, pointer);

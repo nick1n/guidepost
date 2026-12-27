@@ -1,4 +1,4 @@
-import { normalizeWhitespace } from "#lib/helpers.ts";
+import { capitalize, normalizeWhitespace } from "#lib/helpers.ts";
 import { strFromU8, strToU8 } from "fflate";
 import type { Document, Element } from "@xmldom/xmldom";
 import { reviewPrice } from "#lib/catalog-view.ts";
@@ -92,7 +92,7 @@ export function addSimulatorSheet(
     const wanted = entry.state.wished === true;
     const date = edition.releaseDate ? Date.parse(`${edition.releaseDate}T00:00:00Z`) / 86400000 + 25569 : (edition.releaseWindow ?? null);
     const kind = item.kind ?? "bundle";
-    const type = kind === "simulator" ? "Access key" : (kind[0].toUpperCase() + kind.slice(1)).replaceAll("-", " ");
+    const type = kind === "simulator" ? "Access key" : capitalize(kind).replaceAll("-", " ");
     const price = reviewPrice(item, edition);
     const values = [
       owned,

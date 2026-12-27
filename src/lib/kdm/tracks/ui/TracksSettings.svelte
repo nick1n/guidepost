@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { unique } from "#lib/helpers.ts";
   import { names } from "#lib/gen/hunt-names.json";
   import Accordion from "#lib/components/ui/Accordion.svelte";
   import Button from "#lib/components/ui/Button.svelte";
@@ -126,12 +127,10 @@
 
   function optionHelp(id: string) {
     if (id === "expansion-frogdog") return "Bog of Stench also needs Scout";
-    const events = [
-      ...new Set([
-        ...additional.filter((card) => card.requires?.includes(id)).map((card) => card.title),
-        ...expanded.filter((card) => card.expansion === id).map((card) => card.title),
-      ]),
-    ];
+    const events = unique([
+      ...additional.filter((card) => card.requires?.includes(id)).map((card) => card.title),
+      ...expanded.filter((card) => card.expansion === id).map((card) => card.title),
+    ]);
     return events.length > 2 ? `${events[0]} + ${events.length - 1} more` : events.join(" + ");
   }
 

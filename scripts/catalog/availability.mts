@@ -1,3 +1,4 @@
+import { utcToday } from "#lib/helpers.ts";
 import { recordStock, type StockState } from "./stock.mts";
 import { sortCatalogTags } from "./tags.mts";
 import { catalogListing, productUrl } from "./shop.mts";
@@ -15,7 +16,7 @@ function handle(url: string) {
 export function availabilityFromUrls(
   catalog: Catalog,
   products: Product[],
-  shopUpdated = new Date().toISOString().slice(0, 10),
+  shopUpdated = utcToday(),
   mappings: Record<string, Mapping> = {},
 ) {
   const listings = new Map(products.map((product) => [product.handle, product]));

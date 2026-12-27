@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { normalizeSearch } from "#lib/helpers.ts";
   import { byId, cards, isSecret, type Card, type Track } from "../cards.ts";
 
   const hasNumber = (card: Card) => card.code !== card.title;
@@ -45,7 +46,7 @@
   const filters = (["All", "In deck", "Discarded", "Archived"] as const).map((value) => ({ value, label: value }));
   let filter = $state<(typeof filters)[number]["value"]>("All");
   const decks = $derived(game.state);
-  const term = $derived(search.trim().toLowerCase());
+  const term = $derived(normalizeSearch(search));
 
   const index = $derived(sections.findIndex((option) => option.value === section));
   let viewport: HTMLDivElement;

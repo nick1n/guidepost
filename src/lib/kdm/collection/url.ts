@@ -1,3 +1,4 @@
+import { unique } from "#lib/helpers.ts";
 import { formatHash, readHash } from "#lib/app/navigation/hash.ts";
 
 export const categories = [
@@ -25,7 +26,7 @@ export function readCollectionHash(hash: string): CollectionView {
   return {
     category: category ?? "content",
     query: itemPath ? "" : (params.get("q") ?? ""),
-    tags: itemPath ? [] : [...new Set(params.getAll("tag"))],
+    tags: itemPath ? [] : unique(params.getAll("tag")),
     ...(!itemPath && sort ? { sort } : {}),
     ...(itemPath ? { itemId } : {}),
   };

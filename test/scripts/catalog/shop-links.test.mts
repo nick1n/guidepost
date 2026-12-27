@@ -1,3 +1,4 @@
+import { readJson } from "#scripts/read-json.mts";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -66,9 +67,9 @@ it("paces all hosts together, keeps stock dates, and refreshes completed fetch r
       dependencies,
     );
     expect(requests.map(({ time: instant }) => instant - requests[0].time)).toEqual([0, 61000, 122000, 183000]);
-    expect(JSON.parse(await readFile(catalog, "utf8")).shopUpdated).toBe("2025-01-01");
-    expect(JSON.parse(await readFile(checkpoint, "utf8")).complete).toBe(true);
-    expect(JSON.parse(await readFile(report, "utf8")).listings.every((row: { checkedAt?: string }) => row.checkedAt)).toBe(true);
+    expect((await readJson(catalog)).shopUpdated).toBe("2025-01-01");
+    expect((await readJson(checkpoint)).complete).toBe(true);
+    expect((await readJson(report)).listings.every((row: { checkedAt?: string }) => row.checkedAt)).toBe(true);
     await checkShopLinks(
       new AbortController().signal,
       { catalog },
@@ -115,7 +116,7 @@ it("retains checkpoints on cancellation and resumes recent requests with shop pa
     ).rejects.toThrow();
     expect(calls).toBe(2);
     expect(await readFile(catalog, "utf8")).toBe(baseline);
-    const interrupted = JSON.parse(await readFile(checkpoint, "utf8"));
+    const interrupted = await readJson(checkpoint);
     expect(Object.keys(interrupted.results)).toHaveLength(1);
     expect(interrupted.starts).toBeUndefined();
     const requests: number[] = [];
@@ -168,7 +169,7 @@ it("expires stale checkpoint rows and preserves checkpoints on publication confl
     ).rejects.toThrow("Catalog changed during link checks");
     expect(calls).toBe(4);
     expect(await readFile(catalog, "utf8")).toBe("{}");
-    const saved = JSON.parse(await readFile(checkpoint, "utf8"));
+    const saved = await readJson(checkpoint);
     expect(saved.complete).toBe(false);
     expect(Object.keys(saved.results)).toHaveLength(4);
   });
@@ -192,10 +193,10 @@ it("paces resumed requests after cancellation during an unfinished HEAD", async 
         },
       ),
     ).rejects.toThrow();
-    const saved = JSON.parse(await readFile(checkpoint, "utf8"));
+    const saved = await readJson(checkpoint);
     expect(saved.results).toEqual({});
     expect(saved.starts).toBeUndefined();
-    expect(JSON.parse(await readFile(join(dirname(catalog), "shop-cache/last-request.json"), "utf8"))).toEqual({ startedAt: start });
+    expect(await readJson(join(dirname(catalog), "shop-cache/last-request.json"))).toEqual({ startedAt: start });
     const requests: number[] = [];
     await checkShopLinks(
       new AbortController().signal,
@@ -288,7 +289,7 @@ it("a product updater lock stops link checking without recording a missing listi
     ).rejects.toThrow("Existing shop request lock");
     expect(requests).toBe(0);
     expect(await readFile(catalog, "utf8")).toBe(baseline);
-    expect(JSON.parse(await readFile(checkpoint, "utf8")).results).toEqual({});
+    expect((await readJson(checkpoint)).results).toEqual({});
     await expect(readFile(join(dirname(checkpoint), "shop-links.lock"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 });
@@ -329,13 +330,13 @@ it.each(["legacy-start", "completion"])("shared request timing ignores %s checkp
       },
     );
     expect(shopRequests[0] - start).toBe(source === "completion" ? 183_000 : 61_000);
-    expect(JSON.parse(await readFile(checkpoint, "utf8")).starts).toBeUndefined();
+    expect((await readJson(checkpoint)).starts).toBeUndefined();
   });
 });
 
 it("reports reachable and missing listings without changing any catalog bytes", async () => {
   await fixture(async (catalog, checkpoint, report) => {
-    const data = JSON.parse(await readFile(catalog, "utf8"));
+    const data = await readJson(catalog);
     data.content.a.shop = "in-stock";
     data.content.a.available = true;
     data.content.a.tags = ["in-stock"];
@@ -361,11 +362,11 @@ it("reports reachable and missing listings without changing any catalog bytes", 
       },
     );
     expect(await readFile(catalog)).toEqual(baseline);
-    const saved = JSON.parse(await readFile(report, "utf8"));
+    const saved = await readJson(report);
     expect(saved.listings).toHaveLength(5);
     expect(saved.listings).toContainEqual(expect.objectContaining({ status: 404, reachable: false }));
     expect(saved.listings).toContainEqual(expect.objectContaining({ status: 200, reachable: true }));
-    expect(JSON.parse(await readFile(checkpoint, "utf8")).complete).toBe(true);
+    expect((await readJson(checkpoint)).complete).toBe(true);
   });
 });
 
@@ -392,7 +393,7 @@ it("stops link checking on 429 while preserving earlier checkpoints and catalog 
     ).rejects.toMatchObject({ _tag: "ShopError", status: 429 });
     expect(calls).toBe(2);
     expect(await readFile(catalog, "utf8")).toBe(baseline);
-    const saved = JSON.parse(await readFile(checkpoint, "utf8"));
+    const saved = await readJson(checkpoint);
     expect(saved.complete).toBe(false);
     expect(Object.keys(saved.results)).toEqual(["https://shop.kingdomdeath.com/products/a"]);
     await expect(readFile(report, "utf8")).rejects.toMatchObject({ code: "ENOENT" });

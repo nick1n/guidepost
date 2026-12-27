@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatCount } from "#lib/helpers.ts";
   import { discard } from "#lib/kdm/hunt-cards/card-slide.ts";
   import { decks } from "../cards.ts";
   import type { TrackControls } from "./controls.svelte.ts";
@@ -17,7 +18,7 @@
     <div class="deck-summary">
       <span class="crest"><KdIcon i={decks[selected].icon} /></span>
       <strong>{decks[selected].name}</strong>
-      <span class="description">{game.counts[selected]} {game.counts[selected] === 1 ? "card" : "cards"} left</span>
+      <span class="description">{formatCount(game.counts[selected], "card")} left</span>
     </div>
   {/if}
   {#each game.ready && game.card ? [game.card] : [] as card (card.image)}

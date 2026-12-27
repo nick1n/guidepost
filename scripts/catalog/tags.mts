@@ -1,3 +1,5 @@
+import { unique } from "#lib/helpers.ts";
+import { readJson } from "#scripts/read-json.mts";
 import { readOptional } from "#scripts/read-optional.mts";
 import { catalogData } from "./paths.mts";
 import { readFile } from "node:fs/promises";
@@ -47,7 +49,7 @@ export function organizeTags(catalog: Catalog, tags: Tags) {
     (["content", "included-only", "bundles", "homebrew", "accessories"] as const).map((category) => [
       category,
       Object.fromEntries(
-        [...new Set([...Object.keys(catalog[category]), ...Object.keys(tags[category])])].map((id) => [id, tags[category][id]?.toSorted()]),
+        unique([...Object.keys(catalog[category]), ...Object.keys(tags[category])]).map((id) => [id, tags[category][id]?.toSorted()]),
       ),
     ]),
   ) as Tags;
@@ -56,14 +58,14 @@ export function organizeTags(catalog: Catalog, tags: Tags) {
 export async function loadTags(root: string, captured?: { catalog: Catalog; text: string | undefined; schemaText: string | undefined }) {
   const text = captured ? captured.text : await readOptional(join(catalogData(root), "tags.json"));
   if (text === undefined) {
-    const catalog: Catalog = captured ? captured.catalog : JSON.parse(await readFile(join(root, "data.json"), "utf8"));
+    const catalog: Catalog = captured ? captured.catalog : await readJson(join(root, "data.json"));
     const tags = Object.fromEntries(
       categories.map((category) => [
         category,
         Object.fromEntries(Object.entries(catalog[category]).map(([id, item]) => [id, item.tags ?? []])),
       ]),
     ) as Tags;
-    const vocabulary = [...new Set(categories.flatMap((category) => Object.values(tags[category]).flat()))].sort();
+    const vocabulary = unique(categories.flatMap((category) => Object.values(tags[category]).flat())).sort();
     return { tags, text: JSON.stringify(tags), schemaText: JSON.stringify(tagSchema(vocabulary)), reviewed: false };
   }
   const schemaText = captured ? captured.schemaText : await readFile(join(catalogData(root), "tags.schema.json"), "utf8");
@@ -126,7 +128,7 @@ export function tagSchema(vocabulary: string[]) {
     },
     $defs: {
       group: { type: "object", additionalProperties: { $ref: "#/$defs/tagList" } },
-      tag: { type: "string", pattern: "^[a-z0-9]+(?:[.-][a-z0-9]+)*$", enum: [...new Set([...vocabulary, "in-stock"])].sort() },
+      tag: { type: "string", pattern: "^[a-z0-9]+(?:[.-][a-z0-9]+)*$", enum: unique([...vocabulary, "in-stock"]).sort() },
       tagList: { type: "array", minItems: 1, uniqueItems: true, items: { $ref: "#/$defs/tag" } },
     },
   };

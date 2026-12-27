@@ -1,3 +1,4 @@
+import { unique } from "#lib/helpers.ts";
 import { isDeepStrictEqual } from "node:util";
 import { categories, type Catalog, type Category, type Evidence, type Item, type Mapping, type Product, type Variant } from "./types.mts";
 import { mappingIssue, resolveReleases } from "./releases.mts";
@@ -80,7 +81,7 @@ function match(catalog: Catalog, product: Product, mappings: Record<string, Mapp
   });
   const format = edition?.[0]?.label.match(/^(Painters|Bust)(?::|$)/)?.[1];
   const formatMatches = format && edition?.every((release) => release.label === format || release.label.startsWith(format + ": "));
-  const gameplay = formatMatches ? [...new Set(edition!.map((release) => release.gameplay ?? item.gameplay === true))] : [];
+  const gameplay = formatMatches ? unique(edition!.map((release) => release.gameplay ?? item.gameplay === true)) : [];
   return {
     mapping: {
       category,
@@ -230,7 +231,7 @@ export function planUpdate(
       }
     }
     if (singlePrice) {
-      const prices = [...new Set(selectedVariants.map((v) => v.price))];
+      const prices = unique(selectedVariants.map((v) => v.price));
       item.price = Math.min(...prices);
       if (prices.length > 1) item.priceMinimum = true;
       else delete item.priceMinimum;
@@ -274,7 +275,7 @@ export function planUpdate(
       item.editions.sort(compareEditions);
     }
     const announcements = announcementsByHandle.get(product.handle);
-    if (announcements?.size) item.announcements = [...new Set([...(item.announcements ?? []), ...announcements])].sort();
+    if (announcements?.size) item.announcements = unique([...(item.announcements ?? []), ...announcements]).sort();
     sources.push({
       handle: product.handle,
       itemId: mapping.itemId,

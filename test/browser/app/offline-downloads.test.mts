@@ -241,9 +241,9 @@ try {
     const peerStatus = status.replace("document.querySelector", peer + ".querySelector");
     await waitFor(`${peerStatus}?.includes("Ready for offline use.")`);
     await activateMenuButton("Remove offline downloads");
-    const reconnect = `${status}?.includes('Reconnect to download.') && ${download}?.getAttribute('aria-disabled') === 'true'`;
+    const reconnect = `${status}?.includes('Reconnect to continue.') && ${download}?.getAttribute('aria-disabled') === 'true'`;
     await waitFor(reconnect);
-    await waitFor(`${peerStatus}?.includes("Reconnect to download.")`);
+    await waitFor(`${peerStatus}?.includes("Reconnect to continue.")`);
     assert(true, "A second open window observes removal without reloading");
     await evaluate("document.querySelector('#peer').remove()");
     assert((await evaluate(libraryInCache)) === 0, "Removing downloads offline clears the library from cache");

@@ -76,6 +76,36 @@ await runBrowser(
         })()`),
         "Chevron visibility and size match the viewport at " + width + "px",
       );
+      assert(
+        await evaluate(`(() => {
+          const buttons = [...document.querySelectorAll('.search-actions button')];
+          const rects = buttons.map(button => button.getBoundingClientRect());
+          return buttons.length === 3 && rects.every((rect, i) => {
+            if (rect.width < 44 || rect.height < 44) return false;
+            if (!i) return true;
+            const gap = rect.left - rects[i - 1].right;
+            const border = parseFloat(getComputedStyle(buttons[i]).borderLeftWidth);
+            return ${width < 640} ? border > 0 && gap === -border : gap > 0;
+          });
+        })()`),
+        "Search action hit areas and spacing match the viewport at " + width + "px",
+      );
+      if (width === 639) {
+        const { x, y } = await evaluate<{ x: number; y: number }>(`(() => {
+          const rect = ${sortButton}.getBoundingClientRect();
+          return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        })()`);
+        await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+        await frames();
+        assert(
+          await evaluate(`(() => {
+            const button = ${sortButton};
+            const rect = button.getBoundingClientRect();
+            return [rect.left + 1, rect.right - 1].every(x => document.elementFromPoint(x, ${y}) === button);
+          })()`),
+          "Hovered sort button paints both shared borders above its neighbors",
+        );
+      }
     }
     await viewport(300, 640);
     const icons = new Set<string>();

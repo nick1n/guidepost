@@ -1,5 +1,7 @@
+import { readJson } from "#scripts/read-json.mts";
 import { readOptional } from "#scripts/read-optional.mts";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { unique } from "#lib/helpers.ts";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -79,7 +81,7 @@ async function writeChanged(path: string, output: string) {
 }
 
 async function generateCatalogValidator() {
-  const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+  const schema = await readJson(schemaPath);
   const output = await renderCatalogValidator(schema);
   return writeChanged(validatorPath, output);
 }
@@ -97,7 +99,7 @@ async function generateCatalogValidatorTypes() {
 }
 
 export async function generateCatalogLookups() {
-  const catalog: Catalog = JSON.parse(await readFile(catalogPath, "utf8"));
+  const catalog: Catalog = await readJson(catalogPath);
   const coreChanged = await generateCoreEditions(catalog);
   const huntChanged = await generateHuntNames(catalog);
   return coreChanged || huntChanged;
@@ -119,18 +121,15 @@ async function generateCoreEditions(catalog: Catalog) {
 
 async function generateHuntNames(catalog: Catalog) {
   const path = fileURLToPath(new URL("../src/lib/gen/hunt-names.json", import.meta.url));
-  const readTrackData = async (name: string) =>
-    JSON.parse(await readFile(trackSources.find((source) => source.name === name)!.data, "utf8"));
+  const readTrackData = (name: string) => readJson(trackSources.find((source) => source.name === name)!.data);
   const { cards }: TrackCards = await readTrackData("cards");
   const { pillars, promos }: TrackPacks = await readTrackData("packs");
-  const expansions = [
-    ...new Set(
-      cards.flatMap((card) => [
-        ...(card.pack === 2 && card.expansion ? [card.expansion] : []),
-        ...(card.requires ?? []).filter((id) => id.startsWith("expansion-")),
-      ]),
-    ),
-  ].sort();
+  const expansions = unique(
+    cards.flatMap((card) => [
+      ...(card.pack === 2 && card.expansion ? [card.expansion] : []),
+      ...(card.requires ?? []).filter((id) => id.startsWith("expansion-")),
+    ]),
+  ).sort();
   const ids = new Set([
     ...Object.values(huntExpansions).map(({ item }) => item),
     ...[...pillars, ...promos].flatMap((option) => option.items ?? []),
@@ -171,11 +170,11 @@ async function generateSchemaTypes(schema: string, outputPath: string, source: s
 async function validateTrackData() {
   const ajv = new Ajv2020({ allErrors: true });
   for (const { source, schema } of trackSources) {
-    const definition = JSON.parse(await readFile(schema, "utf8"));
+    const definition = await readJson(schema);
     ajv.addSchema(definition, source);
   }
   for (const { name, source, data } of trackSources) {
-    const values = JSON.parse(await readFile(data, "utf8"));
+    const values = await readJson(data);
     if (!ajv.validate(source, values)) throw new Error(`Track ${name}: ${ajv.errorsText()}`);
   }
 }

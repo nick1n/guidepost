@@ -1,3 +1,4 @@
+import { unique } from "#lib/helpers.ts";
 import { editionMaterials } from "#lib/kdm-data.ts";
 import { collectionKey, type CollectionSnapshot } from "#lib/types/collection.ts";
 import type { Edition, Item } from "#lib/types/index.ts";
@@ -115,7 +116,7 @@ export function indexRelationships(entries: readonly CatalogEntry[], byId: Reado
   }
 
   function ownershipKeys(targets: readonly EditionSelection[]) {
-    return [...new Set(targets.map(({ item, edition }) => collectionKey(item.id, edition.id)))];
+    return unique(targets.map(({ item, edition }) => collectionKey(item.id, edition.id)));
   }
 
   let coverageGraph: ReturnType<typeof indexCoverage> | undefined;

@@ -1,3 +1,4 @@
+import { downloadBlob } from "#lib/browser.ts";
 import { Effect, Schema } from "effect";
 
 export class CardDownloadError extends Schema.TaggedError<CardDownloadError>()("CardDownloadError", {
@@ -54,20 +55,7 @@ export const createCardPng = Effect.fn("ReferenceCards.createPng")((canvas: Pick
 
 export const downloadCardFile = Effect.fn("ReferenceCards.downloadFile")((file: Blob, filename: string, failureMessage: string) =>
   Effect.try({
-    try: () => {
-      const url = URL.createObjectURL(file);
-      const link = document.createElement("a");
-      try {
-        link.href = url;
-        link.download = filename;
-        document.body.append(link);
-        link.click();
-      } finally {
-        link.remove();
-        // Give the browser time to begin the download before releasing the Blob.
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
-    },
+    try: () => downloadBlob(file, filename),
     catch: (cause) => new CardDownloadError({ message: failureMessage, cause }),
   }),
 );

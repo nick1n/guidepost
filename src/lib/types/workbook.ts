@@ -126,7 +126,12 @@ export const MetadataSchema = Schema.Struct({
 );
 export type Metadata = Schema.Schema.Type<typeof MetadataSchema>;
 
-export const WorkbookRowsSchema = Schema.Array(Schema.Union([MappedRowSchema, CollectionRowSchema]));
+// Direct imports use a synthetic sheet discriminator. Keep the visible tab for row warnings.
+export const WorkbookRowSchema = Schema.Union([
+  MappedRowSchema,
+  Schema.Struct({ ...CollectionRowSchema.fields, sourceSheet: Schema.optionalKey(Schema.NonEmptyString) }),
+]);
+export const WorkbookRowsSchema = Schema.Array(WorkbookRowSchema);
 export type WorkbookRow = Schema.Schema.Type<typeof WorkbookRowsSchema>[number];
 
 export function workbookLocator(row: { sheet: string; row: number }) {

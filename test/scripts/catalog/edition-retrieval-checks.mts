@@ -1,3 +1,4 @@
+import { readJson } from "#scripts/read-json.mts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -58,7 +59,7 @@ async function fixture() {
 test("a 429 stops edition retrieval before later listings or catalog publication", async () => {
   const { root, path } = await fixture();
   try {
-    const catalog = JSON.parse(await readFile(path, "utf8"));
+    const catalog = await readJson(path);
     catalog.content.later = { ...catalog.content.example, name: "Later", handle: "later" };
     const baseline = JSON.stringify(catalog);
     await writeFile(path, baseline);
@@ -94,16 +95,16 @@ test("retrieval writes editions and mappings while failed listings retain their 
       },
     });
     assert.equal(failed.unreachable.length, 1);
-    assert.equal(JSON.parse(await readFile(path, "utf8")).content.example.releaseDate, "2025-01-01");
+    assert.equal((await readJson(path)).content.example.releaseDate, "2025-01-01");
     const success = await fillEditions({ catalog: path, client: { get: async (url) => ({ url, checkedAt: "2026-10-04", data: raw }) } });
     assert.equal(success.reachable.length, 1);
-    const item = JSON.parse(await readFile(path, "utf8")).content.example;
+    const item = (await readJson(path)).content.example;
     assert.equal(item.releaseDate, undefined);
     assert.deepEqual(
       item.editions.map((edition: { id: string }) => edition.id),
       ["first-run", "encore"],
     );
-    const mappings = JSON.parse(await readFile(join(root, "scripts/catalog/data/shop-mappings.json"), "utf8"));
+    const mappings = await readJson(join(root, "scripts/catalog/data/shop-mappings.json"));
     assert.equal(mappings.example.variantEditionIds[13], "encore");
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -113,7 +114,7 @@ test("retrieval writes editions and mappings while failed listings retain their 
 test("retrieval refuses to overwrite edits made during product downloads", async () => {
   const { root, path } = await fixture();
   try {
-    const updated = JSON.parse(await readFile(path, "utf8"));
+    const updated = await readJson(path);
     updated.content.example.notes = "User edit";
     await assert.rejects(
       fillEditions({
@@ -127,7 +128,7 @@ test("retrieval refuses to overwrite edits made during product downloads", async
       }),
       /changed during retrieval/,
     );
-    assert.equal(JSON.parse(await readFile(path, "utf8")).content.example.notes, "User edit");
+    assert.equal((await readJson(path)).content.example.notes, "User edit");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -148,10 +149,10 @@ test("default retrieval client publishes editions from its offline Ajax cache", 
     assert.equal(report.applied, true);
     assert.equal(report.reachable.length, 1);
     assert.deepEqual(
-      JSON.parse(await readFile(path, "utf8")).content.example.editions.map((edition: { id: string }) => edition.id),
+      (await readJson(path)).content.example.editions.map((edition: { id: string }) => edition.id),
       ["first-run", "encore"],
     );
-    const mappings = JSON.parse(await readFile(join(root, "scripts/catalog/data/shop-mappings.json"), "utf8"));
+    const mappings = await readJson(join(root, "scripts/catalog/data/shop-mappings.json"));
     assert.deepEqual(mappings.example.variantEditionIds, { 11: "first-run", 12: "first-run", 13: "encore" });
   } finally {
     await rm(root, { recursive: true, force: true });

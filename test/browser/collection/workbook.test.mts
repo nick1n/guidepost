@@ -44,6 +44,10 @@ for (const { row } of fixtures) {
   sheet.getCell(`B${row.row}`).value = row.name;
   sheet.getCell(`O${row.row}`).value = true;
 }
+sheet.getCell("A2").value = "maybe";
+sheet.getCell("K2").value = 1.5;
+sheet.getCell("B900").value = "Unknown miniature";
+sheet.getCell("A900").value = true;
 const source = resolve(directory, "import.xlsx");
 await workbook.xlsx.writeFile(source);
 
@@ -60,6 +64,16 @@ wishlistSheet.getCell("AZ2").value = JSON.stringify({
 });
 const wishlistSource = resolve(directory, "wishlist.xlsx");
 await wishlist.xlsx.writeFile(wishlistSource);
+wishlistSheet.getCell("A2").value = true;
+const ownedAndWanted = resolve(directory, "owned-and-wanted.xlsx");
+await wishlist.xlsx.writeFile(ownedAndWanted);
+wishlistSheet.getCell("AZ2").value = JSON.stringify({
+  name: coreName,
+  entries: [{ ...core, editionId: "unknown-edition", label: "Earlier edition", material: "Plastic", state: {} }],
+  baseline: {},
+});
+const unavailable = resolve(directory, "unavailable.xlsx");
+await wishlist.xlsx.writeFile(unavailable);
 
 async function downloadedFile(path: string) {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -69,7 +83,7 @@ async function downloadedFile(path: string) {
     if (bytes) return bytes;
     await setTimeout(50);
   }
-  throw new Error(`Workbook download did not complete: ${path}`);
+  throw new Error(`Spreadsheet download did not complete: ${path}`);
 }
 
 await runBrowser(
@@ -84,9 +98,9 @@ await runBrowser(
     await activate("Have Kingdom Death: Monster, 1.6");
     await waitFor("document.querySelector('[aria-label=\"Remove ownership of Kingdom Death: Monster, 1.6\"]')?.checked");
     await activate("Open menu");
-    await waitFor(`${button("Import workbook")} && !${button("Import workbook")}.disabled`);
+    await waitFor(`${button("Import spreadsheet")} && !${button("Import spreadsheet")}.disabled`);
     await saveScreenshot("desktop.png");
-    const upload = async (path: string, label = "Import workbook") => {
+    const upload = async (path: string, label = "Import spreadsheet") => {
       await activateMenuButton(label);
       const document = await send("DOM.getDocument");
       const input = await send("DOM.querySelector", {
@@ -99,24 +113,34 @@ await runBrowser(
       await key("Escape");
       await waitFor("!document.querySelector('dialog[data-swipe-ignore]').open");
     };
-    const review = "document.querySelector('section[aria-label=\"Review workbook import\"]')";
+    const review = "document.querySelector('section[aria-label=\"Review spreadsheet import\"]')";
     const haveCore = "document.querySelector('[aria-label=\"Have Kingdom Death: Monster, 1.6\"]')";
     const wishlistChange = `${review}?.querySelector('li')?.textContent`;
-    await upload(wishlistSource);
+    await upload(unavailable);
+    await waitFor(`${review}?.textContent.includes("No collection changes to import")`);
+    assert(
+      await evaluate(
+        `${review}.textContent.includes('KDM Miniatures, row 2 (Kingdom Death: Monster)') && !${review}.textContent.includes('unknown-edition')`,
+      ),
+      "Skipped editions identify the source row and product without internal keys",
+    );
+    await upload(wishlistSource, "Choose spreadsheet");
     await waitFor(`${wishlistChange}?.endsWith(': not wanted')`);
     await closeMenu();
     await activate("Remove ownership of Kingdom Death: Monster, 1.6");
     await waitFor(`${haveCore} && !${haveCore}.disabled`);
     await activate("Open menu");
-    await activateMenuButton("Import workbook");
-    assert(await evaluate(`${wishlistChange}?.endsWith(': wanted')`), "Reopened workbook review uses current local ownership");
+    await activateMenuButton("Import spreadsheet");
+    assert(await evaluate(`${wishlistChange}?.endsWith(': wanted')`), "Reopened spreadsheet review uses current local ownership");
     await activateMenuButton("Cancel");
-    await closeMenu();
-    await activate("Have Kingdom Death: Monster, 1.6");
+    await upload(ownedAndWanted);
+    await waitFor(`${wishlistChange}?.includes(': owned, not wanted')`);
+    assert(await evaluate(`!${review}.querySelector('[role=alert]')`), "A row marked owned and wanted previews as owned without an error");
+    await activateMenuButton("Import 1 edition");
+    await waitFor("document.querySelector('dialog[data-swipe-ignore]').textContent.includes('Imported 1 edition.')");
     await waitFor("document.querySelector('[aria-label=\"Remove ownership of Kingdom Death: Monster, 1.6\"]')?.checked");
-    await activate("Open menu");
     await upload(source);
-    await waitFor("document.querySelector('section[aria-label=\"Review workbook import\"] select')");
+    await waitFor("document.querySelector('section[aria-label=\"Review spreadsheet import\"] select')");
     assert(
       await evaluate(`${button("Import selected editions")}.disabled`),
       "Ambiguous releases cannot be imported before choosing an edition",
@@ -131,11 +155,19 @@ await runBrowser(
       })()`);
     await selectEdition();
     await waitFor(`${confirm} && !${confirm}.disabled`);
+    const warnings = await evaluate<string>(`${review}.textContent`);
+    assert(/A2.*unchecked/u.test(warnings), "An invalid checkbox is treated as unchecked");
+    assert(/K2.*blank/u.test(warnings), "An invalid copy number is treated as blank");
+    assert(/row 900.*Unknown miniature/u.test(warnings), "Warnings name the skipped product and row");
+    assert(await evaluate(`!${review}.querySelector('[role=alert]')`), "Recoverable issues do not block the review");
     await saveScreenshot("preview.png");
+    await viewport(390, 844);
+    await saveScreenshot("warnings-mobile.png");
+    await viewport(1280);
     await closeMenu();
     await activate("Open menu");
-    await activateMenuButton("Import workbook");
-    assert(await evaluate(`${confirm} && !${confirm}.disabled`), "Closing the menu preserves the workbook review in the same session");
+    await activateMenuButton("Import spreadsheet");
+    assert(await evaluate(`${confirm} && !${confirm}.disabled`), "Closing the menu preserves the spreadsheet review in the same session");
     await closeMenu();
 
     const otherCollection = "document.querySelector('#competing-collection').contentDocument";
@@ -156,22 +188,22 @@ await runBrowser(
     await waitFor(`${haveCore} && !${haveCore}.disabled`);
     await evaluate("document.querySelector('#competing-collection').remove()");
     await activate("Open menu");
-    await activateMenuButton("Import workbook");
+    await activateMenuButton("Import spreadsheet");
     assert(
       await evaluate(
-        `!${select} && !${confirm} && ${review}?.querySelector('[role=alert]')?.textContent.includes('Choose the workbook again')`,
+        `!${select} && !${confirm} && ${review}?.querySelector('[role=alert]')?.textContent.includes('Choose the spreadsheet again')`,
       ),
-      "Refreshing after a competing edit discards the old workbook review and explains how to restart",
+      "Refreshing after a competing edit discards the old spreadsheet review and explains how to restart",
     );
-    await upload(source, "Choose workbook");
+    await upload(source, "Choose spreadsheet");
     await waitFor(select);
-    assert(await evaluate(`${select}.value === ''`), "Choosing the workbook again starts a fresh edition review");
+    assert(await evaluate(`${select}.value === ''`), "Choosing the spreadsheet again starts a fresh edition review");
     await selectEdition();
     await waitFor(`${confirm} && !${confirm}.disabled`);
     await closeMenu();
     await activate("Have Kingdom Death: Monster, 1.6");
     await activate("Open menu");
-    await activateMenuButton("Import workbook");
+    await activateMenuButton("Import spreadsheet");
     await waitFor(`${confirm} && !${confirm}.disabled`);
     await activateMenuButton(`Import ${expectedImports.size} editions`);
     await waitFor(`document.querySelector('dialog[data-swipe-ignore]').textContent.includes('Imported ${expectedImports.size} editions.')`);
@@ -182,8 +214,8 @@ await runBrowser(
       saved.length === expectedSaved.size && saved.every((entry) => expectedSaved.has(identity(entry)) && entry.state.owned),
       "Import preserves core 1.6 and persists exactly the selected editions and reviewed shared-row ownership",
     );
-    await activateMenuButton("Export workbook");
-    await waitFor("document.querySelector('dialog[data-swipe-ignore]').textContent.includes('Workbook downloaded.')");
+    await activateMenuButton("Export spreadsheet");
+    await waitFor("document.querySelector('dialog[data-swipe-ignore]').textContent.includes('Spreadsheet downloaded.')");
     const exported = new ExcelJS.Workbook();
     await exported.xlsx.load(new Uint8Array(await downloadedFile(exportPath)).buffer);
     const identities = new Map<string, { owned?: boolean }>();
@@ -193,19 +225,19 @@ await runBrowser(
         if (number < 2 || typeof raw !== "string") return;
         for (const entry of JSON.parse(raw).entries) identities.set(identity(entry), entry.state);
       });
-    assert(identities.get(identity(core))?.owned, "The downloaded workbook retains core ownership using its stable IDs");
+    assert(identities.get(identity(core))?.owned, "The downloaded spreadsheet retains core ownership using its stable IDs");
     await send("Network.enable");
     await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await upload(exportPath);
     await waitFor(`${button(`Import ${expectedSaved.size} editions`)} && !${button(`Import ${expectedSaved.size} editions`)}.disabled`);
     assert(
-      await evaluate("!document.querySelector('section[aria-label=\"Review workbook import\"] select')"),
+      await evaluate("!document.querySelector('section[aria-label=\"Review spreadsheet import\"] select')"),
       "Guidepost exports reimport offline without ambiguous edition choices",
     );
     await activateMenuButton(`Import ${expectedSaved.size} editions`);
     await waitFor(`document.querySelector('dialog[data-swipe-ignore]').textContent.includes('Imported ${expectedSaved.size} editions.')`);
-    await activateMenuButton("Export workbook");
-    await waitFor("document.querySelector('dialog[data-swipe-ignore]').textContent.includes('Workbook downloaded.')");
+    await activateMenuButton("Export spreadsheet");
+    await waitFor("document.querySelector('dialog[data-swipe-ignore]').textContent.includes('Spreadsheet downloaded.')");
     assert(true, "Import and export both complete while the browser is offline");
   },
 );

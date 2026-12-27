@@ -1,4 +1,4 @@
-import { pluralize } from "#lib/helpers.ts";
+import { capitalize, formatCount, unique } from "#lib/helpers.ts";
 import type { Difference, Listing } from "./details.mts";
 import type { Review, ShopDescriptionChange } from "./schema.mts";
 
@@ -27,7 +27,7 @@ function link(url: string, label: string) {
 
 function label(field: string) {
   const words = field.replaceAll(/([a-z])([A-Z])/g, "$1 $2");
-  return labels[field] ?? words.charAt(0).toUpperCase() + words.slice(1);
+  return labels[field] ?? capitalize(words);
 }
 
 function orderOnly(difference: Difference) {
@@ -141,11 +141,11 @@ export function renderReviewHtml(review: Review, proposals: readonly ReviewPropo
   );
   const other = review.changes.filter((change) => !ordering.includes(change) && !stock.includes(change));
   const descriptions = review.monthly?.shopDescriptions?.changes ?? [];
-  const warnings = [...new Set(review.warnings)];
+  const warnings = unique(review.warnings);
   const date = dateFormatter.format(new Date(review.monthly?.checkedAt ?? review.preparedAt));
   const routine = [
-    stock.length ? `${pluralize(stock.length, "item")} with stock or availability changes only` : "",
-    ordering.length ? `${pluralize(ordering.length, "item")} with ordering changes only` : "",
+    stock.length ? `${formatCount(stock.length, "item")} with stock or availability changes only` : "",
+    ordering.length ? `${formatCount(ordering.length, "item")} with ordering changes only` : "",
   ].filter(Boolean);
   const issues = Map.groupBy(review.unresolved, (issue) => issue.handle);
   const suggestions = Map.groupBy(proposals, (proposal) => proposal.item);

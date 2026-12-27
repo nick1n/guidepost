@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readJson } from "#scripts/read-json.mts";
 import { Schema } from "effect";
 
 const metadata = Schema.Struct({ pid: Schema.optionalKey(Schema.Unknown), acquiredAt: Schema.optionalKey(Schema.Unknown) });
@@ -8,7 +8,7 @@ const pid = Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo
 export async function formatLockConflict(path: string, holder: string) {
   let recorded = "Recorded PID and acquisition time are unavailable.";
   try {
-    const saved = Schema.decodeUnknownSync(metadata)(JSON.parse(await readFile(path, "utf8")));
+    const saved = Schema.decodeUnknownSync(metadata)(await readJson(path));
     const processId = Schema.is(pid)(saved.pid) ? String(saved.pid) : "unavailable";
     const acquiredAt =
       Schema.is(Schema.String)(saved.acquiredAt) && Number.isFinite(Date.parse(saved.acquiredAt)) ? saved.acquiredAt : "unavailable";

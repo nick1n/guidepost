@@ -63,7 +63,7 @@ await runBrowser(
     await activate("Back to menu");
     await activate("Close menu");
     await waitFor("!document.querySelector('dialog[open]')");
-    await activate("Edit settlement name, Unnamed Settlement 1");
+    await activate("Edit settlement name, Unnamed Settlement");
     await waitFor("document.activeElement.matches('.settlement-form input')");
     await send("Input.insertText", { text: "Unnamed Settlement 10" });
     await evaluate("document.querySelector('.settlement-form').requestSubmit()");

@@ -1,3 +1,4 @@
+import { downloadBlob } from "#lib/browser.ts";
 import { normalizeWhitespace } from "#lib/helpers.ts";
 import type { CellValue, Sheet } from "read-excel-file/universal";
 import { Effect, Result, Schema } from "effect";
@@ -6,7 +7,6 @@ import {
   sheets,
   releaseColumns,
   workbookLocator,
-  WorkbookRowsSchema,
   CollectionWorkbookRowsSchema,
   MetadataSchema,
   metadataColumn,
@@ -17,8 +17,8 @@ import {
   type CollectionWorkbookRow,
   type Metadata,
 } from "#lib/types/workbook.ts";
-import { prepareWorkbookMapping, TransferError } from "../state/collection-transfer.ts";
-import { collectionKey, CopyNumberSchema, copyNumberMaximum } from "#lib/types/collection.ts";
+import { invalidSpreadsheet, skippedRow, prepareWorkbookMapping, TransferError } from "../state/collection-transfer.ts";
+import { collectionKey, CopyNumberSchema } from "#lib/types/collection.ts";
 import type { CatalogEntry } from "#lib/catalog-view.ts";
 import { workbookIdentities } from "./identity.ts";
 import { planTemplateImport, type Draft, type TemplateEdit, type TemplateRow } from "./template-import.ts";
@@ -30,7 +30,7 @@ export type { Draft } from "./template-import.ts";
 const { map: mapping, byLocator: sources } = prepareWorkbookMapping(mappingJson);
 export { mapping };
 const decodeCopyNumber = Schema.decodeUnknownResult(CopyNumberSchema);
-const decodeMetadata = Schema.decodeUnknownSync(Schema.fromJsonString(MetadataSchema), { onExcessProperty: "error" });
+const decodeMetadata = Schema.decodeUnknownResult(Schema.fromJsonString(MetadataSchema), { onExcessProperty: "error" });
 
 export function workbookSource(locator: Pick<WorkbookRow, "sheet" | "row">) {
   return sources.get(workbookLocator(locator));
@@ -44,8 +44,11 @@ function cell(sheet: Sheet, row: number, column: string): Cell {
   return { value: sheet.data[row - 1]?.[index - 1], address: `${column}${row}`, sheet: sheet.sheet };
 }
 
-function invalid(operation: TransferError["operation"], message: string) {
-  return new TransferError({ operation, reason: "invalid-data", message });
+const incompatible = "Choose a KDM Collection Sheets file or a spreadsheet exported by Guidepost.";
+const unreadable = "Couldn't open this file. Choose an unencrypted .xlsx file.";
+
+function invalid(message: string, detail?: string) {
+  return new TransferError({ operation: "import", reason: "invalid-data", message, ...(detail ? { detail } : {}) });
 }
 
 // The parser returns cached formula results and visible text; it never evaluates formulas or follows links.
@@ -54,7 +57,7 @@ function text(cell: Cell) {
   return typeof input === "string" ? normalizeWhitespace(input) : input;
 }
 
-function checkbox(cell: Cell): boolean | undefined {
+function checkbox(cell: Cell, warnings: string[]): boolean | undefined {
   const input = text(cell);
   if (input === null || input === undefined || input === "") return undefined;
   if (input === true || input === 1) return true;
@@ -64,29 +67,32 @@ function checkbox(cell: Cell): boolean | undefined {
     if (["true", "yes", "x", "✓", "1"].includes(token)) return true;
     if (["false", "no", "0"].includes(token)) return false;
   }
-  throw invalid("import", `Invalid checkbox at ${cell.sheet}, ${cell.address}. Use true or false.`);
+  warnings.push(`${cell.sheet}, ${cell.address} has an invalid checkbox. Treated as unchecked.`);
+  return false;
 }
 
-function materialSelection(cell: Cell) {
+function materialSelection(cell: Cell, warnings: string[]) {
   const input = text(cell);
   if (typeof input === "string" && input !== "") return !["false", "no", "0"].includes(input.toLowerCase());
-  return checkbox(cell);
+  return checkbox(cell, warnings);
 }
 
-function numericCopyNumber(cell: Cell) {
+function numericCopyNumber(cell: Cell, warnings: string[]) {
   const input = text(cell);
   if (input === null || input === undefined || input === "") return undefined;
   const number = typeof input === "string" && /^\d+$/u.test(input) ? Number(input) : input;
   const result = decodeCopyNumber(number);
-  if (Result.isFailure(result))
-    throw invalid("import", `Invalid copy number at ${cell.sheet}, ${cell.address}. Use a whole number from 0 to ${copyNumberMaximum}.`);
+  if (Result.isFailure(result)) {
+    warnings.push(`${cell.sheet}, ${cell.address} has an invalid copy number. Treated as blank.`);
+    return undefined;
+  }
   return result.success;
 }
 
-function copyNumber(cell: Cell) {
+function copyNumber(cell: Cell, warnings: string[]) {
   const input = text(cell);
   if (typeof input === "string" && /^of\s+(?:[\d,]+\*?|\?)$/iu.test(input)) return undefined;
-  return numericCopyNumber(cell);
+  return numericCopyNumber(cell, warnings);
 }
 
 function selections(source: MappingRow, column?: ReleaseColumn): Selection[] {
@@ -100,34 +106,51 @@ function selections(source: MappingRow, column?: ReleaseColumn): Selection[] {
   return [...options.values()];
 }
 
-function readOriginalWorkbook(workbook: Sheet[]): Draft[] {
+function readOriginalWorkbook(workbook: Sheet[], warnings: string[]): Draft[] {
   const drafts: Draft[] = [];
   let found = false;
   for (const name of sheets) {
     const sheet = workbook.find((sheet) => sheet.sheet === name);
     if (!sheet) continue;
-    found = true;
     const layout = templateLayout(name);
     const miniatures = layout.kind === "miniatures";
     const expected = miniatures ? "Model" : name === "Shirt Catalog" ? "Shirts" : "Death Dice";
-    if (text(cell(sheet, layout.firstProductRow - 1, layout.name)) !== expected)
-      throw invalid("import", `The ${name} column headings do not match the collection workbook.`);
+    if (text(cell(sheet, layout.firstProductRow - 1, layout.name)) !== expected) {
+      warnings.push(`Skipped ${name}. The column headings did not match KDM Collection Sheets.`);
+      continue;
+    }
+    found = true;
     sheet.data.forEach((_line, index) => {
       const number = index + 1;
       if (number < layout.firstProductRow) return;
       const getCell = (column: string) => cell(sheet, number, column);
-      const owned = checkbox(getCell(layout.owned));
-      const materialOwned = miniatures ? materialSelection(getCell(layout.ownedMaterials)) : undefined;
-      const wished = miniatures ? materialSelection(getCell(layout.wishedMaterials)) : undefined;
-      const copy = miniatures ? (numericCopyNumber(getCell(layout.copyNumber)) ?? copyNumber(getCell(layout.runSize))) : undefined;
-      const releases = miniatures ? releaseColumns.filter((column) => checkbox(getCell(column))) : [];
+      const owned = checkbox(getCell(layout.owned), warnings);
+      const materialOwned = miniatures ? materialSelection(getCell(layout.ownedMaterials), warnings) : undefined;
+      const wished = miniatures ? materialSelection(getCell(layout.wishedMaterials), warnings) : undefined;
+      let copy: number | undefined;
+      if (miniatures) {
+        const numberCell = getCell(layout.copyNumber);
+        const input = text(numberCell);
+        copy =
+          input === null || input === undefined || input === ""
+            ? copyNumber(getCell(layout.runSize), warnings)
+            : numericCopyNumber(numberCell, warnings);
+      }
+      const releases = miniatures ? releaseColumns.filter((column) => checkbox(getCell(column), warnings)) : [];
       if (!owned && !materialOwned && !wished && copy === undefined && !releases.length) return;
       const source = workbookSource({ sheet: name, row: number });
-      if (!source || text(getCell(layout.name)) !== source.name)
-        throw invalid("import", `Selected row ${name}, ${number} does not match the mapping. Use the original collection workbook layout.`);
+      const product = text(getCell(layout.name));
+      if (!source || product !== source.name) {
+        warnings.push(skippedRow(name, number, product || source?.name, "The product did not match this row."));
+        return;
+      }
+      const unmapped = releases.find((column) => !source.releaseEditions?.[column]?.length);
+      if (unmapped) {
+        warnings.push(skippedRow(name, number, product, `No matching release for column ${unmapped}.`));
+        return;
+      }
       const add = (fields: Pick<WorkbookRow, "owned" | "wished" | "copyNumber">, column?: ReleaseColumn, hint = "") => {
         const options = selections(source, column);
-        if (!options.length) throw invalid("import", `There is no ${column} release mapping for ${source.name}.`);
         drafts.push({
           id: JSON.stringify([name, number, column ?? null, drafts.length]),
           row: { sheet: source.sheet, row: number, name: source.name, ...fields, ...(options.length === 1 ? options[0] : {}) },
@@ -152,13 +175,18 @@ function readOriginalWorkbook(workbook: Sheet[]): Draft[] {
       if (wished) add({ wished: true }, undefined, String(text(getCell(miniatureLayout.wishedMaterials)) ?? ""));
     });
   }
-  if (!found) throw invalid("import", "Choose a KDM Collection Sheets workbook or a workbook exported by Guidepost.");
+  if (!found) throw invalid(incompatible, "No supported sheets");
   return drafts;
 }
 
-function templateEdits(layout: ReturnType<typeof templateLayout>, metadata: Metadata, getCell: (column: string) => Cell): TemplateEdit[] {
+function templateEdits(
+  layout: ReturnType<typeof templateLayout>,
+  metadata: Metadata,
+  getCell: (column: string) => Cell,
+  warnings: string[],
+): TemplateEdit[] {
   const changed = (column: string) => (text(getCell(column)) ?? null) !== (metadata.baseline[column] ?? null);
-  const changedCheckbox = (column: string) => (changed(column) ? checkbox(getCell(column)) : undefined);
+  const changedCheckbox = (column: string) => (changed(column) ? checkbox(getCell(column), warnings) : undefined);
   if (layout.kind === "simulator") {
     if (!metadata.entries.length) return [];
     return [{ kind: "simulator", owned: changedCheckbox(layout.owned), wished: changedCheckbox(layout.wished) }];
@@ -179,28 +207,44 @@ function templateEdits(layout: ReturnType<typeof templateLayout>, metadata: Meta
   ] as const) {
     if (!changed(column)) continue;
     const value = getCell(column);
-    edits.push({ kind: "material", field, selection: materialSelection(value) ? String(text(value)) : false });
+    edits.push({ kind: "material", field, selection: materialSelection(value, warnings) ? String(text(value)) : false });
   }
   // Older exports used L for both the copy number and the run-size placeholder.
   let copy: number | undefined;
-  if (changed(layout.copyNumber)) copy = numericCopyNumber(getCell(layout.copyNumber));
-  else if (!Object.hasOwn(metadata.baseline, layout.copyNumber) && changed(layout.runSize)) copy = copyNumber(getCell(layout.runSize));
+  if (changed(layout.copyNumber)) copy = numericCopyNumber(getCell(layout.copyNumber), warnings);
+  else if (!Object.hasOwn(metadata.baseline, layout.copyNumber) && changed(layout.runSize))
+    copy = copyNumber(getCell(layout.runSize), warnings);
   if (copy !== undefined) edits.push({ kind: "copy-number", copyNumber: copy });
   return edits;
 }
 
-function readTemplate(workbook: Sheet[]): Draft[] {
+function hasSelection(layout: ReturnType<typeof templateLayout>, getCell: (column: string) => Cell, warnings: string[]) {
+  if (checkbox(getCell(layout.owned), warnings)) return true;
+  if (layout.kind === "simulator") return checkbox(getCell(layout.wished), warnings);
+  if (layout.kind === "accessory") return false;
+  return (
+    materialSelection(getCell(layout.ownedMaterials), warnings) ||
+    materialSelection(getCell(layout.wishedMaterials), warnings) ||
+    numericCopyNumber(getCell(layout.copyNumber), warnings) !== undefined ||
+    releaseColumns.some((column) => checkbox(getCell(column), warnings))
+  );
+}
+
+function readTemplate(workbook: Sheet[], warnings: string[]): Draft[] {
   const rows: TemplateRow[] = [];
   for (const sheet of workbook) {
     if (cell(sheet, 1, metadataColumn).value !== templateMarker) continue;
     const layout = templateLayout(sheet.sheet);
     const byRow = new Map<number, Metadata>();
+    const damaged = new Set<number>();
     sheet.data.forEach((_line, index) => {
       const number = index + 1;
       if (number < layout.firstProductRow) return;
       const raw = cell(sheet, number, metadataColumn).value;
       if (raw === null || raw === undefined || raw === "") return;
-      byRow.set(number, decodeMetadata(raw));
+      const decoded = decodeMetadata(raw);
+      if (Result.isFailure(decoded)) damaged.add(number);
+      else byRow.set(number, decoded.success);
     });
     const matchProduct = workbookIdentities(byRow);
     sheet.data.forEach((_line, index) => {
@@ -208,20 +252,26 @@ function readTemplate(workbook: Sheet[]): Draft[] {
       if (number < layout.firstProductRow) return;
       const getCell = (column: string) => cell(sheet, number, column);
       const name = text(getCell(layout.name));
-      if (typeof name !== "string" || !name) return;
+      if (damaged.has(number)) {
+        warnings.push(skippedRow(sheet.sheet, number, name, "Invalid product data."));
+        return;
+      }
+      if (typeof name !== "string" || !name) {
+        const original = byRow.get(number);
+        if (original || hasSelection(layout, getCell, warnings))
+          warnings.push(skippedRow(sheet.sheet, number, original?.name, "The product name is missing."));
+        return;
+      }
       const metadata = matchProduct(number, {
         name,
         ...(layout.kind === "miniatures" ? { material: text(getCell(layout.material)) } : {}),
       });
       if (!metadata) {
-        if (byRow.has(number) || checkbox(getCell(layout.owned)))
-          throw invalid(
-            "import",
-            `Product identity changed at ${sheet.sheet}, ${number}. Keep the original product names and materials when editing the workbook.`,
-          );
+        if (byRow.has(number) || hasSelection(layout, getCell, warnings))
+          warnings.push(skippedRow(sheet.sheet, number, name, "The product name or material changed."));
         return;
       }
-      rows.push({ sheet: sheet.sheet, number, metadata, edits: templateEdits(layout, metadata, getCell) });
+      rows.push({ sheet: sheet.sheet, number, metadata, edits: templateEdits(layout, metadata, getCell, warnings) });
     });
   }
   return planTemplateImport(rows);
@@ -229,7 +279,8 @@ function readTemplate(workbook: Sheet[]): Draft[] {
 
 export function resolveDrafts(drafts: readonly Draft[], selected: Readonly<Record<string, string>> = {}) {
   const rows: WorkbookRow[] = [];
-  const firstDirectRows = new Map<string, number>();
+  const baselines = new Map<string, number>();
+  const edits = new Map<string, number>();
   for (const draft of drafts) {
     const option = draft.options.find((option) => JSON.stringify(option) === selected[draft.id]);
     if (draft.options.length && !option) return;
@@ -241,12 +292,19 @@ export function resolveDrafts(drafts: readonly Draft[], selected: Readonly<Recor
     };
     if (row.sheet === "Guidepost collection") {
       const key = collectionKey(row.contentId, row.editionId);
-      const first = firstDirectRows.get(key);
-      if (first !== undefined && draft.overlay) {
-        rows[first] = { ...rows[first], ...row };
-        continue;
+      if (draft.overlay) {
+        // Apply edits to the saved baseline once. Keep edits from other rows separate for conflict review.
+        const location = JSON.stringify([key, row.sourceSheet, row.row]);
+        const index = edits.get(location) ?? baselines.get(key);
+        baselines.delete(key);
+        edits.set(location, index ?? rows.length);
+        if (index !== undefined) {
+          rows[index] = { ...rows[index], ...row };
+          continue;
+        }
+      } else if (!baselines.has(key)) {
+        baselines.set(key, rows.length);
       }
-      if (first === undefined) firstDirectRows.set(key, rows.length);
     }
     rows.push(row);
   }
@@ -254,45 +312,40 @@ export function resolveDrafts(drafts: readonly Draft[], selected: Readonly<Recor
 }
 
 export const readWorkbook = Effect.fn("WorkbookFile.read")(function* (file: Pick<File, "size" | "arrayBuffer">) {
-  if (file.size > 30 * 1024 * 1024) return yield* invalid("import", "The workbook is too large. Choose an XLSX file under 30 MB.");
+  if (file.size > 30 * 1024 * 1024) return yield* invalid("This spreadsheet is too large. Choose a file of 30 MB or less.");
   const bytes = yield* Effect.tryPromise({
     try: () => file.arrayBuffer(),
-    catch: () => invalid("import", "The selected workbook could not be read."),
+    catch: () => invalid(unreadable, "File read failed"),
   });
   const workbook = yield* Effect.tryPromise({
     try: () => import("read-excel-file/universal").then(({ default: readXlsxFile }) => readXlsxFile(bytes, { trim: false })),
-    catch: () => invalid("import", "The file could not be opened. Choose an unencrypted XLSX workbook."),
+    catch: () => invalid(unreadable, "XLSX parsing failed"),
   });
+  const warnings: string[] = [];
   const drafts = yield* Effect.try({
     try: () => {
-      if (workbook.some((sheet) => cell(sheet, 1, metadataColumn).value === templateMarker)) return readTemplate(workbook);
-      return readOriginalWorkbook(workbook);
+      if (workbook.some((sheet) => cell(sheet, 1, metadataColumn).value === templateMarker)) return readTemplate(workbook, warnings);
+      return readOriginalWorkbook(workbook, warnings);
     },
-    catch: (error) => (error instanceof TransferError ? error : invalid("import", "The workbook contains invalid collection cells.")),
+    catch: (error) => (error instanceof TransferError ? error : invalid(invalidSpreadsheet, "Invalid cells or metadata")),
   });
-  yield* validateRows(drafts.map((draft) => draft.row));
-  return drafts;
+  return { drafts, warnings };
 });
-
-const validateRows = (rows: readonly WorkbookRow[]) =>
-  Schema.decodeUnknownEffect(WorkbookRowsSchema, { onExcessProperty: "error" })(rows).pipe(
-    Effect.mapError(() => invalid("import", "The workbook contains invalid row identities or collection values.")),
-  );
 
 export const writeWorkbook = Effect.fn("WorkbookFile.write")(function* (
   input: readonly CollectionWorkbookRow[],
   items: readonly CatalogEntry[],
 ) {
   const rows = yield* Schema.decodeUnknownEffect(CollectionWorkbookRowsSchema, { onExcessProperty: "error" })(input).pipe(
-    Effect.mapError(() => invalid("export", "The workbook contains invalid row identities or collection values.")),
+    Effect.mapError(() => TransferError.invalidExport("Invalid row identities or values")),
   );
   const { writeTemplate } = yield* Effect.tryPromise({
     try: () => import("./template.ts"),
-    catch: () => invalid("export", "The workbook template could not be loaded. Please try again."),
+    catch: () => TransferError.creationFailed("Template loading failed"),
   });
   return yield* Effect.try({
     try: () => writeTemplate(rows, mapping, items),
-    catch: () => invalid("export", "The workbook could not be created. Please try again."),
+    catch: () => TransferError.creationFailed("Template rendering failed"),
   });
 });
 
@@ -300,19 +353,13 @@ export const downloadWorkbook = Effect.fn("WorkbookFile.download")((bytes: Uint8
   Effect.try({
     try: () => {
       const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "KDM Collection Sheets.xlsx";
-      document.body.append(link);
-      try {
-        link.click();
-      } finally {
-        link.remove();
-        // Give the browser time to begin the download before releasing the Blob.
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
+      downloadBlob(blob, "KDM Collection Sheets.xlsx");
     },
-    catch: () => invalid("export", "The workbook download could not be started. Please try again."),
+    catch: () =>
+      new TransferError({
+        operation: "export",
+        reason: "invalid-data",
+        message: "The spreadsheet download could not be started. Please try again.",
+      }),
   }),
 );

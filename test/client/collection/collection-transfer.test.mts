@@ -8,7 +8,6 @@ import {
   encodeBackup,
   previewWorkbookRows,
   exportCollectionRows,
-  exportWorkbookRows,
   TransferError,
 } from "#lib/kdm/collection/state/collection-transfer.ts";
 import { reviewIndex } from "#lib/catalog-view.ts";
@@ -37,8 +36,19 @@ it.effect("workbook export validates even omitted entries and preserves zero and
     }
     const missing = yield* Effect.flip(exportCollectionRows({ [collectionKey("box", "other")]: {} }, catalog));
     assert.equal(missing.reason, "unknown-reference");
-    const conflict = yield* Effect.flip(exportCollectionRows({ [key]: { owned: true, wished: true } }, catalog));
-    assert.equal(conflict.reason, "invalid-data");
+  }),
+);
+
+it.effect("ownership wins over a wish for the same edition across collection transfers", () =>
+  Effect.gen(function* () {
+    const core = collectionKey("core", "1-6");
+    const sim = collectionKey("core", "sim");
+    const entries = { [core]: { owned: true, wished: true, copyNumber: 42 }, [sim]: { wished: true } };
+    const expected = { [core]: { owned: true, copyNumber: 42 }, [sim]: { wished: true } };
+    const rows = yield* exportCollectionRows(entries, data);
+    assert.deepEqual(rows, yield* exportCollectionRows(expected, data));
+    assert.deepEqual(JSON.parse(yield* encodeBackup(entries, data)).entries, expected);
+    assert.deepEqual(yield* decodeBackup(JSON.stringify({ formatVersion: 1, entries }), data), expected);
   }),
 );
 
@@ -71,7 +81,6 @@ it.effect("rejects malformed, unsupported, and invalid backups as typed errors",
       JSON.stringify({ formatVersion: 1, entries: { [collectionKey("kingdom-death-simulator", "dwelling-key")]: { owned: true } } }),
       JSON.stringify({ formatVersion: 1, entries: { [primaryKey]: { copyNumber: "42" } } }),
       JSON.stringify({ formatVersion: 1, entries: {}, extra: true }),
-      JSON.stringify({ formatVersion: 1, entries: { [primaryKey]: { owned: true, wished: true } } }),
     ]) {
       const result = yield* Effect.result(decodeBackup(json, data));
       assert.ok(Result.isFailure(result));
@@ -80,7 +89,7 @@ it.effect("rejects malformed, unsupported, and invalid backups as typed errors",
   }),
 );
 
-it.effect("backups preserve zero and numbers above run size while workbook exports require a mapping", () =>
+it.effect("backups preserve zero and numbers above run size", () =>
   Effect.gen(function* () {
     const catalog = reviewIndex({
       content: {
@@ -100,24 +109,14 @@ it.effect("backups preserve zero and numbers above run size while workbook expor
       const entries = { [key]: { copyNumber } };
       assert.deepEqual(yield* decodeBackup(yield* encodeBackup(entries, catalog), catalog), entries);
     }
-    const valid = { [key]: { copyNumber: 5000 } };
-    assert.equal((yield* Effect.flip(exportWorkbookRows(valid, catalog, workbookMap))).reason, "unknown-reference");
   }),
 );
 
-it.effect("rejects duplicate workbook selections and conflicting related ownership", () =>
+it.effect("merges identical spreadsheet selections without warnings", () =>
   Effect.gen(function* () {
     const row = { sheet: mapped.sheet, row: mapped.row, name: mapped.name, owned: true };
-    assert.equal((yield* Effect.flip(previewWorkbookRows([row, row], data, workbookMap))).reason, "invalid-data");
-    const source = workbookMap.rows.find((row) => row.ownershipScope === "source-row" && row.related?.length)!;
-    const entries = yield* previewWorkbookRows(
-      [{ sheet: source.sheet, row: source.row, name: source.name, owned: true }],
-      data,
-      workbookMap,
-    );
-    const key = collectionKey(source.related![0].contentId, source.related![0].editionId);
-    const inconsistent = { ...entries, [key]: { owned: false } };
-    assert.equal((yield* Effect.flip(exportWorkbookRows(inconsistent, data, workbookMap))).reason, "invalid-data");
+    const result = yield* previewWorkbookRows([row, row], data, workbookMap);
+    assert.deepEqual(result, { entries: { [primaryKey]: { owned: true, wished: false } }, warnings: [] });
   }),
 );
 
@@ -135,11 +134,13 @@ it.effect("rejects collection keys missing from the current catalog", () =>
 
 it.effect("requires the workbook row name and exact release selection", () =>
   Effect.gen(function* () {
-    const mismatch = yield* Effect.result(
-      previewWorkbookRows([{ sheet: mapped.sheet, row: mapped.row, name: "Changed name", owned: true }], data, workbookMap),
+    const mismatch = yield* previewWorkbookRows(
+      [{ sheet: mapped.sheet, row: mapped.row, name: "Changed name", owned: true }],
+      data,
+      workbookMap,
     );
-    assert.ok(Result.isFailure(mismatch));
-    assert.ok(mismatch.failure instanceof TransferError && mismatch.failure.reason === "unknown-reference");
+    assert.deepEqual(mismatch.entries, {});
+    assert.match(mismatch.warnings[0], /Changed name/u);
 
     const ambiguous = workbookMap.rows.find((row) =>
       Object.values(row.releaseEditions ?? {}).some((alternatives) => alternatives.length > 1),
@@ -147,12 +148,12 @@ it.effect("requires the workbook row name and exact release selection", () =>
     assert.ok(ambiguous);
     const [column, alternatives] = Object.entries(ambiguous.releaseEditions ?? {}).find(([, targets]) => targets.length > 1)!;
     const row = { sheet: ambiguous.sheet, row: ambiguous.row, name: ambiguous.name, owned: true, releaseColumn: column };
-    const unresolved = yield* Effect.result(previewWorkbookRows([row], data, workbookMap));
-    assert.ok(Result.isFailure(unresolved));
-    assert.ok(unresolved.failure instanceof TransferError && unresolved.failure.reason === "ambiguous");
+    const unresolved = yield* previewWorkbookRows([row], data, workbookMap);
+    assert.deepEqual(unresolved.entries, {});
+    assert.match(unresolved.warnings[0], /More than one edition/u);
 
     const selected = yield* previewWorkbookRows([{ ...row, editionId: alternatives[0].editionId }], data, workbookMap);
-    assert.deepEqual(selected[collectionKey(alternatives[0].contentId, alternatives[0].editionId)], { owned: true, wished: false });
+    assert.deepEqual(selected.entries[collectionKey(alternatives[0].contentId, alternatives[0].editionId)], { owned: true, wished: false });
   }),
 );
 
@@ -166,7 +167,7 @@ it.effect("propagates source-row ownership to explicitly related editions", () =
       workbookMap,
     );
     for (const target of [source.primary, ...(source.related ?? [])]) {
-      assert.deepEqual(snapshot[collectionKey(target.contentId, target.editionId)], {
+      assert.deepEqual(snapshot.entries[collectionKey(target.contentId, target.editionId)], {
         owned: true,
         wished: false,
         ...(target === source.primary ? { copyNumber: 7 } : {}),
@@ -175,45 +176,21 @@ it.effect("propagates source-row ownership to explicitly related editions", () =
   }),
 );
 
-it.effect("reports unrepresentable release alternatives as an export error", () =>
+it.effect("skips an entire shared product when one related edition is unavailable and imports other rows", () =>
   Effect.gen(function* () {
-    const catalog = reviewIndex({
-      content: {
-        model: {
-          name: "Model",
-          tags: [],
-          editions: ["primary", "first", "second"].map((id) => ({ id, label: id, format: "physical" as const })),
-        },
-      },
-      bundles: {},
-      accessories: {},
-      homebrew: {},
-      "included-only": {},
-    });
-    const target = (editionId: string) => ({ category: "content", contentId: "model", editionId });
-    const mapping = {
-      $schema: "./workbook-map.schema.json",
-      source: { id: "kdm-collection-sheets", workbook: "Products.xlsx" },
-      formatVersion: 1,
-      rows: [
-        {
-          sheet: "KDM Miniatures",
-          row: 2,
-          name: "Model",
-          primary: target("primary"),
-          releaseEditions: { M: [target("first"), target("second")] },
-        },
-      ],
-    };
-    const entries = { [collectionKey("model", "first")]: { wished: true }, [collectionKey("model", "second")]: { wished: true } };
-    const error = yield* Effect.flip(exportWorkbookRows(entries, catalog, mapping));
-    assert.equal(error.message, 'Workbook selection ["KDM Miniatures",2,"M"] appears more than once.');
-    assert.equal(error.operation, "export");
-    assert.equal(error.reason, "invalid-data");
+    const shared = workbookMap.rows.find((row) => row.related?.length)!;
+    const broken = { ...shared, related: [{ ...shared.related![0], editionId: "unknown-edition" }] };
+    const mapping = { ...workbookMap, rows: [mapped, broken] };
+    const input = [broken, mapped].map(({ sheet, row, name }) => ({ sheet, row, name, owned: true }));
+    const { entries, warnings } = yield* previewWorkbookRows(input, data, mapping);
+    assert.deepEqual(entries, { [primaryKey]: { owned: true, wished: false } });
+    assert.equal(warnings.length, 1);
+    assert.ok(warnings[0].includes(`${shared.sheet}, row ${shared.row} (${shared.name})`));
+    assert.ok(!warnings[0].includes("unknown-edition"));
   }),
 );
 
-it.effect("rejects malformed mappings at both workbook action interfaces", () =>
+it.effect("rejects malformed mappings and skips invalid import rows", () =>
   Effect.gen(function* () {
     const source = workbookMap.rows.find((row) => row.related?.length)!;
     const valid = { ...workbookMap, rows: [source] };
@@ -226,19 +203,31 @@ it.effect("rejects malformed mappings at both workbook action interfaces", () =>
       { ...valid, source: { ...valid.source, id: "another-workbook" } },
       { ...valid, rows: [source, { ...source, name: "Other product" }] },
     ]) {
-      const preview = yield* Effect.flip(previewWorkbookRows([], data, mapping));
-      const exported = yield* Effect.flip(exportWorkbookRows({}, data, mapping));
-      for (const error of [preview, exported]) {
-        assert.ok(error instanceof TransferError);
-        assert.equal(error.reason, "invalid-data");
-        assert.equal(error.message, "Workbook mapping is invalid.");
-      }
+      const error = yield* Effect.flip(previewWorkbookRows([], data, mapping));
+      assert.ok(error instanceof TransferError);
+      assert.equal(error.reason, "invalid-data");
+      assert.equal(error.message, "Spreadsheet mapping is invalid.");
     }
     for (const row of [
       { sheet: source.sheet, row: 1, name: source.name },
       { sheet: source.sheet, row: source.row, name: source.name, notes: "Private" },
     ]) {
-      assert.equal((yield* Effect.flip(previewWorkbookRows([row], data, valid))).message, "Workbook rows are invalid.");
+      const result = yield* previewWorkbookRows([row], data, valid);
+      assert.deepEqual(result.entries, {});
+      assert.ok(result.warnings[0].includes(source.name));
     }
+    const product = { sheet: source.sheet, row: source.row, name: source.name };
+    const mixed = yield* previewWorkbookRows(
+      [
+        { ...product, owned: true },
+        { ...product, notes: "Private" },
+        { sheet: mapped.sheet, row: mapped.row, name: mapped.name, owned: true },
+      ],
+      data,
+      workbookMap,
+    );
+    assert.deepEqual(mixed.entries, { [primaryKey]: { owned: true, wished: false } });
+    assert.equal(mixed.warnings.length, 1);
+    assert.ok(!mixed.warnings[0].includes("Private"));
   }),
 );

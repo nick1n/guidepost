@@ -24,6 +24,7 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
+  import Accordion from "#lib/components/ui/Accordion.svelte";
   import { blueReferences, exportCss, lightnessLevels, makePalette, matchReferences, type Shade } from "./palette.ts";
 
   // Static prerendering has no query string; the browser reads the current URL.
@@ -208,10 +209,9 @@
       </div>
     </div>
 
-    <details>
-      <summary>View {palette.name.toLowerCase()} palette CSS</summary>
+    <Accordion title="View {palette.name.toLowerCase()} palette CSS">
       <pre>{exportCss(palette)}</pre>
-    </details>
+    </Accordion>
   </section>
 
   <section aria-labelledby="references-title">
@@ -624,12 +624,8 @@
     justify-self: center;
     writing-mode: vertical-rl;
   }
-  details {
+  .study :global(details) {
     margin-block-start: 1.5rem;
-  }
-  summary {
-    font-size: var(--text-md);
-    cursor: pointer;
   }
   pre {
     max-block-size: 24rem;

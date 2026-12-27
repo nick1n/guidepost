@@ -1,4 +1,4 @@
-import { clamp } from "#lib/helpers.ts";
+import { capitalize, clamp } from "#lib/helpers.ts";
 import themeCss from "../../../app.css?raw";
 
 type Color = { lightness: number; chroma: number; hue: number };
@@ -159,7 +159,7 @@ export type Shade = ReturnType<typeof describeShade>;
 function makeRow(family: ColorFamily, hue: number) {
   return {
     family,
-    name: family[0].toUpperCase() + family.slice(1),
+    name: capitalize(family),
     hue: normalizeHue(hue),
     shades: lightnessLevels.map((_, index) => makeShade(family, index, normalizeHue(hue))),
   };

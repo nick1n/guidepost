@@ -20,6 +20,7 @@
 </script>
 
 <script lang="ts">
+  import { clamp } from "#lib/helpers.ts";
   import Field from "#lib/components/ui/Field.svelte";
   import { resolve } from "$app/paths";
   import KdCheckbox from "#lib/components/ui/KdCheckbox.svelte";
@@ -159,7 +160,7 @@
     const { min, max } = bodyTypography[field];
     const valid = hasNumber && entered >= min && entered <= max;
     if ((!valid && !commit) || entered === typographyInput(field)) return;
-    const value = hasNumber ? Math.max(min, Math.min(max, entered)) : cardDefaults[field];
+    const value = hasNumber ? clamp(min, entered, max) : cardDefaults[field];
     // Only choosing Custom explicitly should copy Autofit's temporary paragraph gap.
     const { size, lineHeight } = activeSize;
     setBodySizeStep(card, "Custom", { size, lineHeight });

@@ -63,7 +63,7 @@ export function workbookProducts(items: readonly CatalogEntry[], mapping: Workbo
     });
   const allowed = new Set(items.flatMap((item) => editions(item).map((edition) => collectionKey(item.id, edition.id))));
   const accepts = (contentId: string, editionId: string) => allowed.has(collectionKey(contentId, editionId));
-  const materials = [...new Set(items.flatMap((item) => reviewEditions(item).flatMap((edition) => edition.materials ?? [])))].sort(
+  const materials = unique(items.flatMap((item) => reviewEditions(item).flatMap((edition) => edition.materials ?? []))).sort(
     (a, b) => b.length - a.length,
   );
   const shared = new Map<string, Edition>();
@@ -367,3 +367,4 @@ export function workbookProducts(items: readonly CatalogEntry[], mapping: Workbo
   };
   return { accepts, editions, classifications, planRows };
 }
+import { unique } from "#lib/helpers.ts";

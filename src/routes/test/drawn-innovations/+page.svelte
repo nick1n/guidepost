@@ -5,7 +5,7 @@
   import Markdown from "#lib/components/Markdown.svelte";
   import MarkdownTable from "#lib/components/MarkdownTable.svelte";
   import type { KdIconName } from "#lib/constants.ts";
-  import { pluralize } from "#lib/helpers.ts";
+  import { formatCount } from "#lib/helpers.ts";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -109,7 +109,7 @@
                 {/if}
                 <span class={["action-header", action.endeavors > 1 && "measured"]}>
                   {#if action.endeavors > 0}
-                    <span class="cost" role="img" aria-label={pluralize(action.endeavors, "endeavor")}>
+                    <span class="cost" role="img" aria-label={formatCount(action.endeavors, "endeavor")}>
                       {#each Array.from({ length: action.endeavors }, (_, index) => index + 1) as token (token)}
                         <KdIcon i="endeavor" />
                       {/each}

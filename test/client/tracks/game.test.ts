@@ -1,3 +1,4 @@
+import { unique } from "#lib/helpers.ts";
 import { reveal } from "./reveal.ts";
 import { remember, undoDeck } from "#lib/kdm/tracks/history.ts";
 import "fake-indexeddb/auto";
@@ -47,7 +48,7 @@ function drawAndReveal(state: Parameters<typeof draw>[0]) {
 
 it("covers each optional pack and its events once in settings and on the tracker", () => {
   const optional = cards.filter((card) => card.pack !== 0);
-  const packIds = [...new Set(optional.map((card) => card.pack))].sort();
+  const packIds = unique(optional.map((card) => card.pack)).sort();
   expect(settings.packs.map(({ id }) => id)).toEqual(packIds);
   expect(sheetLayout.packs.columns.map(({ pack }) => pack)).toEqual(packIds);
   expect(packBoxes.map(({ id }) => id).sort()).toEqual(optional.map(({ id }) => id).sort());
@@ -282,7 +283,7 @@ it("adds enabled promos only to their fixed decks", () => {
 });
 
 it("adds ten events per deck without replacing or reordering numbered events", () => {
-  const requirements = [...new Set(cards.flatMap((card) => card.requires ?? []))];
+  const requirements = unique(cards.flatMap((card) => card.requires ?? []));
   const expansions = requirements.filter((id) => id.startsWith("expansion-"));
   const extras = requirements.filter((id) => !id.startsWith("expansion-"));
   const config = { ...emptyConfig(), expansions, extras, pack3: true, pack4: true };

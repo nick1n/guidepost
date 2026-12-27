@@ -19,6 +19,7 @@
 </script>
 
 <script lang="ts">
+  import { isPrimaryPointer } from "#lib/browser.ts";
   import { onDestroy, tick } from "svelte";
   import { swipeDelta, swipeDirection, type ControlSize, type GestureMode, type GestureStyle } from "./gesture";
 
@@ -187,7 +188,7 @@
   }
 
   function onpointerdown(event: PointerEvent) {
-    if (!event.isPrimary || event.button !== 0 || pointer) return;
+    if (!isPrimaryPointer(event) || pointer) return;
     const index = indexOf(event);
     suppressClick = false;
     stopPreview();

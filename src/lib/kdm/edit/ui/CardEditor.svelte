@@ -253,10 +253,6 @@
     gap: 0.5rem;
   }
 
-  :global(.save-button) {
-    --control-primary-foreground: var(--contrast-foreground);
-  }
-
   .workspace {
     display: grid;
     align-items: start;

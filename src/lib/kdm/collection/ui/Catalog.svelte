@@ -29,7 +29,7 @@
   import type { ShopListingSelection } from "#lib/kdm/collection/shop-listings.ts";
   import { swipe, type SwipeDirection } from "#lib/swipe.ts";
   import { reviewTagLabel } from "#lib/catalog-view.ts";
-  import { pluralize } from "#lib/helpers.ts";
+  import { formatCount } from "#lib/helpers.ts";
   import { CollectionBrowsing } from "#lib/kdm/collection/collection-browsing.svelte.ts";
   import { categories, type CollectionView } from "#lib/kdm/collection/url.ts";
   import { CollectionCards } from "#lib/kdm/collection/collection-cards.svelte.ts";
@@ -300,7 +300,7 @@
       <div class="search-heading">
         <div class="search-summary">
           <label class="search" for="catalog-search">Search</label>
-          <p class="results">{pluralize(browsing.filtered.length, "item")}</p>
+          <p class="results">{formatCount(browsing.filtered.length, "item")}</p>
         </div>
         <div class="search-commands">
           {#if browsing.hasSearch && browsing.filtered.length <= 100}
@@ -885,7 +885,6 @@
   }
   .search-actions {
     display: flex;
-    gap: 0.5rem;
   }
   .stat-label,
   .search-actions :global(button) {
@@ -1085,6 +1084,29 @@
     }
   }
   @media (width < 40rem) {
+    .search-actions :global {
+      button:not(:first-child) {
+        border-start-start-radius: 0;
+        border-end-start-radius: 0;
+      }
+      button:not(:last-child) {
+        min-inline-size: calc(var(--size-control) + var(--border-width));
+        margin-inline-end: calc(-1 * var(--border-width));
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
+      }
+      button[aria-pressed="true"] {
+        z-index: 1;
+      }
+      @media (hover: hover) {
+        button:enabled:hover {
+          z-index: 2;
+        }
+      }
+      button:focus-visible {
+        z-index: 3;
+      }
+    }
     .search-row :global(input:placeholder-shown) {
       padding-inline-end: 0.625rem;
     }
@@ -1095,6 +1117,9 @@
     }
   }
   @media (min-width: 40rem) {
+    .search-actions {
+      gap: 0.5rem;
+    }
     .is-inline .search-row {
       grid-template-columns: minmax(0, 1fr) auto auto;
     }

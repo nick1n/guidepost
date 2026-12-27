@@ -1,4 +1,4 @@
-import { normalizeWhitespace } from "#lib/helpers.ts";
+import { normalizeWhitespace, unique } from "#lib/helpers.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { elements, parseXml, serializeXml, setCell } from "#lib/kdm/collection/workbook/xml.ts";
@@ -48,7 +48,7 @@ for (let sheet = 1; sheet <= sheets.length; sheet++) {
 // Remove orphaned shared strings too: clearing a cell must not retain its personal value elsewhere in the package.
 const documents = sheets.map((_name, index) => parseXml(strFromU8(archive[`xl/worksheets/sheet${index + 1}.xml`])));
 const references = documents.flatMap((document) => elements(document, "c").filter((cell) => cell.getAttribute("t") === "s"));
-const indices = [...new Set(references.map((cell) => Number(elements(cell, "v")[0]?.textContent)))].sort((a, b) => a - b);
+const indices = unique(references.map((cell) => Number(elements(cell, "v")[0]?.textContent))).sort((a, b) => a - b);
 const renumbered = new Map(indices.map((old, index) => [old, index]));
 for (const node of shared) node.parentNode?.removeChild(node);
 for (const index of indices) sharedDocument.documentElement?.appendChild(shared[index]);

@@ -1,3 +1,4 @@
+import { normalizeSearch, unique } from "#lib/helpers.ts";
 import {
   compareCatalogNames,
   reviewByRelease,
@@ -76,7 +77,7 @@ export class CollectionBrowsing {
     return this.#sort;
   }
 
-  #searchQuery = $derived(this.#query.trim().toLowerCase());
+  #searchQuery = $derived(normalizeSearch(this.#query));
   #categoryEntries = $derived.by(() => {
     const items = this.#category === "content" ? this.#content : (this.#catalog.byCategory.get(this.#category) ?? []);
     switch (this.#sort) {
@@ -193,7 +194,7 @@ export class CollectionBrowsing {
 
   #validTags(view: CollectionView) {
     const tags = this.#catalog.tags.get(view.category) ?? [];
-    return [...new Set(view.tags)].filter((tag) => tags.some((value) => value.tag === tag));
+    return unique(view.tags).filter((tag) => tags.some((value) => value.tag === tag));
   }
 
   cancelPendingUrl() {
@@ -214,7 +215,7 @@ export class CollectionBrowsing {
 
   setQuery = (value: string) => {
     this.#itemId = undefined;
-    if (value.trim().toLowerCase() !== this.#searchQuery) this.#resultLimit = batchSize;
+    if (normalizeSearch(value) !== this.#searchQuery) this.#resultLimit = batchSize;
     this.#query = value;
     this.cancelPendingUrl();
     if (value) this.#urlTimer = setTimeout(this.#writeUrl, searchUrlDelay);

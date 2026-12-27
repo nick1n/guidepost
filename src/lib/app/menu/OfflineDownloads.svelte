@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatCount } from "#lib/helpers.ts";
   import type { OfflineDownloadsStatus } from "#lib/app/offline-downloads.ts";
   import type { UserDownloadAction } from "#lib/app/offline-progress.ts";
   import Button from "#lib/components/ui/Button.svelte";
@@ -43,7 +44,7 @@
           aria-valuenow={view.progress.completed}
           aria-valuemax={view.progress.total}
         >
-          {view.progress.completed} of {view.progress.total} files
+          {view.progress.completed} of {formatCount(view.progress.total, "file")}
         </span>
       {/if}
     {/snippet}

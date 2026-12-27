@@ -68,11 +68,15 @@ collection is opened or brought back into view. The rate date appears beneath th
 rates; without saved rates, EUR/USD conversion uses the built-in estimate of EUR 1 = USD 1.13. Other currencies need a saved rate,
 otherwise amounts stay in their original currencies. Converted totals are estimates and exclude exchange fees.
 
-Use **Import workbook** or **Export workbook** in the collection menu to transfer KDM Collection Sheets or Guidepost exports.
+Use **Import spreadsheet** or **Export spreadsheet** in the collection menu to transfer KDM Collection Sheets or Guidepost exports.
 On **KDM Miniatures**, enter your copy number in column K. Column L shows the run size, with an asterisk for estimates.
 Imports preview changes and ask you to resolve ambiguous editions. Original sheets merge checked products, wishes, and copy numbers;
 blank and unchecked cells leave saved values unchanged. The **KDM Simulator** tab lists individual digital releases and access keys. It excludes bundles.
-You can edit its **Owned** and **Wanted** checkboxes and reimport the workbook.
+You can edit its **Owned** and **Wanted** checkboxes and reimport the spreadsheet.
+If the same edition is marked both **Owned** and **Wanted**, Guidepost keeps **Owned** and clears **Wanted**.
+The review lists warnings before you import. Invalid checkboxes count as unchecked and invalid copy numbers count as blank.
+Guidepost skips rows it cannot match to a product or edition. If two rows give different values for the same field on an edition,
+Guidepost keeps the first value and skips the conflicting row. You can still import the other rows.
 Files are processed in your browser without uploads.
 
 ### Hunt links

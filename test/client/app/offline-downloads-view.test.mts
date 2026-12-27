@@ -12,10 +12,15 @@ it("keeps offline controls available for cancellation and removal", () => {
   expect(view("remove-error", false).action).toBe("remove");
 });
 
+it("uses one reconnect message for downloads that need a connection", () => {
+  for (const state of ["idle", "paused", "error"] as const) {
+    expect(view(state, false).help).toBe("Reconnect to continue.");
+  }
+});
+
 it("offers removal of partial files even when the download cannot resume", () => {
   expect(view("paused", false)).toMatchObject({
     label: "Resume download",
-    help: "Reconnect to resume.",
     removePartial: true,
     progress: { completed: 1, total: 4 },
   });

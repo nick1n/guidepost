@@ -39,6 +39,7 @@
 </script>
 
 <script lang="ts">
+  import { formatCount, joinIds, unique } from "#lib/helpers.ts";
   import TagRail from "#lib/kdm/collection/ui/TagRail.svelte";
   import KdCheckbox from "#lib/components/ui/KdCheckbox.svelte";
   import Accordion from "#lib/components/ui/Accordion.svelte";
@@ -211,9 +212,7 @@
           aria-expanded={!collapsed}
           aria-controls={`card-body-${item.id}`}
           {...events}
-          aria-describedby={diceColors.length
-            ? [diceColorsId, events["aria-describedby"]].filter(Boolean).join(" ")
-            : events["aria-describedby"]}
+          aria-describedby={joinIds(diceColors.length > 0 && diceColorsId, events["aria-describedby"])}
         >
           {@render paint()}
           <span class="card-label">
@@ -253,9 +252,7 @@
           aria-pressed={hasOwned}
           disabled={!writable || (!hasOwned && !selected)}
           {...events}
-          aria-describedby={hasPartial
-            ? [events["aria-describedby"], `partial-ownership-${item.id}`].filter(Boolean).join(" ")
-            : events["aria-describedby"]}
+          aria-describedby={joinIds(events["aria-describedby"], hasPartial && `partial-ownership-${item.id}`)}
         >
           {@render paint()}
           <span class="ownership-label" aria-hidden="true" style:visibility={hasPartial || showPreordered ? "hidden" : "visible"}>
@@ -448,9 +445,9 @@
                 </span>
                 {#if child.covered && !child.exactCovered}
                   <span class="included-owned" id={`other-owned-${item.id}-${edition.id}-${child.item.id}-${child.edition.id}`}>
-                    Owned: {[
-                      ...new Set(child.coveredEditions.map((edition) => reviewIncludedEditionLabel(item, child.item, edition))),
-                    ].join(", ")}
+                    Owned: {unique(child.coveredEditions.map((edition) => reviewIncludedEditionLabel(item, child.item, edition))).join(
+                      ", ",
+                    )}
                   </span>
                 {:else if child.status.source === "upgrade"}
                   <span class="included-owned">
@@ -536,7 +533,7 @@
   {const scaleDescription = $derived(scales.length ? scaleTitle(scales) : "")}
   {const editionButtonId = $derived(`edition-${item.id}-${edition.id}`)}
   {const detail = $derived(
-    [...new Set([edition.name, ...(edition.format === "digital" ? ["Digital"] : editionMaterials(edition))])]
+    unique([edition.name, ...(edition.format === "digital" ? ["Digital"] : editionMaterials(edition))])
       .filter((part) => part && !label?.toLowerCase().includes(part.toLowerCase()))
       .join(", "),
   )}
@@ -558,7 +555,7 @@
       />
       {#if hasContents}
         <span class="visually-hidden" id={`ownership-${item.id}-${edition.id}`}>
-          {contents.exactCount} of {contents.children.length} included items owned.
+          {contents.exactCount} of {formatCount(contents.children.length, "included item")} owned.
         </span>
       {/if}
     </label>
@@ -781,7 +778,7 @@
     &:is([aria-pressed="true"], .partial):not(:disabled) {
       border-inline-start-color: var(--control-selected-border);
       background: var(--control-primary-background);
-      color: var(--contrast-foreground);
+      color: var(--control-primary-foreground);
     }
     &:disabled {
       color: transparent;

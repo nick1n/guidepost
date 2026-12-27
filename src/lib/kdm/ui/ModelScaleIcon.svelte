@@ -1,11 +1,12 @@
 <script module lang="ts">
+  import { capitalize, pluralize } from "#lib/helpers.ts";
   import { modelScales, type ModelScale } from "#lib/kdm-data.ts";
 
   const scaleList = new Intl.ListFormat("en");
 
   export function scaleTitle(scales: readonly string[]) {
-    const names = scales.map((scale) => (scale.toLowerCase() === "xl" ? "Painter's (XL)" : scale.charAt(0).toUpperCase() + scale.slice(1)));
-    const label = names.length === 1 ? "Model scale" : "Model scales";
+    const names = scales.map((scale) => (scale.toLowerCase() === "xl" ? "Painter's (XL)" : capitalize(scale)));
+    const label = pluralize(names.length, "Model scale");
     return `${label}: ${scaleList.format(names)}`;
   }
 

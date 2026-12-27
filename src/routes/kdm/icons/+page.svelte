@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { capitalize, normalizeSearch } from "#lib/helpers.ts";
   import { KD_ICONS, type KdIconName } from "#lib/constants.ts";
 
   type Group = {
@@ -29,7 +30,7 @@
 
   const iconGroups: Group[] = Array.from(groupedIcons, ([id, icons]) => ({
     id,
-    label: groupLabels[id] ?? `${id[0].toUpperCase()}${id.slice(1)}`,
+    label: groupLabels[id] ?? capitalize(id),
     icons,
   })).sort((a, b) => a.label.localeCompare(b.label));
   const iconCount = Object.keys(KD_ICONS).length;
@@ -44,7 +45,7 @@
   let iconLabel = $state("10");
   let iconNum = $derived(/^\d{1,2}$/.test(iconLabel) ? Number(iconLabel) : undefined);
   let visibleGroups = $derived.by(() => {
-    const normalizedQuery = query.trim().toLowerCase();
+    const normalizedQuery = normalizeSearch(query);
     if (!normalizedQuery) return iconGroups;
 
     return iconGroups

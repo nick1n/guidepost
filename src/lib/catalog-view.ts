@@ -1,3 +1,4 @@
+import { utcToday } from "#lib/helpers.ts";
 import { editionGameplay, editionMaterials } from "./kdm-data.ts";
 import { catalogCategories, type Catalog, type Edition, type Item } from "#lib/types/index.ts";
 import { reviewEditionDisplayLabel, reviewEditions, type CatalogEntry } from "#lib/kdm/catalog/editions.ts";
@@ -79,11 +80,7 @@ export function compareCatalogNames(a: CatalogEntry, b: CatalogEntry) {
   return names.compare(a.name, b.name);
 }
 
-export function reviewByRelease(
-  items: readonly CatalogEntry[],
-  order: "newest" | "upcoming" | "oldest",
-  today = new Date().toISOString().slice(0, 10),
-) {
+export function reviewByRelease(items: readonly CatalogEntry[], order: "newest" | "upcoming" | "oldest", today = utcToday()) {
   return items
     .map((item) => {
       let released: string | undefined;
@@ -135,13 +132,13 @@ function reviewReleaseWindowStatus(releaseWindow: string | undefined, today: str
   return "indeterminate";
 }
 
-export function reviewEditionReleased(edition: Edition, today = new Date().toISOString().slice(0, 10)) {
+export function reviewEditionReleased(edition: Edition, today = utcToday()) {
   if (edition.label === "Preorder") return false;
   if (edition.releaseDate) return edition.releaseDate <= today;
   return reviewReleaseWindowStatus(edition.releaseWindow, today) === "released";
 }
 
-export function reviewEditionIsPreorder(edition: Edition, today = new Date().toISOString().slice(0, 10)) {
+export function reviewEditionIsPreorder(edition: Edition, today = utcToday()) {
   if (edition.label === "Preorder") return true;
   if (edition.releaseDate) return edition.releaseDate > today;
   return reviewReleaseWindowStatus(edition.releaseWindow, today) === "upcoming";

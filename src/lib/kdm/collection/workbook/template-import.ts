@@ -56,7 +56,15 @@ export function planTemplateImport(rows: readonly TemplateRow[]) {
     ) => {
       drafts.push({
         id: JSON.stringify([sheet, number, drafts.length]),
-        row: { sheet: "Guidepost collection", row: number, name, contentId: entry.contentId, editionId: entry.editionId, ...fields },
+        row: {
+          sheet: "Guidepost collection",
+          sourceSheet: sheet,
+          row: number,
+          name,
+          contentId: entry.contentId,
+          editionId: entry.editionId,
+          ...fields,
+        },
         options,
         hint,
         ...(overlay ? { overlay: true } : {}),

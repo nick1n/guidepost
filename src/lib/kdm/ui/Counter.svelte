@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clamp } from "#lib/helpers.ts";
   import { tick, type Snippet } from "svelte";
   import type { ClassValue } from "svelte/elements";
   import HoldRipple from "#lib/components/gestures/HoldRipple.svelte";
@@ -48,10 +49,6 @@
     button?.focus();
   }
 
-  function clamp(next: number) {
-    return Math.min(max ?? Infinity, Math.max(min ?? -Infinity, Math.trunc(next)));
-  }
-
   function decrease() {
     if (ontap) ontap();
     else value = Math.max(min ?? -Infinity, value - 1);
@@ -67,7 +64,7 @@
 
   function onblur() {
     if (!editing) return;
-    if (draft !== undefined && Number.isFinite(draft)) value = clamp(draft);
+    if (draft !== undefined && Number.isFinite(draft)) value = clamp(min ?? -Infinity, Math.trunc(draft), max ?? Infinity);
     editing = false;
   }
 

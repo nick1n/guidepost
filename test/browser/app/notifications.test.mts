@@ -29,7 +29,16 @@ await runBrowser(
     await waitFor(`${input} !== null`);
     await open();
     await evaluate("document.documentElement.requestFullscreen = () => Promise.reject(new Error('Simulated fullscreen failure'))");
+    const drawer = "document.querySelector('dialog[data-swipe-ignore]')";
+    const height = await evaluate<number>(`${drawer}.offsetHeight`);
     await activateMenuButton("Fullscreen");
+    await waitFor(`${drawer}.querySelector('.latest').textContent.includes('Could not change fullscreen')`);
+    assert(
+      await evaluate(`${drawer}.offsetHeight === ${height} &&
+        ${drawer}.querySelector('[role=alert].visually-hidden')?.textContent === ${drawer}.querySelector('.latest').textContent &&
+        ${badge}.textContent.trim() === '1'`),
+      "Fullscreen failure is announced and logged once without resizing the drawer",
+    );
     await close();
     await waitFor(`${persistent} !== null`);
     await evaluate(`Promise.all(${persistent}.getAnimations().map(animation => animation.finished))`);

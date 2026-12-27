@@ -5,14 +5,7 @@ import { CollectionError } from "./collection-errors.ts";
 import { StoreError, type CollectionStore } from "./collection-store.ts";
 import { OptimisticStore } from "./optimistic-store.ts";
 import { acquisitionKey, mergeSharedAcquisitions } from "./collection-identity.ts";
-import {
-  decodeBackup,
-  encodeBackup,
-  previewWorkbookRows,
-  exportWorkbookRows,
-  exportCollectionRows,
-  type TransferError,
-} from "./collection-transfer.ts";
+import { decodeBackup, encodeBackup, previewWorkbookRows, exportCollectionRows, type TransferError } from "./collection-transfer.ts";
 import { ownershipPatch, planOwnership } from "./ownership.ts";
 import type { WorkbookMap, WorkbookRow } from "#lib/types/workbook.ts";
 import type { Catalog, CollectionPatch, CollectionSnapshot, EntryState } from "#lib/types/index.ts";
@@ -22,7 +15,7 @@ import { reviewIndex, reviewEditions, type EditionSelection } from "#lib/catalog
 type LoadStatus = "pending" | "ready" | "error";
 
 type WorkbookPreview = { readonly patch: CollectionPatch; readonly commit: Effect.Effect<boolean, CollectionError> };
-export type PreparedWorkbook = { preview: () => WorkbookPreview | undefined };
+export type PreparedWorkbook = { warnings: readonly string[]; preview: () => WorkbookPreview | undefined };
 
 function persistenceError(itemIds: readonly string[] = []) {
   return (error: StoreError) => {
@@ -445,8 +438,10 @@ export class Collection {
     { self: this },
     function* (rows: readonly WorkbookRow[], mapping?: WorkbookMap): Effect.fn.Return<PreparedWorkbook, TransferError> {
       const generation = this.generation;
-      const entries = mergeSharedAcquisitions(yield* this.guardGeneration(previewWorkbookRows(rows, this.catalog, mapping), generation));
+      const result = yield* this.guardGeneration(previewWorkbookRows(rows, this.catalog, mapping), generation);
+      const entries = mergeSharedAcquisitions(result.entries);
       return {
+        warnings: result.warnings,
         preview: () => {
           if (!this.isCurrent(generation)) return;
           const patch: CollectionPatch = {};
@@ -481,15 +476,6 @@ export class Collection {
     const writer = yield* this.requireWriter("save", []);
     return yield* this.guardGeneration(
       writer.snapshot().pipe(Effect.flatMap((snapshot) => exportCollectionRows(snapshot, this.catalog))),
-      generation,
-    );
-  });
-
-  exportMappedWorkbook = Effect.fn("Collection.exportMappedWorkbook")({ self: this }, function* (mapping?: WorkbookMap) {
-    const generation = this.generation;
-    const writer = yield* this.requireWriter("save", []);
-    return yield* this.guardGeneration(
-      writer.snapshot().pipe(Effect.flatMap((snapshot) => exportWorkbookRows(snapshot, this.catalog, mapping))),
       generation,
     );
   });

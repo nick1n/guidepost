@@ -1,8 +1,8 @@
+import { formatCount, unique } from "#lib/helpers.ts";
 import { readOptional } from "#scripts/read-optional.mts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Schema } from "effect";
-import { pluralize } from "#lib/helpers.ts";
 import { refreshNews, keepUrl, postFingerprints, type RefreshOptions } from "../../news/scrape-shop-links.mts";
 import { readSnapshot } from "../snapshot.mts";
 import { ShopClient, ShopError, productUrl } from "../shop.mts";
@@ -204,7 +204,7 @@ function changedFields(differences: Difference[]) {
 }
 
 export function summarizeReview(review: Review) {
-  const changes = pluralize(review.changes.length, "catalog change");
+  const changes = formatCount(review.changes.length, "catalog change");
   const decisions = review.unresolved.length === 1 ? "1 product needs a decision" : `${review.unresolved.length} products need decisions`;
   const lines = [`${changes}; ${decisions}.`];
   if (review.monthly?.availability) {
@@ -212,7 +212,7 @@ export function summarizeReview(review: Review) {
     lines.push(`${changed} availability changes; ${shopChanged} stock changes from the captured snapshot (${review.monthly.checkedAt}).`);
   }
   const descriptionChanges = review.monthly?.shopDescriptions?.changes.length;
-  if (descriptionChanges) lines.push(`${pluralize(descriptionChanges, "shop description change")}.`);
+  if (descriptionChanges) lines.push(`${formatCount(descriptionChanges, "shop description change")}.`);
   for (const change of review.changes) {
     const added = change.differences.some(({ field, change }) => field === "item" && change === "added");
     const detail = added ? "" : changedFields(change.differences);
@@ -221,7 +221,7 @@ export function summarizeReview(review: Review) {
   for (const { handle, reason } of review.unresolved) {
     lines.push(`  Resolve: ${handle}: ${reason}`);
   }
-  const warnings = [...new Set(review.warnings)];
+  const warnings = unique(review.warnings);
   if (warnings.length) {
     lines.push(`Warnings (${warnings.length}):`);
     for (const warning of warnings.slice(0, 3)) lines.push(`  - ${warning}`);

@@ -1,4 +1,5 @@
-﻿import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { readJson } from "#scripts/read-json.mts";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve, relative, extname } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -9,7 +10,7 @@ const root = resolve("build");
 const prefix = process.env.BASE_PATH ?? "";
 const requests: Array<{ headers: object; status: number }> = [];
 const listingRequests: URL[] = [];
-const buildVersion = JSON.parse(await readFile(resolve(root, "_app/version.json"), "utf8")).version;
+const buildVersion = (await readJson(resolve(root, "_app/version.json"))).version;
 let responseStatus = 200;
 let mismatch = false;
 let catalogGate: Promise<void> | undefined;
@@ -179,15 +180,24 @@ try {
         await waitFor("document.querySelector('dialog[data-swipe-ignore]')?.open");
         assert(
           await evaluate(`(() => {
-            const buttons = [...document.querySelectorAll('dialog button')].filter(button => /^(Import|Export) workbook/.test(button.textContent.trim()));
+            const buttons = [...document.querySelectorAll('dialog button')].filter(button => /^(Import|Export) spreadsheet/.test(button.textContent.trim()));
             return buttons.length === 2 && buttons.every(button => button.disabled);
           })()`),
-          `Workbook transfers wait for the full catalog at ${width}px`,
+          `Spreadsheet transfers wait for the full catalog at ${width}px`,
+        );
+        const menuHeight = "document.querySelector('dialog[data-swipe-ignore]').offsetHeight";
+        const pendingHeight = await evaluate<number>(menuHeight);
+        release();
+        await only("woe-white-speaker");
+        await waitFor(
+          `[...document.querySelectorAll('dialog button:enabled')].some(button => button.textContent.trim().startsWith('Import spreadsheet'))`,
+        );
+        assert(
+          (await evaluate<number>(menuHeight)) === pendingHeight,
+          `Menu height stays stable as spreadsheet transfers become available at ${width}px`,
         );
         await evaluate("document.querySelector('[data-menu-trigger]').click()");
         await waitFor("!document.querySelector('dialog[data-swipe-ignore]')?.open");
-        release();
-        await only("woe-white-speaker");
         assert(requests.length === 1, `In-flight JSON preload is consumed once at ${width}px`);
         await saveScreenshot(`item-${width}.png`);
         await spa("/credits/");

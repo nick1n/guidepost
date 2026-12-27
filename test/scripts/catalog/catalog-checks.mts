@@ -1,3 +1,4 @@
+import { readJson } from "#scripts/read-json.mts";
 import { catalogTemp, catalogLocal, catalogData } from "#scripts/catalog/paths.mts";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -740,13 +741,13 @@ test("applying reviewed tags works without local imports, mappings, or reports a
     root,
     join(root, "news.json"),
   );
-  const applied = JSON.parse(await readFile(join(root, "data.json"), "utf8"));
+  const applied = await readJson(join(root, "data.json"));
   assert.deepEqual(Object.keys(applied.content), ["aya", "neko"]);
   assert.deepEqual(applied.content.neko, { ...before.content.neko, tags: tags.content.neko!.toSorted() });
-  const master = JSON.parse(await readFile(join(catalogData(root), "tags.json"), "utf8"));
+  const master = await readJson(join(catalogData(root), "tags.json"));
   assert.deepEqual(Object.keys(master.content), ["aya", "neko"]);
   assert.deepEqual(master.content.neko, tags.content.neko!.toSorted());
-  const report = JSON.parse(await readFile(join(catalogTemp(root), "reports/kdm-merge-report.json"), "utf8"));
+  const report = await readJson(join(catalogTemp(root), "reports/kdm-merge-report.json"));
   const update = report.catalogUpdates[0];
   assert.deepEqual(
     update.changedItems,
@@ -1080,10 +1081,10 @@ test("an ordering-only tag review applies without restoring archived shop descri
     root,
     join(root, "news.json"),
   );
-  const after = JSON.parse(await readFile(join(root, "data.json"), "utf8"));
+  const after = await readJson(join(root, "data.json"));
   assert.deepEqual(after, before);
   assert.deepEqual(Object.keys(after.content), ["aya", "neko"]);
-  const master = JSON.parse(await readFile(join(catalogData(root), "tags.json"), "utf8"));
+  const master = await readJson(join(catalogData(root), "tags.json"));
   assert.deepEqual(Object.keys(master.content), Object.keys(after.content));
   assert.equal(await readFile(join(root, "shop-listing-descriptions.json"), "utf8"), descriptions);
   assert.equal(await readFile(archivePath, "utf8"), archive);
@@ -1257,7 +1258,7 @@ test("schema checks ID prefixes and field types", async () => {
   delete catalog.content.aya;
   catalog.accessories["old-dice-id"] = { name: "Dice", kind: "accessory", accessoryType: "dice", tags: ["dice"] };
   await assert.rejects(validateCatalog(catalog), /Catalog schema errors/);
-  const schema = JSON.parse(await readFile("static/kdm/catalog/data.schema.json", "utf8"));
+  const schema = await readJson("static/kdm/catalog/data.schema.json");
   const { Ajv2020 } = await import("ajv/dist/2020.js");
   const check = new Ajv2020({ strict: false }).compile(schema);
   const simple = empty();

@@ -51,7 +51,7 @@ it.effect("the Digital Dwelling Key and Core Sim record one acquisition", () =>
   }),
 );
 
-it.effect("Core Sim ownership round-trips through the Dwelling Key workbook row", () =>
+it.effect("Core Sim ownership imports from the Dwelling Key spreadsheet row", () =>
   Effect.gen(function* () {
     const collection = new Collection(data);
     const dwelling = collectionKey("kingdom-death-simulator", "dwelling-key");
@@ -64,12 +64,13 @@ it.effect("Core Sim ownership round-trips through the Dwelling Key workbook row"
     expect(store.writes).toBe(0);
     expect(JSON.parse(yield* collection.exportBackup()).entries).toEqual({ [sim]: { owned: true } });
 
-    const rows = yield* collection.exportMappedWorkbook(workbookMap);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ editionId: "dwelling-key", owned: true });
+    const source = workbookMap.rows.find(({ primary }) => collectionKey(primary.contentId, primary.editionId) === dwelling);
+    expect(source).toBeDefined();
+    if (!source) return;
+    const { sheet, row, name } = source;
     yield* collection.toggleOwned(dwelling, false);
     expect(store.state).toEqual({});
-    yield* collection.importWorkbook(rows, workbookMap);
+    yield* collection.importWorkbook([{ sheet, row, name, owned: true }], workbookMap);
     expect(store.state).toEqual({ [sim]: { owned: true } });
   }),
 );

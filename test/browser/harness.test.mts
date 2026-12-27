@@ -1,3 +1,4 @@
+import { readJson } from "#scripts/read-json.mts";
 import { strict as assert } from "node:assert";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
@@ -55,7 +56,7 @@ for (const [scenario, expression] of [
       }),
       /No browser runtime errors.*harness regression/,
     );
-    const report = JSON.parse(await readFile(`${output}/report.json`, "utf8"));
+    const report = await readJson(`${output}/report.json`);
     assert.equal(report.status, "failed");
     assert.equal(report.page, "Harness fixture");
     assert.ok(report.errors.length > 0);
@@ -74,7 +75,7 @@ test("failed diagnostics preserve the original assertion and completed checks", 
     }),
     /Original failure/,
   );
-  const report = JSON.parse(await readFile(`${output}/report.json`, "utf8"));
+  const report = await readJson(`${output}/report.json`);
   assert.equal(report.status, "failed");
   assert.deepEqual(report.report, ["Completed check"]);
   assert.equal(report.details.scenario, "assertion");
@@ -99,7 +100,7 @@ test("timeout diagnostics run once and cannot replace the timed-out condition", 
     ),
     /Timed out: false/,
   );
-  const report = JSON.parse(await readFile(`${output}/report.json`, "utf8"));
+  const report = await readJson(`${output}/report.json`);
   assert.equal(report.status, "failed");
   assert.match(report.failure, /Timed out: false/);
   assert.match(report.page, /Diagnostic failure #1/);
@@ -136,7 +137,7 @@ test("a successful rerun removes the previous failure screenshot", async () => {
   await runBrowser(options, async () => {
     await assert.rejects(readFile(`${options.output}/failure.png`), { code: "ENOENT" });
   });
-  const report = JSON.parse(await readFile(`${options.output}/report.json`, "utf8"));
+  const report = await readJson(`${options.output}/report.json`);
   assert.equal(report.status, "passed");
   await assert.rejects(readFile(`${options.output}/failure.png`), { code: "ENOENT" });
 });
@@ -163,7 +164,7 @@ test("explicit configuration and browser helpers produce a successful report", a
       assert(await evaluate("window.finite.playState === 'finished'"), "Settling waits for finite motion and ignores repeating decoration");
     },
   );
-  const report = JSON.parse(await readFile(`${output}/report.json`, "utf8"));
+  const report = await readJson(`${output}/report.json`);
   assert.equal(report.status, "passed");
   assert.deepEqual(report.errors, []);
   assert.deepEqual(process.argv, argv);

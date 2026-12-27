@@ -1,3 +1,5 @@
+import { clamp } from "#lib/helpers.ts";
+import { isPrimaryPointer } from "#lib/browser.ts";
 import { Effect, Fiber } from "effect";
 import type { Actions } from "#lib/app/actions.ts";
 import { decodeBackgroundImage, type CardAssetsError } from "../render/assets";
@@ -65,7 +67,7 @@ export function createBackgroundEditor(
   }
 
   function clampImageControl(value: number, { min, max }: { min: number; max: number }) {
-    return Math.max(min, Math.min(max, Math.round(value)));
+    return clamp(min, Math.round(value), max);
   }
 
   function setImageControl(field: (typeof imageControls)[number]["field"], value: number) {
@@ -75,7 +77,7 @@ export function createBackgroundEditor(
 
   function onpointerdown(event: PointerEvent & { currentTarget: HTMLCanvasElement }) {
     const image = getCard().backgroundImage;
-    if (!canAdjustBackground() || !image || !event.isPrimary || event.button !== 0) return;
+    if (!canAdjustBackground() || !image || !isPrimaryPointer(event)) return;
     const { pointerId, clientX, clientY, currentTarget: canvas } = event;
     cancelDrag();
     drag = { pointerId, clientX, clientY, x: image.x, y: image.y, bitmap: image.bitmap, canvas };
@@ -117,7 +119,7 @@ export function createBackgroundEditor(
     const image = getCard().backgroundImage;
     if (!canAdjustBackground() || !image || event.ctrlKey || !event.deltaY) return;
     event.preventDefault();
-    const step = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? Math.max(1, Math.min(10, Math.abs(event.deltaY) / 20)) : 5;
+    const step = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? clamp(1, Math.abs(event.deltaY) / 20, 10) : 5;
     const scale = clampImageControl(image.scale - Math.sign(event.deltaY) * step, imageScale);
     if (scale !== image.scale) setImageControl("scale", scale);
   }
