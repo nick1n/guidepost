@@ -28,7 +28,7 @@
     sign: "Sign your House's name",
     mark: "Mark each use",
     achievements: "House Achievements",
-    "effect-one": "Apply once when gained",
+    "effect-one": "Effect applied once when gained",
     "effect-each": "Effect at each game setup",
     "effect-when": "Effect when condition is met",
   };
@@ -233,7 +233,7 @@
 
 {#snippet vote(printed: boolean)}
   <div class="content">
-    <div>Starting with the Leader, choose one option. <em>Your choice is final.</em></div>
+    <div>Starting with the Leader, choose one option. <em>You cannot switch options later.</em></div>
     <div class="choice">● Bid at least 1 {@render i("power")} on <strong>Aye</strong> or <strong>Nay</strong></div>
     <div class="indent"><em>You may raise your bid.</em></div>
     <div class="indent">
@@ -242,7 +242,7 @@
     <div class="choice">
       ● Pass to become {@render i("moderator", "")} <strong>Moderator</strong> <span>+1{@render i("coin")}</span>
     </div>
-    <div class="indent"><em>One player per vote.</em></div>
+    <div class="indent"><em>Once per voting phase.</em></div>
     <div class="choice">● Pass to <strong>Gather Power</strong> +1 {@render i("coin")}</div>
     <div class="hanging">Bargains are binding if {@render i("coin")} is exchanged.</div>
     <div class="hanging before">Continue clockwise to player before Leader.</div>
@@ -276,7 +276,7 @@
     <div><strong>Mark Realm Chronicles</strong> (p. 33)</div>
     <div class="step">Record each Ranking and Score.</div>
     <div class="step">Gain {@render i("prestige", "")} Prestige, {@render i("crave", "")} Crave.</div>
-    <div class="step">Top House names the next King.</div>
+    <div class="step">1st-ranked House names next King.</div>
     <div><strong>Check House Achievements</strong> {@render i("achievements", "")} (p. 34)</div>
     <div><strong>Update House Alignments</strong> (p. 34)</div>
     <div><strong>Save Game</strong> (p. 34)</div>
@@ -323,7 +323,7 @@
     <div class="indent"><strong>Open</strong> the Envelope.</div>
     <div class="indent"><strong>Read</strong> the first Story card.</div>
     <div class="indent">Leader <strong>signs</strong> it.</div>
-    <div class="indent">Place it in <strong>Storyline</strong>.</div>
+    <div class="indent">Place it in the <strong>Storyline</strong>.</div>
     <div class="indent"><strong>Shuffle</strong> others into deck.</div>
     <div>Place resolved Dilemma card on</div>
     <div><strong>Time Counter</strong>.</div>
@@ -335,8 +335,8 @@
     <div>Set up the <strong>Realm Board:</strong> (p. 7)</div>
     <div class="step">For each <strong>Resource marker:</strong></div>
     <div class="indent">Flip to randomize its side.</div>
-    <div class="indent">Place it in the middle space.</div>
-    <div class="hanging">Place the {@render i("stability", "")} <strong>Stability marker</strong> in the middle space.</div>
+    <div class="indent">Place it on the middle space.</div>
+    <div class="hanging">Place the {@render i("stability", "")} <strong>Stability marker</strong> on the middle space.</div>
     <div>Place 3 {@render i("power")} <strong>Power</strong> on the Balance.</div>
     <div>For each player: (p. 8)</div>
     <div class="step">Set up your <strong>House screen</strong>.</div>
@@ -354,7 +354,7 @@
     <div>{@render i("agenda")} <strong>Secret Agendas:</strong> (p. 8)</div>
     <div class="step">Shuffle <strong>Secret Agenda</strong> cards.</div>
     <div class="step">Remove 1 random card unseen.</div>
-    <div class="step hanging">From lowest to highest {@render i("prestige")} Prestige:</div>
+    <div class="step hanging">From lowest to highest {@render i("prestige")} Prestige, each player:</div>
     <div class="step hanging">Choose a <strong>Secret Agenda</strong> from the cards left.</div>
     <div class="step hanging">Pass the rest to the next player in {@render i("prestige")} Prestige order.</div>
     <div class="step">Remove remaining cards from game.</div>
@@ -370,7 +370,7 @@
     <div class="hanging"><strong>Set up Event cards:</strong> follow each card's instructions. (p. 10)</div>
     <div class="hanging"><strong>Story Legacy:</strong> For each Storyline:</div>
     <div class="step hanging">Order Story cards with highest number on top. (p. 10)</div>
-    <div class="step hanging">The top card is in effect.</div>
+    <div class="step hanging">Apply only the effects of the top Story card.</div>
     <div><strong>House Achievements:</strong> Each House:</div>
     <div class="step hanging">Review Achievements. (p. 13) Any that are complete (all squares marked) are now in effect.</div>
     <div class="hanging">For each displayed Chronicle Sticker:</div>
