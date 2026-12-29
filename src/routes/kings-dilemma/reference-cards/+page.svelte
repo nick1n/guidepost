@@ -431,13 +431,32 @@
 </main>
 
 <style>
+  /* The print line counts rely on Georgia's metrics. Use its metric-compatible
+     fallback on screen too so the fonts are ready when Android starts printing. */
+  @font-face {
+    src: url("/kings-dilemma/fonts/gelasio-latin-400-normal.woff2") format("woff2");
+    font-family: Gelasio;
+  }
+
+  @font-face {
+    font-weight: 700;
+    src: url("/kings-dilemma/fonts/gelasio-latin-700-normal.woff2") format("woff2");
+    font-family: Gelasio;
+  }
+
+  @font-face {
+    font-style: italic;
+    src: url("/kings-dilemma/fonts/gelasio-latin-400-italic.woff2") format("woff2");
+    font-family: Gelasio;
+  }
+
   main {
     --gold: #ae995b;
     --icon: 1.15em;
     background: var(--contrast-foreground);
     color: var(--contrast);
     line-height: 1.5;
-    font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    font-family: Georgia, Gelasio, serif;
     font-variant-numeric: lining-nums;
     text-wrap-style: pretty;
   }
