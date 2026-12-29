@@ -158,7 +158,7 @@
 <script lang="ts">
   import { asset, resolve } from "$app/paths";
   import { Effect } from "effect";
-  import { onDestroy, onMount, tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
   import Modal from "#lib/components/ui/Modal.svelte";
   import type TrailBackground from "#lib/components/TrailBackground.svelte";
@@ -179,11 +179,9 @@
   let quickStartTrigger: HTMLAnchorElement | undefined;
   let selectedCoreVersion = $state<string | undefined>(latestCoreVersion);
   let relighting = $state(false);
-  let brighter = $state(false);
+  let relightCount = $state(0);
   let ready = $state(false);
   let Trail = $state<typeof TrailBackground>();
-  const relightDuration = 3600;
-  let relightTimer: Timeout;
 
   onMount(() => {
     const lanterns = landing.querySelectorAll<HTMLElement>(".lantern");
@@ -226,20 +224,18 @@
   });
 
   function onclick() {
-    if (relighting) return;
     relighting = true;
-    relightTimer = setTimeout(() => {
-      relighting = false;
-      brighter = true;
-      relightTimer = undefined;
-    }, relightDuration);
+  }
+
+  function onanimationend() {
+    relighting = false;
+    // Give the next relight a fresh random() key shared by all the light layers.
+    relightCount++;
   }
 
   function onpointerdown(event: PointerEvent) {
     event.preventDefault();
   }
-
-  onDestroy(() => clearTimeout(relightTimer));
 
   function openQuickStart(event: MouseEvent) {
     if (coreVersions.some((edition) => collection.get(collectionKey(coreId, edition.id)).owned)) return;
@@ -296,8 +292,8 @@
 
 <main
   bind:this={landing}
-  class={["landing", ready && "is-ready", relighting && "is-relighting", brighter && "is-brighter"]}
-  style:--duration-relight={`${relightDuration}ms`}
+  class={["landing", ready && "is-ready", relighting && "is-relighting", relightCount > 0 && "is-brighter"]}
+  style:--relight-key={`--guidepost-relight-${relightCount}`}
 >
   <span id="new-tab-description" hidden>Opens in a new tab</span>
 
@@ -414,7 +410,7 @@
               d="M360 469q0 22 8 36c5 9 3 8 11 11q24 9 40 27c8 9 12-3 25-13q41-46 22-69c-23 10-24-8-41-21l-35 20c-18 1-19 2-30 9 9-2 20-3 24-8l3 8c14 0 23-13 38-29 11 11 19 26 35 30l6-9c11 28-7 49-22 69l10-6c17-10 19-5 27-17 10-16 9-31 6-48q-15-1-24-9-3 10-7 7c-11-2-23-18-31-30-8 12-20 28-36 30l-2-7c-11 7-11 6-25 9z"
             />
           </defs>
-          <image href={logoSrc} width="850" height="1100" />
+          <image href={logoSrc} width="850" height="1100" {onanimationend} />
           <g class="light-output">
             <g class="lantern-glass">
               <use href="#lantern-glass-shape" fill="url(#lantern-glass)" />
@@ -451,6 +447,7 @@
     --duration-candle: 7s;
     --duration-flicker: 5s;
     --duration-pulse: 11s;
+    --duration-relight: 3.6s;
     --brightness-relit: 1.45;
     --brightness-extinguished: 0.18;
     --size-glow-ambient: max(84rem, 150vw);
@@ -1055,6 +1052,137 @@
     84% {
       scale: 1.02;
       opacity: 0.74;
+    }
+  }
+
+  /* Early random() implementations scoped even named values to each element. */
+  @supports (animation-duration: random(element-scoped, 4s, 6s)) {
+    /* Some engines need the random values resolved before linear() can use them. */
+    @supports not (animation-timing-function: linear(0, random(0, 1) random(20%, 40%), 1)) {
+      @property --guidepost-spark {
+        syntax: "<number>";
+        inherits: true;
+        initial-value: 0.18;
+      }
+
+      @property --guidepost-catch {
+        syntax: "<percentage>";
+        inherits: true;
+        initial-value: 36%;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .landing {
+        --duration-candle: random(--guidepost-candle, 5.6s, 7.2s);
+        --duration-flicker: random(--guidepost-flicker, 7.6s, 9.5s);
+      }
+
+      :is(.lantern-glass, .glow-source.flicker) {
+        animation-timing-function: ease-in-out;
+        animation-delay: random(--guidepost-phase, -7s, 0s);
+        animation-name: flame-flicker;
+      }
+
+      .glow-source.candle {
+        animation-timing-function: ease-in-out;
+      }
+
+      @keyframes flame-flicker {
+        8%,
+        51%,
+        71% {
+          opacity: 0.9;
+        }
+        10% {
+          opacity: random(--guidepost-dip, 0.71, 0.82);
+        }
+        11.4% {
+          opacity: random(--guidepost-rebound, 0.93, 1);
+        }
+        15%,
+        57% {
+          opacity: 0.86;
+        }
+        31% {
+          opacity: random(--guidepost-rise, 0.91, 0.97);
+        }
+        52% {
+          opacity: random(--guidepost-gust, 0.62, 0.76);
+        }
+        53.4% {
+          opacity: 0.97;
+        }
+        54.5% {
+          opacity: random(--guidepost-echo, 0.77, 0.86);
+        }
+        72.5% {
+          opacity: random(--guidepost-flare, 0.94, 1);
+        }
+        75% {
+          opacity: random(--guidepost-lull, 0.76, 0.84);
+        }
+        86% {
+          opacity: 0.91;
+        }
+      }
+
+      .is-relighting {
+        --guidepost-spark: random(var(--relight-key), 0.1, 0.26);
+        --guidepost-catch: random(var(--relight-key), 26%, 43%);
+      }
+
+      /* After the dark hold, a spark dies back, catches and briefly flares above the steady light. */
+      .is-relighting :is(.light-output, image, header) {
+        animation-timing-function: linear(
+          0,
+          var(--guidepost-spark) 7%,
+          0.04 13%,
+          0.08 19%,
+          0.53 var(--guidepost-catch),
+          0.36 calc(var(--guidepost-catch) + 6%),
+          0.78 62%,
+          0.71 67%,
+          1.04 83%,
+          0.98 93%,
+          1
+        );
+      }
+
+      .is-relighting .light-output {
+        animation-name: ignite;
+      }
+
+      .is-relighting :is(image, header) {
+        animation-name: guidepost-ignite;
+      }
+
+      @keyframes ignite {
+        0% {
+          animation-timing-function: ease-out;
+          opacity: 1;
+        }
+        9%,
+        50% {
+          filter: brightness(1);
+          opacity: 0;
+        }
+        100% {
+          filter: brightness(var(--brightness-relit));
+          opacity: 1;
+        }
+      }
+
+      @keyframes guidepost-ignite {
+        0% {
+          animation-timing-function: ease-out;
+          filter: brightness(1);
+        }
+        9%,
+        50% {
+          filter: brightness(var(--brightness-extinguished));
+        }
+      }
     }
   }
 

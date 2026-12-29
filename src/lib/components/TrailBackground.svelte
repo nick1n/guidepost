@@ -1,226 +1,49 @@
-<script module lang="ts">
-  import { clamp } from "#lib/helpers.ts";
-
-  type Point = { x: number; y: number };
-  type TerrainSample = Point & { id: number; height: number };
-  type ContourPoint = { position: string; neighbors: ContourPoint[]; visited: boolean };
-  type Trail = { id: number; d: string; marker: string };
-  type Terrain = { contours: { regular: string; index: string }; openingTrail: Omit<Trail, "id"> };
-
-  const maxTrails = 7;
-  const drawDuration = 22000;
-  const drawSteps = 330;
-
-  function coordinates(x: number, y: number) {
-    return `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`;
-  }
-
-  function curve(points: Point[]) {
-    const at = (index: number) => points[clamp(0, index, points.length - 1)];
-    let d = `M${coordinates(points[0].x, points[0].y)}`;
-    for (let i = 0; i < points.length - 1; i++) {
-      const previous = at(i - 1);
-      const start = at(i);
-      const end = at(i + 1);
-      const next = at(i + 2);
-      d += ` C${coordinates(start.x + (end.x - previous.x) / 6, start.y + (end.y - previous.y) / 6)}`;
-      d += ` ${coordinates(end.x - (next.x - start.x) / 6, end.y - (next.y - start.y) / 6)} ${coordinates(end.x, end.y)}`;
-    }
-    return d;
-  }
-
-  function* createContours(elevation: (x: number, y: number) => number) {
-    const columns = 84;
-    const rows = 54;
-    const stride = columns + 1;
-    const interval = 0.065;
-    const levels = Array.from({ length: 23 }, () => new Map<number, ContourPoint>());
-    const samples: TerrainSample[] = [];
-    for (let row = 0; row <= rows; row++) {
-      const y = row * 20 - 40;
-      for (let column = 0; column <= columns; column++) {
-        const x = column * 20 - 40;
-        samples.push({ id: samples.length, x, y, height: elevation(x, y) });
-      }
-      yield;
-    }
-
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        const i = row * stride + column;
-        const [a, b, c, d] = [samples[i], samples[i + 1], samples[i + stride + 1], samples[i + stride]];
-        // Triangles give each elevation an unambiguous crossing, including at saddles.
-        addSegments(a, b, c);
-        addSegments(a, c, d);
-      }
-      yield;
-    }
-    const contours = { regular: "", index: "" };
-    for (const [i, points] of levels.entries()) {
-      contours[(i + 1) % 5 === 0 ? "index" : "regular"] += traceContours(points);
-      yield;
-    }
-    return contours;
-
-    function addSegments(a: TerrainSample, b: TerrainSample, c: TerrainSample) {
-      const first = Math.max(1, Math.floor(Math.min(a.height, b.height, c.height) / interval) + 1);
-      const last = Math.min(levels.length, Math.floor(Math.max(a.height, b.height, c.height) / interval));
-      for (let level = first; level <= last; level++) {
-        const height = level * interval;
-        const points = levels[level - 1];
-        const ab = crossing(a, b, height, points);
-        const bc = crossing(b, c, height, points);
-        const ca = crossing(c, a, height, points);
-        const start = ab ?? bc;
-        const end = ca ?? bc;
-        if (!start || !end) continue;
-        start.neighbors.push(end);
-        end.neighbors.push(start);
-      }
-    }
-
-    function crossing(start: TerrainSample, end: TerrainSample, height: number, points: Map<number, ContourPoint>) {
-      if (start.height > height === end.height > height) return;
-      // Both triangles at a mesh edge share the same crossing, even when rounded coordinates coincide.
-      const edge = Math.min(start.id, end.id) * samples.length + Math.max(start.id, end.id);
-      let point = points.get(edge);
-      if (!point) {
-        const t = (height - start.height) / (end.height - start.height);
-        const position = coordinates(start.x + (end.x - start.x) * t, start.y + (end.y - start.y) * t);
-        point = { position, neighbors: [], visited: false };
-        points.set(edge, point);
-      }
-      return point;
-    }
-  }
-
-  function traceContours(points: Map<number, ContourPoint>) {
-    let d = "";
-    // Trace open lines from their endpoints, then close the remaining loops.
-    for (const point of points.values()) {
-      if (!point.visited && point.neighbors.length === 1) trace(point);
-    }
-    for (const point of points.values()) {
-      if (!point.visited) trace(point);
-    }
-    return d;
-
-    function trace(start: ContourPoint) {
-      // Additional coordinate pairs after M draw straight lines.
-      d += `M${start.position}`;
-      let previous: ContourPoint | undefined;
-      let point: ContourPoint | undefined = start;
-      while (point) {
-        point.visited = true;
-        const [first, second]: ContourPoint[] = point.neighbors;
-        const next: ContourPoint | undefined = first === previous ? second : first;
-        if (next === start) {
-          d += "Z";
-          return;
-        }
-        if (next) d += ` ${next.position}`;
-        previous = point;
-        point = next;
-      }
-    }
-  }
-
-  function* createTerrain(random = Math.random) {
-    const mountain = { x: 480 + random() * 440, y: 400 + random() * 100, width: 180, height: 145 };
-    const hills = [
-      { ...mountain, rise: 1.3 },
-      { x: 160, y: 120, width: 340, height: 220, rise: 1.1 },
-      { x: 1100, y: 40, width: 420, height: 180, rise: 1.2 },
-      { x: 1380, y: 670, width: 260, height: 390, rise: 1.4 },
-      { x: 670, y: 1030, width: 460, height: 240, rise: 1.2 },
-      { x: 80, y: 700, width: 190, height: 300, rise: 0.9 },
-    ];
-    const phase = random() * Math.PI * 2;
-    const contours = yield* createContours((x, y) => {
-      // Broad bends and finer relief warp every elevation together, preserving natural nesting.
-      const warpedX = x + 55 * Math.sin(y / 170 + phase) + 22 * Math.sin((x + y) / 45);
-      const warpedY = y + 45 * Math.sin(x / 210 - phase) + 18 * Math.cos((x - y) / 38);
-      return hills.reduce((height, hill) => {
-        const dx = (warpedX - hill.x) / hill.width;
-        const dy = (warpedY - hill.y) / hill.height;
-        return height + hill.rise * Math.exp(-(dx * dx + dy * dy));
-      }, 0);
-    });
-
-    // An expanding loop leaves room between the approach and departure paths.
-    const circuit = Array.from({ length: 25 }, (_, i) => {
-      const progress = i / 24;
-      const angle = Math.PI / 2 - progress * Math.PI * 2;
-      return {
-        x: mountain.x + Math.cos(angle) * (mountain.width + 65 + progress * 70),
-        y: mountain.y + Math.sin(angle) * (mountain.height + 65 + progress * 70),
-      };
-    });
-    const openingTrail = {
-      d: curve([
-        { x: -80, y: mountain.y + 130 },
-        { x: mountain.x - 400, y: mountain.y + 170 },
-        ...circuit,
-        { x: mountain.x + 450, y: mountain.y + 270 },
-        { x: 1680, y: mountain.y + 150 },
-      ]),
-      marker: coordinates(circuit[12].x, circuit[12].y),
-    };
-    return { contours, openingTrail };
-  }
-
-  function measureMarker(node: SVGGElement, marker: string) {
-    const path = node.querySelector("mask path") as SVGPathElement;
-    const prefix = path.cloneNode() as SVGPathElement;
-    const d = path.getAttribute("d")!;
-    const markerIndex = d.indexOf(`${marker} C`);
-    prefix.setAttribute("d", markerIndex < 0 ? d : d.slice(0, markerIndex + marker.length));
-    const markerAt = prefix.getTotalLength() / path.getTotalLength();
-    node.style.setProperty("--marker-delay", `${(Math.ceil(markerAt * drawSteps) / drawSteps) * drawDuration}ms`);
-  }
-
-  function createTrail(id: number): Trail {
-    const vertical = Math.random() < 0.1;
-    const length = vertical ? 1000 : 1600;
-    const breadth = vertical ? 1600 : 1000;
-    const reverse = Math.random() < 0.5;
-    const point = (along: number, across: number) => {
-      const position = reverse ? length - along : along;
-      return vertical ? coordinates(across, position) : coordinates(position, across);
-    };
-    const center = breadth * (0.15 + Math.random() * 0.7);
-    const phase = Math.random() * Math.PI * 2;
-    const points = Array.from({ length: 11 }, (_, i) => ({
-      along: -80 + (i * (length + 160)) / 10,
-      across: center + Math.sin(i * 0.7 + phase) * breadth * 0.12 + (Math.random() - 0.5) * 65,
-    }));
-    let d = `M${point(points[0].along, points[0].across)}`;
-
-    // Shared tangents keep the route flowing through each bend like a map contour.
-    for (let i = 0; i < points.length - 1; i++) {
-      const previous = points[Math.max(0, i - 1)];
-      const start = points[i];
-      const end = points[i + 1];
-      const next = points[Math.min(points.length - 1, i + 2)];
-      d += ` C${point(start.along + (end.along - previous.along) / 6, start.across + (end.across - previous.across) / 6)}`;
-      d += ` ${point(end.along - (next.along - start.along) / 6, end.across - (next.across - start.across) / 6)}`;
-      d += ` ${point(end.along, end.across)}`;
-    }
-
-    const midpoint = points[Math.floor(points.length / 2)];
-    return { id, d, marker: point(midpoint.along, midpoint.across) };
-  }
-</script>
-
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
-  import { fade } from "svelte/transition";
+  import { createTerrain, createTrail, mapHeight, mapWidth, type Terrain, type Trail } from "./trail-map.ts";
 
-  const maskId = $props.id();
+  const viewBox = `0 0 ${mapWidth} ${mapHeight}`;
+  const mapId = $props.id();
   let terrain = $state.raw<Terrain>();
-  let trails = $state.raw<Trail[]>([]);
-  let nextId = $state(0);
+  let visibility = $state<DocumentVisibilityState>();
+  let width = $state(0);
+  let height = $state(0);
+  const portrait = $derived(height > width);
+  let drawing = $derived(terrain && !prefersReducedMotion.current ? [terrain.openingTrail] : []);
+  let finished = $derived(terrain && prefersReducedMotion.current ? [terrain.openingTrail, createTrail(1)] : []);
+  let nextId = 1;
+
+  function timeTrail(trail: Trail) {
+    const shortAxisDuration = trail === terrain?.openingTrail ? 24000 : 20000;
+    return (node: HTMLDivElement | SVGMaskElement) => {
+      let previousDuration = 0;
+
+      // Retiming the running CSS animations on rotation keeps the same point on the trail.
+      $effect(() => {
+        const duration = trail.vertical === portrait ? shortAxisDuration * 2 : shortAxisDuration;
+        node.style.setProperty("--duration-trail", `${duration}ms`);
+        if (node instanceof SVGMaskElement) node.style.setProperty("--steps-trail", String((duration / 1000) * 15));
+        for (const animation of node.getAnimations({ subtree: true })) {
+          const time = animation.currentTime;
+          // Apply the shared pacing before the mask's stepped keyframes.
+          animation.effect?.updateTiming({ duration, easing: trail.easing });
+          if (previousDuration && typeof time === "number") animation.currentTime = time * (duration / previousDuration);
+        }
+        previousDuration = duration;
+      });
+    };
+  }
+
+  function finishTrail(trail: Trail) {
+    finished = [...finished, trail];
+    drawing = trail === terrain?.openingTrail ? [createTrail(nextId++)] : drawing.filter((active) => active !== trail);
+  }
+
+  function replaceTrail(trail: Trail) {
+    finished = finished.filter((complete) => complete !== trail);
+    drawing = [...drawing, createTrail(nextId++)];
+  }
 
   onMount(() => {
     // Leave time for interaction and painting while building the decorative map.
@@ -239,83 +62,163 @@
     }
     return () => cancelAnimationFrame(frame);
   });
-
-  // Restart the external timer when the system motion preference changes.
-  $effect(() => {
-    const currentTerrain = terrain;
-    const reducedMotion = prefersReducedMotion.current;
-    if (!currentTerrain) return;
-
-    return untrack(() => {
-      let timer: Timeout;
-      trails = [
-        { id: ++nextId, ...currentTerrain.openingTrail },
-        ...Array.from({ length: reducedMotion ? maxTrails - 1 : 0 }, () => createTrail(++nextId)),
-      ];
-      if (!reducedMotion) {
-        timer = setTimeout(function addTrail() {
-          if (!document.hidden) trails = [...trails.slice(1 - maxTrails), createTrail(++nextId)];
-          timer = setTimeout(addTrail, 14000);
-        }, drawDuration);
-      }
-      return () => clearTimeout(timer);
-    });
-  });
 </script>
 
+<svelte:document bind:visibilityState={visibility} />
+
+{#snippet route(trail: Trail, mask?: string)}
+  <g {mask}>
+    <path d={trail.d} stroke-dasharray="5 12" />
+    <circle class="marker" style:offset-path={`path("${trail.d}")`} r="3" />
+  </g>
+{/snippet}
+
 {#if terrain}
-  <div class="map" aria-hidden="true">
-    <svg class="terrain" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false">
-      <path d={terrain.contours.regular} class="contour" />
-      <path d={terrain.contours.index} class="contour index-contour" />
-    </svg>
-    <svg
-      viewBox="0 0 1600 1000"
-      preserveAspectRatio="xMidYMid slice"
-      focusable="false"
-      style:--duration-trail={`${drawDuration}ms`}
-      style:--steps-trail={drawSteps}
-    >
-      {#each trails as trail (trail.id)}
-        {const trailMask = $derived(`${maskId}-${trail.id}`)}
-        <g
-          {@attach (node: SVGGElement) => {
-            if (!prefersReducedMotion.current) measureMarker(node, trail.marker);
-          }}
-          out:fade={{ duration: prefersReducedMotion.current ? 0 : 4000 }}
+  <div
+    class="trails"
+    aria-hidden="true"
+    bind:clientWidth={width}
+    bind:clientHeight={height}
+    style:--play-state={visibility === "hidden" ? "paused" : "running"}
+  >
+    {#if drawing.length}
+      <!-- Match the centered, cropped SVG viewBox while keeping the lights outside the dim map blend. -->
+      <div
+        class="lights"
+        style:--map-width={`${mapWidth}px`}
+        style:--map-height={`${mapHeight}px`}
+        style:scale={Math.max(width / mapWidth, height / mapHeight)}
+      >
+        {#each drawing as trail (trail.id)}
+          <div class="trail-light" style:--route={`path("${trail.d}")`} {@attach timeTrail(trail)}>
+            <svg focusable="false">
+              <use href={`#${mapId}-regular`} opacity="0.48" />
+              <use href={`#${mapId}-index`} opacity="0.8" />
+            </svg>
+          </div>
+        {/each}
+      </div>
+    {/if}
+    <div class="map">
+      <svg class="terrain" {viewBox} preserveAspectRatio="xMidYMid slice" focusable="false">
+        <path id={`${mapId}-regular`} d={terrain.contours.regular} class="contour" />
+        <path id={`${mapId}-index`} d={terrain.contours.index} class="contour index-contour" />
+      </svg>
+      <!-- A shorter trail can finish before the previous one fades. Each releases its own spot. -->
+      {#each finished as trail (trail.id)}
+        <svg
+          class="finished"
+          {viewBox}
+          preserveAspectRatio="xMidYMid slice"
+          focusable="false"
+          style:--hold={trail === terrain.openingTrail ? "17s" : "5s"}
+          onanimationend={() => replaceTrail(trail)}
         >
-          <defs>
-            <mask id={trailMask} maskUnits="userSpaceOnUse" x="-100" y="-100" width="1800" height="1200">
-              <path class="reveal" d={trail.d} pathLength="1" />
-            </mask>
-          </defs>
-          <path d={trail.d} stroke-dasharray="5 12" stroke-dashoffset="0" mask={`url(#${trailMask})`} />
-          <circle class="marker" transform={`translate(${trail.marker})`} r="3" stroke-dasharray="none" />
-        </g>
+          {@render route(trail)}
+        </svg>
       {/each}
-    </svg>
+      {#if drawing.length}
+        <svg class="drawing" {viewBox} preserveAspectRatio="xMidYMid slice" focusable="false">
+          {#each drawing as trail (trail.id)}
+            {const trailMask = $derived(`${mapId}-${trail.id}`)}
+            <mask
+              id={trailMask}
+              maskUnits="userSpaceOnUse"
+              x="-100"
+              y="-100"
+              width={mapWidth + 200}
+              height={mapHeight + 200}
+              {@attach timeTrail(trail)}
+            >
+              <path class="reveal" d={trail.d} pathLength="1" onanimationend={() => finishTrail(trail)} />
+            </mask>
+            {@render route(trail, `url(#${trailMask})`)}
+          {/each}
+        </svg>
+      {/if}
+    </div>
   </div>
 {/if}
 
 <style>
+  .trails,
   .map {
     position: absolute;
     inset: 0;
+  }
+
+  .map {
     mix-blend-mode: color-dodge;
     opacity: 0.1;
   }
 
   svg {
-    --color-trail: #8a6038;
-
     position: absolute;
-    inline-size: 100%;
-    block-size: 100%;
     inset: 0;
     fill: none;
-    stroke: var(--color-trail);
     stroke-linecap: round;
     stroke-width: 1.5;
+  }
+
+  .map > svg {
+    inline-size: 100%;
+    block-size: 100%;
+    stroke: #8a6038;
+  }
+
+  .lights,
+  .trail-light svg {
+    inline-size: var(--map-width);
+    block-size: var(--map-height);
+  }
+
+  .lights {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+  }
+
+  .trail-light {
+    --radius: 86px;
+
+    position: absolute;
+    offset-anchor: center;
+    aspect-ratio: 1;
+    inline-size: calc(2 * var(--radius));
+    inset: 0 auto auto 0;
+    overflow: hidden;
+    background: radial-gradient(
+      circle,
+      var(--color-lantern-core),
+      #ffdd8a 1.6px,
+      #ffb747ab 3px,
+      #ffad4945 7px,
+      #f98f3328 18px,
+      #ec78241a 34px,
+      #c3602b09 57px,
+      transparent var(--radius)
+    );
+    mask-image: radial-gradient(closest-side, black, #000000bb 43%, #00000044 70%, transparent);
+  }
+
+  .trail-light svg {
+    offset-anchor: 0 0;
+    translate: var(--radius) var(--radius);
+    stroke: #ffbb63;
+  }
+
+  /* Two half-turns make the inner SVG travel back along the same path, keeping its contours fixed. */
+  .trail-light,
+  .trail-light svg {
+    offset-path: var(--route);
+    offset-rotate: 180deg;
+    animation: follow-trail var(--duration-trail) linear both;
+  }
+
+  @supports not ((offset-path: path("M0 0H1")) and (offset-anchor: center) and (mask-image: radial-gradient(black, transparent))) {
+    .lights {
+      display: none;
+    }
   }
 
   .contour {
@@ -328,6 +231,7 @@
   }
 
   .marker {
+    offset-distance: 50%;
     fill: var(--background);
     stroke-width: 1;
   }
@@ -337,7 +241,9 @@
   }
 
   .reveal {
+    /* Uncover the full marker and the dashed line with the same stroke. */
     stroke: white;
+    stroke-width: 8;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -351,9 +257,14 @@
       }
     }
 
-    .terrain {
-      /* Keep the static contours cached while the trail masks repaint. */
+    .terrain,
+    .trail-light svg {
+      /* Cache both contour layers as the light moves and the trail masks repaint. */
       will-change: transform;
+    }
+
+    .finished {
+      animation: fade-trail 4s linear var(--hold) forwards;
     }
 
     .reveal {
@@ -361,9 +272,21 @@
       stroke-dasharray: 1 2;
       animation: draw-trail var(--duration-trail) steps(var(--steps-trail));
     }
+  }
 
-    .marker {
-      animation: reveal-marker 0s var(--marker-delay, var(--duration-trail)) both;
+  .trails :is(.trail-light, .trail-light svg, .finished, .reveal) {
+    animation-play-state: var(--play-state);
+  }
+
+  @keyframes follow-trail {
+    to {
+      offset-distance: 100%;
+    }
+  }
+
+  @keyframes fade-trail {
+    to {
+      opacity: 0;
     }
   }
 
@@ -373,12 +296,6 @@
     }
     to {
       stroke-dashoffset: 0;
-    }
-  }
-
-  @keyframes reveal-marker {
-    from {
-      opacity: 0;
     }
   }
 </style>
