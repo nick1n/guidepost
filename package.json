@@ -14,6 +14,7 @@
     "generate": "node scripts/generate-types.mts",
     "generate:types": "node scripts/generate-types.mts --types-only",
     "images:optimize": "node scripts/optimize-images.mts",
+    "web-bot-auth": "node scripts/web-bot-auth.mts",
     "check:shop-links": "node scripts/catalog/commands/check-shop-links.mts",
     "scrape:news": "node scripts/news/scrape-shop-links.mts",
     "catalog:update": "node scripts/catalog/commands/update-catalog.mts",

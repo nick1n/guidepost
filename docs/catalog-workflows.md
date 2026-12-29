@@ -28,6 +28,19 @@ Commands use local evidence by default. Use `--fetch` for network requests. It c
 
 Use [news scraping](scrape-news-shop-links.md) for historical posts. `pnpm catalog:update --shop-request-headers` prints fresh shop headers without running the update.
 
+## Shopify Web Bot Auth
+
+Run `pnpm web-bot-auth generate` from the repository root only when creating the initial identity.
+It refuses to overwrite either file. Back up the unencrypted Ed25519 private key in
+`local-data/web-bot-auth/private.pem` securely. On another machine, restore it to that same ignored path.
+Only the public key directory in `static/.well-known/http-message-signatures-directory` belongs in Git.
+
+After deployment, check that `https://guidepost.gg/.well-known/http-message-signatures-directory`
+returns the public JSON directly with HTTP 200. Register that URL in Shopify under Settings > Users > Security > Web Bot Auth.
+Run `pnpm web-bot-auth sign`, paste the ownership challenge, and press Enter. Paste the resulting Base64 signature
+into Shopify. The command checks that the private key matches a public key in the local directory.
+It signs ownership challenges only. See [Shopify's registration guide](https://shopify.dev/docs/api/usage/web-bot-auth).
+
 ## Edit tags
 
 Keep every category and item ID in `scripts/catalog/data/tags.json` with at least one tag per item. Edit vocabulary in `tags.schema.json` under `$defs.tag.enum`. Refresh the schema with `pnpm catalog:tags --schema` or `pnpm catalog:tags-schema`.

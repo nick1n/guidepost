@@ -60,9 +60,11 @@ jobs:
         run: |
           pnpm build
           pnpm check:build
+          cmp static/.well-known/http-message-signatures-directory build/.well-known/http-message-signatures-directory
 
       - name: Upload GitHub Pages artifact
         if: inputs.upload-pages
         uses: actions/upload-pages-artifact@v5
         with:
           path: build
+          include-hidden-files: true
