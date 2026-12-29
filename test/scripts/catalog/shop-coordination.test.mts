@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import { expect, it } from "@effect/vitest";
 import { Cause, Clock, Deferred, Duration, Effect, Exit, Fiber, Queue } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -9,6 +10,7 @@ import { ShopClient, ShopRequestError, withShopRequest } from "#scripts/catalog/
 import { Downloader, downloadNewsPage, newReport, refreshNews, updateReport } from "#scripts/news/scrape-shop-links.mts";
 import { checkListing } from "#scripts/catalog/commands/check-shop-links.mts";
 
+const signingKey = () => generateKeyPairSync("ed25519").privateKey;
 const url = "https://shop.kingdomdeath.com/products/coordinated.js";
 const now = Date.parse("2026-10-10T00:00:00.000Z");
 const directory = Effect.acquireRelease(
@@ -80,11 +82,14 @@ it.effect("paces every redirect hop, including redirects to another host", () =>
       urls.push(String(input));
       starts.push(Effect.runSync(observer.clock.currentTimeMillis));
       expect(init?.redirect).toBe("manual");
+      const headers = new Headers(init?.headers);
+      expect(headers.has("signature")).toBe(urls.length === 3);
+      if (urls.length === 3) expect(headers.get("signature-input")).toContain("created=" + Math.floor((now + 122000) / 1000));
       if (urls.length === 1) return new Response(null, { status: 302, headers: { Location: "/second" } });
       if (urls.length === 2) return new Response(null, { status: 307, headers: { Location: "https://shop.kingdomdeath.com/final" } });
       return new Response(null, { status: 204 });
     };
-    const checking = yield* checkListing(new URL("https://example.com/first"), { cache }).pipe(
+    const checking = yield* checkListing(new URL("https://example.com/first"), { cache, signingKey }).pipe(
       Effect.provideService(FetchHttpClient.Fetch, fetch),
       Effect.provideService(Clock.Clock, observer.clock),
       Effect.forkChild,
@@ -120,7 +125,7 @@ it.effect.each([
     const request = (kind: "news" | "shop" | "link"): Effect.Effect<unknown, unknown> => {
       if (kind === "news") return downloadNewsPage("https://kingdomdeath.com/news", { cache });
       if (kind === "link") return checkListing(new URL("https://example.com/listing"), { cache });
-      return new ShopClient({ cache, refresh: true }).getEffect(url);
+      return new ShopClient({ signingKey, cache, refresh: true }).getEffect(url);
     };
     const run = (kind: "news" | "shop" | "link") =>
       request(kind).pipe(
@@ -170,7 +175,7 @@ it.effect.each(["gate", "client"] as const)("coordinates the shared gate and cli
         Effect.runSync(Deferred.succeed(entered, undefined));
         return Effect.runPromise(Deferred.await(release).pipe(Effect.as(Response.json({}))));
       };
-      return new ShopClient({ cache }).getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch), Effect.asVoid);
+      return new ShopClient({ signingKey, cache }).getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch), Effect.asVoid);
     };
     const first = yield* Effect.forkChild(firstKind === "gate" ? gate(true) : client(true));
     yield* Deferred.await(entered);

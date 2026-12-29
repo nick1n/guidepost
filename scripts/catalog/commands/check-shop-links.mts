@@ -13,23 +13,24 @@ import { publishFiles } from "../publication.mts";
 import { categories } from "../types.mts";
 import type { Catalog } from "#lib/types/index.ts";
 import { catalogTemp } from "../paths.mts";
-import { ShopError, ShopRequestError, withShopRequest } from "../shop.mts";
+import { type ShopAuth, signedHeaders, ShopError, ShopRequestError, withShopRequest } from "../shop.mts";
 import { formatLockConflict } from "../locks.mts";
 import { withProgress } from "../progress.mts";
 
 export class LinkRequestError extends Schema.TaggedError<LinkRequestError>()("LinkRequestError", { cause: Schema.Defect() }) {}
 const followListing = Effect.fn("CatalogLinks.checkListing")(function* (
   url: URL,
-  options: { cache?: string },
+  options: ShopAuth & { cache?: string },
   redirects: number,
 ): Effect.fn.Return<{ status: number; ok: boolean }, LinkRequestError | ShopError | ShopRequestError> {
   const response = yield* withShopRequest(
     url.href,
-    () =>
+    (startedAt) =>
       Effect.logInfo(`Checking ${url.href}`).pipe(
-        Effect.andThen(withProgress(`Checking ${url.href}`, HttpClient.head(url.href))),
+        Effect.andThen(signedHeaders(url.href, "HEAD", startedAt, options)),
+        Effect.flatMap((headers) => withProgress(`Checking ${url.href}`, HttpClient.head(url.href, { headers }))),
         Effect.timeout(10_000),
-        Effect.mapError((cause) => new LinkRequestError({ cause })),
+        Effect.mapError((cause) => (cause instanceof ShopRequestError ? cause : new LinkRequestError({ cause }))),
         Effect.provide(FetchHttpClient.layer),
         Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
       ),
@@ -48,7 +49,7 @@ const followListing = Effect.fn("CatalogLinks.checkListing")(function* (
   return { status: response.status, ok: response.status >= 200 && response.status < 300 };
 });
 
-export function checkListing(url: URL, options: { cache?: string } = {}) {
+export function checkListing(url: URL, options: ShopAuth & { cache?: string } = {}) {
   return followListing(url, options, 20);
 }
 const LinkResult = Schema.Struct({ checkedAt: Schema.String, status: Schema.NullOr(Schema.Number), ok: Schema.Boolean });

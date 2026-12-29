@@ -1,5 +1,6 @@
+import { loadSigningKey } from "../web-bot-key.mts";
 import { formatLockConflict } from "./locks.mts";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createPublicKey, sign } from "node:crypto";
 import { access, mkdir, open, readFile, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Cache, Clock, Effect, Exit, Schema, Semaphore } from "effect";
@@ -71,18 +72,38 @@ export function productUrl(value: string) {
 
 export const shopProduct = decodeShopProduct;
 
-export function shopRequestHeaders(url: string) {
-  const headers: Record<string, string> = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
-    Accept: "application/json",
-  };
+const directoryUrl = "https://guidepost.gg/.well-known/http-message-signatures-directory";
+export type ShopAuth = { signingKey?: typeof loadSigningKey };
 
-  if (new URL(url).origin !== "https://shop.kingdomdeath.com") return headers;
-  const cart = randomBytes(12).toString("hex") + "%3Fkey%3D" + randomBytes(16).toString("hex");
-  const shopify = randomBytes(91).toString("base64url").slice(0, 91);
-  const firstAccess = JSON.stringify({ url: "https://shop.kingdomdeath.com/collections/in-stock/products/kingdom-death-monster-1-5" });
-  headers.Cookie = `_shopify_essential=:${shopify}:; __blockify::first-access-url=${encodeURIComponent(firstAccess)}; cart=${cart}`;
+export function shopRequestHeaders(url: string, method: "GET" | "HEAD" = "GET", now = Date.now(), signingKey = loadSigningKey) {
+  const headers: Record<string, string> = { "User-Agent": "GuidepostCatalogBot/1.0" };
+  if (method === "GET") headers.Accept = "application/json";
+  const target = new URL(url);
+  if (target.origin !== "https://shop.kingdomdeath.com" || target.username || target.password) return headers;
+  const key = signingKey();
+  const { crv, kty, x } = createPublicKey(key).export({ format: "jwk" });
+  // The registered directory omits kid. RFC 7638 requires lexicographic member order.
+  const keyId = createHash("sha256").update(JSON.stringify({ crv, kty, x }), "utf8").digest("base64url");
+  const created = Math.floor(now / 1000);
+  const agent = JSON.stringify(directoryUrl);
+  const params = `("@authority" "signature-agent";key="sig1");created=${created};expires=${created + 300};keyid="${keyId}";alg="ed25519";tag="web-bot-auth"`;
+  const base = [`"@authority": ${target.host}`, `"signature-agent";key="sig1": ${agent}`, `"@signature-params": ${params}`].join("\n");
+  headers["Signature-Agent"] = "sig1=" + agent;
+  headers["Signature-Input"] = "sig1=" + params;
+  headers.Signature = "sig1=:" + sign(null, Buffer.from(base, "utf8"), key).toString("base64") + ":";
   return headers;
+}
+
+export function signedHeaders(url: string, method: "GET" | "HEAD", startedAt: number, options: ShopAuth) {
+  return Effect.try({
+    try: () => shopRequestHeaders(url, method, startedAt, options.signingKey),
+    catch: (cause) =>
+      new ShopRequestError({
+        url,
+        message: "Cannot sign shop request. Check local-data/web-bot-auth/private.pem and the public signature directory.",
+        cause,
+      }),
+  });
 }
 
 const cacheFile = (cache: string, url: string) => join(cache, createHash("sha256").update(url).digest("hex") + ".json");
@@ -195,7 +216,7 @@ export const withShopRequest = Effect.fn("Shop.request")(function* <A, E, R>(
   );
 });
 
-type Options = { cache?: string; delay?: number; refresh?: boolean; signal?: AbortSignal; offline?: boolean; maxAgeMs?: number };
+type Options = ShopAuth & { cache?: string; delay?: number; refresh?: boolean; signal?: AbortSignal; offline?: boolean; maxAgeMs?: number };
 type CachedResponse = { response: ShopResponse; timeToLive: number };
 
 export class ShopClient {
@@ -256,7 +277,7 @@ export class ShopClient {
             return yield* withProgress(
               `Fetching ${url}`,
               Effect.gen({ self: this }, function* () {
-                const headers = shopRequestHeaders(url);
+                const headers = yield* signedHeaders(url, "GET", startedAt, this.options);
                 const response = yield* HttpClient.get(url, { headers });
                 request.status = response.status;
                 const now = yield* Clock.currentTimeMillis;
@@ -327,7 +348,7 @@ export class ShopClient {
       yield* Effect.try({
         try: () => {
           const parsed = new URL(url);
-          if (parsed.protocol !== "https:" || parsed.hostname !== "shop.kingdomdeath.com" || parsed.username || parsed.password)
+          if (parsed.origin !== "https://shop.kingdomdeath.com" || parsed.username || parsed.password)
             throw new Error("ShopClient only reads the HTTPS Kingdom Death shop");
         },
         catch: (cause) => new ShopRequestError({ url, message: "ShopClient only reads the HTTPS Kingdom Death shop", cause }),

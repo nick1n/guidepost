@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { test } from "node:test";
 import { Effect } from "effect";
@@ -803,7 +803,7 @@ test("product aliases share one Ajax download and its saved response offline", a
     assert.equal(String(url), "https://shop.kingdomdeath.com/products/kds-rene.js");
     return new Response(JSON.stringify(raw), { headers: { "Content-Type": "application/json" } });
   });
-  const client = new ShopClient({ cache });
+  const client = new ShopClient({ cache, signingKey: () => generateKeyPairSync("ed25519").privateKey });
   const result = await Effect.runPromise(
     client.productEffect("/products/kds-rene.json").pipe(Effect.provideService(FetchHttpClient.Fetch, fetchMock)),
   );
@@ -1444,8 +1444,8 @@ test("concurrent shop clients share cached results and refuse a second process l
     async () => new Response(JSON.stringify(product()), { headers: { "Content-Type": "application/json" } }),
   );
   const url = "https://shop.kingdomdeath.com/products/kds-rene.js";
-  const first = new ShopClient({ cache });
-  const second = new ShopClient({ cache });
+  const first = new ShopClient({ cache, signingKey: () => generateKeyPairSync("ed25519").privateKey });
+  const second = new ShopClient({ cache, signingKey: () => generateKeyPairSync("ed25519").privateKey });
   const responses = await Promise.all(
     [first, second].map((client) => Effect.runPromise(client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetchMock)))),
   );

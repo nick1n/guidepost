@@ -24,7 +24,7 @@ pnpm catalog:validate
 
 The apply command uses captured evidence offline. Regenerate the review if inputs change. Commit the news ledger with the catalog. If publication stops partway, run the printed `pnpm catalog:apply --review …` command for the approved copy under `temp/kdm-catalog/reports/review-publications/`. It skips files that already match the plan and stops on unexpected edits. The ledger publishes last.
 
-Commands use local evidence by default. Use `--fetch` for network requests. It cannot accompany `--offline`. News, shop downloads, and link-check redirects share a persisted 61-second minimum request interval in `.cache/kdm-shop/`. Shop responses cache for 24 hours. Downloads stop on HTTP errors. A reported `Retry-After` cooldown applies to later runs sharing the cache. Keep shop cookies confined to `https://shop.kingdomdeath.com` and out of reports and caches.
+Commands use local evidence by default. Use `--fetch` for network requests. It cannot accompany `--offline`. News, shop downloads, and link-check redirects share a persisted 61-second minimum request interval in `.cache/kdm-shop/`. Shop responses cache for 24 hours. Downloads stop on HTTP errors. A reported `Retry-After` cooldown applies to later runs sharing the cache.
 
 Use [news scraping](scrape-news-shop-links.md) for historical posts. `pnpm catalog:update --shop-request-headers` prints fresh shop headers without running the update.
 
@@ -39,7 +39,7 @@ After deployment, check that `https://guidepost.gg/.well-known/http-message-sign
 returns the public JSON directly with HTTP 200. Register that URL in Shopify under Settings > Users > Security > Web Bot Auth.
 Run `pnpm web-bot-auth sign`, paste the ownership challenge, and press Enter. Paste the resulting Base64 signature
 into Shopify. The command checks that the private key matches a public key in the local directory.
-It signs ownership challenges only. See [Shopify's registration guide](https://shopify.dev/docs/api/usage/web-bot-auth).
+The shop client signs GET and HEAD requests to `https://shop.kingdomdeath.com` as `GuidepostCatalogBot/1.0` without cookies. Each signature covers the shop authority and the `sig1` member of `Signature-Agent`. It is valid for five minutes and can be reused across methods and paths on the same host until expiry. Keep header previews private until expiry. Live shop requests and header previews require the matching local key. Offline cache reads do not. See [Shopify's registration guide](https://shopify.dev/docs/api/usage/web-bot-auth).
 
 ## Edit tags
 

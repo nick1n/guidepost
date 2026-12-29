@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Cause, Clock, Deferred, Duration, Effect, Exit, Fiber, Logger, Queue } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync, verify } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,31 +11,44 @@ import { ShopClient, ShopError, shopRequestHeaders } from "#scripts/catalog/shop
 const url = "https://shop.kingdomdeath.com/products/test.js";
 const otherUrl = "https://shop.kingdomdeath.com/products/other.js";
 
-it("sends a fresh cart and fixed first-access URL only to the exact HTTPS shop origin", () => {
-  const headers = shopRequestHeaders(url);
-  expect(headers["User-Agent"]).toMatch(/Chrome\/\d+\.\d+\.\d+\.\d+/);
-  const first = headers.Cookie?.split("; ") ?? [];
-  const next = shopRequestHeaders(url).Cookie?.split("; ") ?? [];
-  for (const cookies of [first, next]) {
-    expect(cookies).toHaveLength(3);
-    expect(cookies).toEqual(
-      expect.arrayContaining([
-        expect.stringMatching(/^cart=[a-f0-9]{24}%3Fkey%3D[a-f0-9]{32}$/),
-        expect.stringMatching(/^_shopify_essential=:[A-Za-z0-9_-]{91}:$/),
-        "__blockify::first-access-url=%7B%22url%22%3A%22https%3A%2F%2Fshop.kingdomdeath.com%2Fcollections%2Fin-stock%2Fproducts%2Fkingdom-death-monster-1-5%22%7D",
-      ]),
-    );
+const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+const signingKey = () => privateKey;
+
+it("signs the authority and agent using Shopify's Ed25519 example format", () => {
+  const headers = shopRequestHeaders("https://shop.kingdomdeath.com/products.json?limit=250&page=1", "GET", 1700000000999, signingKey);
+  const agent = '"https://guidepost.gg/.well-known/http-message-signatures-directory"';
+  const x = publicKey.export({ format: "jwk" }).x;
+  const kid = createHash("sha256").update(`{"crv":"Ed25519","kty":"OKP","x":"${x}"}`, "utf8").digest("base64url");
+  const params = `("@authority" "signature-agent";key="sig1");created=1700000000;expires=1700000300;keyid="${kid}";alg="ed25519";tag="web-bot-auth"`;
+  expect(headers.Cookie).toBeUndefined();
+  expect(headers["Signature-Agent"]).toBe("sig1=" + agent);
+  expect(headers["Signature-Input"]).toBe("sig1=" + params);
+  expect(headers.Signature).toMatch(/^sig1=:[A-Za-z0-9+/]{86}==:$/);
+  const signature = Buffer.from(headers.Signature?.slice(6, -1) ?? "", "base64");
+  const base = `"@authority": shop.kingdomdeath.com
+"signature-agent";key="sig1": ${agent}
+"@signature-params": ${params}`;
+  expect(verify(null, Buffer.from(base, "utf8"), publicKey, signature)).toBe(true);
+  expect(shopRequestHeaders(url, "HEAD", 1700000000999, signingKey).Signature).toBe(headers.Signature);
+  for (const field of ["shop.kingdomdeath.com", "guidepost.gg"]) {
+    expect(verify(null, Buffer.from(base.replace(field, "example.com"), "utf8"), publicKey, signature)).toBe(false);
   }
-  for (const name of ["cart=", "_shopify_essential="]) {
-    expect(next).not.toContain(first.find((cookie) => cookie.startsWith(name)));
-  }
+});
+
+it("never loads signing keys or sends signatures outside the HTTPS shop origin", () => {
   for (const target of [
     "https://kingdomdeath.com/news",
     "https://example.com",
     "http://shop.kingdomdeath.com/products/test.js",
     "https://shop.kingdomdeath.com:8443",
-  ])
-    expect(shopRequestHeaders(target).Cookie).toBeUndefined();
+    "https://user@shop.kingdomdeath.com/",
+  ]) {
+    expect(
+      shopRequestHeaders(target, "GET", 0, () => {
+        throw Error("unexpected key access");
+      }),
+    ).toEqual({ "User-Agent": "GuidepostCatalogBot/1.0", Accept: "application/json" });
+  }
 });
 
 it("reports the shop cooldown and cached status", () => {
@@ -56,6 +69,35 @@ const missingLock = (cache: string) =>
   Effect.promise(() => readFile(join(cache, "request.lock"), "utf8").catch((error: NodeJS.ErrnoException) => error.code)).pipe(
     Effect.tap((result) => Effect.sync(() => expect(result).toBe("ENOENT"))),
   );
+
+it.effect("uses cached data without a key and never falls back to an unsigned download", () =>
+  Effect.gen(function* () {
+    const cache = yield* directory;
+    yield* TestClock.setTime(now);
+    yield* writeCache(cache, { url, checkedAt: new Date(now).toISOString(), data: { products: [] } });
+    let reads = 0;
+    let downloads = 0;
+    const client = new ShopClient({
+      cache,
+      signingKey: () => {
+        reads++;
+        throw new Error("Key unavailable");
+      },
+    });
+    const fetch: typeof globalThis.fetch = async () => {
+      downloads++;
+      return new Response(null, { status: 403 });
+    };
+    const get = (target: string) => client.getEffect(target).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+    expect((yield* get(url)).data).toEqual({ products: [] });
+    expect(reads).toBe(0);
+    const failure = yield* Effect.flip(get(otherUrl));
+    expect(failure.message).toContain("Cannot sign shop request");
+    expect(reads).toBe(1);
+    expect(downloads).toBe(0);
+    yield* missingLock(cache);
+  }).pipe(Effect.scoped),
+);
 
 // Observe the actual pacing sleep before advancing time, including asynchronous filesystem work preceding it.
 const observedClock = Effect.gen(function* () {
@@ -83,7 +125,7 @@ it.effect("stops on a rate-limited page without retrying or fetching the next pa
       urls.push(String(input));
       return urls.length === 1 ? new Response(null, { status: 429, headers: { "Retry-After": "60" } }) : Response.json({ products: [] });
     };
-    const client = new ShopClient({ cache, refresh: true });
+    const client = new ShopClient({ signingKey, cache, refresh: true });
     const get = (url: string) =>
       client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch), Effect.provideService(Clock.Clock, observer.clock));
     const stopped = yield* Effect.raceFirst(
@@ -109,11 +151,11 @@ it.effect("cached rate limits remain terminal without an explicit refresh", () =
       calls++;
       return new Response(null, { status: 429 });
     };
-    const client = new ShopClient({ cache });
+    const client = new ShopClient({ signingKey, cache });
     const get = client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch), Effect.provide(Logger.layer([logger])));
     expect(yield* Effect.flip(get)).toMatchObject({ status: 429, cached: false });
     expect(yield* Effect.flip(get)).toMatchObject({ status: 429, cached: true });
-    const fresh = new ShopClient({ cache }).getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+    const fresh = new ShopClient({ signingKey, cache }).getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
     expect(yield* Effect.flip(fresh)).toMatchObject({ status: 429, cached: true });
     expect(calls).toBe(1);
     expect(messages.some((message) => message.includes("will retry"))).toBe(false);
@@ -133,7 +175,7 @@ it.effect("reports the wait and active URL, without logging cached reads as down
       return Response.json({});
     };
     yield* Effect.promise(() => writeFile(join(cache, "last-request.json"), JSON.stringify({ startedAt: now })));
-    const client = new ShopClient({ cache });
+    const client = new ShopClient({ signingKey, cache });
     const get = client
       .getEffect(url)
       .pipe(
@@ -172,7 +214,7 @@ it.effect.each(["120", new Date(now + 120_000).toUTCString(), "10"])(
         calls++;
         return calls === 1 ? new Response(null, { status: 429, headers: { "Retry-After": retryAfter } }) : Response.json({});
       };
-      const client = new ShopClient({ cache, refresh: true });
+      const client = new ShopClient({ signingKey, cache, refresh: true });
       const stopped = yield* Effect.flip(client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)));
       expect(stopped).toMatchObject({ status: 429, retryAt: now + cooldown });
       expect(stopped.message).toContain("Stopped without retrying");
@@ -186,7 +228,7 @@ it.effect.each(["120", new Date(now + 120_000).toUTCString(), "10"])(
       yield* missingLock(cache);
       const messages: string[] = [];
       const logger = Logger.make(({ message }) => messages.push(String(message)));
-      const next = yield* new ShopClient({ cache, refresh: true })
+      const next = yield* new ShopClient({ signingKey, cache, refresh: true })
         .getEffect(url)
         .pipe(
           Effect.provideService(FetchHttpClient.Fetch, fetch),
@@ -218,7 +260,7 @@ it.effect.each([undefined, "invalid", new Date(now - 1_000).toUTCString()])(
           ? new Response(null, { status: 429, headers: retryAfter === undefined ? {} : { "Retry-After": retryAfter } })
           : Response.json({ recovered: true });
       };
-      const client = new ShopClient({ cache });
+      const client = new ShopClient({ signingKey, cache });
       const stopped = yield* Effect.flip(client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)));
       expect(stopped).toMatchObject({ status: 429 });
       expect(JSON.parse(yield* Effect.promise(() => readFile(join(cache, "last-request.json"), "utf8")))).toEqual({ startedAt: now });
@@ -290,20 +332,22 @@ it.effect("sends fixed headers and refuses redirects, then preserves disk HTTP n
       requests.push(init ?? {});
       return new Response("Unavailable", { status: 503 });
     };
-    const client = new ShopClient({ cache });
+    const client = new ShopClient({ signingKey, cache });
     const get = client.getEffect;
     const first = yield* Effect.flip(get(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)));
     expect(first).toMatchObject({ status: 503, url, cached: false });
     const second = yield* Effect.flip(get(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)));
     expect(second).toMatchObject({ status: 503, url, cached: true });
-    const fresh = new ShopClient({ cache });
+    const fresh = new ShopClient({ signingKey, cache });
     const persisted = yield* Effect.flip(fresh.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)));
     expect(persisted).toMatchObject({ status: 503, url, cached: true });
     expect(requests).toHaveLength(1);
     expect(requests[0].redirect).toBe("error");
     const headers = new Headers(requests[0].headers);
     expect(headers.get("accept")).toBe("application/json");
-    expect(headers.get("user-agent")).toBe(shopRequestHeaders(url)["User-Agent"]);
+    expect(headers.has("cookie")).toBe(false);
+    expect(headers.get("signature-input")).toContain('tag="web-bot-auth"');
+    expect(headers.get("user-agent")).toBe("GuidepostCatalogBot/1.0");
     yield* missingLock(cache);
   }).pipe(Effect.scoped),
 );
@@ -314,8 +358,8 @@ it.effect("paces separate clients sharing a directory and persists their start t
     const cache = yield* directory;
     const observer = yield* observedClock;
     const fetch: typeof globalThis.fetch = async () => Response.json({ ok: true });
-    const first = new ShopClient({ cache });
-    const second = new ShopClient({ cache });
+    const first = new ShopClient({ signingKey, cache });
+    const second = new ShopClient({ signingKey, cache });
     yield* first.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
     const fiber = yield* second
       .getEffect(otherUrl)
@@ -342,7 +386,7 @@ it.effect("expires memory at the remaining disk age instead of renewing the succ
       calls++;
       return Response.json({ source: "network" });
     };
-    const client = new ShopClient({ cache, maxAgeMs: 1_000 });
+    const client = new ShopClient({ signingKey, cache, maxAgeMs: 1_000 });
     const get = () => client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
     expect((yield* get()).data).toEqual({ source: "disk" });
     yield* TestClock.adjust(99);
@@ -368,7 +412,7 @@ it.effect("refresh bypasses settled memory and disk but deduplicates concurrent 
       Effect.runSync(Deferred.succeed(entered, undefined));
       return Effect.runPromise(Deferred.await(release));
     };
-    const client = new ShopClient({ cache, refresh: true });
+    const client = new ShopClient({ signingKey, cache, refresh: true });
     const get = () => client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
     const first = yield* Effect.forkChild(get());
     yield* Deferred.await(entered);
@@ -392,7 +436,7 @@ it.effect("interrupting a paced lookup releases the lock and allows the next req
     const cache = yield* directory;
     yield* Effect.promise(() => writeFile(join(cache, "last-request.json"), JSON.stringify({ startedAt: now })));
     const observer = yield* observedClock;
-    const client = new ShopClient({ cache });
+    const client = new ShopClient({ signingKey, cache });
     let calls = 0;
     const fetch: typeof globalThis.fetch = async () => {
       calls++;
@@ -430,7 +474,7 @@ it.effect("cancelling one shared waiter keeps the network lookup alive for the r
       Effect.runSync(Deferred.succeed(entered, undefined));
       return Effect.runPromise(Deferred.await(release));
     };
-    const client = new ShopClient({ cache });
+    const client = new ShopClient({ signingKey, cache });
     const get = () => client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
     const first = yield* Effect.forkChild(get());
     yield* Deferred.await(entered);
@@ -460,7 +504,7 @@ it.effect("cancelling the last shared waiter aborts transport and removes the lo
       Effect.runSync(Deferred.succeed(entered, undefined));
       return new Promise(() => {});
     };
-    const client = new ShopClient({ cache });
+    const client = new ShopClient({ signingKey, cache });
     const get = () =>
       client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch), Effect.provideService(Clock.Clock, observer.clock));
     const first = yield* Effect.forkChild(get());
@@ -495,7 +539,7 @@ it.effect("times out a hung request after 40 virtual seconds and releases its lo
       Effect.runSync(Deferred.succeed(entered, undefined));
       return new Promise(() => {});
     };
-    const client = new ShopClient({ cache });
+    const client = new ShopClient({ signingKey, cache });
     const fiber = yield* client
       .getEffect(url)
       .pipe(Effect.provideService(FetchHttpClient.Fetch, fetch), Effect.provideService(Clock.Clock, observer.clock), Effect.forkChild);
@@ -522,7 +566,7 @@ it.effect("interrupting JSON body reading removes the request lock and does not 
       }
     }
     const fetch: typeof globalThis.fetch = async () => new PendingBody();
-    const client = new ShopClient({ cache });
+    const client = new ShopClient({ signingKey, cache });
     const fiber = yield* client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch), Effect.forkChild);
     yield* Deferred.await(reading);
     yield* Fiber.interrupt(fiber);

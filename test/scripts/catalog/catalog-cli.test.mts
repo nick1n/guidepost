@@ -1,5 +1,5 @@
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFile } from "node:child_process";
@@ -137,25 +137,25 @@ it.effect("HTTP adapters preserve method, redirects, headers and non-success sta
   }).pipe(Effect.scoped),
 );
 
-it.effect("prints shop headers without reading or writing catalog files", () =>
+it.effect("prints signed shop headers without writing catalog or cache files", () =>
   Effect.gen(function* () {
     const cwd = yield* requestCache;
+    const execute = promisify(execFile);
+    const options = { cwd, encoding: "utf8" as const, timeout: 10_000 };
+    yield* Effect.tryPromise(() => execute(process.execPath, [resolve("scripts/web-bot-auth.mts"), "generate"], options));
+    const files = () => readdir(cwd, { recursive: true }).then((entries) => entries.sort());
+    const baseline = yield* Effect.promise(files);
     const entry = resolve("scripts/catalog/commands/update-catalog.mts");
-    const { stdout } = yield* Effect.tryPromise(() =>
-      promisify(execFile)(process.execPath, [entry, "--shop-request-headers"], { cwd, encoding: "utf8" }),
-    );
-    const headers = JSON.parse(stdout);
-    expect(headers).toEqual({
-      "User-Agent": expect.stringContaining("Chrome/"),
+    const { stdout, stderr } = yield* Effect.tryPromise(() => execute(process.execPath, [entry, "--shop-request-headers"], options));
+    expect(stderr).toBe("");
+    expect(JSON.parse(stdout)).toEqual({
+      "User-Agent": "GuidepostCatalogBot/1.0",
       Accept: "application/json",
-      Cookie: expect.any(String),
+      "Signature-Agent": 'sig1="https://guidepost.gg/.well-known/http-message-signatures-directory"',
+      "Signature-Input": expect.stringMatching(/^sig1=\(/),
+      Signature: expect.stringMatching(/^sig1=:[A-Za-z0-9+/]+=*:$/),
     });
-    expect(
-      headers.Cookie.split("; ")
-        .map((cookie: string) => cookie.split("=")[0])
-        .sort(),
-    ).toEqual(["__blockify::first-access-url", "_shopify_essential", "cart"]);
-    expect(yield* Effect.promise(() => readdir(cwd))).toEqual([]);
+    expect(yield* Effect.promise(files)).toEqual(baseline);
   }).pipe(Effect.scoped),
 );
 
@@ -609,9 +609,10 @@ it.effect("link checks report successful and failed HTTP statuses", () =>
     const limitedCache = yield* requestCache;
     const limitedFetch: typeof globalThis.fetch = async () => new Response(null, { status: 429, headers: { "Retry-After": "60" } });
     const stopped = yield* Effect.flip(
-      checkListing(new URL("https://shop.kingdomdeath.com"), { cache: limitedCache }).pipe(
-        Effect.provideService(FetchHttpClient.Fetch, limitedFetch),
-      ),
+      checkListing(new URL("https://shop.kingdomdeath.com"), {
+        cache: limitedCache,
+        signingKey: () => generateKeyPairSync("ed25519").privateKey,
+      }).pipe(Effect.provideService(FetchHttpClient.Fetch, limitedFetch)),
     );
     expect(stopped).toMatchObject({ _tag: "ShopError", status: 429 });
     const fetch: typeof globalThis.fetch = async () => {
