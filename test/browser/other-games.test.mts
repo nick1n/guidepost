@@ -3,10 +3,10 @@ import { runBrowser } from "./support/harness.mts";
 const visibleCards = "[...document.querySelectorAll('main section')].filter(card => card.checkVisibility())";
 const visibleSheets = "[...document.querySelectorAll('main .sheet')].filter(sheet => sheet.checkVisibility())";
 const screenHeadings = [
-  "Game Setup Every game (p. 7)",
-  "Legacy effects (p. 10)",
+  "Game Setup",
+  "Legacy Effects (p. 10)",
   "Legend of Symbols",
-  "Game round Phases",
+  "Game Round",
   "Vote of the Council (p. 16)",
   "Dilemma Resolution (p. 23)",
   "End of the Game (p. 30)",
@@ -20,10 +20,10 @@ const personalCardSheets = [
 ];
 const fivePlayerSheets = [
   ...personalCardSheets,
-  ["Legend of Symbols", "Vote of the Council", "Game round Phases", "Dilemma Resolution"],
-  ["End of the Game", "Campaign Score", "Legacy effects", "Game Setup"],
+  ["Legend of Symbols", "Vote of the Council", "Game Round", "Dilemma Resolution"],
+  ["End of the Game", "Campaign Score", "Legacy Effects", "Game Setup"],
 ];
-const sharedCardSheet = ["Game round Phases", "Game Setup", "Dilemma Resolution", "Legacy effects"];
+const sharedCardSheet = ["Game Round", "Game Setup", "Dilemma Resolution", "Legacy Effects"];
 const fewerPlayerSheets = [...personalCardSheets, sharedCardSheet];
 const browserPrintSheets = [...fivePlayerSheets, sharedCardSheet];
 const printFive = "Print cards for 5 players";
@@ -91,10 +91,12 @@ await runBrowser(
     assert(
       await evaluate(`(() => {
         const lastCard = ${visibleCards}.at(-1);
-        return Math.abs(lastCard.getBoundingClientRect().bottom - innerHeight) < 1 &&
+        const bottom = lastCard.getBoundingClientRect().bottom;
+        return Math.abs(bottom - lastCard.closest('main').getBoundingClientRect().bottom) < 1 &&
+          bottom <= document.querySelector('button[aria-label="Open menu"]').getBoundingClientRect().top &&
           ![...document.querySelectorAll('button')].some(button => button.textContent.trim().startsWith('Print cards') && !button.closest('${menu}'));
       })()`),
-      "The screen ends at the last card with no standalone print action or footer space",
+      "The last card ends above the menu with no trailing card background or standalone print action",
     );
     await saveScreenshot("cards-bottom.png");
     const toggle = `${visibleCards}.map(card => card.querySelector('h2 button')).find(Boolean)`;
@@ -104,6 +106,16 @@ await runBrowser(
     assert(await evaluate(`${toggle}.getAttribute('aria-expanded') === 'true'`), "Enter opens Game Setup from the keyboard");
     await key("Enter");
     assert(await evaluate(`${toggle}.getAttribute('aria-expanded') === 'false'`), "Enter closes Game Setup from the keyboard");
+    await viewport(600, 900, false);
+    await frames();
+    assert(
+      await evaluate(`(() => {
+        const rows = [...document.querySelectorAll('.screen-only .vote-card .step')];
+        return rows.length === 2 && rows.every(row =>
+          row.offsetHeight <= parseFloat(getComputedStyle(row).lineHeight) + 1 && row.scrollWidth <= row.clientWidth);
+      })()`),
+      "Both voting exceptions fit on one line each with a desktop scrollbar",
+    );
     for (const width of [320, 1280]) {
       await viewport(width);
       await frames();
@@ -155,7 +167,7 @@ await runBrowser(
       const card = `${visibleCards}[${index}]`;
       const button = `${card}.querySelector('h2 button')`;
       const expanded = `${button}.getAttribute('aria-expanded') === 'true'`;
-      const body = `${card}.querySelector('h2').nextElementSibling`;
+      const body = `${card}.querySelector(':scope > div')`;
       await evaluate(`if (${expanded}) ${button}.click()`);
       await evaluate(`${button}.click()`);
       assert(await evaluate(`${expanded} && ${body}?.checkVisibility()`), `${title} shows its body when expanded`);
@@ -228,7 +240,7 @@ await runBrowser(
                 const heading = card.querySelector('h2').innerText.replace(/\\s+/g, ' ').trim();
                 return heading.startsWith(headings[index][i]) &&
                   (index >= ${personalCardSheets.length} || (card.innerText === cards[0].innerText && images(card) === images(cards[0]))) &&
-                  card.querySelector('h2 + div').offsetHeight > 0 &&
+                  card.querySelector(':scope > div').offsetHeight > 0 &&
                   card.scrollHeight <= card.clientHeight + 1 && card.scrollWidth <= card.clientWidth + 1 &&
                   close(bounds.left, box.left + column * (cardWidth + gap)) &&
                   close(bounds.top, box.top + row * (cardHeight + gap)) &&
@@ -268,6 +280,30 @@ await runBrowser(
       }
     };
     await checkPrintSheets("Browser print", browserPrintSheets);
+    // Printer drivers can reserve different amounts of space on each edge.
+    await beginPrint();
+    await waitFor(`${visibleCards}.length === ${browserPrintSheets.length * 4} &&
+      [...document.querySelectorAll('main .sheet img')].every(img => img.naturalWidth)`);
+    for (const [width, height] of [
+      [792, 996],
+      [768, 1008],
+      [746, 1075],
+    ] as const) {
+      await viewport(width, height, false);
+      await frames();
+      const overflow = await evaluate<string[]>(`${visibleCards}
+        .filter(card => card.scrollHeight > card.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1)
+        .map(card => card.querySelector('h2').innerText)`);
+      assert(!overflow.length, `Cards fit the ${width}x${height} printable area. Overflow: ${overflow.join(", ")}`);
+      assert(
+        await evaluate(`(() => {
+          const row = document.querySelector('main .sheet .storylines');
+          return row.offsetHeight <= parseFloat(getComputedStyle(row).lineHeight) + 1;
+        })()`),
+        `The Storylines instruction fits on one line at ${width}x${height}`,
+      );
+    }
+    await endPrint();
     await evaluate(`(() => {
       const print = window.print;
       window.printCalls = 0;

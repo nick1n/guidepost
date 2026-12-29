@@ -1,9 +1,5 @@
-<script lang="ts">
-  import { asset } from "$app/paths";
-  import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
-  import MenuRow from "#lib/components/ui/MenuRow.svelte";
-  import PageMenu from "#lib/app/menu/PageMenu.svelte";
-  import { flushSync, type Snippet } from "svelte";
+<script module lang="ts">
+  import type { Snippet } from "svelte";
 
   const symbols = {
     leader: "Leader",
@@ -40,25 +36,44 @@
   interface Card {
     title: string;
     subtitle?: string;
+    page?: number;
     className: string;
     body: Snippet<[boolean]>;
     expanded: boolean;
   }
 
+  type Sheet = [Card, Card, Card, Card];
+</script>
+
+<script lang="ts">
+  import { asset } from "$app/paths";
+  import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
+  import MenuRow from "#lib/components/ui/MenuRow.svelte";
+  import PageMenu from "#lib/app/menu/PageMenu.svelte";
+  import { flushSync } from "svelte";
+  import { on } from "svelte/events";
+
+  function extendToggle(section: HTMLElement) {
+    const button = section.querySelector("button")!;
+    return on(section, "click", (event) => {
+      if (button.contains(event.target as Node) || window.getSelection()?.isCollapsed === false) return;
+      button.click();
+    });
+  }
+
   // Entries follow the screen order. The print sheets arrange these same cards for cutting.
   const cards = $state({
-    setup: { title: "Game Setup", subtitle: "Every game (p. 7)", className: "setup-card", body: setup, expanded: false },
-    legacy: { title: "Legacy effects (p. 10)", className: "legacy-card", body: legacy, expanded: false },
+    setup: { title: "Game Setup", subtitle: "Every game", page: 7, className: "setup-card", body: setup, expanded: false },
+    legacy: { title: "Legacy Effects", page: 10, className: "legacy-card", body: legacy, expanded: false },
     legend: { title: "Legend of Symbols", className: "legend", body: legend, expanded: true },
-    phases: { title: "Game round", subtitle: "Phases", className: "phases-card", body: phases, expanded: true },
-    vote: { title: "Vote of the Council (p. 16)", className: "vote-card", body: vote, expanded: true },
-    resolution: { title: "Dilemma Resolution (p. 23)", className: "resolution-card", body: resolution, expanded: false },
-    end: { title: "End of the Game (p. 30)", className: "end-card", body: end, expanded: false },
-    score: { title: "Campaign Score (p. 33)", className: "score-card", body: score, expanded: false },
+    phases: { title: "Game Round", subtitle: "Phases", className: "phases-card", body: phases, expanded: true },
+    vote: { title: "Vote of the Council", page: 16, className: "vote-card", body: vote, expanded: true },
+    resolution: { title: "Dilemma Resolution", page: 23, className: "resolution-card", body: resolution, expanded: false },
+    end: { title: "End of the Game", page: 30, className: "end-card", body: end, expanded: false },
+    score: { title: "Campaign Score", page: 33, className: "score-card", body: score, expanded: false },
   });
 
-  type Sheet = [Card, Card, Card, Card];
-  const playerSheets: Sheet[] = [cards.legend, cards.score, cards.vote, cards.end].map((card) => [card, card, card, card]);
+  const playerSheets: Sheet[] = [cards.legend, cards.score, cards.vote, cards.end].map((c) => [c, c, c, c]);
   const sharedSheet: Sheet = [cards.phases, cards.setup, cards.resolution, cards.legacy];
   const fivePlayerSheets: Sheet[] = [
     ...playerSheets,
@@ -120,16 +135,15 @@
 </PageMenu>
 
 {#snippet card(entry: Card, printed = false)}
+  {const expanded = $derived(printed || entry.expanded)}
   {#snippet heading()}
-    {#if entry.subtitle}
-      <span class="large">{entry.title}</span>
-      {entry.subtitle}
-    {:else}
-      {entry.title}
+    {entry.title}
+    {#if entry.page && !entry.subtitle}
+      <small>(p. {entry.page})</small>
     {/if}
   {/snippet}
 
-  <section class={entry.className}>
+  <section class={entry.className} {@attach printed ? undefined : extendToggle}>
     <h2>
       {#if printed}
         {@render heading()}
@@ -139,263 +153,268 @@
         </button>
       {/if}
     </h2>
-    {#if printed || entry.expanded}
-      {@render entry.body(printed)}
+    {#if expanded}
+      {#if entry.subtitle}
+        <p>
+          {entry.subtitle}
+          {#if entry.page}
+            <small>(p. {entry.page})</small>
+          {/if}
+        </p>
+      {/if}
+      <div class={entry.className === "legend" ? "symbols" : "content"}>
+        {@render entry.body(printed)}
+      </div>
     {/if}
   </section>
 {/snippet}
 
-{#snippet i(name: SymbolName, alt = symbols[name])}
-  <img src={asset(`kings-dilemma/${name}.webp`)} {alt} />
+{#snippet icon(name: SymbolName, alt = symbols[name])}
+  <img src={asset(`kings-dilemma/${name}.webp`)} {alt} class={name} />
+{/snippet}
+
+{#snippet deco(name: SymbolName)}
+  {@render icon(name, "")}
 {/snippet}
 
 {#snippet legend(printed: boolean)}
-  <div class="symbols">
-    {#each printed ? playerSymbols : names as name (name)}
-      <div class={["symbol", descriptions.includes(name) && "description"]}>
-        {@render i(name, "")}
-        {symbols[name]}
-      </div>
-    {/each}
+  {#each printed ? playerSymbols : names as name (name)}
+    <p class={["symbol", descriptions.includes(name) && "description"]}>
+      {@render deco(name)}
+      {symbols[name]}
+    </p>
+  {/each}
+{/snippet}
+
+{#snippet score()}
+  <p class="score-intro">
+    Based on {@render icon("agenda")} Rank and how the King's reign ended, each House gains
+    <span>{@render icon("prestige")}/{@render icon("crave")}.</span>
+  </p>
+  <p class="tie"><em>Tied players receive the same amount.</em></p>
+  <table class="full-width">
+    <thead>
+      <tr>
+        <th rowspan="2">
+          {@render icon("agenda")}Rank
+        </th>
+        <th rowspan="2">
+          {@render deco("death")}King died
+        </th>
+        <th colspan="2">King abdicated</th>
+      </tr>
+      <tr>
+        <th>{@render icon("stability")} max</th>
+        <th>{@render icon("stability")} min</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1st</td>
+        <td>+5{@render icon("prestige")}</td>
+        <td>+3{@render icon("prestige")}</td>
+        <td>+3{@render icon("crave")}</td>
+      </tr>
+      <tr>
+        <td>2nd</td>
+        <td>+4{@render icon("prestige")}</td>
+        <td>+2{@render icon("prestige")}</td>
+        <td>+2{@render icon("crave")}</td>
+      </tr>
+      <tr>
+        <td>
+          3rd
+          <div class="and">&amp;</div>
+          4th
+        </td>
+        <td>
+          +2{@render icon("prestige")}<br />+1{@render icon("crave")}
+        </td>
+        <td>+1{@render icon("prestige")}</td>
+        <td>+1{@render icon("crave")}</td>
+      </tr>
+
+      <tr>
+        <td>
+          Last<sup>*</sup>
+        </td>
+        <td>+2{@render icon("crave")}</td>
+        <td>+2{@render icon("crave")}</td>
+        <td>+2{@render icon("prestige")}</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="ranking-note">*At least one player is always ranked last.</p>
+  <div class="meaning">
+    {@render deco("prestige")}
+    <p><strong>Prestige:</strong> the legacy of your House as a promoter of the Kingdom of Ankist.</p>
+  </div>
+  <div class="meaning">
+    {@render deco("crave")}
+    <p><strong>Crave:</strong> the legacy of your House in a struggle for power with other Houses.</p>
   </div>
 {/snippet}
 
-{#snippet score(printed: boolean)}
-  <div class="content">
-    <div>
-      Based on {@render i("agenda")} Rank and how the King's reign ended, each House gains
-      {@render i("prestige")}/{@render i("crave")}.
-    </div>
-    <div class="tie"><em>Tied players receive the same amount.</em></div>
-    <table class="full-width">
-      <thead>
-        <tr>
-          <th rowspan="2">
-            {@render i("agenda")}Rank
-          </th>
-          <th rowspan="2">
-            {@render i("death", "")}King died
-          </th>
-          <th colspan="2">King abdicated</th>
-        </tr>
-        <tr>
-          <th>{@render i("stability")} max</th>
-          <th>{@render i("stability")} min</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>1st</td>
-          <td>+5{@render i("prestige")}</td>
-          <td>+3{@render i("prestige")}</td>
-          <td>+3{@render i("crave")}</td>
-        </tr>
-        <tr>
-          <td>2nd</td>
-          <td>+4{@render i("prestige")}</td>
-          <td>+2{@render i("prestige")}</td>
-          <td>+2{@render i("crave")}</td>
-        </tr>
-        <tr>
-          <td>
-            3rd
-            <div class="and">&amp;</div>
-            4th
-          </td>
-          <td>
-            +2{@render i("prestige")}{#if printed}<br />{/if}+1{@render i("crave")}
-          </td>
-          <td>+1{@render i("prestige")}</td>
-          <td>+1{@render i("crave")}</td>
-        </tr>
-
-        <tr>
-          <td>
-            Last<sup>*</sup>
-          </td>
-          <td>+2{@render i("crave")}</td>
-          <td>+2{@render i("crave")}</td>
-          <td>+2{@render i("prestige")}</td>
-        </tr>
-      </tbody>
-    </table>
-    <div class="ranking-note">*At least one player is always ranked last.</div>
-    <div class="meaning">
-      <div class="badge">{@render i("prestige", "")}</div>
-      <div>Prestige: the legacy of your House as a promoter of the Kingdom of Ankist.</div>
-    </div>
-    <div class="meaning">
-      <div class="badge">{@render i("crave", "")}</div>
-      <div>Crave: the legacy of your House in a struggle for power with other Houses.</div>
-    </div>
-  </div>
-{/snippet}
-
-{#snippet vote(printed: boolean)}
-  <div class="content">
-    <div>Starting with the Leader, choose one option. <em>You cannot switch options later.</em></div>
-    <div class="choice">● Bid at least 1 {@render i("power")} on <strong>Aye</strong> or <strong>Nay</strong></div>
-    <div class="indent"><em>You may raise your bid.</em></div>
-    <div class="indent">
-      <em>New high bid? Take {@render i("leader", "")} Leader.</em>
-    </div>
-    <div class="choice">
-      ● Pass to become {@render i("moderator", "")} <strong>Moderator</strong> <span>+1{@render i("coin")}</span>
-    </div>
-    <div class="indent"><em>Once per voting phase.</em></div>
-    <div class="choice">● Pass to <strong>Gather Power</strong> +1 {@render i("coin")}</div>
-    <div class="hanging">Bargains are binding if {@render i("coin")} is exchanged.</div>
-    <div class="hanging before">Continue clockwise to player before Leader.</div>
-    <hr />
-    <div class="hanging after">
-      Highest total {@render i("power")} <strong>wins</strong> and takes the {#if printed}<br />{/if}
-      {@render i("leader", "")} Leader. <em>Moderator breaks ties</em>.
-    </div>
-    <div class="hanging">Players who Gather Power split the {@render i("power")} on the Balance equally.</div>
-    <div class="hanging">Losers reclaim the {@render i("power")} they bid.</div>
-    <div class="hanging">Winners place the {@render i("power")} they bid on the Balance for future votes.</div>
-  </div>
+{#snippet vote()}
+  <p>Starting with the Leader, choose one option. <em>You cannot switch options later.</em></p>
+  <ul>
+    <li>
+      Bid at least 1 {@render icon("power")} on <strong>Aye</strong> or <strong>Nay</strong>
+      <p><em>You may raise your bid.</em></p>
+      <p><em>New high bid? Take {@render deco("leader")} Leader.</em></p>
+    </li>
+    <li>
+      Pass to become {@render deco("moderator")} <strong>Moderator</strong> +1 {@render icon("coin")}
+      <p><em>Once per voting phase.</em></p>
+    </li>
+    <li>Pass to <strong>Gather Power</strong> +1 {@render icon("coin")}</li>
+  </ul>
+  <p class="hanging">Bargains are binding if {@render icon("coin")} is exchanged.</p>
+  <p class="hanging">Continue clockwise to player before {@render icon("leader")}.</p>
+  <hr />
+  <p class="hanging">
+    Side with most {@render icon("power")} wins. <em>{@render icon("moderator")} breaks ties.</em>
+  </p>
+  <p class="step">
+    <em>If {@render icon("leader")} loses, top winning bidder takes {@render icon("leader")}.</em>
+  </p>
+  <p class="step">
+    <em>If no one bids, {@render icon("moderator")} decides and takes {@render icon("leader")}.</em>
+  </p>
+  <p class="hanging">
+    <strong>Gather Power</strong> players split {@render icon("power")} on the Balance equally. <em>Leave any remainder.</em>
+  </p>
+  <p><strong>Winners</strong> put their bids on the Balance.</p>
+  <p><strong>Losers</strong> take back their bids.</p>
 {/snippet}
 
 {#snippet end()}
-  <div class="content">
-    <div>
-      When King {@render i("stability", "")} <strong>abdicates</strong> or {@render i("death", "")}
-      <strong>dies</strong>.
-    </div>
-    <div>
-      <strong>Calculate {@render i("agenda")} Scores</strong> (p. 30)
-    </div>
-    <div class="step">Secret Agenda Cards:</div>
-    <div class="indent">Resource Goal + {@render i("coin")} Ranking</div>
-    <div class="step">Open Agenda Tokens (±3 {@render i("agenda")}, ±1 {@render i("agenda")})</div>
-    <div class="step">Power Majority (+2 {@render i("agenda")}, +1 {@render i("agenda")})</div>
-    <div class="step">
-      <em>Tied players earn the same {@render i("agenda")}.</em>
-    </div>
-    <div><strong>Mark Realm Chronicles</strong> (p. 33)</div>
-    <div class="step">Record each Ranking and Score.</div>
-    <div class="step">Gain {@render i("prestige", "")} Prestige, {@render i("crave", "")} Crave.</div>
-    <div class="step">1st-ranked House names next King.</div>
-    <div><strong>Check House Achievements</strong> {@render i("achievements", "")} (p. 34)</div>
-    <div><strong>Update House Alignments</strong> (p. 34)</div>
-    <div><strong>Save Game</strong> (p. 34)</div>
-    <div class="step">Shuffle {@render i("trigger", "")} Trigger + Dilemma deck</div>
-    <div class="step">Trash resolved cards</div>
-    <div class="step">Secret Agenda + Vote cards</div>
-    <div class="step">Save all Story + {@render i("event", "")} Event cards</div>
-  </div>
+  <p>
+    When the King {@render deco("stability")} <strong>abdicates</strong> or {@render deco("death")} <strong>dies</strong>.
+  </p>
+  <h3>Calculate {@render icon("agenda")} Scores <small>(p. 30)</small></h3>
+  <p class="step">Secret Agenda Cards:</p>
+  <p class="indent">Resource Goal + {@render icon("coin")} Ranking</p>
+  <p class="step">Open Agenda Tokens (±3 {@render icon("agenda")}, ±1 {@render icon("agenda")})</p>
+  <p class="step">Power Majority (+2 {@render icon("agenda")}, +1 {@render icon("agenda")})</p>
+  <p class="step">
+    <em>Tied players earn the same {@render icon("agenda")}.</em>
+  </p>
+  <h3>Mark Realm Chronicles <small>(p. 33)</small></h3>
+  <p class="step">Record each Ranking and Score.</p>
+  <p class="step">Gain {@render deco("prestige")} Prestige, {@render deco("crave")} Crave.</p>
+  <p class="step">1st-ranked House names the next King.</p>
+  <p><strong>Check House Achievements</strong> {@render deco("achievements")} <small>(p. 34)</small></p>
+  <p><strong>Update House Alignments</strong> <small>(p. 34)</small></p>
+  <h3>Save Game <small>(p. 34)</small></h3>
+  <p class="step"><strong>Shuffle</strong> {@render deco("trigger")} Trigger + Dilemma deck.</p>
+  <p class="step"><strong>Trash</strong> resolved Dilemma cards.</p>
+  <p class="step"><strong>Return</strong> Secret Agenda + Vote cards.</p>
+  <p class="step"><strong>Save</strong> Story + ongoing {@render deco("event")} Event cards.</p>
 {/snippet}
 
 {#snippet phases()}
-  <div class="phases">
-    <div><strong>Draw Dilemma Card</strong> (p. 15)</div>
-    <div>Place <strong>Outcome Tokens</strong> (p. 16)</div>
-    <div><strong>Vote</strong> of the Council (p. 16)</div>
-    <div><strong>Vote Resolution</strong> (p. 20)</div>
-    <div><strong>Dilemma Resolution</strong> (p. 23)</div>
-    <div>Check for <strong>Game End</strong> (p. 29)</div>
-  </div>
-  <div class="round">If the King abdicates or dies:</div>
-  <div class="next">go to End of Game.</div>
-  <div class="round last">Otherwise, next round.</div>
+  <p><strong>Draw Dilemma Card</strong> <small>(p. 15)</small></p>
+  <p>Place <strong>Outcome&nbsp;Tokens</strong> <small>(p. 16)</small></p>
+  <p><strong>Vote of the Council</strong> <small>(p. 16)</small></p>
+  <p><strong>Vote Resolution</strong> <small>(p. 20)</small></p>
+  <p><strong>Dilemma Resolution</strong> <small>(p. 23)</small></p>
+  <p>Check for <strong>Game End</strong> <small>(p. 29)</small></p>
+  <p class="round hanging"><strong>Abdication:</strong> Stability reaches either end.</p>
+  <p class="round hanging"><strong>Death:</strong> 5th card or {@render icon("death", "Skull")} at Time Counter's end.</p>
+  <p class="round">Otherwise, next round.</p>
 {/snippet}
 
 {#snippet resolution()}
-  <div class="content">
-    <div>Flip the Dilemma card. Read the winning <strong>Outcome</strong>.</div>
-    <div>Apply Realm <strong>changes</strong> (left to right):</div>
-    <div class="indent">
+  <p>Flip the Dilemma card.</p>
+  <p>Read the winning <strong>Outcome</strong>.</p>
+  <p>Apply <strong>Realm changes</strong> (left to right):</p>
+  <ol class="step">
+    <li class="resources">
       Resources
-      <span class="resources">
-        {@render i("influence")}
-        {@render i("wealth")}
-        {@render i("morale")}
-        {@render i("welfare")}
-        {@render i("knowledge")}
-      </span>
-    </div>
-    <div class="indent">Stability {@render i("stability", "")}</div>
-    <div class="indent">Momentum</div>
-    <div>If a <span class="sticker">{@render i("sticker", "")}</span> Chronicle <strong>Sticker</strong>:</div>
-    <div class="indent">Leader applies and <strong>signs</strong> it.</div>
-    <div>If an {@render i("envelope", "")} <strong>Envelope</strong>:</div>
-    <div class="indent"><strong>Open</strong> the Envelope.</div>
-    <div class="indent"><strong>Read</strong> the first Story card.</div>
-    <div class="indent">Leader <strong>signs</strong> it.</div>
-    <div class="indent">Place it in the <strong>Storyline</strong>.</div>
-    <div class="indent"><strong>Shuffle</strong> others into deck.</div>
-    <div>Place resolved Dilemma card on</div>
-    <div><strong>Time Counter</strong>.</div>
-  </div>
+      {@render icon("influence")}
+      {@render icon("wealth")}
+      {@render icon("morale")}
+      {@render icon("welfare")}
+      {@render icon("knowledge")}
+    </li>
+    <li>Stability {@render deco("stability")}</li>
+    <li>Momentum</li>
+  </ol>
+  <p>If a {@render deco("sticker")} <strong>Chronicle Sticker</strong>:</p>
+  <p class="step">Leader applies and signs it.</p>
+  <p>Open any {@render deco("envelope")} <strong>Envelope</strong>.</p>
+  <p class="step"><em>Special? Follow its rules.</em></p>
+  <p class="step">Standard: Read the <strong>Story card</strong>.</p>
+  <p class="indent">Leader signs if needed.</p>
+  <p class="indent">Place it in the <strong>Storyline</strong>.</p>
+  <p class="indent">Shuffle other cards into the deck.</p>
+  <p>Dilemma → <strong>Time Counter</strong></p>
+  <p>Event or Trigger → <strong>Event area</strong></p>
 {/snippet}
 
 {#snippet setup()}
-  <div class="content">
-    <div>Set up the <strong>Realm Board:</strong> (p. 7)</div>
-    <div class="step">For each <strong>Resource marker:</strong></div>
-    <div class="indent">Flip to randomize its side.</div>
-    <div class="indent">Place it on the middle space.</div>
-    <div class="hanging">Place the {@render i("stability", "")} <strong>Stability marker</strong> on the middle space.</div>
-    <div>Place 3 {@render i("power")} <strong>Power</strong> on the Balance.</div>
-    <div>For each player: (p. 8)</div>
-    <div class="step">Set up your <strong>House screen</strong>.</div>
-    <div class="step">Place <strong>vote cards</strong> in front.</div>
-    <div class="step">
-      Take 8 {@render i("power")} <strong>Power</strong>, 10 {@render i("coin")} <strong>Coins</strong>.
-    </div>
-    <div class="indent">Place behind your screen.</div>
-    <div>Player with highest {@render i("prestige")} Prestige:</div>
-    <div class="step">Take {@render i("leader", "")} <strong>Leader token</strong>. (p. 9)</div>
-    <div class="indent"><em>Higher House number breaks ties.</em></div>
-    <div>Player with lowest {@render i("prestige")} Prestige:</div>
-    <div class="step">Take {@render i("moderator", "")} <strong>Moderator token</strong>. (p. 9)</div>
-    <div class="indent"><em>Lower House number breaks ties.</em></div>
-    <div>{@render i("agenda")} <strong>Secret Agendas:</strong> (p. 8)</div>
-    <div class="step">Shuffle <strong>Secret Agenda</strong> cards.</div>
-    <div class="step">Remove 1 random card unseen.</div>
-    <div class="step hanging">From lowest to highest {@render i("prestige")} Prestige, each player:</div>
-    <div class="step hanging">Choose a <strong>Secret Agenda</strong> from the cards left.</div>
-    <div class="step hanging">Pass the rest to the next player in {@render i("prestige")} Prestige order.</div>
-    <div class="step">Remove remaining cards from game.</div>
-    <div>If this is <strong>not the first game:</strong></div>
-    <div class="step">Shuffle the existing <strong>Dilemma deck</strong>.</div>
-    <div class="indent">Cover it with the cover tile. (p. 9)</div>
-    <div class="step">Apply <strong>Legacy effects</strong>. (p. 10)</div>
-  </div>
+  <h3>Realm Board <small>(p. 7)</small></h3>
+  <p>Flip each Resource&nbsp;marker like&nbsp;a&nbsp;coin.</p>
+  <p>
+    Place the {@render deco("stability")} Stability and each Resource marker on the middle space of its track.
+  </p>
+  <p>Place 3 {@render icon("power")} Power in the center&nbsp;of&nbsp;the&nbsp;Balance.</p>
+  <h3>Each player <small>(p. 8)</small></h3>
+  <p>Lay your Vote cards face up<br />in front of your House screen.</p>
+  <p>Place 8 {@render icon("power")} Power and 10 {@render icon("coin")} Coins behind it.</p>
+  <h3>Prestige {@render deco("prestige")} <small>(p. 9)</small></h3>
+  <p><strong>Highest</strong> takes the {@render deco("leader")} Leader token.</p>
+  <p><strong>Lowest</strong> takes the {@render deco("moderator")} Moderator token.</p>
+  <p class="prestige-tie"><em>Ties: higher House number ranks higher.</em> <small>(p. 6)</small></p>
+  <h3>Secret Agendas {@render icon("agenda")} <small>(p. 8)</small></h3>
+  <p>Shuffle the cards and set 1 aside unseen.</p>
+  <p>
+    From lowest to highest {@render deco("prestige")} Prestige,<br />each player picks 1 and passes the rest.
+  </p>
+  <p>Return unused cards to the box unseen.</p>
+  <h3>Dilemma deck <small>(p. 9)</small></h3>
+  <p>Shuffle art side up. Put the Cover tile on top.</p>
+  <h3>Legacy Effects <small>(p. 10)</small></h3>
+  <p><em>Skip this step in the first game.</em></p>
 {/snippet}
 
 {#snippet legacy()}
-  <div class="content">
-    <div class="hanging"><strong>Set up Event cards:</strong> follow each card's instructions. (p. 10)</div>
-    <div class="hanging"><strong>Story Legacy:</strong> For each Storyline:</div>
-    <div class="step hanging">Order Story cards with highest number on top. (p. 10)</div>
-    <div class="step hanging">Apply only the effects of the top Story card.</div>
-    <div><strong>House Achievements:</strong> Each House:</div>
-    <div class="step hanging">Review Achievements. (p. 13) Any that are complete (all squares marked) are now in effect.</div>
-    <div class="hanging">For each displayed Chronicle Sticker:</div>
-    <div class="hanging"><strong>Chronicle Ageing:</strong> (p. 10) Mark 1 empty square (if any) on the sticker.</div>
-    <div class="hanging"><strong>Resource Legacy:</strong> (p. 11) Move the Resource marker up (positive) or down (negative).</div>
-    <div class="hanging"><strong>Power Legacy:</strong> (p. 11) For each House:</div>
-    <div class="step hanging">
-      For every displayed Chronicle Sticker signed by that House, increase (if positive) or decrease (if negative) starting Power.
-    </div>
-    <div><strong>Open Agendas:</strong> (p. 12)</div>
-    <div class="step">For each Resource:</div>
-    <div class="step hanging">Give each Open Agenda to the House that signed the latest matching Chronicle Sticker for that Resource.</div>
-    <div class="step hanging">
-      Each House may keep up to two Positive and two Negative Open Agendas. Players choose which extras to discard.
-    </div>
-  </div>
+  <p><strong>Events</strong> <small>(p. 10)</small> Follow each card's text.</p>
+  <p class="storylines"><strong>Storylines</strong> <small>(p. 10)</small> Group Story cards by symbol.</p>
+  <p class="step">Stack each with the highest number on top.</p>
+  <p class="step">Only the top Story card's abilities are active.</p>
+  <h3>Achievements and Story&nbsp;cards&nbsp;<small>(pp. 13-14)</small></h3>
+  <p class="step">Apply only unlocked setup effects.</p>
+  <p class="step"><em>Don't repeat one-time effects.</em></p>
+  <h3>Displayed Chronicle&nbsp;stickers&nbsp;<small>(pp. 10-11)</small></h3>
+  <p class="step">Mark 1 empty square per sticker.</p>
+  <p class="step hanging">
+    <strong>Positive:</strong> move the Resource up 1.<br />The signer gains 1 {@render deco("power")} Power.
+  </p>
+  <p class="step hanging">
+    <strong>Negative:</strong> move the Resource down 1.<br />The signer loses 1 {@render deco("power")} Power.
+  </p>
+  <p class="step"><em>Don't flip markers or move Stability.</em></p>
+  <h3>Open Agendas <small>(p. 12)</small></h3>
+  <p class="step hanging">
+    <strong>Match</strong> stickers by Resource and sign (+/&minus;).<br /><em>Ignore stickers signed by absent Houses.</em>
+  </p>
+  <p class="step hanging">
+    <strong>Assign</strong> the token to the signer of the sticker with the <strong>fewest marks</strong>.<br /><em>
+      Ties favor the rightmost sticker.
+    </em>
+  </p>
+  <p class="step hanging"><strong>Keep</strong> up to 2 Positive and 2&nbsp;Negative tokens per&nbsp;House. Discard extras.</p>
 {/snippet}
 
-<main aria-label="The King's Dilemma reference cards">
+<main aria-labelledby="cards-title">
+  <h1 id="cards-title" class="visually-hidden">The King's Dilemma reference cards</h1>
   {#each printSheets as sheet (sheet)}
     <div class="sheet">
-      {@render card(sheet[0], true)}
-      {@render card(sheet[1], true)}
-      {@render card(sheet[2], true)}
-      {@render card(sheet[3], true)}
+      {#each sheet as entry, index (index)}
+        {@render card(entry, true)}
+      {/each}
     </div>
   {/each}
   <div class="screen-only">
@@ -407,70 +426,71 @@
 
 <style>
   main {
-    /* Keep the original proportions once the cards reach their maximum width. */
-    --card-max: 1000px;
-    --scale: min(100vmin, var(--card-max));
-    --unit: calc(0.022 * var(--scale));
     --gold: #ae995b;
-    --heading: calc(3 * var(--unit));
-    --large: calc(4.5 * var(--unit));
-    --body: calc(2.25 * var(--unit));
-    --icon: calc(3 * var(--unit));
+    --icon: 1.15em;
     background: var(--contrast-foreground);
     color: var(--contrast);
-    font:
-      var(--body) / 1.5 ui-serif,
-      Georgia,
-      Cambria,
-      "Times New Roman",
-      Times,
-      serif;
-    text-wrap-style: auto;
+    line-height: 1.5;
+    font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    font-variant-numeric: lining-nums;
+    text-wrap-style: pretty;
   }
 
   section {
-    border: calc(0.02 * var(--scale)) solid var(--gold);
+    border: solid var(--gold);
   }
 
   h2 {
     font-size: var(--heading);
+    line-height: 1.5;
     text-align: center;
+  }
+
+  h3 {
+    font-weight: bold;
+  }
+
+  small {
+    font-weight: normal;
+    font-size: 0.85em;
+    white-space: nowrap;
   }
 
   button {
     display: block;
   }
 
-  .large,
-  .legend h2 {
-    display: block;
-    font-size: var(--large);
-    line-height: 1.5;
-  }
-
+  .setup-card h2,
   .phases-card h2,
-  .setup-card h2 {
+  .legend h2 {
+    font-size: var(--large);
+  }
+
+  h2 + p {
+    font-size: var(--heading);
     line-height: 1;
+    text-align: center;
   }
 
-  .content,
-  .legend,
-  .setup-card h2 {
-    padding: 0 var(--unit) var(--unit);
+  .setup-card h2 + p {
+    margin-block-end: 0.25em;
   }
 
-  .screen-only .legend {
-    border-width: var(--unit);
+  section:not(.legend, .score-card),
+  .sheet section,
+  .content {
+    display: flex;
+    flex-direction: column;
   }
 
-  .symbols,
-  .phases {
-    display: grid;
-    gap: var(--unit);
+  .content {
+    padding: 0 calc(0.5 * var(--unit)) calc(0.5 * var(--unit));
   }
 
   .symbols {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--unit);
   }
 
   .symbol,
@@ -490,40 +510,62 @@
     object-fit: contain;
   }
 
-  .phases {
-    padding-inline: var(--unit);
+  ul {
+    list-style-position: inside;
+
+    li::marker {
+      content: "● ";
+    }
   }
 
-  .round {
-    padding-inline-start: calc(2.5 * var(--unit));
+  ol {
+    list-style: decimal inside;
+
+    li::marker {
+      font-variant-numeric: inherit;
+    }
   }
-  .next {
-    padding-inline-start: calc(4 * var(--unit));
+
+  .score-intro span {
+    white-space: nowrap;
   }
-  .last {
-    padding-block-end: var(--unit);
+
+  .phases-card .content {
+    padding: 0 0 var(--unit);
+    line-height: 1.5;
+    text-wrap: balance;
+
+    > p:not(.round) {
+      margin-block-start: var(--phase-gap);
+      padding-inline: var(--unit) calc(0.5 * var(--unit));
+    }
+
+    .round {
+      margin-inline-start: calc(2.5 * var(--unit));
+      font-size: calc(1em / 1.5);
+    }
   }
 
   .indent {
     margin-inline-start: calc(3 * var(--unit));
   }
+  ul,
+  ul p,
+  .setup-card .content > p,
   .step {
     margin-inline-start: calc(1.5 * var(--unit));
   }
+  .setup-card .content > p,
   .hanging {
     padding-inline-start: calc(1.5 * var(--unit));
     text-indent: calc(-1.5 * var(--unit));
   }
-  .before {
-    padding-block-end: calc(0.5 * var(--unit));
-  }
-  .after {
-    padding-block-start: calc(0.5 * var(--unit));
-  }
+
   hr {
     inline-size: 50%;
-    margin-inline: auto;
-    border-block-start: 2px solid;
+    margin: calc(0.5 * var(--unit)) auto;
+    border-width: 1px 0 0;
+    border-color: var(--gold);
   }
 
   .content img {
@@ -532,84 +574,194 @@
     vertical-align: top;
   }
 
+  .prestige,
+  .crave {
+    translate: 0 -0.04em;
+  }
+
+  .content img.sticker {
+    block-size: 0.95em;
+    vertical-align: calc((1cap - 0.95em) / 2);
+  }
+
   .resources img {
     margin-inline: calc(0.25 * var(--unit));
   }
 
-  .sticker img {
-    block-size: var(--body);
-    vertical-align: text-top;
-  }
-
   .score-card {
-    font-size: calc(1.875 * var(--unit));
+    --icon: 1em;
+    line-height: 1.2;
   }
 
-  .screen-only .tie {
-    padding-inline-start: var(--unit);
+  .score-intro,
+  .tie {
+    inline-size: min(100%, 17.3em);
+    margin-inline: auto;
   }
 
-  table {
-    margin-block: calc(1.5 * var(--unit));
+  thead,
+  .ranking-note,
+  .meaning {
+    font-size: 0.875em;
+  }
+
+  .ranking-note {
+    margin-block-end: 0.5em;
     text-align: center;
   }
 
-  th,
-  td {
-    padding: calc(0.25 * var(--unit));
+  .meaning {
+    inline-size: min(100%, 19.1em);
+    margin-inline: auto;
+    gap: 0.35em;
+    line-height: 1.1;
+  }
+
+  .meaning + .meaning {
+    margin-block-start: calc(0.5 * var(--unit));
+  }
+
+  table {
+    margin-block: calc(0.5 * var(--unit)) 0;
+    border-block-start: calc(0.5 * var(--unit)) solid #d1d5db;
+    text-align: center;
   }
 
   :is(th, td):not(:last-child) {
-    border-inline-end: 2px solid #4b5563;
+    border-inline-end: 1px solid var(--gold);
   }
 
   th {
-    padding-block: calc(0.5 * var(--unit));
+    padding: calc(var(--unit) / 6);
     background: #d1d5db;
     font-weight: normal;
     vertical-align: bottom;
   }
 
-  th img {
-    mix-blend-mode: multiply;
+  th:not([colspan]) {
+    padding-block-end: calc(0.5 * var(--unit));
   }
+
+  th:not([rowspan], [colspan]) {
+    padding-block-start: 0;
+  }
+
+  th img {
+    block-size: 1.25em;
+    mix-blend-mode: darken;
+  }
+
   th[rowspan] img {
     display: block;
+    block-size: 1.3em;
     margin-inline: auto;
   }
 
   tbody {
-    font-size: var(--body);
+    font-size: 1.125em;
+    line-height: 1;
+  }
+
+  td {
+    padding: calc(0.5 * var(--unit)) calc(var(--unit) / 6);
+  }
+
+  td img {
+    margin-inline-start: 0.25em;
   }
 
   .and {
-    margin-block: calc(-1 * var(--unit));
-    font-size: var(--unit);
+    font-size: 0.6em;
   }
 
-  .badge {
-    display: flex;
-    align-items: center;
-    inline-size: calc(6 * var(--unit));
-    block-size: calc(4 * var(--unit));
-  }
-  .badge img {
-    inline-size: 100%;
+  .meaning img {
+    flex: none;
+    inline-size: 1.9em;
     block-size: auto;
   }
 
   @media screen {
     main {
-      max-inline-size: var(--card-max);
+      container-type: inline-size;
+      max-inline-size: 1000px;
       margin-inline: auto;
+      margin-block-end: calc(var(--size-floating-control) + var(--inset-floating-control) + env(safe-area-inset-bottom));
     }
 
     .sheet {
       display: none;
     }
 
-    .screen-only > section:last-child .content {
-      padding-block-end: calc(var(--size-floating-control) + var(--inset-floating-control) + env(safe-area-inset-bottom));
+    .screen-only {
+      /* Scale all cards to the width left after the desktop scrollbar. */
+      --scale: min(100cqi, 100vh);
+      --unit: calc(0.022 * var(--scale));
+      --heading: calc(0.066 * var(--scale));
+      --large: calc(0.099 * var(--scale));
+      font-size: calc(2.25 * var(--unit));
+    }
+
+    section {
+      border-width: calc(0.02 * var(--scale));
+      cursor: pointer;
+    }
+
+    .legend {
+      border-width: var(--unit);
+
+      .symbols {
+        padding: 0 var(--unit) var(--unit);
+      }
+    }
+
+    section:not(.legend, .score-card) {
+      --unit: calc(0.032 * var(--scale));
+      line-height: 1.35;
+    }
+
+    section:not(.score-card) .content img:not(.sticker) {
+      vertical-align: calc((1cap - var(--icon)) / 2);
+    }
+
+    .setup-card {
+      font-size: max(14px, 1.28 * var(--unit));
+    }
+
+    @container (max-width: 340px) {
+      .prestige-tie {
+        letter-spacing: -0.015em;
+      }
+    }
+
+    .legacy-card {
+      font-size: max(14px, 4 * var(--unit) / 3);
+    }
+
+    .phases-card .content {
+      --phase-gap: 0.66em;
+      font-size: calc(2 * var(--unit));
+    }
+
+    .resolution-card {
+      font-size: calc(1.67 * var(--unit));
+    }
+
+    .vote-card {
+      font-size: calc(1.54 * var(--unit));
+    }
+
+    .end-card {
+      font-size: calc(1.5 * var(--unit));
+    }
+
+    .score-card {
+      --unit: calc(0.031 * var(--scale));
+      font-size: calc(1.61 * var(--unit));
+
+      .content {
+        padding-inline: var(--unit);
+        gap: 0.19em;
+      }
     }
   }
 
@@ -631,13 +783,18 @@
     main {
       print-color-adjust: exact;
       page: reference-cards;
-      --unit: 9pt;
+      /* Scale type and spacing together when printer margins reduce the
+         available width or height below the A4 and Letter layouts. */
+      --print-pt: min(1pt, 100vw / 600, 100vh / 792);
+      --unit: calc(9 * var(--print-pt));
       --heading: 1.25em;
       --large: 1.5em;
-      --body: var(--unit);
-      --icon: 1.15em;
-      line-height: 1.2;
-      text-wrap-style: pretty;
+    }
+
+    .setup-card,
+    .legend {
+      --heading: calc(16 * var(--print-pt));
+      --large: calc(1.5 * var(--heading));
     }
 
     .sheet {
@@ -650,150 +807,99 @@
       break-inside: avoid;
     }
 
-    .choice {
-      margin-inline-start: var(--unit);
-    }
-
-    .choice span {
-      white-space: nowrap;
-    }
-
     .sheet + .sheet {
       break-before: page;
-    }
-
-    section,
-    .content {
-      display: flex;
-      flex-direction: column;
     }
 
     section {
       border-width: calc(2 * var(--unit));
     }
 
-    /* Keep the type large and distribute the space left after wrapping on each paper size. */
-    .symbols,
-    .phases {
-      flex: auto;
-      align-content: space-between;
-      gap: 4pt;
+    section:not(.score-card, .phases-card) .content {
+      container-type: size;
+      flex: 1;
+
+      /* Recheck --lines after copy changes. Wrapped lines count toward the printable height. */
+      > :not(hr) {
+        line-height: calc((100cqh - var(--divider, 0px)) / var(--lines));
+      }
     }
 
-    .content {
-      flex: auto;
-      justify-content: space-between;
+    section:not(.score-card) .content img:not(.sticker) {
+      position: relative;
+      top: calc((1lh - var(--icon)) / 2);
     }
 
-    .content,
-    .legend {
-      padding: 0 calc(0.5 * var(--unit)) calc(0.5 * var(--unit));
-    }
-
-    .legend {
-      font-size: 1.6vh;
-      line-height: 1.25;
-    }
-
-    h2 {
-      line-height: 1.5;
-    }
-    .large {
-      font-size: 1.2em;
-    }
-    .symbol img {
-      inline-size: 1.5em;
-      block-size: 1.5em;
-    }
-    .score-card {
-      --icon: 1em;
-      font-size: 14.5pt;
-    }
-    .score-card h2 {
-      font-size: 1.5em;
-    }
-    .score-card .content > div:first-child img {
-      vertical-align: text-top;
-    }
-    table {
-      margin-block: 6px 0;
-      border-block-start: 6px solid #d1d5db;
-    }
-    thead,
-    .ranking-note,
-    .meaning {
-      font-size: 0.875em;
-    }
-    th {
-      padding: 2px;
-    }
-    th:not([colspan]) {
-      padding-block-end: calc(0.5 * var(--unit));
-    }
-    th:not([rowspan], [colspan]) {
-      padding-block-start: 0;
-    }
-    th img {
-      block-size: 1.25em;
-      mix-blend-mode: darken;
-    }
-    tbody {
-      font-size: 1.125em;
+    .content small {
       line-height: 1;
     }
-    td {
-      padding: 6px 2px;
+
+    .storylines {
+      letter-spacing: -0.015em;
     }
-    td img {
-      margin-inline-start: 0.25em;
+
+    ul,
+    .prestige-tie {
+      margin-inline-end: -0.3em;
     }
-    :is(th, td):not(:last-child) {
-      border-inline-end: 1px solid var(--gold);
+
+    .symbols {
+      flex: auto;
+      align-content: space-between;
+      gap: calc(3.5 * var(--print-pt)) calc(4 * var(--print-pt));
     }
-    .ranking-note {
-      margin-block-end: 0.5em;
-      text-align: center;
+
+    .legend {
+      padding: 0 calc(0.5 * var(--unit)) calc(0.5 * var(--unit));
+      font-size: min(1.62vh, 2.27vw);
+      line-height: 1.25;
+
+      .symbol img {
+        inline-size: 1.5em;
+        block-size: 1.5em;
+      }
     }
-    .badge {
-      inline-size: calc(3 * var(--unit));
-      block-size: calc(1.5 * var(--unit));
+    .score-card {
+      --heading: 1.5em;
+      font-size: calc(14.5 * var(--print-pt));
+
+      .content {
+        flex: auto;
+        justify-content: space-between;
+      }
     }
-    .meaning {
-      gap: calc(0.5 * var(--unit));
-      line-height: 1.1;
+    .vote-card {
+      --lines: 17;
+      --divider: calc(var(--unit) + 2px);
+      font-size: min(14 * var(--print-pt), 2.27vw);
     }
-    .meaning + .meaning {
-      margin-block-start: 6px;
-    }
-    .vote-card,
     .end-card {
-      font-size: 14pt;
+      --lines: 18;
+      font-size: calc(13.5 * var(--print-pt));
     }
     .phases-card {
-      font-size: 18pt;
-    }
-    .phases {
-      text-wrap: balance;
+      container-type: inline-size;
+      font-size: calc(17.5 * var(--print-pt));
+
+      .content {
+        --phase-gap: auto;
+        flex: 1;
+        font-size: min(18.5 * var(--print-pt), 6.72cqi);
+      }
     }
     .resolution-card {
-      font-size: 1.98vh;
+      --lines: 16;
+      font-size: min(15.5 * var(--print-pt), 2.46vw);
+    }
+    .setup-card,
+    .legacy-card {
+      --lines: 22;
     }
     .setup-card {
-      font-size: 1.16vh;
+      font-size: calc(11.5 * var(--print-pt));
     }
     .legacy-card {
-      font-size: 10.25pt;
-    }
-    .and {
-      margin-block: 0;
-      font-size: 0.6em;
-    }
-    .setup-card h2 {
-      padding: 0;
-    }
-    hr {
-      border-width: 1px 0 0;
-      border-color: var(--gold);
+      font-size: calc(12 * var(--print-pt));
     }
   }
 </style>
