@@ -409,6 +409,12 @@
 {/snippet}
 
 <main aria-labelledby="cards-title">
+  <svg width="0" height="0" aria-hidden="true" class="absolute">
+    <filter id="score-icon" color-interpolation-filters="sRGB">
+      <!-- The gold and charcoal artwork has little blue. Mask out the white backing. -->
+      <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 -1.6 1.6 0" />
+    </filter>
+  </svg>
   <h1 id="cards-title" class="visually-hidden">The King's Dilemma reference cards</h1>
   {#each printSheets as sheet (sheet)}
     <div class="sheet">
@@ -648,7 +654,7 @@
 
   th img {
     block-size: 1.25em;
-    mix-blend-mode: darken;
+    filter: url(#score-icon) drop-shadow(0 0 0.04em white) drop-shadow(0 0 0.04em white) drop-shadow(0 0 0.04em white);
   }
 
   th[rowspan] img {
@@ -711,6 +717,12 @@
 
       .symbols {
         padding: 0 var(--unit) var(--unit);
+      }
+    }
+
+    @media (width < 48rem) {
+      .screen-only section + section {
+        border-block-width: 0 calc(0.02 * var(--scale));
       }
     }
 
