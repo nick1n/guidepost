@@ -96,7 +96,8 @@ await runBrowser(
         "Rotating the viewport keeps the trail, light and campfire at the same stop",
       );
     };
-    await checkDurations(24);
+    const openingSeconds = 60;
+    await checkDurations(openingSeconds);
     const [openingStop] = await stops();
     const unlit = await checkLight(-0.1);
     await checkLight(-0.035, true);
@@ -126,7 +127,7 @@ await runBrowser(
     await saveScreenshot("portrait.png");
     await viewport(1280);
     await settle(".landing header", false);
-    await checkDurations(48);
+    await checkDurations(openingSeconds);
     await checkRotatedStop(0, openingStop, fire);
     const ember = await checkLight(0.15);
     assert(unlit === 0 && fire > ember && ember > 0, "The campfire kindles during the stop and leaves an ember at the marker");
@@ -247,7 +248,7 @@ await runBrowser(
     await checkCompanion();
     await viewport(390, 844);
     await frames();
-    await checkDurations(40, 20);
+    await checkDurations(40, 40);
     await checkRotatedStop(1, late, lateFire);
     await checkCompanion();
     await finishAnimations("mask:last-of-type .reveal");
@@ -297,12 +298,12 @@ await runBrowser(
     await finishAnimations(".reveal");
     await finishAnimations(".finished:last-of-type", 0.35);
     await finishAnimations(".finished", 0.75);
-    await checkDurations(24, 20);
+    await checkDurations(40, 40);
     await checkLight(0, true);
 
     await viewport(1280);
     await settle(".landing header", false);
-    await checkDurations(48, 40);
+    await checkDurations(40, 40);
     const wideRest = await tilt(45, 0);
     await tilt(45, 25);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
@@ -348,7 +349,7 @@ await runBrowser(
     await finishAnimations("mask:first-of-type .reveal");
     await evaluate('location.hash = ""');
     await waitFor('!document.querySelector(".finished") && document.querySelectorAll(".reveal").length === 1');
-    await checkDurations(48);
+    await checkDurations(openingSeconds);
     await finishAnimations(".reveal", 0.75);
     assert(
       await evaluate(

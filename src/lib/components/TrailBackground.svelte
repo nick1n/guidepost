@@ -29,8 +29,13 @@
     return trail === terrain?.openingTrail ? "17s" : "5s";
   }
 
+  function trailDuration(trail: Trail) {
+    if (trail === terrain?.openingTrail) return 60000;
+    // Portrait already crops the sides of the map, shortening the visible horizontal crossing.
+    return trail.vertical && !portrait ? 20000 : 40000;
+  }
+
   function timeTrail(trail: Trail) {
-    const shortAxisDuration = trail === terrain?.openingTrail || trail.encounter === "detour" ? 24000 : 20000;
     return (node: HTMLDivElement | SVGMaskElement) => {
       const mask = node instanceof SVGMaskElement;
       node.style.setProperty("--ease-trail", trail.easing);
@@ -38,7 +43,7 @@
 
       // Retiming the running CSS animations on rotation keeps the same point on the trail.
       $effect(() => {
-        const duration = trail.vertical === portrait ? shortAxisDuration * 2 : shortAxisDuration;
+        const duration = trailDuration(trail);
         node.style.setProperty("--duration-trail", `${duration}ms`);
         if (!mask) node.style.setProperty("--delay-camp", `${duration * (trail.restCenter - 0.5)}ms`);
         // CSS starts the lights. Only the mask needs its clock stepped at 15 Hz before easing.
