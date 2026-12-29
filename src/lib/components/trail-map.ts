@@ -3,20 +3,35 @@ import { clamp } from "#lib/helpers.ts";
 type Point = { x: number; y: number };
 type TerrainSample = Point & { id: number; height: number };
 type ContourPoint = { position: string; first?: ContourPoint; second?: ContourPoint; visited: boolean };
-export type Trail = { id: number; vertical: boolean; d: string; easing: string };
+export type Trail = {
+  id: number;
+  vertical: boolean;
+  d: string;
+  stop: string;
+  restCenter: number;
+  easing: string;
+  encounter?: (typeof encounters)[number];
+};
 export type Terrain = { contours: { regular: string; index: string }; openingTrail: Trail };
 
 export const mapWidth = 1600;
 export const mapHeight = 1000;
 const overshoot = 80;
+const encounters = ["companions", "blue", "detour", "falter"] as const;
+const northwestPeak = { x: 160, y: 120, width: 340, height: 220, rise: 1.1 };
 
-function trailEasing(random: () => number) {
-  // Coast to a stop, rest for 8-12% of the trip, then pick up speed again.
-  const halfRest = 4 + random() * 2;
-  const arrive = 50 - halfRest;
-  const leave = 50 + halfRest;
-  return `linear(0, 0.478 ${arrive - 4}%, 0.488, 0.495, 0.499,
-    0.5 ${arrive}% ${leave}%, 0.501, 0.505, 0.512, 0.522 ${leave + 4}%, 1)`;
+function trailTiming(random: () => number) {
+  // Reserve 8-12% of the journey for rest and divide the remaining time by distance.
+  const stop = 0.3 + random() * 0.4;
+  const rest = 8 + random() * 4;
+  const arrive = stop * (100 - rest);
+  const leave = arrive + rest;
+  return {
+    stop: `${stop * 100}%`,
+    restCenter: (arrive + rest / 2) / 100,
+    easing: `linear(0, ${stop - 0.022} ${arrive - 4}%, ${stop - 0.012}, ${stop - 0.005}, ${stop - 0.001},
+      ${stop} ${arrive}% ${leave}%, ${stop + 0.001}, ${stop + 0.005}, ${stop + 0.012}, ${stop + 0.022} ${leave + 4}%, 1)`,
+  };
 }
 
 function coordinates(x: number, y: number) {
@@ -153,7 +168,7 @@ export function* createTerrain(random = Math.random) {
   const mountain = { x: 480 + random() * 440, y: 400 + random() * 100, width: 180, height: 145 };
   const hills = [
     { ...mountain, rise: 1.3 },
-    { x: 160, y: 120, width: 340, height: 220, rise: 1.1 },
+    northwestPeak,
     { x: 1100, y: 40, width: 420, height: 180, rise: 1.2 },
     { x: 1380, y: 670, width: 260, height: 390, rise: 1.4 },
     { x: 670, y: 1030, width: 460, height: 240, rise: 1.2 },
@@ -192,16 +207,51 @@ export function* createTerrain(random = Math.random) {
       { x: mountain.x + 450, y: mountain.y + 270 },
       { x: mapWidth + overshoot, y: mountain.y + 150 },
     ]),
-    easing: trailEasing(random),
+    ...trailTiming(random),
   };
   return { contours, openingTrail };
 }
 
-export function createTrail(id: number, random = Math.random): Trail {
+function mountainPass(reverse: boolean) {
+  // Curl around the northwest summit, then double back along the ridge below it.
+  const { x, y } = northwestPeak;
+  const points = [
+    { x: -overshoot, y: y + 38 },
+    { x: x - 74, y: y - 53 },
+    { x: x + 62, y: y - 68 },
+    { x: x + 141, y: y + 9 },
+    { x: x + 100, y: y + 92 },
+    { x: x + 14, y: y + 110 },
+    { x: x - 76, y: y + 83 },
+    { x: x - 104, y: y + 144 },
+    { x: x - 22, y: y + 217 },
+    { x: 354, y: 326 },
+    { x: 577, y: 202 },
+    { x: 835, y: 193 },
+    { x: 1068, y: 342 },
+    { x: 1330, y: 294 },
+    { x: mapWidth + overshoot, y: 407 },
+  ];
+  return curve(reverse ? points.reverse() : points);
+}
+
+function randomEncounter(random: () => number) {
+  // 60% solo, 30% paired and a 1 in 30 chance for each rare encounter.
+  const roll = random() * 30;
+  if (roll < 9) return "companions";
+  if (roll < 10) return "blue";
+  if (roll < 11) return "detour";
+  if (roll < 12) return "falter";
+}
+
+export function createTrail(id: number, { random = Math.random, preview = false } = {}): Trail {
   const vertical = random() < 0.1;
+  const reverse = random() < 0.5;
+  const encounter = preview ? encounters[(id - 1) % encounters.length] : randomEncounter(random);
+  if (encounter === "detour") return { id, vertical: false, d: mountainPass(reverse), ...trailTiming(random), encounter };
+
   const length = vertical ? mapHeight : mapWidth;
   const breadth = vertical ? mapWidth : mapHeight;
-  const reverse = random() < 0.5;
   const center = breadth * (0.15 + random() * 0.7);
   const phase = random() * Math.PI * 2;
   const points = Array.from({ length: 11 }, (_, i) => {
@@ -210,5 +260,5 @@ export function createTrail(id: number, random = Math.random): Trail {
     const position = reverse ? length - along : along;
     return vertical ? { x: across, y: position } : { x: position, y: across };
   });
-  return { id, vertical, d: curve(points), easing: trailEasing(random) };
+  return { id, vertical, d: curve(points), ...trailTiming(random), encounter };
 }

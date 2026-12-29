@@ -163,8 +163,10 @@
   import Modal from "#lib/components/ui/Modal.svelte";
   import type TrailBackground from "#lib/components/TrailBackground.svelte";
   import VersionPicker from "#lib/kdm/catalog/ui/VersionPicker.svelte";
+  import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
   import { navigate } from "#lib/app/navigation/navigate.ts";
   import { trackViewportMotion } from "#lib/app/viewport-motion.ts";
+  import { swipe } from "#lib/swipe.ts";
   import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
   import { getActions } from "#lib/app/actions.ts";
   import { editionName } from "#lib/kdm/collection/messages.ts";
@@ -172,6 +174,10 @@
   const collection = getCollection();
   const actions = getActions();
   const logoSrc = asset("logo/guidepost-min.svg");
+  const encounterPreview = createHashRoute({
+    read: (hash) => hash === "#/encounters",
+    format: (enabled: boolean) => (enabled ? "#/encounters" : ""),
+  });
 
   let landing: HTMLElement;
   let heading: HTMLElement;
@@ -182,8 +188,22 @@
   let relightCount = $state(0);
   let ready = $state(false);
   let Trail = $state<typeof TrailBackground>();
+  let toolsHidden = $state(false);
+  let dragDistance = $state(0);
+
+  const swipeTools = swipe({
+    directions: ["left", "right"],
+    duration: Infinity,
+    onDrag(distance) {
+      dragDistance = toolsHidden ? Math.min(0, distance) : Math.max(0, distance);
+    },
+    onSwipe(direction) {
+      toolsHidden = direction === "right";
+    },
+  });
 
   onMount(() => {
+    encounterPreview.synchronize();
     const lanterns = landing.querySelectorAll<HTMLElement>(".lantern");
     function moveLayers(x: number, y: number) {
       // Move whole layers without invalidating inherited styles on the map and SVG paths.
@@ -292,6 +312,7 @@
 
 <main
   bind:this={landing}
+  {@attach swipeTools}
   class={["landing", ready && "is-ready", relighting && "is-relighting", relightCount > 0 && "is-brighter"]}
   style:--relight-key={`--guidepost-relight-${relightCount}`}
 >
@@ -306,7 +327,12 @@
     </p>
   </header>
 
-  <nav aria-label="Guidepost tools">
+  <nav
+    aria-label="Guidepost tools"
+    inert={toolsHidden}
+    class={[dragDistance !== 0 && "is-dragging"]}
+    style:--guidepost-drag={`${dragDistance}px`}
+  >
     {#each navigationSections as { id, label, items } (id)}
       <section aria-labelledby={id}>
         <h2 {id}>{label}</h2>
@@ -381,7 +407,7 @@
       </div>
     </div>
     {#if Trail}
-      <Trail />
+      <Trail previewEncounters={encounterPreview.value} />
     {/if}
     <div class="lantern">
       <button
@@ -436,7 +462,6 @@
     --color-makerworld: #08bf08;
     --color-muted-hover: var(--foreground);
     --gap-tool: round(clamp(0.5rem, 0.8vh, 0.75rem), 1px);
-    --layer-backdrop: -1;
     --position-glow-x: min(35%, 10rem);
     --position-glow-y: 12rem;
     --shift-hover: -0.5rem;
@@ -478,11 +503,11 @@
     /* Contain navigation margins so they cannot push the viewport-height body down. */
     display: flow-root;
 
-    /* Clip the menu entrance horizontally while the window keeps vertical scrolling. */
+    /* Clip the sliding tools horizontally while the window keeps vertical scrolling. */
     overflow-x: clip;
 
+    /* The fixed backdrop also catches swipes below the list on tall screens. */
     &::before {
-      z-index: var(--layer-backdrop);
       position: fixed;
       inset: 0;
       background: var(--gradient-page-sheen-vignette);
@@ -529,6 +554,13 @@
     text-align: center;
   }
 
+  /* Keep pointer movements from invalidating the styles of every link in the panel. */
+  @property --guidepost-drag {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+
   nav {
     display: grid;
     z-index: 1;
@@ -539,7 +571,12 @@
     margin-block: 1rem;
     padding: 1rem;
     gap: 1rem;
+    transform: translateX(min(100%, var(--guidepost-drag)));
     background: color-mix(var(--background) 60%, transparent);
+
+    &[inert] {
+      transform: translateX(max(0%, 100% + var(--guidepost-drag)));
+    }
   }
 
   h2 {
@@ -912,6 +949,10 @@
       transition:
         transform var(--duration-medium) var(--ease-standard),
         translate var(--duration-fast) ease-out;
+    }
+
+    nav.is-dragging {
+      transition: none;
     }
 
     .landing::before {

@@ -3,6 +3,7 @@
   import { prefersReducedMotion } from "svelte/motion";
   import { createTerrain, createTrail, mapHeight, mapWidth, type Terrain, type Trail } from "./trail-map.ts";
 
+  let { previewEncounters = false }: { previewEncounters?: boolean } = $props();
   const viewBox = `0 0 ${mapWidth} ${mapHeight}`;
   const mapId = $props.id();
   let terrain = $state.raw<Terrain>();
@@ -10,25 +11,42 @@
   let width = $state(0);
   let height = $state(0);
   const portrait = $derived(height > width);
-  let drawing = $derived(terrain && !prefersReducedMotion.current ? [terrain.openingTrail] : []);
-  let finished = $derived(terrain && prefersReducedMotion.current ? [terrain.openingTrail, createTrail(1)] : []);
   let nextId = 1;
 
+  // Reset both layers together when switching modes, keeping the existing terrain.
+  let { drawing, finished } = $derived.by(() => {
+    if (!terrain) return { drawing: [], finished: [] };
+    if (prefersReducedMotion.current) return { drawing: [], finished: [terrain.openingTrail, createTrail(1)] };
+    const drawing = previewEncounters ? [nextTrail(), nextTrail()] : [terrain.openingTrail];
+    return { drawing, finished: [] };
+  });
+
+  function nextTrail() {
+    return createTrail(nextId++, { preview: previewEncounters });
+  }
+
+  function holdTime(trail: Trail) {
+    return trail === terrain?.openingTrail ? "17s" : "5s";
+  }
+
   function timeTrail(trail: Trail) {
-    const shortAxisDuration = trail === terrain?.openingTrail ? 24000 : 20000;
+    const shortAxisDuration = trail === terrain?.openingTrail || trail.encounter === "detour" ? 24000 : 20000;
     return (node: HTMLDivElement | SVGMaskElement) => {
+      const mask = node instanceof SVGMaskElement;
+      node.style.setProperty("--ease-trail", trail.easing);
       let previousDuration = 0;
 
       // Retiming the running CSS animations on rotation keeps the same point on the trail.
       $effect(() => {
         const duration = trail.vertical === portrait ? shortAxisDuration * 2 : shortAxisDuration;
         node.style.setProperty("--duration-trail", `${duration}ms`);
-        if (node instanceof SVGMaskElement) node.style.setProperty("--steps-trail", String((duration / 1000) * 15));
-        for (const animation of node.getAnimations({ subtree: true })) {
-          const time = animation.currentTime;
-          // Apply the shared pacing before the mask's stepped keyframes.
-          animation.effect?.updateTiming({ duration, easing: trail.easing });
-          if (previousDuration && typeof time === "number") animation.currentTime = time * (duration / previousDuration);
+        if (!mask) node.style.setProperty("--delay-camp", `${duration * (trail.restCenter - 0.5)}ms`);
+        // CSS starts the lights. Only the mask needs its clock stepped at 15 Hz before easing.
+        if (mask || previousDuration) {
+          for (const animation of node.getAnimations({ subtree: true })) {
+            if (mask) animation.effect?.updateTiming({ duration, easing: `steps(${(duration / 1000) * 15})` });
+            if (previousDuration && typeof animation.currentTime === "number") animation.currentTime *= duration / previousDuration;
+          }
         }
         previousDuration = duration;
       });
@@ -37,12 +55,12 @@
 
   function finishTrail(trail: Trail) {
     finished = [...finished, trail];
-    drawing = trail === terrain?.openingTrail ? [createTrail(nextId++)] : drawing.filter((active) => active !== trail);
+    drawing = trail === terrain?.openingTrail ? [nextTrail()] : drawing.filter((active) => active !== trail);
   }
 
   function replaceTrail(trail: Trail) {
     finished = finished.filter((complete) => complete !== trail);
-    drawing = [...drawing, createTrail(nextId++)];
+    drawing = [...drawing, nextTrail()];
   }
 
   onMount(() => {
@@ -69,7 +87,7 @@
 {#snippet route(trail: Trail, mask?: string)}
   <g {mask}>
     <path d={trail.d} stroke-dasharray="5 12" />
-    <circle class="marker" style:offset-path={`path("${trail.d}")`} r="3" />
+    <circle class="marker" style:offset-path={`path("${trail.d}")`} style:offset-distance={trail.stop} r="3" />
   </g>
 {/snippet}
 
@@ -81,7 +99,7 @@
     bind:clientHeight={height}
     style:--play-state={visibility === "hidden" ? "paused" : "running"}
   >
-    {#if drawing.length}
+    {#if !prefersReducedMotion.current}
       <!-- Match the centered, cropped SVG viewBox while keeping the lights outside the dim map blend. -->
       <div
         class="lights"
@@ -89,12 +107,24 @@
         style:--map-height={`${mapHeight}px`}
         style:scale={Math.max(width / mapWidth, height / mapHeight)}
       >
+        {#each finished as trail (trail.id)}
+          <div
+            class="campfire fading"
+            style:--route={`path("${trail.d}")`}
+            style:offset-distance={trail.stop}
+            style:--hold={holdTime(trail)}
+          ></div>
+        {/each}
         {#each drawing as trail (trail.id)}
-          <div class="trail-light" style:--route={`path("${trail.d}")`} {@attach timeTrail(trail)}>
-            <svg focusable="false">
-              <use href={`#${mapId}-regular`} opacity="0.48" />
-              <use href={`#${mapId}-index`} opacity="0.8" />
-            </svg>
+          <div class="journey" style:--route={`path("${trail.d}")`} {@attach timeTrail(trail)}>
+            <div class="campfire" style:offset-distance={trail.stop}></div>
+            <div class={["trail-light", trail.encounter]}>
+              <svg focusable="false">
+                <use href={`#${mapId}-regular`} opacity="0.48" />
+                <use href={`#${mapId}-index`} opacity="0.8" />
+              </svg>
+            </div>
+            {#if trail.encounter === "companions"}<div class="companion"></div>{/if}
           </div>
         {/each}
       </div>
@@ -111,7 +141,7 @@
           {viewBox}
           preserveAspectRatio="xMidYMid slice"
           focusable="false"
-          style:--hold={trail === terrain.openingTrail ? "17s" : "5s"}
+          style:--hold={holdTime(trail)}
           onanimationend={() => replaceTrail(trail)}
         >
           {@render route(trail)}
@@ -178,14 +208,41 @@
     translate: -50% -50%;
   }
 
+  .campfire,
+  .companion,
   .trail-light {
-    --radius: 86px;
-
     position: absolute;
     offset-anchor: center;
     aspect-ratio: 1;
-    inline-size: calc(2 * var(--radius));
     inset: 0 auto auto 0;
+  }
+
+  .campfire {
+    --opacity-ember: 0.56;
+    offset-rotate: 0deg;
+
+    inline-size: 68px;
+    background:
+      radial-gradient(ellipse 14px 1px, var(--color-lantern-core), #ffce7880 36%, transparent),
+      radial-gradient(circle, #ffdf8a 1px, #ff872e 2.6px, #ff57158c 4px, #fa501637 10px, #de3b1214 20px, transparent 34px);
+    opacity: var(--opacity-ember);
+  }
+
+  .journey .campfire {
+    animation: kindle var(--duration-trail) ease-in-out var(--delay-camp) both;
+  }
+
+  .companion {
+    offset-anchor: calc(50% + 14px) 50%;
+    /* Follow a few steps behind along the tangent, sharing the leader's pool of light. */
+    inline-size: 38px;
+    background: radial-gradient(circle, var(--color-lantern-core) 1px, #ffce77 1.6px, #ff9d4577 3px, #ff842e22 8px, transparent 19px);
+  }
+
+  .trail-light {
+    --radius: 86px;
+
+    inline-size: calc(2 * var(--radius));
     overflow: hidden;
     background: radial-gradient(
       circle,
@@ -207,12 +264,44 @@
     stroke: #ffbb63;
   }
 
+  .trail-light.blue {
+    background: radial-gradient(
+      circle,
+      var(--blue-0),
+      var(--blue-1) 1.6px,
+      #88ceffbd 3px,
+      #6fbfff50 7px,
+      #57a6ff2e 18px,
+      #4289ff18 34px,
+      #3668db0a 57px,
+      transparent var(--radius)
+    );
+  }
+
+  .blue svg {
+    stroke: var(--blue-1);
+  }
+
+  .lights :is(.campfire, .companion, .trail-light, svg) {
+    offset-path: var(--route);
+  }
+
   /* Two half-turns make the inner SVG travel back along the same path, keeping its contours fixed. */
   .trail-light,
   .trail-light svg {
-    offset-path: var(--route);
     offset-rotate: 180deg;
-    animation: follow-trail var(--duration-trail) linear both;
+  }
+
+  .companion,
+  .trail-light,
+  .trail-light svg {
+    animation: follow-trail var(--duration-trail) var(--ease-trail) both;
+  }
+
+  .trail-light.falter {
+    animation-timing-function: var(--ease-trail), ease-in-out;
+    animation-delay: 0s, var(--delay-camp);
+    animation-name: follow-trail, falter;
   }
 
   @supports not ((offset-path: path("M0 0H1")) and (offset-anchor: center) and (mask-image: radial-gradient(black, transparent))) {
@@ -231,7 +320,6 @@
   }
 
   .marker {
-    offset-distance: 50%;
     fill: var(--background);
     stroke-width: 1;
   }
@@ -263,24 +351,63 @@
       will-change: transform;
     }
 
-    .finished {
+    .finished,
+    .campfire.fading {
       animation: fade-trail 4s linear var(--hold) forwards;
     }
 
     .reveal {
-      /* Advance the mask at 15 Hz without animating styles on the surrounding SVG group. */
       stroke-dasharray: 1 2;
-      animation: draw-trail var(--duration-trail) steps(var(--steps-trail));
+      animation: draw-trail var(--duration-trail) var(--ease-trail);
     }
   }
 
-  .trails :is(.trail-light, .trail-light svg, .finished, .reveal) {
+  .trails :is(.campfire, .companion, .trail-light, .trail-light svg, .finished, .reveal) {
     animation-play-state: var(--play-state);
   }
 
   @keyframes follow-trail {
     to {
       offset-distance: 100%;
+    }
+  }
+
+  /* The camp delay centers both effects on the rest, which lasts at least 8% of the trip. */
+  @keyframes kindle {
+    0%,
+    46% {
+      opacity: 0;
+    }
+    49% {
+      opacity: 0.92;
+    }
+    50.2% {
+      opacity: 0.78;
+    }
+    52% {
+      opacity: 1;
+    }
+    58% {
+      opacity: var(--opacity-ember);
+    }
+  }
+
+  @keyframes falter {
+    46%,
+    53% {
+      opacity: 1;
+    }
+    47.5% {
+      opacity: 0.12;
+    }
+    48.7% {
+      opacity: 0.76;
+    }
+    49.6% {
+      opacity: 0.24;
+    }
+    51.5% {
+      opacity: 0.92;
     }
   }
 
