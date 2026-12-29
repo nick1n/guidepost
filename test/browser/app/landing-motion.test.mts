@@ -64,9 +64,9 @@ await runBrowser(
             if (Math.abs(progress - distance) > 0.00001 || Math.abs(drawn - distance) > 0.00001) return false;
             if (Math.hypot(stop.x + stop.width / 2 - tip.x, stop.y + stop.height / 2 - tip.y) >= 1) return false;
           } else if (${fromCamp} < 0 ? progress >= distance : progress <= distance) return false;
-          // The stepped reveal can trail the light by one 15 Hz tick at cruising speed.
+          // The mask can trail the continuously moving light by up to one 15 Hz tick.
           return marker.parentElement.getAttribute("mask") === "url(#" + path.parentElement.id + ")" &&
-            Math.abs(progress - drawn) <= 1.25 * 1000 / (duration * 15) + 0.00001 &&
+            drawn <= progress + 0.00001 && progress - drawn <= 1.25 * 1000 / (duration * 15) + 0.00001 &&
             Math.hypot(rect.x + rect.width / 2 - tip.x, rect.y + rect.height / 2 - tip.y) < 1 &&
             Math.hypot(lit.e - map.e, lit.f - map.f) < 1 && Math.abs(lit.a - map.a) < 0.001 &&
             [...terrain.querySelectorAll("path")].every(path => contours.querySelector('use[href="#' + path.id + '"]'));
@@ -96,15 +96,39 @@ await runBrowser(
         "Rotating the viewport keeps the trail, light and campfire at the same stop",
       );
     };
+    const checkCadence = async () => {
+      assert(
+        await evaluate(`[...document.querySelectorAll(".reveal, .trail-light, .trail-light svg, .companion")].every(element => {
+          const reveal = element.matches(".reveal");
+          const animation = element.getAnimations()[0];
+          animation.pause();
+          const positions = new Set();
+          // Sample between display frames too, so a fixed 60 Hz cap would also fail.
+          const samples = 120;
+          for (let frame = 0; frame < samples; frame++) {
+            animation.currentTime = 2000 + (frame + 0.5) * 1000 / samples;
+            const style = getComputedStyle(element);
+            positions.add(reveal ? style.strokeDashoffset : style.offsetDistance);
+          }
+          return positions.size === (reveal ? 15 : samples);
+        })`),
+        "The browser interpolates lights, lit contours and companions continuously while trails reveal at 15 Hz",
+      );
+    };
     const openingSeconds = 60;
     await checkDurations(openingSeconds);
+    await checkCadence();
     const [openingStop] = await stops();
     const unlit = await checkLight(-0.1);
     await checkLight(-0.035, true);
     const fire = await checkLight(0.035, true);
 
     const tilt = async (beta: number, gamma: number) => {
-      await evaluate(`window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { beta: ${beta}, gamma: ${gamma} }))`);
+      // Allow a full sample interval even for noise that causes no visible transition.
+      await evaluate(`new Promise(done => {
+        window.dispatchEvent(new DeviceOrientationEvent("deviceorientation", { beta: ${beta}, gamma: ${gamma} }));
+        setTimeout(done, 50);
+      })`);
       await settle(".landing header", false);
       return evaluate<number[]>(`[...document.querySelectorAll(".landing > header, .glow .lantern, .glow .map")].flatMap(element => {
           const { x, y } = element.getBoundingClientRect();
@@ -243,6 +267,7 @@ await runBrowser(
       "The old trail fades away before its replacement joins the drawing trail",
     );
     await checkDurations(20, 40);
+    await checkCadence();
     const [early, late] = await stops();
     assert(early < 0.31 && late > 0.69, "Simultaneous trails can stop near opposite ends of the 30% to 70% range");
     const lateFire = await checkLight(0, true, 1);

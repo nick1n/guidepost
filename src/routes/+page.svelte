@@ -158,14 +158,15 @@
 <script lang="ts">
   import { asset, resolve } from "$app/paths";
   import { Effect } from "effect";
-  import { onMount, tick } from "svelte";
+  import { getAbortSignal, onMount, tick } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
   import Modal from "#lib/components/ui/Modal.svelte";
   import type TrailBackground from "#lib/components/TrailBackground.svelte";
   import VersionPicker from "#lib/kdm/catalog/ui/VersionPicker.svelte";
+  import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
   import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
   import { navigate } from "#lib/app/navigation/navigate.ts";
-  import { trackViewportMotion } from "#lib/app/viewport-motion.ts";
+  import { paceBackground, trackViewportMotion } from "#lib/app/viewport-motion.ts";
   import { swipe } from "#lib/swipe.ts";
   import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
   import { getActions } from "#lib/app/actions.ts";
@@ -173,6 +174,7 @@
   import { collectionKey } from "#lib/types/collection.ts";
   const collection = getCollection();
   const actions = getActions();
+  const menu = getSiteMenu();
   const logoSrc = asset("logo/guidepost-min.svg");
   const encounterPreview = createHashRoute({
     read: (hash) => hash === "#/encounters",
@@ -190,6 +192,9 @@
   let Trail = $state<typeof TrailBackground>();
   let toolsHidden = $state(false);
   let dragDistance = $state(0);
+  let visibility = $state<DocumentVisibilityState>();
+  let backgroundPaused = $state(false);
+  const interacting = $derived(menu.open || dragDistance !== 0);
 
   const swipeTools = swipe({
     directions: ["left", "right"],
@@ -202,10 +207,45 @@
     },
   });
 
+  function paceLanterns(glow: HTMLElement) {
+    if (prefersReducedMotion.current) return;
+    for (const animation of glow.getAnimations({ subtree: true })) {
+      const timing = animation.effect?.getTiming();
+      if (timing?.iterations === Infinity && typeof timing.duration === "number") {
+        paceBackground(animation, timing.duration, { delay: timing.delay });
+      }
+    }
+  }
+
+  function waitForSlides() {
+    // The tools slide with transform and the drawer closes with translate.
+    const slides = document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation instanceof CSSTransition &&
+          (animation.transitionProperty === "transform" || animation.transitionProperty === "translate"),
+      );
+    return Promise.allSettled(slides.map((slide) => slide.finished));
+  }
+
+  $effect(() => {
+    if (interacting || visibility === "hidden") {
+      backgroundPaused = true;
+    } else if (backgroundPaused) {
+      // A new drag can interrupt the slide before it finishes.
+      const signal = getAbortSignal();
+      void waitForSlides().then(() => {
+        if (!signal.aborted) backgroundPaused = false;
+      });
+    }
+  });
+
   onMount(() => {
     encounterPreview.synchronize();
     const lanterns = landing.querySelectorAll<HTMLElement>(".lantern");
     function moveLayers(x: number, y: number) {
+      if (backgroundPaused) return;
       // Move whole layers without invalidating inherited styles on the map and SVG paths.
       heading.style.translate = `${-x}px ${-y}px`;
       const offset = `${x}px ${y}px`;
@@ -226,10 +266,7 @@
       await tick();
       if (!active) return;
 
-      const slides = Array.from(landing.querySelectorAll("header, nav, .lantern"))
-        .flatMap((element) => element.getAnimations())
-        .filter((animation) => "transitionProperty" in animation && animation.transitionProperty === "transform");
-      await Promise.allSettled(slides.map((animation) => animation.finished));
+      await waitForSlides();
       if (!active) return;
 
       // Keep sensor updates off the sliding layers until their entrance finishes.
@@ -298,6 +335,8 @@
 <svelte:head>
   <title>Guidepost</title>
 </svelte:head>
+
+<svelte:document bind:visibilityState={visibility} />
 
 {#snippet toolContent(i: NavigationItem)}
   <span class="tool-title">
@@ -399,7 +438,7 @@
     />
   </Modal>
 
-  <div class="glow">
+  <div class="glow" {@attach paceLanterns} style:--play-state={backgroundPaused ? "paused" : "running"}>
     <div class="lantern" aria-hidden="true">
       <div class="ambient light-output"></div>
       <div class="light-field light-output">
@@ -497,8 +536,9 @@
     /* Contain navigation margins so they cannot push the viewport-height body down. */
     display: flow-root;
 
-    /* Clip the sliding tools horizontally while the window keeps vertical scrolling. */
+    /* The tools handle horizontal swipes. Leave scrolling and zooming to the browser. */
     overflow-x: clip;
+    touch-action: pan-y pinch-zoom;
 
     /* The fixed backdrop also catches swipes below the list on tall screens. */
     &::before {
@@ -928,6 +968,10 @@
     opacity: 0;
   }
 
+  .glow :is(.glow-source, .lantern-glass, .lantern-core) {
+    animation-play-state: var(--play-state);
+  }
+
   .lantern-honey {
     stop-color: var(--color-lantern-honey);
   }
@@ -947,6 +991,13 @@
       transition:
         transform var(--duration-medium) var(--ease-standard),
         translate var(--duration-fast) ease-out;
+    }
+
+    @media (hover: none) {
+      /* Avoid interpolating the full backdrop between tilt samples. */
+      :is(header, .lantern) {
+        transition-property: transform;
+      }
     }
 
     nav.is-dragging {

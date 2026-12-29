@@ -1,13 +1,16 @@
 import { runBrowser } from "../support/harness.mts";
 
 const nav = 'document.querySelector(".landing nav")';
+const sceneIs = (state: "paused" | "running") =>
+  `[".glow-source.pulse", ".lantern-glass", ".reveal", ".trail-light", ".journey .campfire"].every(selector =>
+    document.querySelector(selector)?.getAnimations()[0]?.playState === "${state}")`;
 
 await runBrowser(
   {
     name: "landing-swipe",
     diagnostics: `({ url: location.href, scrollY, tools: ${nav}?.getBoundingClientRect().toJSON(), inert: ${nav}?.inert, active: document.activeElement?.tagName })`,
   },
-  async ({ base, send, viewport, waitFor, evaluate, frames, settle, saveScreenshot, assert }) => {
+  async ({ base, send, viewport, waitFor, evaluate, frames, settle, saveScreenshot, assert, activate }) => {
     const swipe = async (input: "touch" | "mouse", x: number, y: number, dx: number, dy = 0) => {
       const start = await evaluate<number>(`${nav}.getBoundingClientRect().left`);
       if (input === "touch") await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
@@ -19,6 +22,9 @@ await runBrowser(
         await frames();
       }
       const movement = (await evaluate<number>(`${nav}.getBoundingClientRect().left`)) - start;
+      if (movement && (await evaluate('matchMedia("(prefers-reduced-motion: no-preference)").matches'))) {
+        assert(await evaluate(sceneIs("paused")), "The lantern and trail pause while the tools follow the drag");
+      }
       if (input === "touch") await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       else await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: x + dx, y: y + dy, button: "left", clickCount: 1 });
       return movement;
@@ -62,7 +68,9 @@ await runBrowser(
         await evaluate(`${nav}.getAnimations().some(animation => animation.transitionProperty === "transform")`),
         "Releasing the drag slides the tools the rest of the way",
       );
+      assert(await evaluate(sceneIs("paused")), "The background stays paused during the slide");
       await checkTools(true);
+      await waitFor(sceneIs("running"));
       assert(
         await evaluate(`(() => {
           ${nav}.querySelector("a").focus();
@@ -78,6 +86,20 @@ await runBrowser(
       assert(await evaluate('!document.querySelector(".landing.is-relighting")'), "Swiping leaves the lantern lit");
       await saveScreenshot(`${input}-tools.png`);
     }
+
+    // Open the drawer before a short drag has finished snapping back.
+    await swipe("touch", 120, 400, 30);
+    await activate("Open menu");
+    await waitFor('document.querySelector("dialog[data-swipe-ignore]").open');
+    const trailTime = 'document.querySelector(".reveal").getAnimations()[0].currentTime';
+    const pausedAt = await evaluate<number>(trailTime);
+    await checkTools(false);
+    assert(await evaluate(sceneIs("paused")), "The tools finishing their slide cannot restart motion behind an open drawer");
+    await activate("Close menu");
+    await waitFor('!document.querySelector("dialog[data-swipe-ignore]").open');
+    assert((await evaluate(trailTime)) === pausedAt, "The trail holds its position through drawer dismissal");
+    await waitFor(sceneIs("running"));
+    await waitFor(`${trailTime} > ${pausedAt}`);
 
     await swipe("touch", 160, 550, 10, -135);
     await waitFor("scrollY > 0");

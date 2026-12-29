@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
+  import { paceBackground } from "#lib/app/viewport-motion.ts";
   import { createTerrain, createTrail, mapHeight, mapWidth, type Terrain, type Trail } from "./trail-map.ts";
 
   let { previewEncounters = false }: { previewEncounters?: boolean } = $props();
   const viewBox = `0 0 ${mapWidth} ${mapHeight}`;
   const mapId = $props.id();
   let terrain = $state.raw<Terrain>();
-  let visibility = $state<DocumentVisibilityState>();
   let width = $state(0);
   let height = $state(0);
   const portrait = $derived(height > width);
@@ -46,12 +46,10 @@
         const duration = trailDuration(trail);
         node.style.setProperty("--duration-trail", `${duration}ms`);
         if (!mask) node.style.setProperty("--delay-camp", `${duration * (trail.restCenter - 0.5)}ms`);
-        // CSS starts the lights. Only the mask needs its clock stepped at 15 Hz before easing.
-        if (mask || previousDuration) {
-          for (const animation of node.getAnimations({ subtree: true })) {
-            if (mask) animation.effect?.updateTiming({ duration, easing: `steps(${(duration / 1000) * 15})` });
-            if (previousDuration && typeof animation.currentTime === "number") animation.currentTime *= duration / previousDuration;
-          }
+        // Let CSS interpolate the full route and camp stop. Only the SVG reveal needs discrete steps.
+        for (const animation of node.getAnimations({ subtree: true })) {
+          paceBackground(animation, duration, { continuous: !mask });
+          if (previousDuration && typeof animation.currentTime === "number") animation.currentTime *= duration / previousDuration;
         }
         previousDuration = duration;
       });
@@ -87,8 +85,6 @@
   });
 </script>
 
-<svelte:document bind:visibilityState={visibility} />
-
 {#snippet route(trail: Trail, mask?: string)}
   <g {mask}>
     <path d={trail.d} stroke-dasharray="5 12" />
@@ -97,13 +93,7 @@
 {/snippet}
 
 {#if terrain}
-  <div
-    class="trails"
-    aria-hidden="true"
-    bind:clientWidth={width}
-    bind:clientHeight={height}
-    style:--play-state={visibility === "hidden" ? "paused" : "running"}
-  >
+  <div class="trails" aria-hidden="true" bind:clientWidth={width} bind:clientHeight={height}>
     {#if !prefersReducedMotion.current}
       <!-- Match the centered, cropped SVG viewBox while keeping the lights at full brightness. -->
       <div
@@ -357,7 +347,7 @@
 
     .finished,
     .campfire.fading {
-      animation: fade-trail 4s linear var(--hold) forwards;
+      animation: fade-trail 4s steps(60) var(--hold) forwards;
     }
 
     .reveal {

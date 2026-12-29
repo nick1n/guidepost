@@ -28,6 +28,11 @@
       z-index: 6;
       position: relative;
       anchor-name: --menu-trigger;
+
+      @media (hover: none) {
+        /* The icon already animates. Avoid repainting the button as the drawer moves. */
+        transition: none;
+      }
     }
 
     &:where(:active, :focus-visible) {

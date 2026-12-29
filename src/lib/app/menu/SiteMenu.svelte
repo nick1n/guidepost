@@ -527,6 +527,12 @@
       visibility: visible;
       opacity: 1;
     }
+
+    @media (hover: none) {
+      /* Keep blocking taps until dismissal without fading the entire viewport. */
+      opacity: 1;
+      transition-property: visibility;
+    }
   }
   @property --width-menu-end {
     syntax: "<length>";
@@ -602,7 +608,8 @@
     opacity: 0;
     transition:
       opacity var(--duration-fast) var(--ease-standard),
-      translate var(--duration-fast) var(--ease-standard);
+      translate var(--duration-fast) var(--ease-standard),
+      backdrop-filter 0s;
   }
   dialog[open] .sheet {
     translate: 0 0;
@@ -610,6 +617,16 @@
   }
   .sheet[data-dragging="true"] {
     transition: none;
+  }
+  @media (hover: none) {
+    /* Sample the glass once the sheet settles instead of on every frame of the slide. */
+    dialog:not([open]) .sheet,
+    .sheet[data-dragging="true"] {
+      backdrop-filter: none;
+    }
+    dialog[open] .sheet {
+      transition-delay: 0s, 0s, var(--duration-fast);
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
     /* Add the remaining travel only on exit. Opening keeps the short 1rem rise. */
