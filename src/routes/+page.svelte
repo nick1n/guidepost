@@ -400,9 +400,9 @@
   </Modal>
 
   <div class="glow">
-    <div class="lantern">
-      <div class="light-field light-output" aria-hidden="true">
-        <span class="glow-source ambient"></span>
+    <div class="lantern" aria-hidden="true">
+      <div class="ambient light-output"></div>
+      <div class="light-field light-output">
         <span class="glow-source pulse"></span>
       </div>
     </div>
@@ -468,20 +468,16 @@
     --size-icon-tool: 1.875rem;
     --space-page: round(clamp(1rem, 4vw, 3rem), 1px);
 
-    --duration-ambient: 43s;
     --duration-candle: 7s;
     --duration-flicker: 5s;
     --duration-pulse: 11s;
     --duration-relight: 3.6s;
     --brightness-relit: 1.45;
     --brightness-extinguished: 0.18;
-    --size-glow-ambient: max(84rem, 150vw);
+    --radius-glow-ambient: max(42rem, 75vw);
+    --radius-glow-halo: clamp(14rem, 34vw, 29rem);
     --size-glow-candle: clamp(16rem, 32vw, 26rem);
     --size-glow-flicker: clamp(18rem, 38vw, 32rem);
-    --size-glow-pulse: clamp(28rem, 68vw, 58rem);
-    --gradient-light-ambient:
-      radial-gradient(circle at center, #fba15321 0%, transparent 36%),
-      radial-gradient(ellipse closest-side at center in oklch, #f16c3736 0%, #b7453024 44%, #6c282514 76%, transparent 100%);
     --gradient-light-candle: radial-gradient(
       circle at center in oklch,
       #ffe48552 0%,
@@ -493,9 +489,7 @@
     --gradient-light-flicker:
       radial-gradient(circle at center in oklch, #fff0b56b 0%, #ffc34d4d 16%, transparent 42%),
       radial-gradient(ellipse closest-side at center in oklch, #ff992e4a 0%, #f6542430 54%, #9a2a221a 85%, transparent 100%);
-    --gradient-light-pulse:
-      radial-gradient(circle at center in oklch, #ffe4a647 0%, #ffb2512e 18%, transparent 42%),
-      radial-gradient(ellipse closest-side at center in oklch, #fb823b3b 0%, #d4403021 61%, transparent 100%);
+    --gradient-light-pulse: radial-gradient(closest-side in oklch, #ffe4a647 0%, #ffb2512e 43%, transparent 100%);
     --gradient-page-sheen-vignette:
       linear-gradient(150deg, transparent 20%, #ffd6ad0f 50%, transparent 80%),
       radial-gradient(ellipse at center, transparent 70%, #fff0bd04 100%);
@@ -751,7 +745,7 @@
     pointer-events: none;
   }
 
-  :is(.guidepost, .glow-source) {
+  :is(.guidepost, .light-field) {
     position: absolute;
     inset-block-end: var(--position-glow-y);
     inset-inline-start: var(--position-glow-x);
@@ -775,14 +769,26 @@
   }
 
   .lantern,
-  .light-field {
+  .ambient {
     position: absolute;
     inset: 0;
   }
 
+  /* The broad falloff moves with the lantern but stays still between tilts. */
+  .ambient {
+    --center: var(--position-glow-x) calc(100% - var(--position-glow-y));
+
+    background:
+      radial-gradient(circle var(--radius-glow-halo) at var(--center) in oklch, #fb823b30, #d440301b 61%, transparent),
+      radial-gradient(circle var(--radius-glow-ambient) at var(--center), #fba15316, transparent 51%),
+      radial-gradient(circle var(--radius-glow-ambient) at var(--center) in oklch, #f16c3725, #b7453018 44%, #6c28250e 76%, transparent);
+  }
+
+  /* Keep the relit brightness filter around the moving light, separate from the backdrop. */
   .light-field {
-    /* Blend the glows together without filtering the entire viewport on every frame. */
-    isolation: isolate;
+    display: grid;
+    place-items: center;
+    translate: -50% 50%;
   }
 
   .is-brighter .light-output {
@@ -887,19 +893,11 @@
   }
 
   .glow-source {
+    grid-area: 1 / 1;
     aspect-ratio: 1;
-    translate: -50% 50%;
-    mix-blend-mode: screen;
-
-    &.ambient {
-      inline-size: var(--size-glow-ambient);
-      background: var(--gradient-light-ambient);
-      animation: ambient-pulse var(--duration-ambient) ease-in-out infinite -29s;
-      opacity: 0.68;
-    }
 
     &.pulse {
-      inline-size: var(--size-glow-pulse);
+      inline-size: calc(var(--radius-glow-halo) * 1.2);
       background: var(--gradient-light-pulse);
       animation: glow-pulse var(--duration-pulse) ease-in-out infinite -7s;
       opacity: 0.82;
@@ -1007,19 +1005,6 @@
     50% {
       scale: 1.12;
       opacity: 0.9;
-    }
-  }
-
-  @keyframes ambient-pulse {
-    0%,
-    100% {
-      scale: 0.86;
-      opacity: 0.52;
-    }
-
-    50% {
-      scale: 1.14;
-      opacity: 0.76;
     }
   }
 
@@ -1243,7 +1228,7 @@
       translate: none !important;
     }
 
-    :is(.glow-source.ambient, .glow-source.pulse, .glow-source.flicker, .glow-source.candle, .lantern-glass, .lantern-core) {
+    :is(.glow-source.pulse, .glow-source.flicker, .glow-source.candle, .lantern-glass, .lantern-core) {
       animation: none;
     }
   }

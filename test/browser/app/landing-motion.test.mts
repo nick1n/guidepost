@@ -112,6 +112,23 @@ await runBrowser(
         })`);
     };
 
+    const checkGlowBounds = async () => {
+      assert(
+        await evaluate(`(() => {
+          const glow = document.querySelector(".glow");
+          const lights = glow.getAnimations({ subtree: true })
+            .filter(({ effect }) => effect.getTiming().iterations === Infinity)
+            .map(({ effect }) => effect.target);
+          return lights.includes(glow.querySelector(".pulse")) &&
+            [...lights, ...glow.querySelectorAll(".light-field")].every(element => {
+              const { width, height } = element.getBoundingClientRect();
+              return width < innerWidth && height < innerHeight;
+            });
+        })()`),
+        "The lantern keeps pulsing while its animated lights and their filters stay smaller than the viewport",
+      );
+    };
+    await checkGlowBounds();
     const rest = await tilt(45, 0);
     const noise = await tilt(51, 5);
     assert(
@@ -127,6 +144,7 @@ await runBrowser(
     await saveScreenshot("portrait.png");
     await viewport(1280);
     await settle(".landing header", false);
+    await checkGlowBounds();
     await checkDurations(openingSeconds);
     await checkRotatedStop(0, openingStop, fire);
     const ember = await checkLight(0.15);
@@ -185,8 +203,8 @@ await runBrowser(
     })()`);
     const [glow] = layers;
     assert(
-      layers.length === 3 && layers.every((layer) => layer.every((opacity, i) => opacity === glow[i])),
-      "The glass and both fields of light relight in sync",
+      layers.length === 4 && layers.every((layer) => layer.every((opacity, i) => opacity === glow[i])),
+      "The glass, ambient light, pulse and flicker relight in sync",
     );
     const [dark, spark, dip, lit] = glow;
     assert(dark === 0 && spark > dip && dip > 0 && lit === 1, "The extinguished flame falters before returning to full light");

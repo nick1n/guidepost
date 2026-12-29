@@ -105,7 +105,7 @@
     style:--play-state={visibility === "hidden" ? "paused" : "running"}
   >
     {#if !prefersReducedMotion.current}
-      <!-- Match the centered, cropped SVG viewBox while keeping the lights outside the dim map blend. -->
+      <!-- Match the centered, cropped SVG viewBox while keeping the lights at full brightness. -->
       <div
         class="lights"
         style:--map-width={`${mapWidth}px`}
@@ -183,7 +183,6 @@
   }
 
   .map {
-    mix-blend-mode: color-dodge;
     opacity: 0.1;
   }
 
@@ -198,7 +197,7 @@
   .map > svg {
     inline-size: 100%;
     block-size: 100%;
-    stroke: #8a6038;
+    stroke: #98683d;
   }
 
   .lights,
