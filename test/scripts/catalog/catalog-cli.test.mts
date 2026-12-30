@@ -137,6 +137,20 @@ it.effect("HTTP adapters preserve method, redirects, headers and non-success sta
   }).pipe(Effect.scoped),
 );
 
+it.effect("refuses a shop page diagnostic without --fetch before opening the cache or staging a review", () =>
+  Effect.gen(function* () {
+    const cwd = yield* requestCache;
+    const entry = resolve("scripts/catalog/commands/update-catalog.mts");
+    const failure = yield* Effect.flip(
+      Effect.tryPromise(() =>
+        promisify(execFile)(process.execPath, [entry, "--diagnose-shop-page", "1"], { cwd, encoding: "utf8", timeout: 10_000 }),
+      ),
+    );
+    expect(failure.cause).toMatchObject({ code: 1, stderr: expect.stringContaining("Use --diagnose-shop-page with --fetch") });
+    expect(yield* Effect.promise(() => readdir(cwd))).toEqual([]);
+  }).pipe(Effect.scoped),
+);
+
 it.effect("prints signed shop headers without writing catalog or cache files", () =>
   Effect.gen(function* () {
     const cwd = yield* requestCache;

@@ -28,6 +28,10 @@ Commands use local evidence by default. Use `--fetch` for network requests. It c
 
 Use [news scraping](scrape-news-shop-links.md) for historical posts. `pnpm catalog:update --shop-request-headers` prints fresh shop headers without running the update.
 
+Run `pnpm catalog:update --diagnose-shop-page 1 --fetch` to request just one products page (1, 2, or 3) without staging an update.
+The command honors the shared cooldown and saves a timestamped JSON report under `temp/kdm-catalog/reports/` even on HTTP errors.
+It records selected response headers, timing durations, and recognized error messages. Review these before sharing with support.
+
 ## Shopify Web Bot Auth
 
 Run `pnpm web-bot-auth generate` from the repository root only when creating the initial identity.
@@ -36,7 +40,13 @@ It refuses to overwrite either file. Back up the unencrypted Ed25519 private key
 Only the public key directory in `static/.well-known/http-message-signatures-directory` belongs in Git.
 
 After deployment, check that `https://guidepost.gg/.well-known/http-message-signatures-directory`
-returns the public JSON directly with HTTP 200. Register that URL in Shopify under Settings > Users > Security > Web Bot Auth.
+returns the exact public file directly with HTTP 200. Run `pnpm web-bot-auth directory` locally to sign the host and file digest.
+In Cloudflare's response header transform rule for that hostname and path, keep `Content-Type` set to
+`application/http-message-signatures-directory+json`. Use **Set static** for each printed header, entering its name and value separately.
+Replace all three values together before the 365-day signature expires or whenever the directory bytes change, including line endings.
+Keep the private key local. Only the response headers go into Cloudflare.
+
+Register that URL in Shopify under Settings > Users > Security > Web Bot Auth.
 Run `pnpm web-bot-auth sign`, paste the ownership challenge, and press Enter. Paste the resulting Base64 signature
 into Shopify. The command checks that the private key matches a public key in the local directory.
 The shop client signs GET and HEAD requests to `https://shop.kingdomdeath.com` as `GuidepostCatalogBot/1.0` without cookies. Each signature covers the shop authority and the `sig1` member of `Signature-Agent`. It is valid for five minutes and can be reused across methods and paths on the same host until expiry. Keep header previews private until expiry. Live shop requests and header previews require the matching local key. Offline cache reads do not. See [Shopify's registration guide](https://shopify.dev/docs/api/usage/web-bot-auth).

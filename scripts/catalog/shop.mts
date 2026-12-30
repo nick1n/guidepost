@@ -1,10 +1,11 @@
-import { loadSigningKey } from "../web-bot-key.mts";
+import { directoryUrl, keyThumbprint, loadSigningKey } from "../web-bot-key.mts";
 import { formatLockConflict } from "./locks.mts";
-import { createHash, createPublicKey, sign } from "node:crypto";
+import { createHash, sign } from "node:crypto";
 import { access, mkdir, open, readFile, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Cache, Clock, Effect, Exit, Schema, Semaphore } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
+import { diagnosticBody, diagnosticHeaders, type ShopRequest } from "./shop-diagnostics.mts";
 import { decodeShopCache, decodeShopProduct, ShopFailure, ShopResponse } from "./shop-schema.mts";
 import type { Edition, Item } from "./types.mts";
 import { withProgress } from "./progress.mts";
@@ -72,7 +73,6 @@ export function productUrl(value: string) {
 
 export const shopProduct = decodeShopProduct;
 
-const directoryUrl = "https://guidepost.gg/.well-known/http-message-signatures-directory";
 export type ShopAuth = { signingKey?: typeof loadSigningKey };
 
 export function shopRequestHeaders(url: string, method: "GET" | "HEAD" = "GET", now = Date.now(), signingKey = loadSigningKey) {
@@ -81,9 +81,7 @@ export function shopRequestHeaders(url: string, method: "GET" | "HEAD" = "GET", 
   const target = new URL(url);
   if (target.origin !== "https://shop.kingdomdeath.com" || target.username || target.password) return headers;
   const key = signingKey();
-  const { crv, kty, x } = createPublicKey(key).export({ format: "jwk" });
-  // The registered directory omits kid. RFC 7638 requires lexicographic member order.
-  const keyId = createHash("sha256").update(JSON.stringify({ crv, kty, x }), "utf8").digest("base64url");
+  const keyId = keyThumbprint(key);
   const created = Math.floor(now / 1000);
   const agent = JSON.stringify(directoryUrl);
   const params = `("@authority" "signature-agent";key="sig1");created=${created};expires=${created + 300};keyid="${keyId}";alg="ed25519";tag="web-bot-auth"`;
@@ -216,11 +214,19 @@ export const withShopRequest = Effect.fn("Shop.request")(function* <A, E, R>(
   );
 });
 
-type Options = ShopAuth & { cache?: string; delay?: number; refresh?: boolean; signal?: AbortSignal; offline?: boolean; maxAgeMs?: number };
+type Options = ShopAuth & {
+  cache?: string;
+  delay?: number;
+  refresh?: boolean;
+  signal?: AbortSignal;
+  offline?: boolean;
+  maxAgeMs?: number;
+  diagnostics?: boolean;
+};
 type CachedResponse = { response: ShopResponse; timeToLive: number };
 
 export class ShopClient {
-  readonly requests: { url: string; startedAt: string; status?: number }[] = [];
+  readonly requests: ShopRequest[] = [];
   private readonly directory: string;
   private readonly responses: Cache.Cache<string, CachedResponse, ShopError | ShopRequestError>;
 
@@ -271,7 +277,7 @@ export class ShopClient {
         url,
         (startedAt) =>
           Effect.gen({ self: this }, function* () {
-            const request: { url: string; startedAt: string; status?: number } = { url, startedAt: new Date(startedAt).toISOString() };
+            const request: ShopRequest = { url, startedAt: new Date(startedAt).toISOString() };
             this.requests.push(request);
             yield* Effect.logInfo(`Fetching ${url}`);
             return yield* withProgress(
@@ -280,6 +286,7 @@ export class ShopClient {
                 const headers = yield* signedHeaders(url, "GET", startedAt, this.options);
                 const response = yield* HttpClient.get(url, { headers });
                 request.status = response.status;
+                if (this.options.diagnostics) request.headers = diagnosticHeaders(response.headers);
                 const now = yield* Clock.currentTimeMillis;
                 const checkedAt = new Date(now).toISOString();
                 if (response.status < 200 || response.status >= 300) {
@@ -292,6 +299,7 @@ export class ShopClient {
                   yield* file(url, "Could not save the shop failure response", () =>
                     writeFile(cacheFile(this.directory, url), JSON.stringify({ url, checkedAt, status: response.status, retryAt }) + "\n"),
                   );
+                  if (this.options.diagnostics) request.body = yield* diagnosticBody(response);
                   return yield* new ShopError(response.status, url, false, retryAt);
                 }
                 const data = yield* response.json;

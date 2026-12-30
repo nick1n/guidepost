@@ -1,6 +1,7 @@
 import { runBrowser } from "../support/harness.mts";
 
 const nav = 'document.querySelector(".landing nav")';
+const showTools = `document.querySelector('button[aria-label="Show Guidepost tools"]')`;
 const sceneIs = (state: "paused" | "running") =>
   `[".glow-source.flicker", ".lantern-glass", ".reveal", ".trail-light", ".journey .campfire"].every(selector =>
     document.querySelector(selector)?.getAnimations()[0]?.playState === "${state}")`;
@@ -10,7 +11,7 @@ await runBrowser(
     name: "landing-swipe",
     diagnostics: `({ url: location.href, scrollY, tools: ${nav}?.getBoundingClientRect().toJSON(), inert: ${nav}?.inert, active: document.activeElement?.tagName })`,
   },
-  async ({ base, send, viewport, waitFor, evaluate, frames, settle, saveScreenshot, assert, activate }) => {
+  async ({ base, send, viewport, waitFor, evaluate, frames, settle, saveScreenshot, assert, activate, key }) => {
     const swipe = async (input: "touch" | "mouse", x: number, y: number, dx: number, dy = 0) => {
       const start = await evaluate<number>(`${nav}.getBoundingClientRect().left`);
       if (input === "touch") await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
@@ -41,6 +42,7 @@ await runBrowser(
         })()`),
         `The tools are ${hidden ? "offscreen and inert" : "visible and interactive"} without horizontal overflow`,
       );
+      if (!hidden) assert(await evaluate(`!${showTools}`), "The expand button disappears when the tools are visible");
     };
 
     await viewport(1280, 1400);
@@ -85,6 +87,34 @@ await runBrowser(
       await checkTools(false);
       assert(await evaluate('!document.querySelector(".landing.is-relighting")'), "Swiping leaves the lantern lit");
       await saveScreenshot(`${input}-tools.png`);
+
+      await swipe(input, x, y, 120);
+      await checkTools(true);
+      await waitFor(sceneIs("running"));
+      const center = await evaluate<{ x: number; y: number }>(`(() => {
+        const drawer = document.querySelector("[data-menu-trigger]").getBoundingClientRect();
+        return { x: drawer.left + drawer.width / 2, y: innerHeight / 2 };
+      })()`);
+      assert(
+        await evaluate(`(() => {
+          const button = ${showTools}?.getBoundingClientRect();
+          return button && Math.abs(button.left + button.width / 2 - ${center.x}) < 1 &&
+            Math.abs(button.top + button.height / 2 - ${center.y}) < 1;
+        })()`),
+        "The expand button sits halfway up the screen in line with the drawer button",
+      );
+      if (input === "touch") {
+        await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [center] });
+        await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await frames();
+      } else {
+        await evaluate(`${showTools}.focus()`);
+        await key("Enter");
+        assert(await evaluate(`document.activeElement === ${nav}.querySelector("a")`), "Keyboard expansion focuses the first tool");
+      }
+      assert(await evaluate(sceneIs("paused")), "Expanding with the button pauses the background during the slide");
+      await checkTools(false);
+      await waitFor(sceneIs("running"));
     }
 
     // Open the drawer before a short drag has finished snapping back.

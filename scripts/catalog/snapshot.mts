@@ -5,6 +5,9 @@ import { catalogCache } from "./paths.mts";
 import { ShopClient, shopProduct } from "./shop.mts";
 import type { Product } from "./types.mts";
 
+const pageSize = 250;
+export const productsPageUrl = (page: number) => `https://shop.kingdomdeath.com/products.json?limit=${pageSize}&page=${page}`;
+
 export interface SnapshotOptions {
   catalog?: string;
   offline?: boolean;
@@ -23,7 +26,6 @@ export async function readSnapshot(options: SnapshotOptions = {}) {
   const baselines: { path: string; text: string | undefined; message: string }[] = [];
   const products: Product[] = [];
   const cacheTimes: number[] = [];
-  const pageSize = 250;
   const maxPages = 3;
   let pages = 0;
   for (const page of [1, 2, 3]) {
@@ -37,9 +39,7 @@ export async function readSnapshot(options: SnapshotOptions = {}) {
     const { path: cachePath, text } = baseline;
     options.signal?.throwIfAborted();
     if (offline && text === undefined) throw new Error(`No saved shop page ${page}; run pnpm catalog:availability --fetch to download it.`);
-    const raw: unknown = offline
-      ? JSON.parse(text ?? "")
-      : (await client.get(`https://shop.kingdomdeath.com/products.json?limit=${pageSize}&page=${page}`)).data;
+    const raw: unknown = offline ? JSON.parse(text ?? "") : (await client.get(productsPageUrl(page))).data;
     if (!raw || typeof raw !== "object" || !("products" in raw) || !Array.isArray(raw.products))
       throw new Error(`Invalid products page ${page}; catalog availability was not changed.`);
     if (offline) cacheTimes.push((await stat(cachePath)).mtimeMs);

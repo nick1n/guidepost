@@ -140,6 +140,79 @@ it.effect("stops on a rate-limited page without retrying or fetching the next pa
   }).pipe(Effect.scoped),
 );
 
+it.effect("captures allowlisted response diagnostics while retaining normal rate-limit handling", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(now);
+    const cache = yield* directory;
+    let calls = 0;
+    const fetch: typeof globalThis.fetch = async () => {
+      calls++;
+      return Response.json(
+        {
+          errors: [{ message: "Try again soon.", extensions: { code: "TOO_MANY_REQUESTS", session: "private" } }],
+          session: "private",
+        },
+        {
+          status: 429,
+          headers: {
+            "x-request-id": "shopify-request-id",
+            "cf-ray": "cloudflare-ray",
+            "cf-mitigated": "challenge",
+            "accept-signature": "sig1",
+            "retry-after": "60",
+            "server-timing": 'total;dur=123, _y;desc="private"',
+            "set-cookie": "session=private",
+            "report-to": "private",
+          },
+        },
+      );
+    };
+    const client = new ShopClient({ cache, signingKey, diagnostics: true });
+    const failure = yield* Effect.flip(client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)));
+    expect(failure).toMatchObject({ status: 429, retryAt: now + 60_000, cached: false });
+    expect(client.requests).toHaveLength(1);
+    const request = client.requests[0];
+    expect(request).toMatchObject({
+      url,
+      startedAt: new Date(now).toISOString(),
+      status: 429,
+      headers: {
+        "x-request-id": "shopify-request-id",
+        "cf-ray": "cloudflare-ray",
+        "cf-mitigated": "challenge",
+        "accept-signature": "sig1",
+        "retry-after": "60",
+        "server-timing": expect.stringContaining("total;dur=123"),
+      },
+    });
+    expect(request?.body).toEqual({ errors: [{ message: "Try again soon.", extensions: { code: "TOO_MANY_REQUESTS" } }] });
+    expect(JSON.stringify(request)).not.toContain("private");
+    expect(JSON.stringify(request)).not.toMatch(/set-cookie|report-to/);
+
+    const offline = new ShopClient({ cache, offline: true, diagnostics: true });
+    const cached = yield* Effect.flip(offline.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)));
+    expect(cached).toMatchObject({ status: 429, retryAt: now + 60_000, cached: true });
+    expect(offline.requests).toEqual([]);
+    expect(calls).toBe(1);
+    yield* missingLock(cache);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("keeps the status and trace ID if the diagnostic body cannot be read", () =>
+  Effect.gen(function* () {
+    const cache = yield* directory;
+    const fetch: typeof globalThis.fetch = async () =>
+      new Response(new ReadableStream({ start: (controller) => controller.error(new Error("Disconnected")) }), {
+        status: 429,
+        headers: { "x-request-id": "trace" },
+      });
+    const client = new ShopClient({ cache, signingKey, diagnostics: true });
+    const failure = yield* Effect.flip(client.getEffect(url).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch)));
+    expect(failure).toMatchObject({ status: 429, cached: false });
+    expect(client.requests[0]).toMatchObject({ headers: { "x-request-id": "trace" }, body: "[Body unavailable]" });
+  }).pipe(Effect.scoped),
+);
+
 it.effect("cached rate limits remain terminal without an explicit refresh", () =>
   Effect.gen(function* () {
     yield* TestClock.setTime(now);

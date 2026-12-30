@@ -160,6 +160,7 @@
   import { Effect } from "effect";
   import { getAbortSignal, onMount, tick } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
+  import FloatingButton from "#lib/components/FloatingButton.svelte";
   import Modal from "#lib/components/ui/Modal.svelte";
   import type TrailBackground from "#lib/components/TrailBackground.svelte";
   import VersionPicker from "#lib/kdm/catalog/ui/VersionPicker.svelte";
@@ -208,6 +209,15 @@
       toolsHidden = direction === "right";
     },
   });
+
+  async function showTools(event: MouseEvent) {
+    backgroundPaused = true;
+    toolsHidden = false;
+    if (event.detail === 0) {
+      await tick();
+      landing.querySelector<HTMLAnchorElement>("nav a")?.focus();
+    }
+  }
 
   // Each layer can mount independently when the visual quality changes.
   function paceLantern(layer: Element) {
@@ -368,7 +378,16 @@
     </p>
   </header>
 
+  {#if toolsHidden}
+    <div class="show-tools">
+      <FloatingButton label="Show Guidepost tools" aria-controls="guidepost-tools" onclick={showTools}>
+        <span class="control-icon i-material-symbols:chevron-left" aria-hidden="true"></span>
+      </FloatingButton>
+    </div>
+  {/if}
+
   <nav
+    id="guidepost-tools"
     aria-label="Guidepost tools"
     inert={toolsHidden}
     class={[dragDistance !== 0 && "is-dragging"]}
@@ -592,6 +611,14 @@
     position: relative;
     margin-block-start: 2px;
     text-align: center;
+  }
+
+  .show-tools {
+    z-index: 1;
+    position: fixed;
+    inset-block-start: 50%;
+    inset-inline-end: max(0.5rem, env(safe-area-inset-right));
+    translate: 0 -50%;
   }
 
   /* Keep pointer movements from invalidating the styles of every link in the panel. */
