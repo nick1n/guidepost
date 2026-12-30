@@ -589,8 +589,6 @@
     line-height: var(--line-height-none);
     text-align: right;
     text-shadow: var(--shadow-title);
-    /* Composite the text so fractional parallax does not snap glyphs to pixel rows. */
-    will-change: translate;
   }
 
   h1 {
@@ -1024,6 +1022,11 @@
   }
 
   @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    /* Reuse the painted gradients and keep the title aligned during fractional tilt. */
+    :is(header, .lantern) {
+      will-change: translate;
+    }
+
     :is(header, nav, .lantern) {
       transition:
         transform var(--duration-medium) var(--ease-standard),
@@ -1301,10 +1304,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    header {
-      will-change: auto;
-    }
-
     .is-relighting .light-output {
       animation-name: relight-reduced;
     }

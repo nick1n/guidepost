@@ -162,15 +162,8 @@
         <svg class="drawing" {viewBox} preserveAspectRatio="xMidYMid slice" focusable="false">
           {#each drawing as trail (trail.id)}
             {const trailMask = $derived(`${mapId}-${trail.id}`)}
-            <mask
-              id={trailMask}
-              maskUnits="userSpaceOnUse"
-              x="-100"
-              y="-100"
-              width={mapWidth + 200}
-              height={mapHeight + 200}
-              {@attach timeTrail(trail)}
-            >
+            <!-- Keep the default mask bounds so each repaint stays local to this route. -->
+            <mask id={trailMask} {@attach timeTrail(trail)}>
               <path class="reveal" d={trail.d} pathLength="1" onanimationend={() => advance(trail)} />
             </mask>
             {@render route(trail, `url(#${trailMask})`)}
@@ -336,6 +329,11 @@
 
   .index-contour {
     stroke-width: 2.5;
+  }
+
+  mask {
+    /* Only coverage matters, so skip converting the stroke color to luminance. */
+    mask-type: alpha;
   }
 
   .reveal {
