@@ -1,5 +1,6 @@
 import { assert, expect, it } from "@effect/vitest";
 import { Effect, Fiber, Latch } from "effect";
+import { TestClock } from "effect/testing";
 import { afterEach, vi } from "vitest";
 import { createUpdateSession } from "#lib/app/update-session.ts";
 
@@ -19,7 +20,14 @@ function fixture(postMessage: (message: { type: "activate-update" }) => void = (
     getRegistration: () => Promise.resolve(registration),
     ready: Promise.resolve(registration),
   });
-  vi.stubGlobal("navigator", { onLine: true, serviceWorker: workers });
+  const browser = { onLine: true, serviceWorker: workers };
+  const page = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal("navigator", browser);
+  vi.stubGlobal("document", page);
+  function setHidden(hidden: boolean) {
+    page.hidden = hidden;
+    page.dispatchEvent(new Event("visibilitychange"));
+  }
   const available = vi.fn();
   const checking = vi.fn<(checking: boolean) => void>();
   const canReload = vi.fn(() => true);
@@ -32,8 +40,74 @@ function fixture(postMessage: (message: { type: "activate-update" }) => void = (
     waiting.state = "activated";
     waiting.dispatchEvent(new Event("statechange"));
   }
-  return { session, available, checking, canReload, reload, registration, waiting, activate };
+  return { session, available, checking, canReload, reload, registration, waiting, activate, browser, setHidden };
 }
+
+it.effect("checks on startup and every four hours while visible and online", () =>
+  Effect.gen(function* () {
+    const { session, registration, browser, setHidden } = fixture();
+    registration.waiting = null;
+    yield* session.run().pipe(Effect.forkScoped);
+    yield* TestClock.adjust("239 minutes");
+    expect(registration.update).toHaveBeenCalledOnce();
+    yield* TestClock.adjust("1 minute");
+    expect(registration.update).toHaveBeenCalledTimes(2);
+    setHidden(true);
+    yield* TestClock.adjust("4 hours");
+    expect(registration.update).toHaveBeenCalledTimes(2);
+    browser.onLine = false;
+    setHidden(false);
+    yield* TestClock.adjust("4 hours");
+    expect(registration.update).toHaveBeenCalledTimes(2);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("checks on return after an hour and skips a nearby scheduled check", () =>
+  Effect.gen(function* () {
+    const { session, registration, setHidden } = fixture();
+    registration.waiting = null;
+    const running = yield* session.run().pipe(Effect.forkScoped);
+    yield* TestClock.adjust("59 minutes");
+    setHidden(true);
+    setHidden(false);
+    yield* TestClock.adjust("1 minute");
+    expect(registration.update).toHaveBeenCalledOnce();
+    setHidden(true);
+    yield* TestClock.adjust(0);
+    expect(registration.update).toHaveBeenCalledOnce();
+    setHidden(false);
+    yield* TestClock.adjust(0);
+    expect(registration.update).toHaveBeenCalledTimes(2);
+    yield* TestClock.adjust("179 minutes");
+    setHidden(true);
+    setHidden(false);
+    yield* TestClock.adjust(0);
+    expect(registration.update).toHaveBeenCalledTimes(3);
+    yield* TestClock.adjust("1 minute");
+    expect(registration.update).toHaveBeenCalledTimes(3);
+    yield* Fiber.interrupt(running);
+    yield* TestClock.adjust("4 hours");
+    setHidden(true);
+    setHidden(false);
+    yield* TestClock.adjust(0);
+    expect(registration.update).toHaveBeenCalledTimes(3);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("allows a manual check at any time and counts it toward the return interval", () =>
+  Effect.gen(function* () {
+    const { session, registration, setHidden } = fixture();
+    registration.waiting = null;
+    yield* session.run().pipe(Effect.forkScoped);
+    yield* TestClock.adjust("50 minutes");
+    expect(yield* session.update(false)).toBe("current");
+    yield* TestClock.adjust("15 minutes");
+    setHidden(true);
+    setHidden(false);
+    yield* TestClock.adjust(0);
+    expect(registration.update).toHaveBeenCalledTimes(2);
+  }).pipe(Effect.scoped),
+);
 
 it.effect("keeps checking while a background update installs", () =>
   Effect.gen(function* () {
@@ -41,7 +115,6 @@ it.effect("keeps checking while a background update installs", () =>
     const requestFinished = yield* Latch.make();
     const request = Promise.withResolvers<void>();
     const { session, available, checking, registration, waiting } = fixture();
-    vi.stubGlobal("document", { hidden: false });
     registration.waiting = null;
     registration.update.mockImplementation(() => {
       requested.openUnsafe();

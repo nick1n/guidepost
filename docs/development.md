@@ -77,4 +77,4 @@ Test downloads in **Site settings** on localhost with `pnpm dev`. Development om
 
 ### Updates and pending writes
 
-The visible, online app checks every five minutes. A replacement worker precaches the shell and waits for **New version available** or all controlled tabs to close. The menu checks [pending writes](../src/lib/app/pending-writes.ts) before activation and reload. The unload guard shares this check. Register a flush callback for queued edits, expose blocked or pending changes, and track writes that outlive their route.
+The visible, online app checks at startup and every four hours, and checks when it becomes visible if at least an hour has passed since the last check. A replacement worker precaches the shell and waits for **New version available** or all controlled tabs to close. The menu checks [pending writes](../src/lib/app/pending-writes.ts) before activation and reload. The unload guard shares this check. Register a flush callback for queued edits, expose blocked or pending changes, and track writes that outlive their route.

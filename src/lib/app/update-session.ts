@@ -1,4 +1,4 @@
-import { Effect, Schedule, Schema } from "effect";
+import { Clock, Duration, Effect, Schedule, Schema, Stream } from "effect";
 
 export class UpdateError extends Schema.TaggedError<UpdateError>()("UpdateError", {
   message: Schema.String,
@@ -37,6 +37,7 @@ export function createUpdateSession(options: {
 }) {
   let pageWorker: ServiceWorker | null = null;
   let offered: ServiceWorker | null = null;
+  let lastCheck: number | undefined;
 
   function findUpdate(registration: ServiceWorkerRegistration, workers: ServiceWorkerContainer) {
     pageWorker ??= workers.controller ?? registration.active;
@@ -67,11 +68,14 @@ export function createUpdateSession(options: {
     registration.addEventListener("updatefound", onupdatefound, { signal });
     workers.addEventListener("controllerchange", refresh, { signal });
     onupdatefound();
-    const check = Effect.suspend(() => {
-      if (!navigator.onLine || document.hidden || registration.installing) return Effect.void;
+    const check = Effect.gen(function* () {
+      if (!navigator.onLine || document.hidden || registration.installing || requesting) return;
+      const now = yield* Clock.currentTimeMillis;
+      if (lastCheck !== undefined && now - lastCheck < Duration.toMillis("1 hour")) return;
+      lastCheck = now;
       requesting = true;
       refresh();
-      return requestUpdate(registration).pipe(
+      yield* requestUpdate(registration).pipe(
         Effect.ignore,
         Effect.ensuring(
           Effect.sync(() => {
@@ -91,7 +95,14 @@ export function createUpdateSession(options: {
     const registration = yield* Effect.promise(() => workers.ready);
     yield* Effect.acquireUseRelease(
       Effect.sync(() => observe(registration, workers)),
-      ({ check }) => check.pipe(Effect.repeat(Schedule.spaced("5 minutes"))),
+      ({ check }) =>
+        Effect.all(
+          [
+            check.pipe(Effect.repeat(Schedule.spaced("4 hours"))),
+            Stream.fromEventListener(document, "visibilitychange").pipe(Stream.runForEach(() => check)),
+          ],
+          { concurrency: "unbounded", discard: true },
+        ),
       ({ listeners }) =>
         Effect.sync(() => {
           listeners.abort();
@@ -112,7 +123,10 @@ export function createUpdateSession(options: {
     if (!apply || !candidate) {
       if (candidate) return "available" as const;
       if (!navigator.onLine) return "offline" as const;
-      if (!registration.installing) yield* requestUpdate(registration);
+      if (!registration.installing) {
+        lastCheck = yield* Clock.currentTimeMillis;
+        yield* requestUpdate(registration);
+      }
       const installing = registration.installing;
       if (installing) yield* waitForWorker(installing, () => installing.state !== "installing" && installing.state !== "redundant");
       return findUpdate(registration, workers) ? ("available" as const) : ("current" as const);
