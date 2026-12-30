@@ -48,7 +48,13 @@ Use the [Effect conventions](effect-conventions.md) for action execution and rep
 
 `ready` means initialization finished, including a failed load. Failed saves retain choices in memory and surface in the notification log without automatic retries. `saveError` clears only after every failed field is explicitly saved successfully. The [shared preference adapter](../src/lib/app/preferences/dexie-store.ts) patches fields transactionally, preserving unknown fields and other tabs' unrelated edits. Loads are read-only and preferences have no live cross-tab subscriptions. Each [record definition](../src/lib/app/preferences/record.ts) defaults absent known fields and rejects malformed present values.
 
-Catalog calendar dates stay in UTC. Timestamps use local time. Glass follows the system when its override is `null`. Only user interaction clears an override that matches the system.
+Catalog calendar dates stay in UTC. Timestamps use local time.
+
+**Visual quality** is saved with the app preferences. **High** keeps all lantern layers and both trail slots. **Low** simplifies the lantern, limits the map to one moving trail and turns off glass by default.
+
+In **Auto**, the homepage times terrain generation and briefly samples frame intervals. [VisualEffects](../src/lib/app/visual-effects.svelte.ts) can turn off glass, simplify the lantern and limit the map to one trail. Switching back to **Auto** reuses the tab's result or runs the check if it hasn't finished. The result stays in memory if session storage is unavailable.
+
+An explicit glass preference takes priority. When it is `null`, glass follows the system unless the quality setting disables it. Changing **Glass effects** bypasses that reduction for the rest of the tab session, including after a reload. Only a user choice matching the system clears a saved override.
 
 [Currency preferences](../src/lib/app/currency/preferences.svelte.ts) wait for the saved currency and initial rate-cache read before displaying totals. Usable rates remain visible during revalidation. The exchange-rate adapter validates responses and caches snapshots for 24 hours from fetch time, independent of the published rate date. The service worker preserves the cache across updates. The built-in EUR/USD estimate never receives a fetch timestamp or suppresses a refresh. See [collection settings](using-guidepost.md#collection) for supported currencies and display behavior.
 

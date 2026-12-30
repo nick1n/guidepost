@@ -90,6 +90,7 @@ it("defaults absent known fields while validating every present field", () => {
   expect(appPreferenceRecord.decode({})).toEqual(Result.succeed(appDefaults));
   expect(appPreferenceRecord.decode({ dateFormat: "written" })).toEqual(Result.succeed({ ...appDefaults, dateFormat: "written" }));
   expect(appPreferenceRecord.decode({ glass: false })).toEqual(Result.succeed({ ...appDefaults, glass: false }));
+  expect(appPreferenceRecord.decode({ visualQuality: "high" })).toEqual(Result.succeed({ ...appDefaults, visualQuality: "high" }));
   expect(huntPreferenceRecord.decode({})).toEqual(Result.succeed(huntDefaults));
   for (const [key, value] of Object.entries(huntDefaults)) {
     expect(huntPreferenceRecord.decode({ [key]: value })).toEqual(Result.succeed(huntDefaults));
@@ -106,6 +107,7 @@ it("defaults absent known fields while validating every present field", () => {
     { currency: "invalid" },
     { currency: undefined },
     { density: "wide" },
+    { visualQuality: "invalid" },
   ]) {
     expect(Result.isFailure(appPreferenceRecord.decode(input))).toBe(true);
   }

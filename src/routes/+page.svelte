@@ -166,6 +166,7 @@
   import { getSiteMenu } from "#lib/app/menu/site-menu.svelte.ts";
   import { createHashRoute } from "#lib/app/navigation/hash-route.svelte.ts";
   import { navigate } from "#lib/app/navigation/navigate.ts";
+  import { getAppPreferences } from "#lib/app/preferences/preferences.svelte.ts";
   import { paceBackground, trackViewportMotion } from "#lib/app/viewport-motion.ts";
   import { swipe } from "#lib/swipe.ts";
   import { getCollection } from "#lib/kdm/collection/state/collection.svelte.ts";
@@ -175,6 +176,7 @@
   const collection = getCollection();
   const actions = getActions();
   const menu = getSiteMenu();
+  const effects = getAppPreferences().effects;
   const logoSrc = asset("logo/guidepost-min.svg");
   const encounterPreview = createHashRoute({
     read: (hash) => hash === "#/encounters",
@@ -207,13 +209,13 @@
     },
   });
 
-  function paceLanterns(glow: HTMLElement) {
+  // Each layer can mount independently when the visual quality changes.
+  function paceLantern(layer: Element) {
     if (prefersReducedMotion.current) return;
-    for (const animation of glow.getAnimations({ subtree: true })) {
-      const timing = animation.effect?.getTiming();
-      if (timing?.iterations === Infinity && typeof timing.duration === "number") {
-        paceBackground(animation, timing.duration, { delay: timing.delay });
-      }
+    const animation = layer.getAnimations()[0];
+    const timing = animation?.effect?.getTiming();
+    if (typeof timing?.duration === "number") {
+      paceBackground(animation, timing.duration, { delay: timing.delay });
     }
   }
 
@@ -438,15 +440,17 @@
     />
   </Modal>
 
-  <div class="glow" {@attach paceLanterns} style:--play-state={backgroundPaused ? "paused" : "running"}>
+  <div class="glow" style:--play-state={backgroundPaused ? "paused" : "running"}>
     <div class="lantern" aria-hidden="true">
       <div class="ambient light-output"></div>
-      <div class="light-field light-output">
-        <span class="glow-source pulse"></span>
-      </div>
+      {#if !effects.simpleLantern}
+        <div class="light-field light-output">
+          <span class="glow-source pulse" {@attach paceLantern}></span>
+        </div>
+      {/if}
     </div>
     {#if Trail}
-      <Trail previewEncounters={encounterPreview.value} />
+      <Trail previewEncounters={encounterPreview.value} samplingPaused={backgroundPaused || relighting} />
     {/if}
     <div class="lantern">
       <button
@@ -477,16 +481,18 @@
           </defs>
           <image href={logoSrc} width="850" height="1100" {onanimationend} />
           <g class="light-output">
-            <g class="lantern-glass">
+            <g class="lantern-glass" {@attach paceLantern}>
               <use href="#lantern-glass-shape" fill="url(#lantern-glass)" />
-              <use class="lantern-core" href="#lantern-glass-shape" fill="url(#lantern-glass-hot)" />
+              {#if !effects.simpleLantern}
+                <use class="lantern-core" href="#lantern-glass-shape" fill="url(#lantern-glass-hot)" {@attach paceLantern} />
+              {/if}
             </g>
           </g>
         </svg>
       </button>
       <div class="light-field light-output" aria-hidden="true">
-        <span class="glow-source flicker"></span>
-        <span class="glow-source candle"></span>
+        <span class="glow-source flicker" {@attach paceLantern}></span>
+        {#if !effects.simpleLantern}<span class="glow-source candle" {@attach paceLantern}></span>{/if}
       </div>
     </div>
   </div>
@@ -607,6 +613,10 @@
     gap: 1rem;
     transform: translateX(min(100%, var(--guidepost-drag)));
     background: color-mix(var(--background) 60%, transparent);
+
+    :global([data-glass="false"]) & {
+      background: var(--background);
+    }
 
     &[inert] {
       transform: translateX(max(0%, 100% + var(--guidepost-drag)));

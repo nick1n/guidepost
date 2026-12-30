@@ -1,36 +1,51 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { prefersReducedMotion } from "svelte/motion";
+  import { getAppPreferences } from "#lib/app/preferences/preferences.svelte.ts";
   import { paceBackground } from "#lib/app/viewport-motion.ts";
   import { createTerrain, createTrail, mapHeight, mapWidth, type Terrain, type Trail } from "./trail-map.ts";
 
-  let { previewEncounters = false }: { previewEncounters?: boolean } = $props();
+  let { previewEncounters, samplingPaused }: { previewEncounters: boolean; samplingPaused: boolean } = $props();
+  const effects = getAppPreferences().effects;
   const viewBox = `0 0 ${mapWidth} ${mapHeight}`;
   const mapId = $props.id();
   let terrain = $state.raw<Terrain>();
+  let terrainMs = 0;
   let width = $state(0);
   let height = $state(0);
   const portrait = $derived(height > width);
   let nextId = 1;
 
-  // Reset both layers together when switching modes, keeping the existing terrain.
-  let { drawing, finished } = $derived.by(() => {
-    if (!terrain) return { drawing: [], finished: [] };
-    if (prefersReducedMotion.current) return { drawing: [], finished: [terrain.openingTrail, createTrail(1)] };
-    const drawing = previewEncounters ? [nextTrail(), nextTrail()] : [terrain.openingTrail];
-    return { drawing, finished: [] };
+  // Low keeps the first route through its fade. Reduced motion always shows both static routes.
+  type Slot = Trail & { finished?: boolean };
+  const single = $derived(effects.singleTrail && !prefersReducedMotion.current);
+  let slots = $derived.by<Slot[]>(() => {
+    if (!terrain) return [];
+    if (prefersReducedMotion.current) return [terrain.openingTrail, createTrail(1)].map((trail) => ({ ...trail, finished: true }));
+    return previewEncounters ? [nextTrail(), nextTrail()] : [terrain.openingTrail];
   });
+  const visible = $derived(single ? slots.slice(0, 1) : slots);
+  const drawing = $derived(visible.filter((slot) => !slot.finished));
+  const finished = $derived(visible.filter((slot) => slot.finished));
 
-  function nextTrail() {
+  function nextTrail(): Slot {
     return createTrail(nextId++, { preview: previewEncounters });
   }
 
+  function advance(slot: Slot) {
+    // A hidden fade has no animation left to release its slot.
+    const other = slots.find((item) => item !== slot && (!single || !item.finished)) ?? nextTrail();
+    const current = slot.finished ? nextTrail() : { ...slot, finished: true };
+    // Prefer a moving light when dropping from two trails to one.
+    slots = other.finished || (single && current.finished) ? [current, other] : [other, current];
+  }
+
   function holdTime(trail: Trail) {
-    return trail === terrain?.openingTrail ? "17s" : "5s";
+    return trail.id === terrain?.openingTrail.id ? "17s" : "5s";
   }
 
   function trailDuration(trail: Trail) {
-    if (trail === terrain?.openingTrail) return 60000;
+    if (trail.id === terrain?.openingTrail.id) return 60000;
     // Portrait already crops the sides of the map, shortening the visible horizontal crossing.
     return trail.vertical && !portrait ? 20000 : 40000;
   }
@@ -56,29 +71,30 @@
     };
   }
 
-  function finishTrail(trail: Trail) {
-    finished = [...finished, trail];
-    drawing = trail === terrain?.openingTrail ? [nextTrail()] : drawing.filter((active) => active !== trail);
-  }
-
-  function replaceTrail(trail: Trail) {
-    finished = finished.filter((complete) => complete !== trail);
-    drawing = [...drawing, nextTrail()];
-  }
+  // Discard incomplete frame samples during interactions, relighting or time in a hidden tab.
+  $effect(() => {
+    if (!terrain || samplingPaused || prefersReducedMotion.current) return;
+    return effects.measure(terrainMs);
+  });
 
   onMount(() => {
     // Leave time for interaction and painting while building the decorative map.
     const generator = createTerrain();
     let frame = requestAnimationFrame(draw);
     function draw() {
-      const deadline = performance.now() + 3;
+      const start = performance.now();
+      let result;
+      let elapsed;
       do {
-        const result = generator.next();
-        if (result.done) {
-          terrain = result.value;
-          return;
-        }
-      } while (performance.now() < deadline);
+        result = generator.next();
+        elapsed = performance.now() - start;
+      } while (!result.done && elapsed < 3);
+      // Count active work only. Bound each slice so one long interruption cannot skew the result.
+      terrainMs += Math.min(elapsed, 6);
+      if (result.done) {
+        terrain = result.value;
+        return;
+      }
       frame = requestAnimationFrame(draw);
     }
     return () => cancelAnimationFrame(frame);
@@ -137,7 +153,7 @@
           preserveAspectRatio="xMidYMid slice"
           focusable="false"
           style:--hold={holdTime(trail)}
-          onanimationend={() => replaceTrail(trail)}
+          onanimationend={() => advance(trail)}
         >
           {@render route(trail)}
         </svg>
@@ -155,7 +171,7 @@
               height={mapHeight + 200}
               {@attach timeTrail(trail)}
             >
-              <path class="reveal" d={trail.d} pathLength="1" onanimationend={() => finishTrail(trail)} />
+              <path class="reveal" d={trail.d} pathLength="1" onanimationend={() => advance(trail)} />
             </mask>
             {@render route(trail, `url(#${trailMask})`)}
           {/each}

@@ -89,6 +89,7 @@ await runBrowser(
 
     await viewport(375, 740, true);
     await send("Emulation.setEmulatedMedia", { features: [] });
+    await evaluate(`sessionStorage.setItem("guidepost:effects", "single"); sessionStorage.setItem("guidepost:manual-glass", "true")`);
     await key("Enter");
     await waitFor(chooseDataOnly);
     await evaluate(`(() => {
@@ -99,6 +100,7 @@ await runBrowser(
       ${chooseDataOnly}.click();
     })()`);
     await waitFor("document.body.innerText.includes('Could not delete saved data')");
+    assert(await evaluate('sessionStorage.getItem("guidepost:manual-glass") === "true"'), "A failed reset preserves the glass override");
     await saveScreenshot("failed-narrow.png");
     await viewport(1200, 840, false);
     await saveScreenshot("failed-wide.png");
@@ -109,8 +111,13 @@ await runBrowser(
     );
     await key("Tab");
     assert(await evaluate("document.activeElement.textContent.trim() === 'Retry reset'"), "Retry is reachable by keyboard");
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await waitForDocumentAfter(() => evaluate("document.activeElement.click()"));
     await waitFor("document.querySelector('[data-menu-trigger]')");
+    assert(
+      await evaluate('!sessionStorage.getItem("guidepost:manual-glass") && !sessionStorage.getItem("guidepost:effects")'),
+      "A successful reset clears the glass override and cached visual quality",
+    );
     await waitFor("indexedDB.databases().then(list => list.some(db => db.name === 'guidepost'))");
   },
 );

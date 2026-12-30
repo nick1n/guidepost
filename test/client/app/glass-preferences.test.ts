@@ -60,3 +60,38 @@ it("keeps an override through matching system changes until the user makes anoth
   f.preferences.setEnabled(true);
   expect(f.app.glass).toBe(null);
 });
+
+it("applies automatic glass reductions only to the default, without saving a preference", () => {
+  vi.stubGlobal("sessionStorage", {
+    getItem: (key: string) => (key === "guidepost:effects" ? "opaque" : null),
+  });
+  const automatic = fixture();
+  automatic.app.effects.restore();
+  expect(automatic.preferences.enabled).toBe(false);
+  expect(automatic.app.glass).toBeNull();
+  expect(automatic.app.hasPendingChanges).toBe(false);
+
+  for (const saved of [true, false]) {
+    const f = fixture(false, saved);
+    f.app.effects.restore();
+    expect(f.preferences.enabled).toBe(saved);
+  }
+});
+
+it("respects reduced transparency and explicit glass choices across quality changes", () => {
+  const f = fixture(true);
+  f.app.save({ visualQuality: "high" });
+  expect(f.preferences.enabled).toBe(false);
+  f.system(false);
+  expect(f.preferences.enabled).toBe(true);
+  f.app.save({ visualQuality: "low" });
+  expect(f.preferences.enabled).toBe(false);
+  f.preferences.setEnabled(true);
+  expect(f.preferences.enabled).toBe(true);
+  f.app.save({ visualQuality: "auto" });
+  f.app.save({ visualQuality: "low" });
+  expect(f.preferences.enabled).toBe(true);
+  f.preferences.setEnabled(false);
+  f.app.save({ visualQuality: "high" });
+  expect(f.preferences.enabled).toBe(false);
+});

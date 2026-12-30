@@ -7,7 +7,7 @@ export class GlassPreferences {
   constructor(private readonly preferences: AppPreferences) {}
 
   get enabled() {
-    return this.preferences.glass ?? this.#system;
+    return this.preferences.glass ?? (this.#system && !this.preferences.effects.reduceGlass);
   }
 
   start() {
@@ -21,7 +21,8 @@ export class GlassPreferences {
   }
 
   setEnabled(enabled: boolean) {
-    // Only user interaction may clear an override that matches the system.
+    // A choice matching the system clears the saved override but still wins in this tab.
+    this.preferences.effects.useManualGlass();
     this.preferences.save({ glass: enabled === this.#system ? null : enabled });
   }
 }

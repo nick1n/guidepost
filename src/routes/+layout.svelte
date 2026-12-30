@@ -53,7 +53,10 @@
           resetSavedData({
             prepare: Effect.sync(() => collection.setUser(undefined)),
             stop: stopStorage,
-            reload: Effect.sync(() => location.reload()),
+            reload: Effect.sync(() => {
+              appPreferences.effects.clearSession();
+              location.reload();
+            }),
             onBlocked: () => (reset = "blocked"),
           }),
         ),

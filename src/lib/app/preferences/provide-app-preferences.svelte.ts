@@ -11,18 +11,22 @@ export function provideAppPreferences(record: (notice: Notice) => void) {
   setDatePreferences(new DatePreferences(preferences));
   const glass = setGlassPreferences(new GlassPreferences(preferences));
 
-  onMount(() => glass.start());
-
-  // Shared CSS follows changes to either the system preference or the user's override.
-  $effect(() => {
-    document.documentElement.dataset.glass = String(glass.enabled);
-    return () => delete document.documentElement.dataset.glass;
+  onMount(() => {
+    preferences.effects.restore();
+    const stop = glass.start();
+    return () => {
+      stop();
+      delete document.documentElement.dataset.glass;
+      delete document.documentElement.dataset.density;
+    };
   });
 
-  // Controls throughout the app follow the saved interface density.
+  // Saving any preference replaces the record. Only change the global styles that actually differ.
   $effect(() => {
-    document.documentElement.dataset.density = preferences.density;
-    return () => delete document.documentElement.dataset.density;
+    const { dataset } = document.documentElement;
+    const enabled = String(glass.enabled);
+    if (dataset.glass !== enabled) dataset.glass = enabled;
+    if (dataset.density !== preferences.density) dataset.density = preferences.density;
   });
 
   return preferences;

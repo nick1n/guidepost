@@ -12,6 +12,8 @@ export const DateFormat = Schema.Literals(dateFormats);
 export type DateFormat = typeof DateFormat.Type;
 export const InterfaceDensity = Schema.Literals(["compact", "default", "comfortable"]);
 export type InterfaceDensity = typeof InterfaceDensity.Type;
+export const VisualQuality = Schema.Literals(["auto", "low", "high"]);
+export type VisualQuality = typeof VisualQuality.Type;
 
 export class AppStorageError extends Schema.TaggedError<AppStorageError>()("AppStorageError", preferenceStorageErrorFields) {
   get message() {
@@ -27,8 +29,9 @@ export const appPreferenceRecord = definePreferenceRecord({
     dateFormat: DateFormat,
     glass: Schema.NullOr(Schema.Boolean),
     density: InterfaceDensity,
+    visualQuality: VisualQuality,
   }),
-  defaults: { currency: "USD", dateFormat: "iso", glass: null, density: "default" },
+  defaults: { currency: "USD", dateFormat: "iso", glass: null, density: "default", visualQuality: "auto" },
   error: (operation, cause) => new AppStorageError({ operation, cause }),
 });
 

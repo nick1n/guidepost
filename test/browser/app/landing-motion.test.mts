@@ -13,6 +13,8 @@ await runBrowser(
   },
   async ({ base, send, evaluate, waitFor, assert, viewport, saveScreenshot, settle, activate, frames, reload }) => {
     await viewport(390, 844);
+    // Exercise all lantern layers and both trail slots regardless of the host's rendering speed.
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: 'sessionStorage.setItem("guidepost:effects", "full")' });
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
     await send("Page.navigate", { url: base.href });
     await waitFor("document.querySelector('.landing.is-ready .glow')");

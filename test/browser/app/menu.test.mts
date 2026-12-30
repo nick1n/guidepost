@@ -193,18 +193,21 @@ await runBrowser(
     await evaluate(
       "(()=>{const select=document.querySelector('dialog[data-swipe-ignore] select');select.value='day-first';select.dispatchEvent(new Event('change',{bubbles:true}))})()",
     );
+    await evaluate("document.querySelector('.preferences input[value=auto]:checked').focus()");
+    await key("ArrowLeft", "ArrowLeft", 37);
     await waitFor(`new Promise((resolve,reject)=>{
       const request=indexedDB.open('guidepost');
       request.onerror=()=>reject(request.error);
       request.onsuccess=()=>{
         const db=request.result,transaction=db.transaction('preferences'),row=transaction.objectStore('preferences').get('app');
-        row.onsuccess=()=>resolve(row.result?.dateFormat==='day-first');
+        row.onsuccess=()=>resolve(row.result?.dateFormat==='day-first' && row.result.visualQuality==='high');
         row.onerror=()=>reject(row.error);
         transaction.oncomplete=()=>db.close();
       };
     })`);
     await screenshot("desktop-settings");
     await escape();
+    assert(await evaluate("document.activeElement.matches('[data-menu-trigger]')"), "Escape closes Settings from the quality buttons");
     await reload();
     await waitFor("/\\d{2}\\/\\d{2}\\/\\d{4}/.test(document.body?.innerText ?? '')");
     await waitFor("document.querySelector('article input[type=checkbox]:not(:disabled)') !== null");
@@ -214,6 +217,7 @@ await runBrowser(
       await evaluate("document.querySelector('dialog[data-swipe-ignore] select').value === 'day-first'"),
       "Date preference survives reload",
     );
+    assert(await evaluate("!!document.querySelector('.preferences input[value=high]:checked')"), "High visual quality survives reload");
     const themes = "document.querySelector('nav[aria-label=\"Showdown themes\"]')";
     assert(await evaluate(`!${themes}`), "Collection settings omit the Showdown section");
     await escape();
@@ -253,7 +257,12 @@ await runBrowser(
     assert(true, "Showdown density survives theme link navigation");
     await viewport(390, 844);
     await send("Emulation.setTouchEmulationEnabled", { enabled: true });
-    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+    await send("Emulation.setEmulatedMedia", {
+      features: [
+        { name: "prefers-reduced-motion", value: "no-preference" },
+        { name: "prefers-reduced-transparency", value: "no-preference" },
+      ],
+    });
     await open();
     await screenshot("mobile-main");
     await gesture("dialog[data-swipe-ignore] .row", 40, "touch");
@@ -307,7 +316,20 @@ await runBrowser(
     assert(true, "Touch header swipe dismisses the menu");
     await send("Page.navigate", { url: base.href });
     await waitFor("document.querySelector('.glow .reveal') && document.documentElement.hasAttribute('data-glass')");
-    await evaluate("document.documentElement.dataset.glass = 'false'");
+    const panelAlpha = () =>
+      evaluate<number>(`(() => {
+        const pixel = new OffscreenCanvas(1, 1).getContext("2d");
+        pixel.fillStyle = getComputedStyle(document.querySelector(".landing nav")).backgroundColor;
+        pixel.fillRect(0, 0, 1, 1);
+        return pixel.getImageData(0, 0, 1, 1).data[3];
+      })()`);
+    const alpha = await panelAlpha();
+    assert(alpha > 0 && alpha < 255, "Glass effects keep the homepage tools panel translucent");
+    await open();
+    await settings();
+    await activateMenuButton("Glass effects");
+    assert((await panelAlpha()) === 255, "Turning off Glass effects makes the homepage tools panel opaque");
+    await escape();
     await open();
     const offsets = [40, 5, 35, 0];
     const reversingDrag = await gesture("dialog[data-swipe-ignore] [data-drag-handle]", offsets, "touch");

@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import type { InterfaceDensity } from "#lib/app/preferences/preference-store.ts";
+  import type { InterfaceDensity, VisualQuality } from "#lib/app/preferences/preference-store.ts";
 
   const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
 
@@ -7,6 +7,11 @@
     { value: "compact", label: "Compact", minBlockSize: "2rem" },
     { value: "default", label: "Default", minBlockSize: "2.75rem" },
     { value: "comfortable", label: "Comfortable", minBlockSize: "3.5rem" },
+  ];
+  const qualityOptions: { value: VisualQuality; label: string }[] = [
+    { value: "auto", label: "Auto" },
+    { value: "low", label: "Low" },
+    { value: "high", label: "High" },
   ];
   const titles = {
     main: "Menu",
@@ -445,6 +450,12 @@
                   onselect={(density) => preferences.save({ density })}
                 />
                 <ToggleButton pressed={glass.enabled} onclick={() => glass.setEnabled(!glass.enabled)}>Glass effects</ToggleButton>
+                <SegmentedControl
+                  label="Visual quality"
+                  options={qualityOptions}
+                  value={preferences.visualQuality}
+                  onselect={(visualQuality) => preferences.save({ visualQuality })}
+                />
               </div>
               {@render menu.page?.settings?.(onnavigate)}
               <OfflineDownloads status={offlineDownloads} {online} onrequest={offlineSession.request} />

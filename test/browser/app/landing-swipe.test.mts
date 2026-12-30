@@ -2,7 +2,7 @@ import { runBrowser } from "../support/harness.mts";
 
 const nav = 'document.querySelector(".landing nav")';
 const sceneIs = (state: "paused" | "running") =>
-  `[".glow-source.pulse", ".lantern-glass", ".reveal", ".trail-light", ".journey .campfire"].every(selector =>
+  `[".glow-source.flicker", ".lantern-glass", ".reveal", ".trail-light", ".journey .campfire"].every(selector =>
     document.querySelector(selector)?.getAnimations()[0]?.playState === "${state}")`;
 
 await runBrowser(
